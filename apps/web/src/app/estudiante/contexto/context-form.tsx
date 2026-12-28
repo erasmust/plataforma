@@ -26,6 +26,7 @@ import {
   ConfirmChangeDialog,
   type PendingChange,
 } from "./confirm-change-dialog";
+import { profileDeleted } from "./profile-deleted";
 import {
   ACADEMIC_YEAR_OTHER,
   applyDegreeChange,
@@ -434,7 +435,7 @@ export function StudentContextForm({
       }
 
       // Without a profile this address is the welcome, which says it is gone.
-      router.replace("/estudiante/contexto?perfil=borrado");
+      profileDeleted.mark();
       router.refresh();
     } catch {
       setDeleteErrors({ summary: t("deleteError") });

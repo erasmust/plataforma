@@ -26,6 +26,7 @@ import {
   ConfirmChangeDialog,
   type PendingChange,
 } from "../confirm-change-dialog";
+import { profileDeleted } from "../profile-deleted";
 import {
   applyDegreeChange,
   buildContextPayload,
@@ -119,6 +120,9 @@ export function WelcomeForm({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
+  const [deleted] = useState(profileDeleted.read);
+  useEffect(profileDeleted.clear, []);
+
   // Each screen has its address, so the browser's Back keeps the answers too.
   const requested = searchParams.get("paso");
   const screen = resolveScreen(
@@ -128,7 +132,6 @@ export function WelcomeForm({
     only ? "titulacion" : "universidad",
   );
   const step = stepOfScreen(screen);
-  const deleted = searchParams.get("perfil") === "borrado";
 
   const institution = institutions.find(
     (entry) => entry.id === draft.institutionId,
