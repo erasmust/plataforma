@@ -107,3 +107,23 @@ it("starts again when the same account is back", async () => {
   await vi.waitFor(() => expect(saved().turns[0]?.answer).toBeTruthy());
   expect(saved()).toMatchObject({ account: "ana" });
 });
+
+it("speaks of what has been opened since, not of the last destination", async () => {
+  send.mockResolvedValueOnce(answered("uno", { destinationId: "dr" }));
+  store.askErasmo("analisis de Dresde");
+  await vi.waitFor(() => expect(saved().turns[0].answer).toBeTruthy());
+  // A page of no destination in particular changes nothing.
+  Object.assign(window.location, {
+    pathname: "/estudiante/plazos",
+    search: "",
+  });
+  send.mockResolvedValueOnce(answered("dos", { destinationId: "dr" }));
+  store.askErasmo("que encaja alli");
+  await vi.waitFor(() => expect(saved().turns[1].answer).toBeTruthy());
+  expect(body().last).toEqual({ intent: "why", destinationId: "dr" });
+  Object.assign(window.location, { pathname: "/estudiante/analisis/a-bo" });
+  send.mockResolvedValueOnce(answered("tres"));
+  store.askErasmo("que encaja");
+  await vi.waitFor(() => expect(saved().turns[2].answer).toBeTruthy());
+  expect(body().last).toEqual({ intent: "why" });
+});

@@ -26,3 +26,13 @@ it("says what a question back offers", () => {
     }),
   ).toBe("¿Te refieres a…? Bolonia.");
 });
+
+it("says first what it has understood", () => {
+  expect(
+    spoken({
+      intent: "fit",
+      about: { label: "Redes I · Bolonia", change: [] },
+      text: ["Es condicional."],
+    }),
+  ).toBe("Redes I · Bolonia. Es condicional.");
+});

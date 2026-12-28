@@ -288,6 +288,39 @@ test("says the rows of an answer to who does not see them", async ({
   ).toContainText("Learning Agreement, ");
 });
 
+test("shows and says what it has understood, and lets it be changed", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante");
+  await opener(page).click();
+  await field(page).fill("por que redes es condicional");
+  await page.keyboard.press("Enter");
+  const turns = column(page).locator("ol > li");
+  const about = "Redes I · Bolonia (demostración)";
+  await expect(turns.last().getByText(about)).toBeVisible();
+  await expect(
+    column(page).getByRole("status").filter({ hasText: about }),
+  ).toHaveCount(1);
+  await accessible(page);
+  await turns.last().getByRole("button", { name: "Cambiar destino" }).click();
+  await expect(turns).toHaveCount(2);
+  await turns
+    .last()
+    .getByRole("button", { name: "Brno (demostración)" })
+    .click();
+  await expect(
+    turns.last().getByText("Redes I · Brno (demostración)"),
+  ).toBeVisible();
+  // It stays there when the question is another one.
+  await field(page).fill("que encaja alli");
+  await page.keyboard.press("Enter");
+  await expect(turns).toHaveCount(4);
+  await expect(
+    turns.last().getByText("Brno (demostración)", { exact: true }).first(),
+  ).toBeVisible();
+});
+
 test("leaves the page its room beside the column", async ({ page }) => {
   await demoStudent(page);
   await page.goto("/estudiante");
