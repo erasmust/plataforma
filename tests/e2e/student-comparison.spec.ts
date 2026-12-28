@@ -667,7 +667,9 @@ test("student compares studied destinations with viability, unknown metadata kep
     .getByRole("combobox", { name: "Buscar asignatura, destino o sección" })
     .fill(scenario.destUnknownName);
   await expect(
-    palette.getByRole("option", { name: new RegExp(scenario.destUnknownName) }),
+    palette.getByRole("option", {
+      name: new RegExp(`^${scenario.destUnknownName}`),
+    }),
   ).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(palette).toBeHidden();
