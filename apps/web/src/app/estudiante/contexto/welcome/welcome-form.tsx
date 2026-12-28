@@ -117,6 +117,7 @@ export function WelcomeForm({
   const [submitting, setSubmitting] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [failedQuery, setFailedQuery] = useState("");
+  const [sessionEnded, setSessionEnded] = useState(false);
   const [liveMessage, setLiveMessage] = useState("");
 
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -306,13 +307,21 @@ export function WelcomeForm({
     setSubmitting(true);
     setSaveErrors(null);
     setConflict(false);
+    setSessionEnded(false);
     try {
       // Null: only create. A profile from another tab answers with a conflict.
-      const result = await fetch(PROFILE_API, {
+      const response = await fetch(PROFILE_API, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...payload, expectedUpdatedAt: null }),
-      }).then(readProfileSaveResponse);
+      });
+      if (response.status === 401) {
+        setSessionEnded(true);
+        setSaveErrors({ summary: t("sessionEnded") });
+        setSubmitting(false);
+        return;
+      }
+      const result = await readProfileSaveResponse(response);
       if ("error" in result) {
         setConflict(result.error === "errorConflict");
         setSaveErrors({ summary: tProfile(result.error) });
@@ -518,6 +527,13 @@ export function WelcomeForm({
                 onClick={() => window.location.reload()}
               >
                 {tProfile("reloadButton")}
+              </Button>
+            ) : null}
+            {saveErrors && sessionEnded ? (
+              <Button asChild variant="outline">
+                <a href="/entrar" target="_blank" rel="noopener">
+                  {t("signInElsewhere")}
+                </a>
               </Button>
             ) : null}
             <div className="flex items-center justify-between gap-3">
