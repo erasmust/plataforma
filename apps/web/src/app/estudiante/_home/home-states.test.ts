@@ -16,6 +16,13 @@ import type { StudentHome } from "./types";
  * Synthetic data: one destination and three chosen courses of 6 ECTS.
  */
 
+it("says what we have of the plan, not what the plan is", () => {
+  // `plan_course` only has the courses of the guides published for the plan.
+  const claims =
+    /no (?:figura|está|pertenece)n? en (?:tu|el) plan|fuera del plan|plan anterior|no tenemos registrado/i;
+  expect(JSON.stringify(messages).match(claims)).toBeNull();
+});
+
 it("asks to check the degree, not to choose a plan nobody has", () => {
   const t = messages.StudentHomeNextStep;
   expect(t.revisar_planBody).toMatch(

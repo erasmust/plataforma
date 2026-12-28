@@ -432,10 +432,10 @@ describe("the student's own guides", () => {
         .heading,
     ).toBe("all");
     expect(t("outside", { courses: "Dibujo", count: 1 })).toBe(
-      "Dibujo no figura en tu plan actual",
+      "No tenemos Dibujo en tu plan actual",
     );
     expect(t("outsideBody", { count: 1 })).toBe(
-      "Mientras siga en tu selección sin ser de tu plan, no podemos compararla con tus destinos. Revisa tu selección o tu plan.",
+      "Todavía no podemos compararla con tus destinos. Si no es de tu plan, cámbiala en tu selección.",
     );
   });
 

@@ -1020,22 +1020,26 @@ test("a saved course outside the current plan cannot contribute credits (#268)",
   await expect(reminder).toContainText("10,5 ECTS");
   for (const plan of [scenario.emptyStudyPlanId, null]) {
     await changePlan(scenario.emptyDegreeId, plan);
-    await expect(reminder).toContainText("1 asignatura fuera del plan actual");
+    await expect(reminder).toContainText(
+      "1 asignatura que no tenemos en tu plan actual",
+    );
     await expect(reminder).not.toContainText("ECTS");
     await expect(reminder).not.toContainText("sin guía publicada");
     // The course has its guide: it is not waiting for one.
     await page.goto("/estudiante/fuentes/tuyas");
     await expect(
-      page.getByRole("heading", { name: /no figura en tu plan actual$/ }),
+      page.getByRole("heading", { name: /^No tenemos .+ en tu plan actual$/ }),
     ).toHaveCount(2);
     await expect(page.getByText("No hemos encontrado")).toHaveCount(0);
   }
   await page.goto("/estudiante/asignaturas");
   await expect(
-    page.getByText("Fuera del plan actual", { exact: true }),
+    page.getByText("No la tenemos en tu plan", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText(/no figura en tu plan de estudios actual, así que/),
+    page.getByText(
+      /^No tenemos 1 asignatura de tu selección en tu plan actual/,
+    ),
   ).toBeVisible();
   await expect(page.getByText(/guía no está disponible/)).toHaveCount(0);
   await expect(
@@ -1052,13 +1056,13 @@ test("a saved course outside the current plan cannot contribute credits (#268)",
   await expect(reminder).toContainText(
     "No se puede comprobar si 2 asignaturas pertenecen a tu plan actual",
   );
-  await expect(reminder).not.toContainText("fuera del plan");
+  await expect(reminder).not.toContainText("que no tenemos en tu plan");
   await expect(reminder).not.toContainText("sin guía publicada");
   await page.goto("/estudiante");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
     "no se puede comprobar tu plan de estudios",
   );
-  await expect(page.getByText(/no figuran en tu plan/)).toHaveCount(0);
+  await expect(page.getByText(/no tenemos .+ en tu plan/i)).toHaveCount(0);
   await expect(
     page.getByRole("link", { name: "Revisar mi perfil" }).first(),
   ).toHaveAttribute("href", "/estudiante/contexto");
@@ -1107,9 +1111,7 @@ test("a saved course outside the current plan cannot contribute credits (#268)",
   await changePlan(scenario.emptyDegreeId, scenario.emptyStudyPlanId);
   await page.goto("/estudiante/plan");
   await expect(
-    page
-      .getByText("No figura en tu plan de estudios actual")
-      .filter({ visible: true }),
+    page.getByText("No la tenemos en tu plan actual").filter({ visible: true }),
   ).toHaveCount(1);
   await expect(noGuide).toHaveCount(0);
   await changePlan(scenario.degreeId, scenario.studyPlanId);
