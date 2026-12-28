@@ -348,8 +348,11 @@ test("a public page brought back from the history is loaded again", async ({
   const menu = page.getByRole("navigation", { name: "Principal" });
   await expect(menu).toBeVisible();
   await page.context().clearCookies();
-  await leaveInHistory(page);
-  await expect(menu).toBeHidden({ timeout: 100 });
+  // The menu is there before the page can answer to anything.
+  await expect(async () => {
+    await leaveInHistory(page);
+    await expect(menu).toBeHidden({ timeout: 100 });
+  }).toPass();
   await restoreFromHistory(page);
   await expect(
     main(page).getByRole("heading", { name: "Catálogo público", level: 1 }),
