@@ -181,12 +181,15 @@ test("undoing can still be done after the session comes back", async ({
   await page.goto("/estudiante/comparar/guardados");
   const cards = main(page).locator("[data-saved]");
   const saved = cards.filter({
-    has: page.getByRole("button", { name: /^Guardar .+ en estudio$/ }),
+    has: page.getByRole("button", {
+      name: /^Guardar .+ en estudio$/,
+      pressed: true,
+    }),
   });
   const before = await saved.count();
   await saved
     .first()
-    .getByRole("button", { name: /^Guardar .+ en estudio$/ })
+    .getByRole("button", { name: /^Guardar .+ en estudio$/, pressed: true })
     .click();
   await expect(undo).toBeEnabled();
   await expect(saved).toHaveCount(before - 1);
