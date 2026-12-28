@@ -528,6 +528,7 @@
     "contextTitle": "Tu perfil · Editar",
     "contextMissingTitle": "Tu perfil",
     "contextMissing": "Complétalo para empezar",
+    "contextPending": "Perfil pendiente",
     "contextPeriod": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo sin indicar}}",
     "account": "Tu cuenta",
     "student": "Estudiante",
