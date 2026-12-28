@@ -969,6 +969,18 @@ describe("student academic context and UserResource authorization through real r
     expect(stalePut.status).toBe(409);
     expect(await stalePut.json()).toEqual({ error: "conflict" });
 
+    // A first visit left open in another tab only creates: it never replaces the profile.
+    const lateCreation = await putOwnRoute(
+      makeRequest("/api/estudiante/contexto", "PUT", headersOwner, {
+        institutionId: inst,
+        degreeId: deg1,
+        period: "anual",
+        expectedUpdatedAt: null,
+      }),
+    );
+    expect(lateCreation.status).toBe(409);
+    expect(await lateCreation.json()).toEqual({ error: "conflict" });
+
     // 6. Fresh PUT succeeds and advances updatedAt; stale PATCH then gets 409 without overwriting profile.
     const freshPut = await putOwnRoute(
       makeRequest("/api/estudiante/contexto", "PUT", headersOwner, {

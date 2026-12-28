@@ -59,7 +59,8 @@ export const studentContextInput = z
       .max(60)
       .default([])
       .transform((items) => [...new Set(items)]),
-    expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+    /** The version read, or null when the form started without a profile. */
+    expectedUpdatedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   })
   .strict();
 

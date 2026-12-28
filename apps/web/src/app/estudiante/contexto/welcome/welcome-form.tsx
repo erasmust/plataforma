@@ -68,14 +68,6 @@ type Catalog = {
   courses: readonly SelectableOriginCourse[];
 };
 
-/** Creating never sends a version, so the API cannot see another tab. */
-async function hasProfile(): Promise<boolean> {
-  const response = await fetch(PROFILE_API);
-  if (!response.ok) return false;
-  const data = (await response.json()) as { context?: unknown };
-  return Boolean(data.context);
-}
-
 export function WelcomeForm({
   institutions,
   degrees,
@@ -248,18 +240,15 @@ export function WelcomeForm({
     setSaveErrors(null);
     setConflict(false);
     try {
-      const failure = (await hasProfile())
-        ? "errorConflict"
-        : await fetch(PROFILE_API, {
-            method: "PUT",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(payload),
-          })
-            .then(readProfileSaveResponse)
-            .then((result) => ("error" in result ? result.error : null));
-      if (failure) {
-        setConflict(failure === "errorConflict");
-        setSaveErrors({ summary: tProfile(failure) });
+      // Null: only create. A profile from another tab answers with a conflict.
+      const result = await fetch(PROFILE_API, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...payload, expectedUpdatedAt: null }),
+      }).then(readProfileSaveResponse);
+      if ("error" in result) {
+        setConflict(result.error === "errorConflict");
+        setSaveErrors({ summary: tProfile(result.error) });
         setSubmitting(false);
         return;
       }
