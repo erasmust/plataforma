@@ -46,6 +46,24 @@ export function isOutdated(
   );
 }
 
+/**
+ * A finished analysis still holds for some guides: nothing was saved in the
+ * selection since, and each of them is the edition a new one would read.
+ */
+export function stillHolds(
+  analysis: Pick<Analysis, "contextId" | "createdAt" | "status">,
+  selection: SavedSelection | null,
+  editionIds: readonly (string | null)[],
+  inUse: ReadonlySet<string>,
+): boolean {
+  return (
+    analysis.status === "completed" &&
+    selection !== null &&
+    !isOutdated(analysis, selection) &&
+    editionIds.every((id) => id !== null && inUse.has(id))
+  );
+}
+
 export function courseResult<A extends Analysis>(
   analysis: A,
   selection: SavedSelection,

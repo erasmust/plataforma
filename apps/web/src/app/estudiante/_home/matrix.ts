@@ -220,6 +220,7 @@ export type EvidenceView =
         analysisId: string;
         blockId: string;
         /** Null when there is no draft for this destination yet. */
+        expectedDraftId: string | null;
         expectedRevision: number | null;
         /** Position in the draft of a block that shares a course. */
         conflictBlock: number | null;
@@ -362,6 +363,7 @@ export function evidenceView(home: StudentHome): EvidenceView | null {
             ? {
                 analysisId: dest.analysis.id,
                 blockId: ev.blockId,
+                expectedDraftId: home.proposal?.draftId ?? null,
                 expectedRevision: home.proposal?.revision ?? null,
                 conflictBlock: ev.proposalConflict?.blockIndex ?? null,
               }

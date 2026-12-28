@@ -27,6 +27,8 @@ export type PaperRow = {
   id: string;
   status: ProposalBlock["status"];
   byHand: boolean;
+  /** Its evaluation is older than the selection or than one of its guides. */
+  outdated: boolean;
   origin: PaperCourse[];
   destination: PaperCourse[];
 };
@@ -52,6 +54,8 @@ export function proposalPaper(input: {
   blocks: readonly ProposalBlock[];
   academicYear: string | null;
   editions: readonly Edition[];
+  /** Ids of the blocks whose evaluation no longer holds. */
+  outdated: readonly string[];
 }): Paper {
   const byId = new Map(input.editions.map((e) => [e.editionId, e]));
   const facts = (item: Item) => {
@@ -105,6 +109,7 @@ export function proposalPaper(input: {
       id: b.id,
       status: b.status,
       byHand: b.analysisId === null,
+      outdated: input.outdated.includes(b.id),
       origin: b.originItems.map(course),
       destination: b.destinationItems.map(course),
     })),

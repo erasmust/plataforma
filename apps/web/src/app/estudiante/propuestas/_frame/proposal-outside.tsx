@@ -28,7 +28,11 @@ export async function ProposalOutside({ courses }: { courses: PlanOrigin[] }) {
                     ? t("outsideOffer", {
                         destination: joinCourses(c.suggestion.destination),
                       })
-                    : t("outsideNothing")}
+                    : c.reason === "sin_resultado"
+                      ? t("outsideNothing")
+                      : c.reason === "ocupada"
+                        ? t("outsideTaken")
+                        : t("outsideUnknown")}
               </span>
             </span>
             <Button asChild variant="outline" className="shrink-0">

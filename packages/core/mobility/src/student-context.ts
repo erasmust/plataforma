@@ -551,6 +551,27 @@ export async function deleteStudentContext(
 }
 
 /**
+ * True while the saved selection is still the one the caller read. It cannot
+ * be saved again until `tx` ends, so what is written there matches it.
+ */
+export async function studentContextHolds(
+  tx: DbTransaction,
+  seen: Pick<StudentContextRecord, "id" | "userId" | "updatedAt">,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ updatedAt: studentContext.updatedAt })
+    .from(studentContext)
+    .where(
+      and(
+        eq(studentContext.id, seen.id),
+        eq(studentContext.userId, seen.userId),
+      ),
+    )
+    .for("share");
+  return row?.updatedAt.getTime() === seen.updatedAt.getTime();
+}
+
+/**
  * Internal core read helper for background jobs (such as `engine.analyze_destination`)
  * that already own an authorized analysis row pointing to `(contextId, ownerUserId)`.
  */
