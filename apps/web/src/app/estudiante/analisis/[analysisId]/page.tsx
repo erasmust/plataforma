@@ -16,11 +16,13 @@ import { requireAccess } from "../../../../lib/access";
 import { pageAddress } from "../../../../lib/return-path";
 import { isOutdated, stillHolds } from "../../_home/course-result";
 import { HomeNotice } from "../../_home/home-proposal";
+import { parseExplorerQuery } from "../../comparar/_explorer/explorer";
 import {
   type ExplorerData,
   loadExplorer,
 } from "../../comparar/_explorer/load-explorer";
 import { PAGE } from "../../comparar/_explorer/page-class";
+import { RememberDestination } from "../../shell/remember-destination";
 import {
   motorBlocks,
   proposalChecks,
@@ -261,8 +263,18 @@ async function AnalysisDetail({
       />
     ) : null;
 
+  const saved = explorer
+    ?.viewOf(parseExplorerQuery({}))
+    .rows.some((r) => r.inStudy && r.id === analysis.destinationInstitutionId);
+
   return (
     <div className={`${PAGE} gap-[26px]`}>
+      {saved ? (
+        <RememberDestination
+          accountId={actor.userId}
+          destinationId={analysis.destinationInstitutionId}
+        />
+      ) : null}
       {blocks ? (
         <MotorBlocksView
           view={blocks}

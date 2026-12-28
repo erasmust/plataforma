@@ -4,17 +4,24 @@ import { artFor } from "../_home/art";
 import { getStudentHome } from "../_home/get-student-home";
 import { type SinceItem, sinceLastVisit } from "../_home/since";
 import type { StudentHome } from "../_home/types";
+import { rememberedDestination } from "./remembered-destination";
+
+export type SidebarProposal = {
+  destination: string;
+  href: string;
+  image: string | null;
+  /** `changes`: the draft has something no version keeps yet. */
+  state: "draft" | "changes" | "saved";
+  version: number;
+};
 
 /** The proposal in focus and the notices, at the foot of the sidebar (M6-24). */
 export type SidebarLive = {
-  proposal: {
-    destination: string;
-    href: string;
-    image: string | null;
-    /** `changes`: the draft has something no version keeps yet. */
-    state: "draft" | "changes" | "saved";
-    version: number;
-  } | null;
+  accountId: string;
+  /** The destination in focus when the menu was drawn. */
+  current: string | null;
+  /** That of each saved destination, or null for the ones without it. */
+  proposals: Record<string, SidebarProposal | null>;
   /** Destinations saved and, among them, the finalists. */
   saved: number;
   finalists: number;
@@ -24,29 +31,32 @@ export type SidebarLive = {
   news: SinceItem[];
 };
 
-export function sidebarLive(home: StudentHome): SidebarLive {
-  const focus = home.destinations.find(
-    (d) => d.institutionId === home.focus.destinationId,
-  );
-  const latest = home.proposal?.versions.reduce(
-    (max, v) => Math.max(max, v.versionNumber),
-    0,
-  );
+export function sidebarLive(home: StudentHome, accountId: string): SidebarLive {
+  const proposalOf = ({
+    institutionId,
+    name,
+  }: StudentHome["destinations"][number]): SidebarProposal | null => {
+    const own = home.proposals?.find((p) => p.destinationId === institutionId);
+    return own
+      ? {
+          destination: name,
+          href: `/estudiante/propuestas/${own.draftId}`,
+          image: artFor(name),
+          state: !own.version
+            ? "draft"
+            : own.hasUnversionedChanges
+              ? "changes"
+              : "saved",
+          version: own.version ?? 0,
+        }
+      : null;
+  };
   return {
-    proposal:
-      home.proposal && focus
-        ? {
-            destination: focus.name,
-            href: `/estudiante/propuestas/${home.proposal.draftId}`,
-            image: artFor(focus.name),
-            state: !latest
-              ? "draft"
-              : home.proposal.hasUnversionedChanges
-                ? "changes"
-                : "saved",
-            version: latest ?? 0,
-          }
-        : null,
+    accountId,
+    current: home.focus.destinationId,
+    proposals: Object.fromEntries(
+      home.destinations.map((d) => [d.institutionId, proposalOf(d)]),
+    ),
     saved: home.destinations.length,
     finalists: home.destinations.filter((d) => d.finalist).length,
     // The home leaves out the alert that is its next step; here nothing is.
@@ -64,7 +74,12 @@ export async function loadSidebarLive(
 ): Promise<SidebarLive | null> {
   if (actor.kind !== "user") return null;
   try {
-    return sidebarLive(await getStudentHome(actor));
+    return sidebarLive(
+      await getStudentHome(actor, {
+        remembered: await rememberedDestination(actor.userId),
+      }),
+      actor.userId,
+    );
   } catch (error) {
     console.error(
       "Sidebar data could not be loaded",

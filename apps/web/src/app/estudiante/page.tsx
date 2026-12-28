@@ -27,6 +27,8 @@ import { deadlineMarks } from "./_home/proposal";
 import { watchedAnalyses } from "./_home/watch";
 import { StudentWelcome } from "./contexto/welcome/student-welcome";
 import { CommandBar } from "./shell/command-palette";
+import { RememberDestination } from "./shell/remember-destination";
+import { rememberedDestination } from "./shell/remembered-destination";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Student");
@@ -68,12 +70,14 @@ async function HomeContent({
 }) {
   const query = await searchParams;
   const now = new Date();
+  const asked = single(query.destino);
   const [home, tOnboarding] = await Promise.all([
     getStudentHome(
       actor,
       {
-        destinationId: single(query.destino),
+        destinationId: asked,
         courseId: single(query.asignatura),
+        remembered: await rememberedDestination(actor.userId),
       },
       now,
     ),
@@ -135,6 +139,9 @@ async function HomeContent({
       )}
       {onboarding ? <HomeNotice /> : null}
       <HomeAnalysisWatcher watched={watchedAnalyses(home)} />
+      {asked && asked === home.focus.destinationId ? (
+        <RememberDestination accountId={actor.userId} destinationId={asked} />
+      ) : null}
       <HomeCommands home={home} />
       <HomeVisitRecorder />
     </HomeInteractions>

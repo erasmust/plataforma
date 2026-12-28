@@ -1157,6 +1157,7 @@
     "notFinalist": "{name} ya no es finalista. Sigue guardado.",
     "saved": "Has guardado {name}.",
     "removed": "Has quitado {name} de tus guardados.",
+    "proposalKept": "Tu propuesta se conserva en <link>Mis propuestas</link>.",
     "removedUnsure": "No hemos podido confirmar si {name} sigue en tus guardados. Compruébalo antes de volver a intentarlo.",
     "removedForGood": "Has quitado {name} de tus guardados. No hemos podido confirmar qué tenías guardado y no podemos deshacerlo.",
     "restored": "{name} vuelve a estar en tus guardados.",
@@ -2075,7 +2076,7 @@
     "compare": "Comparar tus finalistas",
     "seeSaved": "Ver tus guardados",
     "open": "Abrir",
-    "openHint": "el análisis de {destination}",
+    "openHint": "tu semestre en {destination}",
     "sharedBlock": "Equivalencia {index}",
     "sharedWith": "con {courses}",
     "review": "Revisar",
@@ -2269,6 +2270,7 @@
     "empty": "El borrador está vacío: añade equivalencias desde tus asignaturas o tus análisis.",
     "open": "Abrir borrador",
     "none": "Aún no tienes propuesta para {destination}.",
+    "others": "{count, plural, one {La que tienes para otro destino sigue} other {Las que tienes para otros # destinos siguen}} en <link>tus propuestas</link>.",
     "create": "Crear borrador"
   },
   "StudentHomeNotice": {

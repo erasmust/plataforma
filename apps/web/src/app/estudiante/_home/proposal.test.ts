@@ -65,6 +65,10 @@ describe("proposalView", () => {
       kind: "sin_propuesta",
       destination: "Bolonia",
       createHref: "/estudiante/propuestas?analysisId=an-1",
+      others: 0,
+    });
+    expect(proposalView(home({ otherProposals: 1 }))).toMatchObject({
+      others: 1,
     });
     expect(
       proposalView(home({ destinations: [destination(null)] })),

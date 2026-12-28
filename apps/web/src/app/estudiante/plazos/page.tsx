@@ -8,6 +8,7 @@ import {
   STUDENT_CONTEXT_PATH,
   STUDENT_DEADLINES_PATH,
 } from "../shell/navigation";
+import { RememberDestination } from "../shell/remember-destination";
 import { type AgendaEvent, buildAgenda } from "./agenda";
 import { EventDetail, explorer, link } from "./event-detail";
 import { loadAgenda } from "./load-agenda";
@@ -234,6 +235,12 @@ async function Deadlines({
         </>
       }
     >
+      {view.selected ? (
+        <RememberDestination
+          accountId={actor.userId}
+          destinationId={view.selected.id}
+        />
+      ) : null}
       <Issues issues={view.issues} />
     </Planner>
   );

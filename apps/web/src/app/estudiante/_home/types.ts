@@ -268,6 +268,16 @@ export type StudentHome = {
   matrix: MatrixRow[];
   evidence: EvidencePanel | null;
   proposal: HomeProposal | null;
+  /** The proposal of each saved destination that has one, for the menu. */
+  proposals?: {
+    destinationId: string;
+    draftId: string;
+    /** Number of its last version, or null while it has none. */
+    version: number | null;
+    hasUnversionedChanges: boolean;
+  }[];
+  /** How many other destinations have a proposal, saved or not. */
+  otherProposals?: number;
   /** Saved versions of every destination in study, whichever is in focus. */
   savedVersions?: {
     id: string;

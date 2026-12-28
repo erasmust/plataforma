@@ -1,6 +1,7 @@
 import { getActor } from "@ea/identity";
 import {
   getDestinationInterest,
+  listProposalDrafts,
   removeDestinationInterest,
   updateDestinationInterest,
 } from "@ea/mobility";
@@ -81,8 +82,22 @@ export const DELETE = pageWrite(async (_request, actor, ctx: RouteContext) => {
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }
+  // Its proposal stays: the page tells where, now that it leaves the others.
+  // It is already out, so failing to read this does not make it an error.
+  const drafts = await listProposalDrafts(actor).catch(() => null);
+  const hasProposal =
+    drafts?.ok === true &&
+    drafts.drafts.some(
+      (d) =>
+        d.destinationInstitutionId === result.interest.destinationInstitutionId,
+    );
   return Response.json(
-    { deleted: result.deleted, id: result.id, interest: result.interest },
+    {
+      deleted: result.deleted,
+      id: result.id,
+      interest: result.interest,
+      hasProposal,
+    },
     { status: 200, headers: PRIVATE_HEADERS },
   );
 });

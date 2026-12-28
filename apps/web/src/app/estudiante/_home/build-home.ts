@@ -11,6 +11,7 @@ import {
   offerDeadlines,
   resolveOffer,
 } from "../offer-deadlines";
+import { currentDestination, inSavedOrder } from "../shell/current-destination";
 import {
   courseResult,
   isOutdated,
@@ -40,7 +41,11 @@ export { madridDate };
 /** Everything the home needs, already authorised and read by the loader. */
 export type HomeSources = {
   now: Date;
-  query: { destinationId?: string | null; courseId?: string | null };
+  query: {
+    destinationId?: string | null;
+    courseId?: string | null;
+    remembered?: string | null;
+  };
   context: {
     id: string;
     updatedAt: Date;
@@ -351,12 +356,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     originByCourse.get(courseId)?.creditsValue ?? null;
 
   // --- destinations in study, by priority then date added
-  const interests = [...sources.interests].sort(
-    (a, b) =>
-      (a.priority ?? Number.MAX_SAFE_INTEGER) -
-        (b.priority ?? Number.MAX_SAFE_INTEGER) ||
-      a.createdAt.getTime() - b.createdAt.getTime(),
-  );
+  const interests = inSavedOrder(sources.interests);
   const institutionById = new Map(sources.institutions.map((i) => [i.id, i]));
   const screeningById = new Map(
     sources.screening.map((s) => [s.destinationInstitutionId, s]),
@@ -464,24 +464,17 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
 
   // --- focus
   const interestIds = new Set(interests.map((i) => i.destinationInstitutionId));
-  let focusDestination: string | null = null;
-  if (
-    sources.query.destinationId &&
-    interestIds.has(sources.query.destinationId)
-  ) {
-    focusDestination = sources.query.destinationId;
-  } else {
-    let bestAt = -1;
-    for (const interest of interests) {
-      const a = latest.get(interest.destinationInstitutionId) ?? null;
-      const at = isReadable(a) ? (a.completedAt?.getTime() ?? 0) : -1;
-      if (at > bestAt) {
-        bestAt = at;
-        focusDestination = interest.destinationInstitutionId;
-      }
-    }
-    focusDestination ??= interests[0]?.destinationInstitutionId ?? null;
-  }
+  const focusDestination =
+    sources.query.destinationId && interestIds.has(sources.query.destinationId)
+      ? sources.query.destinationId
+      : currentDestination({
+          remembered: sources.query.remembered,
+          saved: interests.map((i) => i.destinationInstitutionId),
+          analysedAt: (id) => {
+            const a = latest.get(id) ?? null;
+            return isReadable(a) ? (a.completedAt?.getTime() ?? 0) : null;
+          },
+        });
   const focusAnalysis = focusDestination
     ? (latest.get(focusDestination) ?? null)
     : null;
@@ -812,6 +805,23 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
           versions: focusProposal.versions,
         }
       : null,
+    proposals: [...draftByDestination].flatMap(([destinationId, p]) =>
+      p
+        ? [
+            {
+              destinationId,
+              draftId: p.draftId,
+              version: p.versions.at(-1)?.versionNumber ?? null,
+              hasUnversionedChanges: p.hasUnversionedChanges,
+            },
+          ]
+        : [],
+    ),
+    otherProposals: new Set(
+      sources.drafts
+        .map((d) => d.destinationInstitutionId)
+        .filter((id) => id !== focusDestination),
+    ).size,
     deadlines,
     application: applicationDate(
       sources.screening,
