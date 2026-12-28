@@ -501,10 +501,10 @@ test("a confirmation to delete is dropped when the draft changes under it (I2-10
   await expect(page.getByText(CHANGED)).toBeVisible();
   // What the other tab wrote is in view, not folded.
   await expect(
-    page.getByRole("textbox", { name: "Nota del bloque 1" }),
+    page.getByRole("textbox", { name: "Nota de la equivalencia 1" }),
   ).toHaveValue("Otra pestaña");
   await expect(
-    page.getByRole("textbox", { name: "Nota del bloque 1" }),
+    page.getByRole("textbox", { name: "Nota de la equivalencia 1" }),
   ).toBeVisible();
   await checkAxe(page);
 
@@ -663,7 +663,7 @@ test("a version can be saved again when only an evaluation has expired (I2-10)",
   );
   await page.reload();
   await expect(
-    page.getByText("Ha cambiado el estado de algún bloque desde la v2."),
+    page.getByText("Ha cambiado el estado de alguna equivalencia desde la v2."),
   ).toBeVisible();
   await save.click();
   await expect(
@@ -717,7 +717,7 @@ test("the editor shows the status the server gave each block when saving (M6-11)
   const { first, title } = await openVersionableDraft(page);
   const block = page
     .getByRole("article")
-    .filter({ has: page.getByRole("heading", { name: "Bloque 1" }) });
+    .filter({ has: page.getByRole("heading", { name: "Equivalencia 1" }) });
   await expect(block).not.toContainText("Sin evaluar");
   await adminQuery(
     `UPDATE engine.analysis
@@ -738,10 +738,10 @@ test("reloading after a conflict drops the undo of a block that is back (M6-21)"
   const { first } = await openVersionableDraft(page);
   const blocks = page
     .getByRole("article")
-    .filter({ has: page.getByRole("heading", { name: /^Bloque \d/ }) });
+    .filter({ has: page.getByRole("heading", { name: /^Equivalencia \d/ }) });
   const count = await blocks.count();
   await page
-    .getByRole("button", { name: "Quitar del borrador el bloque 1" })
+    .getByRole("button", { name: "Quitar del borrador la equivalencia 1" })
     .click();
   await expect(blocks).toHaveCount(count - 1);
   await saveFromAnotherTab(page, first.draftId, ({ blocks }) => ({

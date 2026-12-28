@@ -331,7 +331,7 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
   const tab = main.getByRole("link", { name: /^Bolonia/ });
   const panel = main.getByRole("region", { name: "Versiones", exact: true });
   await expect(bar).toContainText("Borrador · sin versiones guardadas");
-  await expect(bar).not.toContainText("Basado en");
+  await expect(bar).not.toContainText("Has cambiado el borrador");
   await expect(bar.getByRole("button", { name: /PDF/ })).toHaveCount(0);
   await expect(tab).toContainText("sin versiones");
   await expect(panel).toContainText("Todavía no has guardado ninguna versión");

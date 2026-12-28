@@ -510,7 +510,7 @@ test.describe("study plan (M6-25)", () => {
     await page.getByText("Editar la propuesta", { exact: true }).click();
     const cards = page
       .getByRole("article")
-      .filter({ has: page.getByRole("heading", { name: /^Bloque \d/ }) });
+      .filter({ has: page.getByRole("heading", { name: /^Equivalencia \d/ }) });
     await expect(cards).toHaveCount(2);
     for (const card of await cards.all()) {
       await expect(card).toContainText("Desactualizada");

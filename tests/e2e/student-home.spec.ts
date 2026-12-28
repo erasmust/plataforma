@@ -1011,7 +1011,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     const add = evidence.getByRole("button", { name: "Añadir a mi propuesta" });
     await add.click();
     const replace = evidence.getByRole("button", {
-      name: "Sustituir ese bloque",
+      name: "Sustituir esa equivalencia",
     });
     await expect(replace).toBeVisible();
 
@@ -1082,7 +1082,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       .getByRole("button", { name: "Añadir a mi propuesta" })
       .click();
     const replace = evidence.getByRole("button", {
-      name: "Sustituir ese bloque",
+      name: "Sustituir esa equivalencia",
     });
     await replace.focus();
 
