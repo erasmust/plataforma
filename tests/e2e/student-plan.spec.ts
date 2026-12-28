@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
 import { listDestinationAnalyses } from "@ea/engine";
@@ -14,6 +13,7 @@ import {
   saveStudentContext,
 } from "@ea/mobility";
 import { expect, type Page } from "@playwright/test";
+import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { expectPath, newEmail, signUpAndVerify, test } from "./helpers.ts";
 
@@ -276,13 +276,27 @@ test.describe("study plan (M6-25)", () => {
     const [item] = twice?.originItems ?? [];
     if (!net || !item) throw new Error("blocks");
     // The block of Redes I now holds an older guide of the other course.
+    const db = new pg.Client({
+      connectionString: process.env.DATABASE_ADMIN_URL,
+    });
+    await db.connect();
+    const older2025 = await db
+      .query<{ id: string }>(
+        `INSERT INTO catalog.course_edition
+         SELECT (jsonb_populate_record(e, jsonb_build_object(
+           'id', gen_random_uuid(), 'academic_year', '2025-26',
+           'supersedes_edition_id', NULL))).*
+         FROM catalog.course_edition e WHERE e.id = $1 RETURNING id`,
+        [item.editionId],
+      )
+      .finally(() => db.end());
+    const editionId = older2025.rows[0]?.id;
+    if (!editionId) throw new Error("edition");
     await replaceDraft(email, [
       ...rest,
       {
         ...net,
-        originItems: [
-          { ...item, editionId: randomUUID(), academicYear: "2025-26" },
-        ],
+        originItems: [{ ...item, editionId, academicYear: "2025-26" }],
       },
     ]);
     await page.reload();
