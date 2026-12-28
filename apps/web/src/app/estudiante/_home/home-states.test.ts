@@ -16,6 +16,21 @@ import type { StudentHome } from "./types";
  * Synthetic data: one destination and three chosen courses of 6 ECTS.
  */
 
+it("asks to check the degree, not to choose a plan nobody has", () => {
+  const t = messages.StudentHomeNextStep;
+  expect(t.revisar_planBody).toMatch(
+    /Comprueba que es la correcta\. Si lo es, /,
+  );
+  for (const text of [
+    t.revisar_planTitle,
+    t.revisar_planBody,
+    messages.StudentHomeHeadline.plan_desconocidoSub,
+    messages.StudentHomeDestinations.metric_plan_desconocido,
+    messages.StudentHomePhases.missing_plan,
+  ])
+    expect(text).not.toMatch(/revis\w* tu plan/i);
+});
+
 type Analysis = AnalysisDetailRecord;
 type Block = Analysis["blocks"][number];
 type Status = Block["status"];
