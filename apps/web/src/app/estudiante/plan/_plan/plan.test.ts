@@ -4,7 +4,12 @@ import { describe, expect, it } from "vitest";
 import messages from "../../../../../messages/es.json";
 import { draftChecks } from "../../propuestas/_frame/checks";
 import { joinByHand, withCourseIds } from "./join";
-import { outdatedBlocks, type PlanInput, planView } from "./plan";
+import {
+  creditsUnknownReason,
+  outdatedBlocks,
+  type PlanInput,
+  planView,
+} from "./plan";
 
 const item = (
   id: string,
@@ -582,4 +587,19 @@ describe("withCourseIds", () => {
     );
     expect(filled?.originItems[0]?.courseId).toBeNull();
   });
+});
+
+it.each([
+  [["sin_guia", "fuera_plan"], /no tenemos algunas asignaturas en tu plan/],
+  [["plan_desconocido"], /no tenemos las asignaturas de tu plan/],
+  [["sin_guia", null], /falta alguna guía o no usan el mismo sistema/],
+  [[null], /falta alguna guía o no usan el mismo sistema/],
+] as const)("says why the credits cannot be added up: %j", (reasons, text) => {
+  const t = createTranslator({
+    locale: "es",
+    messages,
+    namespace: "StudentPlan",
+  });
+  const reason = creditsUnknownReason(reasons.map((noGuide) => ({ noGuide })));
+  expect(t("creditsUnknown", { reason })).toMatch(text);
 });

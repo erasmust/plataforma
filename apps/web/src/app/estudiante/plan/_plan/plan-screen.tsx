@@ -9,6 +9,7 @@ import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
 import { SentencePart } from "../../shell/sentence-part";
 import { STATUS_BAR } from "./join";
 import type { LoadedPlan } from "./load-plan";
+import { creditsUnknownReason } from "./plan";
 import { JoinButton, PlanActions } from "./plan-actions";
 import { PlanAside } from "./plan-aside";
 import { PlanTable } from "./plan-table";
@@ -144,10 +145,7 @@ export async function PlanScreen({
                 ) : (
                   <span className="max-w-[24ch] text-pretty">
                     {t("creditsUnknown", {
-                      reason:
-                        view.origins.find(
-                          (o) => o.noGuide && o.noGuide !== "sin_guia",
-                        )?.noGuide ?? "",
+                      reason: creditsUnknownReason(view.origins),
                     })}
                   </span>
                 )}

@@ -6,7 +6,7 @@ import {
   stillHolds,
   uncoveredResult,
 } from "../../_home/course-result";
-import type { NoGuide } from "../../_home/missing-guides";
+import type { NoGuide, PlanIssue } from "../../_home/missing-guides";
 import { itemKey } from "./join";
 
 /**
@@ -285,6 +285,15 @@ function cardsOf(
 
 const sum = (amounts: readonly string[]) =>
   amounts.length ? sumExactCredits(amounts) : "0";
+
+/** Why the credits cannot be added up: first what we lack of the plan. */
+export function creditsUnknownReason(
+  origins: readonly Pick<PlanOrigin, "noGuide">[],
+): PlanIssue | "otro" {
+  for (const { noGuide } of origins)
+    if (noGuide && noGuide !== "sin_guia") return noGuide;
+  return "otro";
+}
 
 export function planView(input: PlanInput): PlanView {
   const { blocks, analysis, selection, inUse } = input;
