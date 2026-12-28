@@ -8,6 +8,7 @@ import {
   attachRandomAuthIp,
   expectPath,
   newEmail,
+  PASSWORD,
   signUpAndVerify,
   test,
   waitForAnimations,
@@ -34,7 +35,8 @@ const field = (page: Page) =>
 const opener = (page: Page) =>
   page.getByRole("button", { name: "Preguntar a Erasmo", exact: true });
 
-async function demoStudent(page: Page) {
+/** `after`: what is taken from the scenario, with the student as $1. */
+async function demoStudent(page: Page, after: string[] = []) {
   const email = newEmail();
   await signUpAndVerify(page, email);
   const { userId } = await seedDemo(email, new Date());
@@ -47,6 +49,7 @@ async function demoStudent(page: Page) {
     "UPDATE mobility.proposal_draft SET updated_at = now() WHERE user_id = $1",
     [userId],
   );
+  for (const query of after) await db.query(query, [userId]);
   await db.end();
 }
 
@@ -163,7 +166,12 @@ test("the search finds the same from any page, and only what is one's own", asyn
     "/cuenta/seguridad",
   ]) {
     await page.goto(path);
-    await page.keyboard.press("ControlOrMeta+k");
+    // The shortcut does nothing until the page has started.
+    await expect(async () => {
+      if (!(await palette.isVisible()))
+        await page.keyboard.press("ControlOrMeta+k");
+      await expect(palette).toBeVisible({ timeout: 1_000 });
+    }).toPass();
     await page.keyboard.type("redes");
     await expect(options.first(), path).toContainText("Redes I");
     await page.keyboard.press("ControlOrMeta+a");
@@ -216,6 +224,154 @@ test("a guide points at the control and ticks what the state says", async ({
   await save.click();
   await expect(steps.nth(1)).toContainText("(Hecho)");
   await expect(steps.nth(2)).toHaveAttribute("aria-current", "step");
+});
+
+const kept = (page: Page) =>
+  page.evaluate(() => sessionStorage.getItem("erasmust-erasmo"));
+
+async function askDeadlines(page: Page) {
+  await page.goto("/estudiante");
+  await opener(page).click();
+  await field(page).fill("que plazos tengo");
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("listitem").filter({ hasText: /^Learning Agreement/ }),
+  ).toBeVisible();
+  expect(await kept(page)).toContain("que plazos tengo");
+}
+
+const NO_COURSES =
+  "UPDATE mobility.student_context SET origin_course_ids = '{}' WHERE user_id = $1";
+const only = (code: string | null) => `
+  DELETE FROM mobility.destination_interest WHERE user_id = $1
+  AND destination_institution_id NOT IN
+    (SELECT id FROM institutions.institution WHERE name LIKE '${code ?? "-"}%')`;
+const NO_DRAFT = "DELETE FROM mobility.proposal_draft WHERE user_id = $1";
+
+// The step in turn of each guide, on its real page. What is done has no place
+// to show, so each one starts from the state that leaves it pending.
+for (const { ask, step, after } of [
+  { ask: "quiero cambiar mis asignaturas", step: 1, after: [NO_COURSES] },
+  { ask: "¿Cómo guardo un destino?", step: 1, after: [only(null)] },
+  { ask: "¿Cómo guardo un destino?", step: 2, after: [only("Bolonia")] },
+  { ask: "¿Cómo analizo un destino?", step: 2, after: [only("Dresde")] },
+  { ask: "¿Cómo creo una propuesta?", step: 1, after: [NO_DRAFT] },
+  { ask: "¿Cómo creo una propuesta?", step: 2, after: [] },
+])
+  test(`shows the place of step ${step + 1}: ${ask}`, async ({ page }) => {
+    await demoStudent(page, after);
+    await page.goto("/estudiante/plazos");
+    await opener(page).click();
+    await field(page).fill(ask);
+    await page.keyboard.press("Enter");
+    await column(page)
+      .getByRole("button", { name: /^Guíame/ })
+      .first()
+      .click();
+    const current = column(page).locator("[data-erasmo-guide] li").nth(step);
+    await expect(current).toHaveAttribute("aria-current", "step");
+    await current.getByRole("button", { name: "Enséñame dónde" }).click();
+    await expect(page.locator("[data-erasmo-ring]")).toBeInViewport();
+    await expect(
+      page.getByRole("group", { name: "Erasmo te señala el sitio" }),
+    ).toBeVisible();
+    await accessible(page);
+  });
+
+test("says the rows of an answer to who does not see them", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await askDeadlines(page);
+  await expect(
+    column(page).getByRole("status").filter({ hasText: "próximo" }),
+  ).toContainText("Learning Agreement, ");
+});
+
+test("leaves the page its room beside the column", async ({ page }) => {
+  await demoStudent(page);
+  await page.goto("/estudiante");
+  const deadlines = page.getByRole("region", { name: "Próximas fechas" });
+  const next = page.locator("main h1").first();
+  const beside = async () => {
+    const [a, b] = [await deadlines.boundingBox(), await next.boundingBox()];
+    return a !== null && b !== null && a.x > b.x + 300;
+  };
+  for (const width of [1280, 1440, 1535]) {
+    await page.setViewportSize({ width, height: 900 });
+    await opener(page).click();
+    await expect(column(page)).toBeVisible();
+    // Below, but still in the page.
+    await expect(deadlines).toBeVisible();
+    await expect.poll(beside).toBe(false);
+    await accessible(page);
+    await page.keyboard.press("Escape");
+    await expect(column(page)).toHaveCount(0);
+    await expect.poll(beside).toBe(true);
+  }
+});
+
+test("is a dialog where a column does not fit", async ({ page }) => {
+  await demoStudent(page);
+  for (const width of [1024, 1279]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/estudiante");
+    await opener(page).click();
+    await expect(sheet(page)).toBeVisible();
+    expect(await sheet(page).boundingBox()).toMatchObject({
+      x: width - 372,
+      width: 372,
+    });
+    // Nothing behind it can be reached while it covers it.
+    expect(await sheet(page).evaluate((el) => el.matches(":modal"))).toBe(true);
+    await accessible(page);
+    await page.mouse.click(200, 400);
+    await expect(sheet(page)).toBeHidden();
+    await expect(opener(page)).toBeFocused();
+  }
+});
+
+test("forgets the conversation however the session ends", async ({
+  page,
+  context,
+}) => {
+  await demoStudent(page);
+  await askDeadlines(page);
+
+  // It expires, and the same person comes back.
+  const cookies = await context.cookies();
+  await context.clearCookies();
+  await field(page).fill("que hago ahora");
+  await page.keyboard.press("Enter");
+  const notice = page.getByRole("dialog", { name: "Tu sesión ha terminado" });
+  await expect(notice).toBeVisible();
+  await expect.poll(() => kept(page)).toBeNull();
+  await context.addCookies(cookies);
+  await notice.getByRole("button", { name: "Ya he entrado" }).click();
+  await expect(notice).toHaveCount(0);
+
+  // Signed out in another tab.
+  await askDeadlines(page);
+  const other = await context.newPage();
+  await other.goto("/estudiante");
+  await other.getByRole("button", { name: /^Tu cuenta/ }).click();
+  await other.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expectPath(other, "/entrar");
+  await expect(notice).toBeVisible();
+  await expect.poll(() => kept(page)).toBeNull();
+});
+
+test("forgets the conversation with the account", async ({ page }) => {
+  await demoStudent(page);
+  await askDeadlines(page);
+  await page.goto("/cuenta/seguridad");
+  await page.locator("#delete-account-password").fill(PASSWORD);
+  await page.locator("#delete-account-confirm").check();
+  await page
+    .getByRole("button", { name: "Eliminar cuenta definitivamente" })
+    .click();
+  await expectPath(page, "/cuenta/eliminada");
+  expect(await kept(page)).toBeNull();
 });
 
 test("says what failed and keeps the question", async ({ page, context }) => {
