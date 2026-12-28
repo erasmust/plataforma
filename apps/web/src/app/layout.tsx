@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { SiteChrome } from "../components/site-chrome";
 import { X_NONCE_HEADER } from "../lib/security-headers";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
+import { EARLY_CLICK_SCRIPT } from "./estudiante/_home/early-click";
 import "./globals.css";
 
 // Brand typeface (MA-06), variable and self-hosted by next/font at build time.
@@ -47,6 +48,11 @@ export default async function RootLayout({
           nonce={nonce}
           // biome-ignore lint/security/noDangerouslySetInnerHtml: constant script from lib/theme.ts with no user input; it must run before the first paint.
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
+        <script
+          nonce={nonce}
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: constant script with no user input; it must run before the first click.
+          dangerouslySetInnerHTML={{ __html: EARLY_CLICK_SCRIPT }}
         />
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">

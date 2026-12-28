@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { takeEarlyClick } from "./early-click";
 import { REVEAL_EVIDENCE_EVENT, takeEvidenceReveal } from "./reveal";
 
 const EVIDENCE_HEADING = "evidencia";
@@ -83,7 +84,8 @@ export function EvidenceRegion({
   children: ReactNode;
 }) {
   const t = useTranslations("StudentHomeEvidence");
-  const phone = useSheet(drawer, panel ? NO_COLUMN : PHONE);
+  const below = panel ? NO_COLUMN : PHONE;
+  const phone = useSheet(drawer, below);
   const search = useSearchParams().toString();
   const sheet = useRef<HTMLDialogElement>(null);
   // The content moves when the selection changes, never on the first paint.
@@ -192,6 +194,18 @@ export function EvidenceRegion({
       bar?.removeEventListener("pointercancel", onUp);
     };
   }, [phone]);
+
+  // After the listener above: from here on it answers every click.
+  useEffect(() => {
+    // Right after hydration it is still inline: wait for the sheet.
+    if (phone !== (drawer || window.matchMedia(below).matches)) return;
+    if (takeEarlyClick() && phone && !sheet.current?.open)
+      sheet.current?.showModal();
+    window.evidenceReady = true;
+    return () => {
+      window.evidenceReady = false;
+    };
+  }, [phone, drawer, below]);
 
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Escape" || !escapeTo) return;

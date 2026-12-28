@@ -485,6 +485,94 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect.poll(settled).toEqual(["1"]);
   });
 
+  test("a course chosen before the page is ready opens its evidence, and only then", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    const evidence = page.locator("#evidencia");
+    const list = (p: Page) =>
+      p.getByRole("list", {
+        name: "Tus asignaturas en Bolonia (demostración)",
+      });
+
+    // As soon as the link works, before the rest of the page.
+    const early = await browser.newContext({
+      storageState: await page.context().storageState(),
+      viewport: { width: 1440, height: 1000 },
+    });
+    const hydrated = await early.newPage();
+    await hydrated.addInitScript(() => {
+      let done = false;
+      const look = () => {
+        const link = [...document.querySelectorAll("li.home-course a")].find(
+          (a) => a.textContent?.includes("Redes I"),
+        ) as HTMLElement | undefined;
+        if (link && Object.keys(link).some((k) => k.startsWith("__reactP"))) {
+          done = true;
+          link.click();
+        }
+      };
+      new MutationObserver(() => !done && look()).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => {
+        if (done) return;
+        look();
+        port2.postMessage(0);
+      };
+      port2.postMessage(0);
+    });
+    await hydrated.goto("/estudiante");
+    await expect(hydrated).toHaveURL(/asignatura=/);
+    await expect(hydrated.locator("#evidencia")).toBeVisible();
+    await early.close();
+
+    // Before any script: the link loads the page of that course.
+    let release = () => {};
+    const scripts = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      await scripts;
+      await route.continue();
+    });
+    await page.goto("/estudiante", { waitUntil: "commit" });
+    await list(page)
+      .getByRole("link", { name: /^Redes I/ })
+      .click({ noWaitAfter: true });
+    await expect(page).toHaveURL(/asignatura=/);
+    release();
+    await expect(evidence).toBeVisible();
+    await expect(evidence).toHaveAccessibleName(/^Redes I frente a/);
+
+    // Neither the address on its own, nor reloading, nor Back open it.
+    const address = page.url();
+    const ready = () =>
+      expect(page.getByRole("button", { name: /^Tu cuenta/ })).toBeVisible();
+    await page.reload();
+    await ready();
+    await page.waitForTimeout(1_000);
+    await expect(evidence).toBeHidden();
+    await page.goto("/estudiante/plazos");
+    await page.goto(address);
+    await ready();
+    await page.waitForTimeout(1_000);
+    await expect(evidence).toBeHidden();
+    await page.goto("/estudiante/plazos");
+    await page.goBack();
+    await ready();
+    await page.waitForTimeout(1_000);
+    await expect(evidence).toBeHidden();
+  });
+
   test("the ring moves to the new destination and its legend marks the courses (M6-19)", async ({
     page,
   }) => {
