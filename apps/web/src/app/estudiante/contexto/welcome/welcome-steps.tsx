@@ -32,6 +32,7 @@ import {
 import {
   Chip,
   ChoiceCard,
+  ChoiceList,
   ChoiceRow,
   ListFilter,
   LONG_LIST,
@@ -608,9 +609,12 @@ function CourseList({
           {tCourses("noMatchesBody")}
         </p>
       ) : (
-        <fieldset className={long ? "welcome-scroller" : undefined}>
-          <legend className="sr-only">{t("coursesTitle")}</legend>
-          {visible.map((course) => (
+        <ChoiceList
+          legend={t("coursesTitle")}
+          items={visible}
+          isChosen={(course) => selected.includes(course.courseId)}
+        >
+          {(course) => (
             <ChoiceRow
               key={course.courseId}
               type="checkbox"
@@ -644,8 +648,8 @@ function CourseList({
             >
               {course.title}
             </ChoiceRow>
-          ))}
-        </fieldset>
+          )}
+        </ChoiceList>
       )}
     </div>
   );

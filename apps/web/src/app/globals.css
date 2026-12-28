@@ -1139,14 +1139,6 @@ html:has(.home-sheet[open]) {
   opacity: 1;
 }
 
-.welcome-scroller {
-  /* Ends halfway through a row, so it shows that there is more. */
-  max-height: 330px;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  scrollbar-color: var(--border-control) transparent;
-}
-
 .welcome-ticket-shadow {
   filter: drop-shadow(0 8px 14px rgb(20 24 29 / 0.22));
 }

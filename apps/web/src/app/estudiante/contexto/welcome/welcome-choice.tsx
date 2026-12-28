@@ -1,12 +1,21 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Icon } from "../../_home/icons";
 import { normalizeSearchText } from "../../asignaturas/courses-model";
 
 /** From here on, a list gets a search box. */
 export const LONG_LIST = 8;
+const FIRST_ROWS = 6;
+const MORE_ROWS = 12;
 
 const FOCUS =
   "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring";
@@ -33,6 +42,18 @@ function controlProps({
     onChange: (event) => onChange(event.target.checked),
     className: CONTROL,
   };
+}
+
+/** One answer among several: a dot, not the tick of the lists with many. */
+function RadioMark() {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-[26px] shrink-0 place-items-center rounded-full border-[1.5px] border-input transition-colors group-has-[:checked]:border-action"
+    >
+      <span className="size-3 rounded-full bg-action opacity-0 group-has-[:checked]:opacity-100" />
+    </span>
+  );
 }
 
 export function CheckMark() {
@@ -65,7 +86,7 @@ export function ChoiceRow({
         className={`group relative flex min-h-[60px] min-w-0 flex-1 cursor-pointer items-center gap-4 has-[:disabled]:cursor-default has-[:disabled]:opacity-60 px-0.5 py-2 has-[:focus-visible]:-outline-offset-2 ${FOCUS}`}
       >
         <input {...controlProps(control)} />
-        <CheckMark />
+        {control.type === "radio" ? <RadioMark /> : <CheckMark />}
         <span className="min-w-0 flex-1 leading-snug wrap-anywhere">
           <span className="block text-lg group-has-[:checked]:font-bold">
             {children}
@@ -163,6 +184,60 @@ export function ListFilter({
   );
 }
 
+/**
+ * Rows of a list. A long one grows with a button and never scrolls inside the
+ * page, so no row is cut and phones have a single scroll.
+ */
+export function ChoiceList<T>({
+  legend,
+  items,
+  isChosen,
+  children,
+}: {
+  legend: string;
+  items: readonly T[];
+  isChosen: (item: T) => boolean;
+  children: (item: T) => ReactNode;
+}) {
+  const t = useTranslations("StudentWelcome");
+  const listRef = useRef<HTMLFieldSetElement>(null);
+  const focusRow = useRef<number | null>(null);
+  // Coming back to the list, what was chosen is in sight.
+  const [limit, setLimit] = useState(() =>
+    Math.max(FIRST_ROWS, items.findLastIndex(isChosen) + 1),
+  );
+  const shown = items.length > LONG_LIST ? items.slice(0, limit) : items;
+
+  useEffect(() => {
+    if (focusRow.current === null) return;
+    listRef.current
+      ?.querySelectorAll<HTMLInputElement>("label input")
+      [focusRow.current]?.focus();
+    focusRow.current = null;
+  });
+
+  return (
+    <>
+      <fieldset ref={listRef}>
+        <legend className="sr-only">{legend}</legend>
+        {shown.map(children)}
+      </fieldset>
+      {shown.length < items.length ? (
+        <button
+          type="button"
+          onClick={() => {
+            focusRow.current = shown.length;
+            setLimit(shown.length + MORE_ROWS);
+          }}
+          className="mt-2 min-h-11 cursor-pointer rounded-sm font-medium text-accent-text underline decoration-1 underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        >
+          {t("showMore", { shown: shown.length, total: items.length })}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 /** One answer among several, with a search box when there are many. */
 export function RadioList({
   name,
@@ -215,9 +290,12 @@ export function RadioList({
       {visible.length === 0 ? (
         <p className="py-4 text-muted-foreground">{filterEmpty}</p>
       ) : (
-        <fieldset className={long ? "welcome-scroller" : undefined}>
-          <legend className="sr-only">{legend}</legend>
-          {visible.map((option) => (
+        <ChoiceList
+          legend={legend}
+          items={visible}
+          isChosen={(option) => option.id === value}
+        >
+          {(option) => (
             <ChoiceRow
               key={option.id}
               type="radio"
@@ -229,8 +307,8 @@ export function RadioList({
             >
               {option.label}
             </ChoiceRow>
-          ))}
-        </fieldset>
+          )}
+        </ChoiceList>
       )}
     </>
   );

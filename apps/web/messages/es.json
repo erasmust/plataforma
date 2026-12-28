@@ -1748,6 +1748,7 @@
     "detailsSummary": "Añadir mi plan o año de acceso (opcional)",
     "detailsHint": "Solo hace falta si tu grado tiene varios planes y sabes cuál es el tuyo.",
     "matches": "{count, plural, one {# resultado} other {# resultados}}",
+    "showMore": "Ver más ({shown} de {total})",
     "whenTitle": "¿Cuándo te ves fuera?",
     "whenLead": "Elige lo que tengas en mente. Podrás cambiarlo.",
     "periodLegend": "Periodo",
