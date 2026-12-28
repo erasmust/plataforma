@@ -98,7 +98,9 @@ async function Plan({
         })}
       />
       <HomeAnalysisWatcher watched={plan.watched} />
-      {destino === plan.destination.id && plan.destination.saved ? (
+      {/* Also without `destino`: a new or failed analysis must not take the
+          student to another semester when the page is drawn again. */}
+      {plan.destination.saved ? (
         <RememberDestination
           accountId={actor.userId}
           destinationId={plan.destination.id}
