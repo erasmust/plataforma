@@ -7,6 +7,7 @@ import {
   type OfferScopeData,
   offerScopeKey,
   resolveOfferScope,
+  sameOfferInstitution,
 } from "./offer-scope.ts";
 import {
   type AccreditedAssertionCitation,
@@ -158,7 +159,7 @@ function checkReview(review: OfferConditionReview, index: CaptureIndex) {
   const { offer } = review;
   const parties = [offer.originInstitutionId, offer.destinationInstitutionId];
   if (
-    offer.originInstitutionId === offer.destinationInstitutionId ||
+    sameOfferInstitution(offer) ||
     ![
       offer.id,
       offer.programmeId,

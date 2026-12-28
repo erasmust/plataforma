@@ -55,6 +55,7 @@
     "degreesSearch": "Busca una titulación",
     "coursesSearch": "Busca por nombre o código",
     "institutionsCount": "{count, plural, one {# institución} other {# instituciones}}",
+    "institutionDegrees": "{count, plural, =0 {Sin titulaciones todavía} one {# titulación} other {# titulaciones}}",
     "degreesCount": "{count, plural, one {# titulación} other {# titulaciones}}",
     "coursesCount": "{count, plural, one {# guía} other {# guías}}",
     "noResults": "No hay coincidencias",

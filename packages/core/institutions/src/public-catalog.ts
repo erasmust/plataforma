@@ -1,5 +1,5 @@
 import { type Db, type DbTransaction, getDb } from "@ea/db";
-import { and, asc, eq, notExists } from "drizzle-orm";
+import { and, asc, count, eq, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { degree, institution, studyPlan } from "./schema.ts";
 import { entryId } from "./validation.ts";
@@ -48,6 +48,15 @@ export async function listPublicInstitutions() {
   return getDb()
     .select(institutionFields)
     .from(institution)
+    .orderBy(asc(institution.name), asc(institution.id));
+}
+
+export async function listPublicInstitutionsWithDegreeCount() {
+  return getDb()
+    .select({ ...institutionFields, degreeCount: count(degree.id) })
+    .from(institution)
+    .leftJoin(degree, eq(degree.institutionId, institution.id))
+    .groupBy(institution.id, institution.name)
     .orderBy(asc(institution.name), asc(institution.id));
 }
 
