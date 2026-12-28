@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   FormErrorSummary,
@@ -72,6 +73,7 @@ const PROFILE_API = "/api/estudiante/contexto";
 const NO_COURSES: readonly SelectableOriginCourse[] = [];
 /** Longer than a double click, so its second half reaches no new screen. */
 const NEW_SCREEN_MS = 600;
+const subscribeNever = () => () => {};
 
 type Catalog = {
   query: string;
@@ -119,6 +121,12 @@ export function WelcomeForm({
   const [failedQuery, setFailedQuery] = useState("");
   const [sessionEnded, setSessionEnded] = useState(false);
   const [liveMessage, setLiveMessage] = useState("");
+  // Sent before React arrives, the form would put the answer in the address.
+  const hydrated = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -549,7 +557,7 @@ export function WelcomeForm({
               ) : null}
               <Button
                 type="submit"
-                disabled={submitting || checking}
+                disabled={submitting || checking || !hydrated}
                 className="group ml-auto h-[54px] gap-3 rounded-full px-[26px] text-lg font-bold lg:h-[54px]"
               >
                 {submitLabel}

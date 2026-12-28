@@ -793,3 +793,21 @@ test("a session that ends before saving says how to go on and keeps the answers"
     originCourseIds: [courseIds[0]],
   });
 });
+
+test("an answer cannot be sent before the page is ready", async ({ page }) => {
+  await signUpAndVerify(page, newEmail());
+  let load = () => {};
+  const held = new Promise<void>((resolve) => {
+    load = resolve;
+  });
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/estudiante", { waitUntil: "commit" });
+  await expect(title(page, "¿Dónde estudias?")).toBeVisible();
+  await expect(button(page, "Continuar")).toBeDisabled();
+  load();
+  await expect(button(page, "Continuar")).toBeEnabled();
+  await expect(page).toHaveURL(/\/estudiante$/);
+});
