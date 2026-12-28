@@ -9,6 +9,7 @@ import {
 } from "@ea/catalog";
 import {
   type AnalysisDetailRecord,
+  engineAnalyzeDestinationJob,
   requestDestinationAnalysis,
   runDestinationAnalysis,
 } from "@ea/engine";
@@ -21,6 +22,7 @@ import {
   saveProgramme,
   saveRule,
 } from "@ea/institutions";
+import { enqueue } from "@ea/jobs";
 import { markAffectedAnalysesForReview } from "@ea/memory";
 import {
   addDestinationInterest,
@@ -224,13 +226,20 @@ async function analyse(
     actor,
     { destinationInstitutionId, academicYear: ACADEMIC_YEAR, asOf },
     // No job: the seed runs the analysis itself, so a running worker with
-    // another AI configuration can never pick it up. Without a script the
-    // analysis stays queued and the home shows it as "analizando", until a
-    // worker pass more than 15 minutes later closes it as abandoned.
+    // another AI configuration can never pick it up.
     { enqueueJob: false },
   );
   if (!requested.ok) throw new Error(`analysis request: ${requested.error}`);
-  if (!script) return null;
+  if (!script) {
+    // The home shows it as "analizando". Its job is not due for a year, so the
+    // worker neither runs it nor closes the analysis as abandoned.
+    await enqueue(
+      engineAnalyzeDestinationJob,
+      { analysisId: requested.analysis.id },
+      { startAfter: new Date(Date.now() + 365 * 86_400_000) },
+    );
+    return null;
+  }
   const adapter = new FakeAiAdapter({
     structuredCostMicroEur: 0,
     onGenerateStructured: () => ({

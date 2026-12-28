@@ -25,7 +25,7 @@ import {
   requestDestinationAnalysis,
   runDestinationAnalysis,
 } from "@ea/engine";
-import type { ActiveMembership, Actor } from "@ea/identity";
+import { type ActiveMembership, type Actor, getAuth } from "@ea/identity";
 import * as institutions from "@ea/institutions";
 import { type EntryKind, saveEntry, saveRule } from "@ea/institutions";
 import * as jobs from "@ea/jobs";
@@ -46,11 +46,12 @@ import {
   registerSource,
 } from "@ea/sources";
 import { afterAll, describe, expect, it, vi } from "vitest";
+import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
 import { settleRetries } from "../../apps/worker/src/settle-retries.ts";
 import { getBoss } from "../../packages/base/jobs/src/queue.ts";
 import { addDestinationEditions } from "../fixtures/analysis-capacity.ts";
-import { closeSql, sql } from "./helpers.ts";
+import { closeSql, sql, verificationTokenFor } from "./helpers.ts";
 
 const teamActorId = "synthetic-engine-team";
 const sourceMeta = {
@@ -3274,5 +3275,30 @@ describe("analyses that nobody will finish", () => {
     );
     await reconcileAbandonedAnalyses();
     expect((await rowOf(queued.analysis.id)).status).toBe("failed");
+  });
+
+  it("keeps the analysis that the demo shows as unfinished", async () => {
+    const email = `synthetic-demo-${randomUUID()}@example.test`;
+    await getAuth().api.signUpEmail({
+      body: { name: "Synthetic", email, password: `demo-${randomUUID()}` },
+    });
+    await getAuth().api.verifyEmail({
+      query: { token: verificationTokenFor(email) },
+    });
+    const { userId } = await seedDemo(email);
+    const statuses = async () =>
+      (
+        await sql().query(
+          "SELECT id, status FROM engine.analysis WHERE user_id = $1 AND status <> 'completed'",
+          [userId],
+        )
+      ).rows;
+    const [waiting, ...others] = await statuses();
+    expect(others).toEqual([]);
+    expect(waiting.status).toBe("queued");
+    await age(waiting.id, "3 days");
+    await reconcileAbandonedAnalyses();
+    await drain(handlers);
+    expect(await statuses()).toEqual([waiting]);
   });
 });

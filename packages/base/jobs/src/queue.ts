@@ -224,13 +224,20 @@ export type EnqueueResult =
 export async function enqueue<P extends JobPayload>(
   job: JobDefinition<P>,
   payload: P,
-  options: { priority?: number } = {},
+  options: {
+    priority?: number;
+    /** The job waits in the queue until then. */
+    startAfter?: Date;
+  } = {},
 ): Promise<EnqueueResult> {
   const { data, singletonKey } = identify(job, payload);
   const instance = await getBoss();
   await ensureQueue(instance, job as JobDefinition<JobPayload>);
   const jobId = await instance.send(job.name, data, {
     ...(options.priority === undefined ? {} : { priority: options.priority }),
+    ...(options.startAfter === undefined
+      ? {}
+      : { startAfter: options.startAfter }),
     singletonKey,
     // On each job, because a queue that already exists keeps its own limit.
     ...(job.retry.attemptLimitSeconds === undefined
