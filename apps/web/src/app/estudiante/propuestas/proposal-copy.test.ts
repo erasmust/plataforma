@@ -36,6 +36,12 @@ describe("StudentProposals copy guard (I2-10, D05, D19)", () => {
     expect(JSON.stringify(messages)).not.toMatch(/ninguna norma de tu centro/i);
   });
 
+  it("does not say that a refused draft is gone when it may be a permission", () => {
+    expect(messages.StudentProposals.draftGone).toMatch(
+      /ya no está disponible o ahora no tienes permiso/,
+    );
+  });
+
   it("labels every block status with visible text", () => {
     const blockStatus = messages.StudentProposals.blockStatus;
     for (const label of ["Recomendada", "Condicional", "Sin evaluar"]) {

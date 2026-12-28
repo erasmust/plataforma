@@ -543,7 +543,7 @@ test("a confirmation to delete is dropped when the draft changes under it (I2-10
 });
 
 const GONE =
-  "Este borrador ya no está disponible. Lo que has escrito sigue en pantalla: copia lo que quieras conservar antes de salir de esta página.";
+  "No hemos hecho el cambio: este borrador ya no está disponible o ahora no tienes permiso para cambiarlo. Lo que has escrito sigue en pantalla: copia lo que quieras conservar antes de salir de esta página.";
 
 // The student cannot tell one from the other: the page says the same.
 for (const [name, statement] of [
@@ -552,8 +552,12 @@ for (const [name, statement] of [
     "of another student",
     "UPDATE mobility.proposal_draft SET user_id = gen_random_uuid()::text WHERE id = $1",
   ],
+  [
+    "of a student without permission",
+    "DELETE FROM identity.membership WHERE user_id = (SELECT user_id FROM mobility.proposal_draft WHERE id = $1)",
+  ],
 ] as const)
-  test(`a draft that is now ${name} is no longer available, and what was typed stays (I2-10)`, async ({
+  test(`a draft that is now ${name} cannot be changed, and what was typed stays (I2-10)`, async ({
     page,
   }) => {
     const { save, title, first } = await openVersionableDraft(page);

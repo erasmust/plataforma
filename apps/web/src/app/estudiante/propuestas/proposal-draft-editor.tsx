@@ -328,7 +328,7 @@ export function ProposalDraftEditor({
       case "reference":
         return { summary: t("errorReference") };
       case "forbidden":
-        // Deleted, or never theirs: the server does not say which.
+        // Deleted, not theirs or without permission: the server does not say.
         return { summary: t("draftGone") };
       case "context_required":
         return { summary: t("errorContextRequired") };
