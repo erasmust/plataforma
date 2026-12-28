@@ -23,6 +23,7 @@ import {
   targetLink,
 } from "./explorer-parts";
 import type { CourseFit } from "./fit";
+import { savedItemOf } from "./saved-item";
 
 /**
  * The results of the Explorer (M6-20, M6-25): analysed destinations against
@@ -100,11 +101,8 @@ function RowHead({
         <DestinationLink row={row} quiet={quiet} />
         <span className="md:@max-[720px]/dest:hidden">
           <DestinationInterestToggle
-            destinationInstitutionId={row.id}
-            offerId={row.offerId}
-            interestId={row.interestId}
+            item={savedItemOf(row)}
             appearance="bookmark"
-            destination={row.name}
           />
         </span>
       </div>

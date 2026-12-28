@@ -675,6 +675,90 @@ test("the saved destinations keep notes, up to three finalists and a way back (M
   expect(await smallTargets(page, 44)).toEqual([]);
 });
 
+test("taking a destination out of the table or its sheet can be undone with its note and its place (M6-25)", async ({
+  page,
+}) => {
+  const email = newEmail();
+  await signUpAndVerify(page, email);
+  await seedDemo(email);
+  await closeJobs();
+  await closeDb();
+  const interests = async () => {
+    const answer = await page.request.get("/api/estudiante/destinos");
+    const body = (await answer.json()) as {
+      interests: {
+        id: string;
+        destinationInstitutionId: string;
+        offerId: string | null;
+        priority: number | null;
+        notes: string | null;
+      }[];
+    };
+    return body.interests;
+  };
+  const kept = async () =>
+    (await interests())
+      .map((i) => [
+        i.destinationInstitutionId,
+        i.offerId,
+        i.priority,
+        i.notes ?? "",
+      ])
+      .sort();
+  await page.goto(`${COMPARISON_PATH}/guardados`);
+  const card = page.locator("[data-saved]").filter({ hasText: "Brno" });
+  const promote = card.getByRole("button", { name: /^Pasar a finalistas/ });
+  if (await promote.count()) await promote.click();
+  await card.getByRole("textbox").fill("Me gusta la ciudad");
+  await expect(card.getByText("Nota guardada")).toBeVisible();
+  const before = await kept();
+  expect(before.some((i) => i[3] === "Me gusta la ciudad" && i[2])).toBe(true);
+
+  await page.goto(COMPARISON_PATH);
+  const remove = page.getByRole("button", {
+    name: /^Quitar Brno.* en estudio$/,
+  });
+  const add = page.getByRole("button", { name: /^Añadir Brno.* en estudio$/ });
+  const undo = page.getByRole("button", { name: "Deshacer" });
+  await remove.first().click();
+  await expect(
+    page.getByText(/^Has quitado Brno.+ de tus guardados/),
+  ).toBeVisible();
+  await expect(add.first()).toBeVisible();
+  expect(await kept()).toHaveLength(before.length - 1);
+  await undo.click();
+  await expect(remove.first()).toBeVisible();
+  expect(await kept()).toEqual(before);
+
+  // A failure is seen, not only heard.
+  await page.route("**/api/estudiante/destinos/*", (route) => route.abort());
+  await remove.first().click();
+  await expect(
+    page.getByRole("status").getByText(/no hemos podido/i),
+  ).toBeVisible();
+  await page.unroute("**/api/estudiante/destinos/*");
+  expect(await kept()).toEqual(before);
+
+  // On a phone the detail is a sheet over the page, and so is the way back.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(COMPARISON_PATH);
+  await page
+    .locator("a[data-destination-row]")
+    .filter({ hasText: "Brno" })
+    .click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Quitar de estudio" }).click();
+  await expect(
+    sheet.getByRole("button", { name: "Añadir a estudio" }),
+  ).toBeVisible();
+  await checkAxe(page);
+  await sheet.getByRole("button", { name: "Deshacer" }).click();
+  await expect(
+    sheet.getByRole("button", { name: "Quitar de estudio" }),
+  ).toBeVisible();
+  expect(await kept()).toEqual(before);
+});
+
 test("the map says in which countries a course fits, with the list beside it (M7-05)", async ({
   page,
 }) => {

@@ -1,57 +1,29 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { Icon } from "../_home/icons";
+import { type SavedItem, useBoard } from "./_explorer/saved-board";
 
+/** Needs a `SavedBoard` around it, which says what happened and undoes it. */
 export function DestinationInterestToggle({
-  destinationInstitutionId,
-  offerId,
-  interestId,
+  item,
   appearance = "button",
-  destination,
 }: {
-  destinationInstitutionId: string;
-  offerId: string | null;
-  interestId: string | null;
+  item: SavedItem;
   /** «bookmark»: the Explorer's ribbon, named with the destination (M6-10). */
   appearance?: "button" | "bookmark";
-  destination?: string;
 }) {
-  const router = useRouter();
   const t = useTranslations("StudentComparison");
+  const board = useBoard();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { interestId } = item;
 
   async function handleClick() {
-    if (busy) return;
     setBusy(true);
-    setError(null);
-    try {
-      const response = interestId
-        ? await fetch(`/api/estudiante/destinos/${interestId}`, {
-            method: "DELETE",
-          })
-        : await fetch("/api/estudiante/destinos", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              destinationInstitutionId,
-              ...(offerId ? { offerId } : {}),
-            }),
-          });
-      if (!response.ok) {
-        setError(t("toggleError"));
-        return;
-      }
-      router.refresh();
-    } catch {
-      setError(t("toggleError"));
-    } finally {
-      setBusy(false);
-    }
+    await (interestId ? board.remove(item) : board.save(item));
+    setBusy(false);
   }
 
   const label = interestId
@@ -64,17 +36,17 @@ export function DestinationInterestToggle({
 
   if (appearance === "bookmark")
     return (
-      <span className="flex flex-col items-center">
+      <span data-saved={item.id} className="flex flex-col items-center">
         <button
           type="button"
           onClick={handleClick}
-          disabled={busy}
+          disabled={board.busy}
           data-interest=""
           aria-pressed={interestId !== null}
           aria-label={t(
             interestId ? "removeInterestNamed" : "addInterestNamed",
             {
-              destination: destination ?? "",
+              destination: item.name,
             },
           )}
           className="flex size-11 items-center justify-center rounded-md text-accent-text hover:bg-stone md:h-9 md:w-8 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -85,16 +57,11 @@ export function DestinationInterestToggle({
             fill={interestId ? "currentColor" : "none"}
           />
         </button>
-        {error ? (
-          <span role="alert" className="sr-only">
-            {error}
-          </span>
-        ) : null}
       </span>
     );
 
   return (
-    <div className="space-y-1">
+    <div data-saved={item.id}>
       <Button
         data-interest=""
         type="button"
@@ -102,15 +69,10 @@ export function DestinationInterestToggle({
         variant="outline"
         className="min-h-11 bg-surface px-3.5 md:min-h-9"
         onClick={handleClick}
-        disabled={busy}
+        disabled={board.busy}
       >
         {label}
       </Button>
-      {error ? (
-        <p role="alert" className="text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

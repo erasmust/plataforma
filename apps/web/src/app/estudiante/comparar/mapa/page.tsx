@@ -32,6 +32,8 @@ import {
 import { MapPane } from "../_explorer/map-pane";
 import { NoContext } from "../_explorer/no-context";
 import { MAP_PATH } from "../_explorer/paths";
+import { SavedBoard } from "../_explorer/saved-board";
+import { savedItemOf } from "../_explorer/saved-item";
 import { DestinationInterestToggle } from "../destination-interest-toggle";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -116,10 +118,7 @@ async function DestinationCard({
       <span className="absolute top-2.5 right-2.5 rounded-[8px] bg-surface/95">
         <DestinationInterestToggle
           appearance="bookmark"
-          destination={row.name}
-          destinationInstitutionId={row.id}
-          offerId={row.offerId}
-          interestId={row.interestId}
+          item={savedItemOf(row)}
         />
       </span>
     </li>
@@ -203,7 +202,7 @@ async function CountryCard({
  * and on a map of countries. The address holds the course, the filters and
  * the open country, so it also works without JavaScript.
  */
-export default async function MapPage({
+async function MapScreen({
   searchParams,
 }: {
   searchParams: Promise<ExplorerSearchParams & { [key: string]: unknown }>;
@@ -453,5 +452,13 @@ export default async function MapPage({
         {open ? <CountryCard country={open} closeHref={href()} /> : null}
       </MapPane>
     </div>
+  );
+}
+
+export default function MapPage(props: Parameters<typeof MapScreen>[0]) {
+  return (
+    <SavedBoard className="contents">
+      <MapScreen {...props} />
+    </SavedBoard>
   );
 }

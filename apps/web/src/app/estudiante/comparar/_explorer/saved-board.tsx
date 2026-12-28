@@ -11,12 +11,14 @@ import {
   useState,
   useTransition,
 } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../../../../lib/utils";
 import { Icon } from "../../_home/icons";
 
 /**
- * What the student does with the saved destinations (M6-25): make one a
- * finalist, take it out, save another one and write a note. Everything can be
+ * What the student does with the saved destinations (M6-25), here and with the
+ * bookmarks of the table and the map: make one a finalist, take it out, save
+ * another one and write a note. Everything can be
  * done with buttons; dragging a card between the two groups is one more way.
  */
 
@@ -47,7 +49,7 @@ type Board = {
 };
 
 const BoardContext = createContext<Board | null>(null);
-function useBoard(): Board {
+export function useBoard(): Board {
   const board = useContext(BoardContext);
   if (!board) throw new Error("SavedBoard missing");
   return board;
@@ -101,7 +103,16 @@ export function SavedBoard({
   const root = useRef<HTMLDivElement>(null);
   /** Destination whose card takes the focus once it is in its new place. */
   const follow = useRef<string | null>(null);
+  /** The sheet open over the page: outside it, nothing can be pressed. */
+  const [sheet, setSheet] = useState<HTMLDialogElement | null>(null);
   const busy = sending || refreshing;
+
+  useEffect(() => {
+    if (!sheet) return;
+    const leave = () => setSheet(null);
+    sheet.addEventListener("close", leave);
+    return () => sheet.removeEventListener("close", leave);
+  }, [sheet]);
 
   useEffect(() => {
     if (refreshing || !follow.current) return;
@@ -111,11 +122,16 @@ export function SavedBoard({
     if (document.activeElement && document.activeElement !== document.body)
       return;
     const card = `[data-saved="${CSS.escape(id)}"]`;
-    const button =
-      root.current?.querySelector<HTMLElement>(`${card} [data-saved-move]`) ??
-      root.current?.querySelector<HTMLElement>(`${card} button`);
-    (button ?? root.current?.querySelector<HTMLElement>("h1"))?.focus();
-  }, [refreshing]);
+    const place = sheet ?? root.current;
+    // The table hides some of its buttons when it has no room for them.
+    const button = [`${card} [data-saved-move]`, `${card} button`]
+      .flatMap((s) => [...(place?.querySelectorAll<HTMLElement>(s) ?? [])])
+      .find((el) => el.getClientRects().length > 0);
+    (
+      button ??
+      place?.querySelector<HTMLElement>("h1, [role=heading][aria-level='1']")
+    )?.focus();
+  }, [refreshing, sheet]);
 
   async function run(
     item: SavedItem,
@@ -127,6 +143,9 @@ export function SavedBoard({
     setNotice(null);
     const answer = await request();
     setSending(false);
+    setSheet(
+      root.current?.querySelector<HTMLDialogElement>("dialog[open]") ?? null,
+    );
     if (!answer.ok) {
       setNotice({
         error: true,
@@ -198,42 +217,50 @@ export function SavedBoard({
     );
   }
 
+  const status = (
+    <div
+      role="status"
+      className="pointer-events-none fixed inset-x-4 bottom-20 z-40 flex justify-center lg:bottom-6 lg:left-[252px]"
+    >
+      {notice ? (
+        <div className="pointer-events-auto flex min-h-12 max-w-full items-center gap-3 rounded-[9px] bg-foreground py-1 pr-1.5 pl-4 text-sm text-background shadow-[0_16px_44px_rgb(20_24_28/0.28)]">
+          <span className="min-w-0 text-pretty">{notice.text}</span>
+          {notice.undo ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void notice.undo?.()}
+              className="min-h-11 shrink-0 rounded-md px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:min-h-9"
+            >
+              {t("undo")}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => {
+              setNotice(null);
+              (sheet ?? root.current)
+                ?.querySelector<HTMLElement>(
+                  "h1, [role=heading][aria-level='1']",
+                )
+                ?.focus();
+            }}
+            className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:size-9"
+          >
+            <Icon name="close" size={16} strokeWidth={1.8} />
+            <span className="sr-only">{t("dismiss")}</span>
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+
   return (
     <BoardContext value={board}>
       <div ref={root} className={className}>
         {children}
       </div>
-      <div
-        role="status"
-        className="pointer-events-none fixed inset-x-4 bottom-20 z-40 flex justify-center lg:bottom-6 lg:left-[252px]"
-      >
-        {notice ? (
-          <div className="pointer-events-auto flex min-h-12 max-w-full items-center gap-3 rounded-[9px] bg-foreground py-1 pr-1.5 pl-4 text-sm text-background shadow-[0_16px_44px_rgb(20_24_28/0.28)]">
-            <span className="min-w-0 text-pretty">{notice.text}</span>
-            {notice.undo ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void notice.undo?.()}
-                className="min-h-11 shrink-0 rounded-md px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:min-h-9"
-              >
-                {t("undo")}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => {
-                setNotice(null);
-                root.current?.querySelector<HTMLElement>("h1")?.focus();
-              }}
-              className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:size-9"
-            >
-              <Icon name="close" size={16} strokeWidth={1.8} />
-              <span className="sr-only">{t("dismiss")}</span>
-            </button>
-          </div>
-        ) : null}
-      </div>
+      {sheet ? createPortal(status, sheet) : status}
     </BoardContext>
   );
 }

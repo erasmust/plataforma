@@ -1061,7 +1061,6 @@
     "addingInterest": "Añadiendo…",
     "removeInterest": "Quitar de estudio",
     "removingInterest": "Quitando…",
-    "toggleError": "No hemos podido actualizar tu lista de destinos en estudio. Inténtalo de nuevo.",
     "compatibilityStatus": "{value, select, compatible {Compatible} no_compatible {No compatible} desconocido {No confirmado} no_se_puede_comprobar {No se puede comprobar} other {No confirmado}}",
     "addInterestNamed": "Añadir {destination} a destinos en estudio",
     "removeInterestNamed": "Quitar {destination} de destinos en estudio"

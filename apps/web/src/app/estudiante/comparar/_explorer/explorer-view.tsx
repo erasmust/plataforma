@@ -43,6 +43,8 @@ import {
 } from "./explorer-table";
 import type { CourseFit } from "./fit";
 import { PAGE } from "./page-class";
+import { SavedBoard } from "./saved-board";
+import { savedItemOf } from "./saved-item";
 
 /**
  * The Explorer (M6-10, M6-20): search, filters, order and the destinations to
@@ -543,11 +545,7 @@ async function Detail({
               {t("openMotor")}
             </Link>
           )}
-          <DestinationInterestToggle
-            destinationInstitutionId={row.id}
-            offerId={row.offerId}
-            interestId={row.interestId}
-          />
+          <DestinationInterestToggle item={savedItemOf(row)} />
         </div>
       </header>
       <DetailScopeNotes row={row} />
@@ -766,7 +764,7 @@ async function EmptyResults({
   );
 }
 
-export async function ExplorerViewSection({
+async function ExplorerScreen({
   view,
   path,
   summary,
@@ -860,5 +858,16 @@ export async function ExplorerViewSection({
         ) : null}
       </EvidenceRegion>
     </HomeInteractions>
+  );
+}
+
+/** The board says what happened to a saved destination and undoes it. */
+export function ExplorerViewSection(
+  props: Parameters<typeof ExplorerScreen>[0],
+) {
+  return (
+    <SavedBoard className="contents">
+      <ExplorerScreen {...props} />
+    </SavedBoard>
   );
 }
