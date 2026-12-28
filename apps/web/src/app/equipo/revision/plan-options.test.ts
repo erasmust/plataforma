@@ -247,6 +247,30 @@ describe("review plan options", () => {
     expect(selected[2]?.sourceUrl).toBeNull();
   });
 
+  it("offers only the current version of a plan", () => {
+    const version = {
+      degreeId: degreeA,
+      code: "841",
+      validFrom: null,
+      validUntil: null,
+      validAcademicYear: "2026-27",
+      sourceUrl: "https://example.test/841",
+      sourceQuote: "Plan 841 · 2026-27.",
+    };
+    expect(
+      selectReviewPlans({
+        institutionId: institutionA,
+        centres,
+        degrees,
+        plans: [
+          { ...version, id: "first", previousId: null },
+          { ...version, id: "second", previousId: "first" },
+          { ...version, id: "third", previousId: "second" },
+        ],
+      }).map(({ id }) => id),
+    ).toEqual(["third"]);
+  });
+
   it("formats academic-year and date labels distinctly and disambiguates duplicate labels with ID", () => {
     const selected = selectReviewPlans({
       institutionId: institutionA,

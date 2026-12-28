@@ -25,13 +25,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function scopeChoices(): Promise<ScopeChoices> {
-  const [institutions, centres, degrees, plans, t] = await Promise.all([
+  const [institutions, centres, degrees, plans, t, shared] = await Promise.all([
     listEntries("institution"),
     listEntries("centre"),
     listEntries("degree"),
     listEntries("studyPlan"),
     getTranslations("Rules"),
+    getTranslations("Institutions"),
   ]);
+  const previousIds = new Set(plans.map(({ previousId }) => previousId));
   const degreeById = new Map(degrees.map((degree) => [degree.id, degree]));
   return {
     institutionId: institutions
@@ -51,23 +53,30 @@ async function scopeChoices(): Promise<ScopeChoices> {
     studyPlanId: plans.map(
       ({ id, code, degreeId, validFrom, validUntil, validAcademicYear }) => {
         const degree = degreeById.get(degreeId ?? "");
+        const values = {
+          code: code ?? id,
+          degree: degree?.name ?? "",
+          validity: formatCompactPlanValidity(
+            { validFrom, validUntil, validAcademicYear },
+            {
+              academicYear: (academicYear) =>
+                t("planValidityAcademicYear", { academicYear }),
+              unknown: t("planValidityUnknown"),
+            },
+          ),
+        };
         return {
           id,
           degreeId: degreeId ?? null,
           institutionId: degree?.institutionId ?? null,
           centreId: degree?.centreId ?? null,
-          label: t("planLabel", {
-            code: code ?? id,
-            degree: degree?.name ?? "",
-            validity: formatCompactPlanValidity(
-              { validFrom, validUntil, validAcademicYear },
-              {
-                academicYear: (academicYear) =>
-                  t("planValidityAcademicYear", { academicYear }),
-                unknown: t("planValidityUnknown"),
-              },
-            ),
-          }),
+          // A rule may still belong to an earlier version, clearly marked.
+          label: previousIds.has(id)
+            ? shared("planOption", {
+                ...values,
+                status: shared("previousVersion"),
+              })
+            : t("planLabel", values),
         };
       },
     ),
