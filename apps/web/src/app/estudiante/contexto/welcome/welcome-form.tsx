@@ -17,6 +17,8 @@ import {
 } from "../../../../components/form-error";
 import { Alert } from "../../../../components/ui/alert";
 import { Button } from "../../../../components/ui/button";
+import { accountFetch } from "../../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
 import {
   formatCredits,
@@ -119,7 +121,6 @@ export function WelcomeForm({
   const [submitting, setSubmitting] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [failedQuery, setFailedQuery] = useState("");
-  const [sessionEnded, setSessionEnded] = useState(false);
   const [liveMessage, setLiveMessage] = useState("");
   // Sent before React arrives, the form would put the answer in the address.
   const hydrated = useSyncExternalStore(
@@ -192,9 +193,17 @@ export function WelcomeForm({
     if (!waiting) return;
     const controller = new AbortController();
     (async () => {
-      const response = await fetch(`/api/estudiante/asignaturas?${query}`, {
-        signal: controller.signal,
-      });
+      const response = await accountFetch(
+        `/api/estudiante/asignaturas?${query}`,
+        {
+          signal: controller.signal,
+        },
+      );
+      if (reportSessionEnded(response)) {
+        // Not loading any more: once back, the student can ask for them again.
+        if (!controller.signal.aborted) setFailedQuery(query);
+        return;
+      }
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const { courses } = (await response.json()) as {
         courses: SelectableOriginCourse[];
@@ -322,17 +331,14 @@ export function WelcomeForm({
     setSubmitting(true);
     setSaveErrors(null);
     setConflict(false);
-    setSessionEnded(false);
     try {
       // Null: only create. A profile from another tab answers with a conflict.
-      const response = await fetch(PROFILE_API, {
+      const response = await accountFetch(PROFILE_API, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...payload, expectedUpdatedAt: null }),
       });
-      if (response.status === 401) {
-        setSessionEnded(true);
-        setSaveErrors({ summary: t("sessionEnded") });
+      if (reportSessionEnded(response)) {
         setSubmitting(false);
         return;
       }
@@ -541,13 +547,6 @@ export function WelcomeForm({
                 onClick={() => window.location.reload()}
               >
                 {tProfile("reloadButton")}
-              </Button>
-            ) : null}
-            {saveErrors && sessionEnded ? (
-              <Button asChild variant="outline">
-                <a href="/entrar" target="_blank" rel="noopener">
-                  {t("signInElsewhere")}
-                </a>
               </Button>
             ) : null}
             <div className="flex items-center justify-between gap-3">

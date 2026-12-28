@@ -828,21 +828,41 @@ test("a session that ends before saving says how to go on and keeps the answers"
   await course(page, 0).check();
   await page.context().clearCookies();
   await button(page, "Terminar").click();
-  await expect(page.locator("main").getByRole("alert")).toContainText(
-    "Tu sesión ha terminado",
-  );
-  const link = page.getByRole("link", { name: "Entrar en otra pestaña" });
-  await expect(link).toHaveAttribute("href", "/entrar");
+  const notice = page.getByRole("dialog", { name: "Tu sesión ha terminado" });
+  const link = notice.getByRole("link", { name: "Entrar en otra pestaña" });
   const [other] = await Promise.all([page.waitForEvent("popup"), link.click()]);
   await signIn(other, email);
   await expectPath(other, "/estudiante");
   await other.close();
+  await notice.getByRole("button", { name: "Ya he entrado" }).click();
+  await expect(notice).toHaveCount(0);
   await button(page, "Terminar").click();
   await expect(page).toHaveURL(/perfil=guardado$/);
   expect(await storedProfile(page)).toMatchObject({
     degreeId,
     originCourseIds: [courseIds[0]],
   });
+});
+
+test("courses asked for without a session can be asked again once back", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  const cookies = await page.context().cookies();
+  await page.context().clearCookies();
+  await button(page, "Continuar").click();
+  const notice = page.getByRole("dialog", { name: "Tu sesión ha terminado" });
+  await expect(notice).toBeVisible();
+  await page.context().addCookies(cookies);
+  await notice.getByRole("button", { name: "Ya he entrado" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "No hemos podido cargar las asignaturas",
+  );
+  await button(page, "Volver a intentarlo").click();
+  await expect(course(page, 0)).toBeVisible();
 });
 
 test("an answer cannot be sent before the page is ready", async ({ page }) => {

@@ -1892,8 +1892,6 @@
     "later": "Lo haré luego",
     "finish": "Terminar",
     "saveWithoutCourses": "Guardar sin asignaturas",
-    "sessionEnded": "Tu sesión ha terminado y no hemos guardado tu perfil. Entra en otra pestaña con la misma cuenta y vuelve a guardar aquí: tus respuestas siguen en esta página.",
-    "signInElsewhere": "Entrar en otra pestaña",
     "confirmDegreeBody": "Al cambiar de titulación se limpiará el plan de estudios o la cohorte seleccionados. El resto de respuestas se conserva.",
     "confirmDegreeBodyWithCourses": "Al cambiar de titulación se limpiará el plan de estudios o la cohorte seleccionados. Solo se conservarán las asignaturas que también estén en la nueva. El resto de respuestas se conserva.",
     "ticketLabel": "Resumen de tu movilidad",

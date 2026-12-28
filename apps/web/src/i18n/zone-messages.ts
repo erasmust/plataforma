@@ -89,6 +89,7 @@ export const ZONE_NAMESPACES = {
     "StudentProposalVersions",
     "StudentSaved",
     "StudentShell",
+    "StudentWelcome",
   ],
 } as const satisfies Record<string, readonly Namespace[]>;
 
