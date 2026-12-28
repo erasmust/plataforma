@@ -23,9 +23,13 @@ import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { madridDate } from "../../_home/build-home";
 import { Icon } from "../../_home/icons";
-import { getOriginSelection } from "../../_home/origin-selection";
+import {
+  editionsInUse,
+  getOriginSelection,
+} from "../../_home/origin-selection";
 import { latestByDestination } from "../../analisis/_motor/list";
 import { loadPlan, planHref } from "../../plan/_plan/load-plan";
+import { outdatedBlocks } from "../../plan/_plan/plan";
 import { draftChecks } from "../_frame/checks";
 import { EditDisclosure } from "../_frame/edit-disclosure";
 import { proposalFrame, versionsOfDraft } from "../_frame/frame";
@@ -38,6 +42,7 @@ import { ProposalPaper } from "../_frame/proposal-paper";
 import { ProposalSkeleton } from "../_frame/proposal-skeleton";
 import { ProposalVersions } from "../_frame/proposal-versions";
 import { versionChanges, versionList } from "../_frame/versions";
+import { attributedBlocks, blocksToday } from "../honest-status";
 import { ProposalDraftEditor } from "../proposal-draft-editor";
 import { itemFromCurrentEdition } from "../proposal-seed";
 
@@ -173,21 +178,40 @@ async function Proposal({
 
   const t = await getTranslations("StudentProposalPaper");
   const versions = versionsOfDraft(draft, allVersions);
-  const frame = proposalFrame({
-    draft,
-    drafts,
-    versions: allVersions,
-    institutions,
-  });
-
   const origin = institutions.find((i) => i.id === draft.originInstitutionId);
   const destination = institutions.find(
     (i) => i.id === draft.destinationInstitutionId,
   );
+  const now = {
+    analyses,
+    selection: context,
+    inUse: context
+      ? editionsInUse(context, selection?.selected ?? [], destinationEditions)
+      : new Set<string>(),
+  };
+  const outdated = outdatedBlocks(draft.blocks, now);
+  const frame = proposalFrame({
+    draft,
+    // Only their statuses count here, not what they cite.
+    today: blocksToday(
+      attributedBlocks(
+        draft.blocks,
+        new Map(analyses.map((a) => [a.id, a])),
+        new Map(),
+        draft,
+        draft.blocks,
+      ),
+      now,
+    ),
+    drafts,
+    versions: allVersions,
+    institutions,
+  });
   const paper = proposalPaper({
     blocks: draft.blocks,
     academicYear: draft.academicYear,
     editions: snapshots,
+    outdated,
   });
 
   return (
@@ -252,6 +276,7 @@ async function Proposal({
                   itemFromCurrentEdition,
                 )}
                 reviewAnalysisIds={reviewAnalysisIds}
+                outdatedBlockIds={outdated}
                 motorHref={motorHref}
               />
             </EditDisclosure>
@@ -280,7 +305,9 @@ async function Proposal({
             changes={versionChanges(draft.blocks, versions)}
             draftId={draft.id}
             revision={draft.revision}
-            unsaved={frame.state.kind === "sin_guardar"}
+            unsaved={
+              frame.state.kind === "sin_guardar" && !frame.state.onlyStatuses
+            }
           />
           <p className="text-xs text-pretty text-muted-foreground">
             {t("notOfficialProcess")}

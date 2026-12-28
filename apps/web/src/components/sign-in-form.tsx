@@ -3,17 +3,25 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
-import { safeNextPath } from "../lib/safe-redirect";
+import { DEFAULT_NEXT_PATH, safeNextPath } from "../lib/safe-redirect";
 import { AuthLink } from "./auth/auth-link";
 import { AuthPanel } from "./auth/auth-panel";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 
 /** `next` is already sanitized by the page; it is checked again before using it. */
-export function SignInForm({ next }: { next: string }) {
+export function SignInForm({
+  next,
+  failedLink = false,
+}: {
+  next: string;
+  /** The visitor comes from a confirmation link that did not work. */
+  failedLink?: boolean;
+}) {
   const t = useTranslations();
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [pending, setPending] = useState(false);
@@ -36,10 +44,21 @@ export function SignInForm({ next }: { next: string }) {
     setErrors(null);
     // With a second factor enabled, the client plugin redirects to the
     // verification page instead of resolving with a session.
-    const { data: result, error } = await authClient.signIn.email({
-      email,
-      password,
-    });
+    const { data: result, error } = await authClient.signIn.email(
+      {
+        email,
+        password,
+        // Where the confirmation link this may send comes back to, as in
+        // sign-up. It is not where signing in goes: that is `next`, below.
+        callbackURL: DEFAULT_NEXT_PATH,
+      },
+      {
+        // The client would also navigate to it, against the one below.
+        onSuccess({ data }) {
+          data.redirect = false;
+        },
+      },
+    );
     if (error) {
       setPending(false);
       setErrors({
@@ -67,6 +86,12 @@ export function SignInForm({ next }: { next: string }) {
         className="flex flex-col gap-5"
         aria-label={t("SignIn.title")}
       >
+        {failedLink && !errors ? (
+          <Alert role="status">
+            <AlertTitle as="h2">{t("SignIn.failedLinkTitle")}</AlertTitle>
+            <AlertDescription>{t("SignIn.failedLinkBody")}</AlertDescription>
+          </Alert>
+        ) : null}
         <FormErrorSummary errors={errors} id="entrar-errores" />
         <div className="flex flex-col gap-2">
           <Label htmlFor="email">{t("Common.emailLabel")}</Label>

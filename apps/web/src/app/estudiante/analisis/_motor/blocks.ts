@@ -10,7 +10,10 @@ import type { ProposalBlock } from "@ea/mobility";
 import type { FragmentSnapshotRecord } from "@ea/sources";
 import { httpUrl } from "../../_home/alerts";
 import { isOpenQuestion } from "../../_home/build-home";
-import { uncoveredResult } from "../../_home/course-result";
+import {
+  uncoveredResult,
+  withoutDestinationGuides,
+} from "../../_home/course-result";
 import { formatAcademicYear } from "../../_home/hero";
 import type { CellStatus } from "../../_home/matrix";
 import { blockChanges, blockTimeline, type TimelineEntry } from "./changes";
@@ -70,6 +73,8 @@ export type MotorBlocksInput = {
   /** Total origin credits of the student's context (header), if known. */
   originTotal: { credits: string; system: string } | null;
   drafts: readonly Draft[];
+  /** It is still of today for these guides: only then can it be added. */
+  stillHolds: (editionIds: readonly string[]) => boolean;
   /**
    * Raw `?bloque=` value: a block, or a course (`curso-…`), which opens the
    * block that covers it when there is one.
@@ -209,16 +214,19 @@ export type MotorDetail =
       add: {
         analysisId: string;
         blockId: string;
+        expectedDraftId: string | null;
         expectedRevision: number | null;
         conflictBlock: number | null;
       } | null;
       /** Why it cannot be added, when it cannot. */
-      cannotAdd: "sin_evaluar" | "a_revisar" | null;
+      cannotAdd: "sin_evaluar" | "a_revisar" | "anterior" | null;
     }
   | {
       kind: "sin_bloque";
       courseIds: string[];
       result: ReturnType<typeof uncoveredResult>["kind"];
+      /** The analysis had no guide of the destination to compare with. */
+      unread: boolean;
       course: string;
       destination: string;
     };
@@ -377,6 +385,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
             kind: "sin_bloque",
             courseIds: [course.courseId],
             result: resultFor(course.courseId),
+            unread: withoutDestinationGuides(a),
             course: course.title,
             destination: input.destination.name,
           }
@@ -469,7 +478,12 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
         ? "sin_evaluar"
         : a.status === "needs_review"
           ? "a_revisar"
-          : null;
+          : input.stillHolds([
+                ...b.originCourseEditionIds,
+                ...b.destinationCourseEditionIds,
+              ])
+            ? null
+            : "anterior";
 
     return {
       kind: "bloque",
@@ -525,6 +539,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
           : {
               analysisId: a.id,
               blockId: b.id,
+              expectedDraftId: draft?.id ?? null,
               expectedRevision: draft?.revision ?? null,
               conflictBlock: conflictIndex >= 0 ? conflictIndex + 1 : null,
             },

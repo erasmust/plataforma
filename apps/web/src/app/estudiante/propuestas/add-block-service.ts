@@ -1,16 +1,23 @@
-import { listEditionSnapshotsByIds } from "@ea/catalog";
+import {
+  listCurrentAnalysisEditions,
+  listEditionSnapshotsByIds,
+} from "@ea/catalog";
 import { getDestinationAnalysis } from "@ea/engine";
 import type { Actor } from "@ea/identity";
 import { listInstitutionsByIds } from "@ea/institutions";
 import {
   getStudentContext,
   listProposalDrafts,
+  type ProposalAttribution,
   type ProposalBlock,
   saveProposalDraft,
+  studentContextHolds,
 } from "@ea/mobility";
 import { listFragmentsByIds } from "@ea/sources";
 import { createTranslator } from "next-intl";
 import messages from "../../../../messages/es.json";
+import { stillHolds } from "../_home/course-result";
+import { editionsInUse, getOriginSelection } from "../_home/origin-selection";
 import { planAddBlocks } from "./add-block";
 import { attributeProposal } from "./honest-status-service";
 import { buildProposalSeed } from "./proposal-seed";
@@ -31,6 +38,9 @@ export type AddBlockInput = {
   alsoBlockIds: string[];
   /** Revision of the draft the student saw; absent when there was none. */
   expectedRevision: number | null;
+  /** Which draft that was: another one of the same destination may be at the
+   * same revision. Always with it, and absent when there was none. */
+  expectedDraftId: string | null;
   /** Blocks the student agreed to replace after an overlap warning. */
   replaceBlockIds: string[];
 };
@@ -61,8 +71,14 @@ const isIdList = (value: unknown): value is string[] =>
   value.length <= 50 &&
   value.every((id) => typeof id === "string" && id.length <= 100);
 
-/** Strict reading of the request body: nothing else is accepted. */
-export function parseAddBlockInput(body: unknown): AddBlockInput | null {
+/**
+ * Strict reading of the request body: nothing else is accepted. «conflict» is
+ * a page opened before `expectedDraftId` existed: it cannot say which draft it
+ * saw, but it knows how to refresh with that answer.
+ */
+export function parseAddBlockInput(
+  body: unknown,
+): AddBlockInput | "conflict" | null {
   if (typeof body !== "object" || body === null || Array.isArray(body))
     return null;
   const allowed = new Set([
@@ -70,6 +86,7 @@ export function parseAddBlockInput(body: unknown): AddBlockInput | null {
     "blockId",
     "alsoBlockIds",
     "expectedRevision",
+    "expectedDraftId",
     "replaceBlockIds",
   ]);
   if (Object.keys(body).some((key) => !allowed.has(key))) return null;
@@ -89,17 +106,27 @@ export function parseAddBlockInput(body: unknown): AddBlockInput | null {
       revision < 1)
   )
     return null;
+  const draftId = b.expectedDraftId ?? null;
+  if (draftId !== null && (typeof draftId !== "string" || !UUID.test(draftId)))
+    return null;
   const replace = b.replaceBlockIds ?? [];
   const also = b.alsoBlockIds ?? [];
   if (!isIdList(replace) || !isIdList(also)) return null;
+  // A revision says nothing without the draft it belongs to.
+  if (revision !== null && !("expectedDraftId" in b)) return "conflict";
+  if ((draftId === null) !== (revision === null)) return null;
   return {
     analysisId: b.analysisId,
     blockId: b.blockId,
     alsoBlockIds: also,
     expectedRevision: revision as number | null,
+    expectedDraftId: draftId,
     replaceBlockIds: replace,
   };
 }
+
+/** Undoes the save: the analysis stopped being of today meanwhile. */
+class StaleAnalysis extends Error {}
 
 const titles = (block: ProposalBlock) => ({
   origin: block.originItems.map((i) => i.title),
@@ -138,13 +165,23 @@ export async function addAnalysisBlockToDraft(
   );
   if (sources.length !== wanted.length) return { ok: false, error: "invalid" };
 
+  // Nor an analysis older than the selection, or of guides no longer in use.
+  const editionIds = sources.flatMap((b) => [
+    ...b.originCourseEditionIds,
+    ...b.destinationCourseEditionIds,
+  ]);
+  const [selection, destinationEditions] = await Promise.all([
+    getOriginSelection(context),
+    listCurrentAnalysisEditions({
+      institutionId: analysis.destinationInstitutionId,
+    }),
+  ]);
+  const inUse = editionsInUse(context, selection.selected, destinationEditions);
+  if (!stillHolds(analysis, context, editionIds, inUse))
+    return { ok: false, error: "not_ready" };
+
   const [editions, fragments] = await Promise.all([
-    listEditionSnapshotsByIds(
-      sources.flatMap((b) => [
-        ...b.originCourseEditionIds,
-        ...b.destinationCourseEditionIds,
-      ]),
-    ),
+    listEditionSnapshotsByIds(editionIds),
     listFragmentsByIds(
       sources.flatMap((b) => b.claims.map((c) => c.fragmentId)),
     ),
@@ -167,7 +204,10 @@ export async function addAnalysisBlockToDraft(
     draftsResult.drafts.find(
       (d) => d.destinationInstitutionId === analysis.destinationInstitutionId,
     ) ?? null;
-  if ((draft?.revision ?? null) !== input.expectedRevision)
+  if (
+    (draft?.revision ?? null) !== input.expectedRevision ||
+    (draft?.id ?? null) !== input.expectedDraftId
+  )
     return {
       ok: false,
       error: "conflict",
@@ -193,41 +233,57 @@ export async function addAnalysisBlockToDraft(
     };
   if (plan.kind !== "apply") return { ok: false, error: "invalid" };
 
+  // Read again in the transaction that writes: the selection, a guide or a
+  // rule may have changed since the checks above.
+  const attribute: ProposalAttribution = async (tx, ...rest) => {
+    if (!(await studentContextHolds(tx, context))) throw new StaleAnalysis();
+    const blocks = await attributeProposal(tx, ...rest);
+    if (blocks.some((b) => wanted.includes(b.id) && !b.analysisId))
+      throw new StaleAnalysis();
+    return blocks;
+  };
   let saved: Awaited<ReturnType<typeof saveProposalDraft>>;
-  if (draft) {
-    saved = await saveProposalDraft(
-      actor,
-      {
-        academicYear: draft.academicYear,
-        period: draft.period,
-        title: draft.title,
-        expectedRevision: draft.revision,
-        blocks: plan.blocks,
-        doubts: plan.doubts,
-      },
-      { draftId: draft.id, now, attribute: attributeProposal },
-    );
-  } else {
-    const [destination] = await listInstitutionsByIds([
-      analysis.destinationInstitutionId,
-    ]);
-    const t = createTranslator({
-      locale: "es",
-      messages,
-      namespace: "StudentProposals",
-    });
-    saved = await saveProposalDraft(
-      actor,
-      {
-        destinationInstitutionId: analysis.destinationInstitutionId,
-        academicYear: context.academicYear,
-        period: context.period,
-        title: t("defaultTitle", { destination: destination?.name ?? "" }),
-        blocks: plan.blocks,
-        doubts: plan.doubts,
-      },
-      { now, attribute: attributeProposal },
-    );
+  try {
+    if (draft) {
+      saved = await saveProposalDraft(
+        actor,
+        {
+          academicYear: draft.academicYear,
+          period: draft.period,
+          title: draft.title,
+          expectedRevision: draft.revision,
+          blocks: plan.blocks,
+          doubts: plan.doubts,
+        },
+        // Without `now`: the change is dated when it is written.
+        { draftId: draft.id, attribute },
+      );
+    } else {
+      const [destination] = await listInstitutionsByIds([
+        analysis.destinationInstitutionId,
+      ]);
+      const t = createTranslator({
+        locale: "es",
+        messages,
+        namespace: "StudentProposals",
+      });
+      saved = await saveProposalDraft(
+        actor,
+        {
+          destinationInstitutionId: analysis.destinationInstitutionId,
+          academicYear: context.academicYear,
+          period: context.period,
+          title: t("defaultTitle", { destination: destination?.name ?? "" }),
+          blocks: plan.blocks,
+          doubts: plan.doubts,
+        },
+        { now, attribute },
+      );
+    }
+  } catch (error) {
+    if (error instanceof StaleAnalysis)
+      return { ok: false, error: "not_ready" };
+    throw error;
   }
 
   if (!saved.ok) {

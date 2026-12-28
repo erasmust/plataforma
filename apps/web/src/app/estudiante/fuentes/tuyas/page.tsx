@@ -10,7 +10,7 @@ import { Icon } from "../../_home/icons";
 import { joinCourses } from "../../analisis/_motor/motor-header";
 import { STATUS_BAR } from "../../plan/_plan/join";
 import { loadPlan } from "../../plan/_plan/load-plan";
-import { OWN_GUIDES_PATH } from "../_sources/guides";
+import { OWN_GUIDES_PATH, ownGuidesView } from "../_sources/guides";
 import { loadOwnGuides } from "../_sources/load";
 import { SourcesEmpty } from "../_sources/sources-frame";
 
@@ -40,9 +40,32 @@ export default async function OwnGuidesPage() {
         }}
       />
     );
-  const { context, courses } = found;
-  const have = courses.filter((c) => c.credits !== null);
-  const missing = courses.filter((c) => c.credits === null);
+  const { context, courses, planKnown } = found;
+  const { have, missing, outside, unknown, heading } = ownGuidesView(courses, {
+    planKnown,
+  });
+  const named = (list: typeof courses) =>
+    joinCourses(list.map((c) => c.title || t("unnamed")));
+  const notices = [
+    {
+      key: "missing",
+      title: t("missing", { courses: named(missing) }),
+      body: t("missingBody", { count: missing.length }),
+      count: missing.length,
+    },
+    {
+      key: "outside",
+      title: t("outside", { courses: named(outside), count: outside.length }),
+      body: t("outsideBody", { count: outside.length }),
+      count: outside.length,
+    },
+    {
+      key: "unknown",
+      title: t("unknown", { courses: named(unknown), count: unknown.length }),
+      body: t("unknownBody", { count: unknown.length }),
+      count: unknown.length,
+    },
+  ].filter((notice) => notice.count > 0);
   const wishes = [
     { label: t("when"), value: t("period", { value: context.period }) },
     {
@@ -66,10 +89,20 @@ export default async function OwnGuidesPage() {
         <div className="min-w-0 px-4 pt-5 pb-8 sm:px-7 lg:px-10 lg:pt-8 lg:pb-12">
           <header>
             <h1 className="font-display text-2xl leading-[1.15] font-semibold tracking-[-0.035em] text-pretty lg:text-[30px]">
-              {t("heading", {
-                count: missing.length,
-                course: missing[0]?.title ?? "",
-              })}
+              {heading === "unknown"
+                ? t("headingUnknown", {
+                    count: unknown.length,
+                    course: unknown[0]?.title || t("unnamed"),
+                  })
+                : heading === "outside"
+                  ? t("headingOutside", {
+                      count: outside.length,
+                      course: outside[0]?.title || t("unnamed"),
+                    })
+                  : t("heading", {
+                      count: missing.length,
+                      course: missing[0]?.title ?? "",
+                    })}
             </h1>
             <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
               {t("lead")}
@@ -84,9 +117,14 @@ export default async function OwnGuidesPage() {
               >
                 {t("have")}
               </h2>
-              <p className="text-sm text-muted-foreground">
-                {t("haveCount", { have: have.length, total: courses.length })}
-              </p>
+              {have.length + missing.length > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("haveCount", {
+                    have: have.length,
+                    total: have.length + missing.length,
+                  })}
+                </p>
+              ) : null}
             </div>
             <ul className="divide-y">
               {have.map((c) => {
@@ -156,8 +194,11 @@ export default async function OwnGuidesPage() {
                 );
               })}
             </ul>
-            {missing.length ? (
-              <div className="mt-3 flex gap-3.5 rounded-[10px] border border-dashed border-border-strong bg-background p-5">
+            {notices.map((notice) => (
+              <div
+                key={notice.key}
+                className="mt-3 flex gap-3.5 rounded-[10px] border border-dashed border-border-strong bg-background p-5"
+              >
                 <span
                   aria-hidden="true"
                   className="grid size-8 shrink-0 place-items-center rounded-lg border-[1.5px] border-coral text-coral"
@@ -166,18 +207,14 @@ export default async function OwnGuidesPage() {
                 </span>
                 <div className="min-w-0">
                   <h3 className="text-base font-semibold wrap-break-word">
-                    {t("missing", {
-                      courses: joinCourses(
-                        missing.map((c) => c.title || t("unnamed")),
-                      ),
-                    })}
+                    {notice.title}
                   </h3>
                   <p className="mt-1 max-w-[60ch] text-pretty text-muted-foreground">
-                    {t("missingBody", { count: missing.length })}
+                    {notice.body}
                   </p>
                 </div>
               </div>
-            ) : null}
+            ))}
             <Button asChild variant="outline" className="mt-5">
               <Link href="/estudiante/asignaturas">{t("change")}</Link>
             </Button>

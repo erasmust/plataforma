@@ -1017,6 +1017,12 @@ test("a saved course outside the current plan cannot contribute credits (#268)",
     await expect(reminder).toContainText("1 asignatura fuera del plan actual");
     await expect(reminder).not.toContainText("ECTS");
     await expect(reminder).not.toContainText("sin guía publicada");
+    // The course has its guide: it is not waiting for one.
+    await page.goto("/estudiante/fuentes/tuyas");
+    await expect(
+      page.getByRole("heading", { name: /no figura en tu plan actual$/ }),
+    ).toHaveCount(2);
+    await expect(page.getByText("No hemos encontrado")).toHaveCount(0);
   }
   await page.goto("/estudiante/asignaturas");
   await expect(

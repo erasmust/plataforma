@@ -62,6 +62,7 @@ import {
   cookieHeaders,
   newEmail,
   PASSWORD,
+  persistAccount,
   sql,
   verificationTokenFor,
 } from "./helpers.ts";
@@ -126,7 +127,7 @@ function makeActor(
   userId: string,
   memberships: ActiveMembership[],
   mfaEnabled = false,
-): Actor {
+): Extract<Actor, { kind: "user" }> {
   return { kind: "user", userId, mfaEnabled, memberships };
 }
 
@@ -379,7 +380,9 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       );
 
       const userId = `synthetic-proposal-student-${suffix}`;
-      const actor = makeActor(userId, [globalStudentMembership()]);
+      const actor = await persistAccount(
+        makeActor(userId, [globalStudentMembership()]),
+      );
       const now = new Date("2026-10-15T10:00:00.000Z");
 
       // 1. Without context, creating a draft returns context_required.
@@ -584,7 +587,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       const v1Res = await saveProposalVersion(
         actor,
         draftId,
-        { idempotencyKey: `idem-${suffix}-v1` },
+        { idempotencyKey: `idem-${suffix}-v1`, expectedRevision: 2 },
         saveTime,
       );
       expect(v1Res.ok).toBe(true);
@@ -605,7 +608,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       const v1Replay = await saveProposalVersion(
         actor,
         draftId,
-        { idempotencyKey: `idem-${suffix}-v1` },
+        { idempotencyKey: `idem-${suffix}-v1`, expectedRevision: 2 },
         new Date("2026-10-15T11:01:00.000Z"),
       );
       expect(v1Replay.ok).toBe(true);
@@ -629,7 +632,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
         await saveProposalVersion(
           actor,
           secondDraft.draft.id,
-          { idempotencyKey: `idem-${suffix}-v1` },
+          { idempotencyKey: `idem-${suffix}-v1`, expectedRevision: 1 },
           saveTime,
         ),
       ).toEqual({ ok: false, error: "conflict" });
@@ -679,7 +682,12 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       expect(ruleV2.ok).toBe(true);
 
       // Delete the originating draft completely!
-      const deletedDraft = await deleteProposalDraft(actor, draftId, saveTime);
+      const deletedDraft = await deleteProposalDraft(
+        actor,
+        draftId,
+        { expectedRevision: 2 },
+        saveTime,
+      );
       expect(deletedDraft).toEqual({ ok: true, deleted: true, id: draftId });
 
       // Re-reading the saved version MUST return the exact original frozen snapshot!
@@ -931,7 +939,9 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
     }
 
     const userId = `synthetic-proposal-evidence-${suffix}`;
-    const actor = makeActor(userId, [globalStudentMembership()]);
+    const actor = await persistAccount(
+      makeActor(userId, [globalStudentMembership()]),
+    );
     const now = new Date("2026-10-20T10:00:00.000Z");
 
     const ctx = await saveStudentContext(
@@ -1164,7 +1174,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
     const v1 = await saveProposalVersion(
       actor,
       validDraft.draft.id,
-      { idempotencyKey: `ev-v1-${suffix}` },
+      { idempotencyKey: `ev-v1-${suffix}`, expectedRevision: 1 },
       now,
     );
     expect(v1.ok).toBe(true);
@@ -1174,7 +1184,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
     const v1Replay = await saveProposalVersion(
       actor,
       validDraft.draft.id.toUpperCase(),
-      { idempotencyKey: `ev-v1-${suffix}` },
+      { idempotencyKey: `ev-v1-${suffix}`, expectedRevision: 1 },
       now,
     );
     expect(v1Replay.ok).toBe(true);
@@ -1257,7 +1267,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
     const v2 = await saveProposalVersion(
       actor,
       validDraft.draft.id,
-      { idempotencyKey: `ev-v2-${suffix}` },
+      { idempotencyKey: `ev-v2-${suffix}`, expectedRevision: 2 },
       now,
     );
     expect(v2.ok).toBe(true);
@@ -1295,7 +1305,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       await saveProposalVersion(
         actor,
         validDraft.draft.id,
-        { idempotencyKey: `ev-v3-stale-${suffix}` },
+        { idempotencyKey: `ev-v3-stale-${suffix}`, expectedRevision: 2 },
         now,
       ),
     ).toEqual({ ok: false, error: "reference" });
@@ -1328,7 +1338,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       await saveProposalVersion(
         actor,
         validDraft.draft.id,
-        { idempotencyKey: `ev-v3-dup-${suffix}` },
+        { idempotencyKey: `ev-v3-dup-${suffix}`, expectedRevision: 2 },
         now,
       ),
     ).toEqual({ ok: false, error: "invalid" });
@@ -1337,7 +1347,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
     const replayAfterLegacy = await saveProposalVersion(
       actor,
       validDraft.draft.id,
-      { idempotencyKey: `ev-v1-${suffix}` },
+      { idempotencyKey: `ev-v1-${suffix}`, expectedRevision: 1 },
       now,
     );
     expect(replayAfterLegacy.ok).toBe(true);
@@ -1724,6 +1734,7 @@ describe("proposal route handlers, negative actors and ID tampering protection (
       makeRequest("/api/estudiante/propuestas/versiones", "POST", headersA, {
         draftId: draftA.id,
         idempotencyKey: `http-idem-${suffix}`,
+        expectedRevision: 2,
       }),
     );
     expect(createV1Res.status).toBe(201);
@@ -1740,6 +1751,7 @@ describe("proposal route handlers, negative actors and ID tampering protection (
       makeRequest("/api/estudiante/propuestas/versiones", "POST", headersA, {
         draftId: draftA.id,
         idempotencyKey: `http-idem-${suffix}`,
+        expectedRevision: 2,
       }),
     );
     expect(replayV1Res.status).toBe(200);
@@ -1851,7 +1863,7 @@ describe("proposal route handlers, negative actors and ID tampering protection (
         ),
         await deleteDraftByIdRoute(
           makeRequest(
-            `/api/estudiante/propuestas/borradores/${draftA.id}`,
+            `/api/estudiante/propuestas/borradores/${draftA.id}?expectedRevision=2`,
             "DELETE",
             negHeaders,
           ),
@@ -1872,6 +1884,7 @@ describe("proposal route handlers, negative actors and ID tampering protection (
             {
               draftId: draftA.id,
               idempotencyKey: `tamper-${label.replace(/\s+/g, "-")}-${suffix}`,
+              expectedRevision: 2,
             },
           ),
         ),
@@ -2000,7 +2013,7 @@ describe("proposal route handlers, negative actors and ID tampering protection (
     // 7. Student A deletes their draft; saved version and PDF export stay readable.
     const deleteRes = await deleteDraftByIdRoute(
       makeRequest(
-        `/api/estudiante/propuestas/borradores/${draftA.id}`,
+        `/api/estudiante/propuestas/borradores/${draftA.id}?expectedRevision=2`,
         "DELETE",
         headersA,
       ),

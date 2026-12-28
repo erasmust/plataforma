@@ -6,6 +6,7 @@ import type { DbTransaction } from "@ea/db";
 import { listInstitutionsByIds, listRulesByIds } from "@ea/institutions";
 import { type FragmentSnapshotRecord, listFragmentsByIds } from "@ea/sources";
 import { z } from "zod";
+import { knownIsoDate } from "./iso-date.ts";
 import type {
   ProposalBlock,
   ProposalBlockItem,
@@ -314,9 +315,14 @@ export function catalogBlockItems(
   target: "draft" | "version",
 ) {
   const enrichItem = (item: ProposalBlockItem): ProposalBlockItem => {
-    if (!item.editionId) return { ...item };
+    // A draft stored before its dates were checked never prints a false one.
+    const own =
+      target === "version"
+        ? { ...item, sourceDate: knownIsoDate(item.sourceDate) }
+        : { ...item };
+    if (!item.editionId) return own;
     const ed = resolved.editionById.get(normalizeUuid(item.editionId));
-    if (!ed) return { ...item };
+    if (!ed) return own;
     return {
       editionId: ed.editionId,
       courseId: ed.courseId,
@@ -329,7 +335,7 @@ export function catalogBlockItems(
       sourceUrl: ed.sourceUrl ?? (target === "version" ? item.sourceUrl : null),
       sourceDate:
         ed.capturedAt?.toISOString() ??
-        (target === "version" ? item.sourceDate : null),
+        (target === "version" ? own.sourceDate : null),
       extractionId: ed.extractionId,
     };
   };
