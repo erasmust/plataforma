@@ -921,7 +921,7 @@
     "captureRejected": "Captura rechazada.",
     "editionPublished": "Edición publicada en el catálogo.",
     "editionUnlisted": "Edición publicada sin planes marcados. No aparece en el catálogo público, que se ordena por planes, salvo que la asignatura ya estuviera asociada a uno.",
-    "editionUnchanged": "La captura coincide con la edición vigente."
+    "editionUnchanged": "La captura coincidía con la edición vigente al revisarla."
   },
   "ReviewFields": {
     "code": "Código",
