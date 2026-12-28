@@ -615,6 +615,48 @@ test("courses that do not load can be asked again", async ({ page }) => {
   await expect(course(page, 0)).toBeVisible();
 });
 
+test("no click meant to ask for the courses again saves without them", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  let saves = 0;
+  await page.route(`**${PROFILE_API}`, async (route) => {
+    if (route.request().method() === "PUT") saves++;
+    await route.continue();
+  });
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  let asked = 0;
+  await page.route(`**${COURSES_API}?**`, async (route) => {
+    if (asked++ === 0) return route.abort();
+    await held;
+    await route.continue();
+  });
+  await button(page, "Continuar").click();
+  const submit = page.locator('main form button[type="submit"]');
+  await expect(submit).toHaveText("Volver a intentarlo");
+  // Nothing is chosen: the same button would answer «Lo haré luego» next.
+  await submit.dblclick();
+  await expect(page.getByText("Buscando las asignaturas")).toBeVisible();
+  // Someone who loses patience, with the mouse or the keyboard.
+  await page.waitForTimeout(1_000);
+  await submit.click({ force: true });
+  await submit.press("Enter");
+  answer();
+  await expect(course(page, 0)).toBeVisible();
+  await submit.press("Enter");
+  expect(saves).toBe(0);
+  await expect(page).toHaveURL(/paso=asignaturas$/);
+  // Once they can be read, leaving them for later is an answer again.
+  await button(page, "Lo haré luego").click();
+  await expect(page).toHaveURL(/perfil=guardado$/);
+  expect(saves).toBe(1);
+});
+
 test("a profile created in another tab is not overwritten", async ({
   page,
 }) => {
