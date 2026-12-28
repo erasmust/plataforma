@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   Fragment,
@@ -8,6 +9,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useTransition,
 } from "react";
 import { setPageAccount } from "../lib/account-fetch";
 import { authClient } from "../lib/auth-client";
@@ -28,8 +30,8 @@ const SECRETS = [
 
 /**
  * Ties a page to the account it was drawn for. It hides the page when the
- * session ends and shows it again only once the server confirms that the
- * same account is back. The page stays mounted meanwhile,
+ * session ends and shows it again only once the server has drawn it for the
+ * same account, with the permissions of now. The page stays mounted meanwhile,
  * so what the student was writing is kept in memory; passwords and codes are
  * not. With another account it is thrown away, its address too.
  */
@@ -132,8 +134,10 @@ function SessionEndedNotice({
   const t = useTranslations("SessionEnded");
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<
-    "idle" | "checking" | "signedOut" | "failed"
+    "idle" | "checking" | "signedOut" | "failed" | "drawn"
   >("idle");
+  const router = useRouter();
+  const [refreshing, refresh] = useTransition();
 
   // Modal, so that no dialog left open underneath takes the keyboard.
   useEffect(() => {
@@ -148,8 +152,18 @@ function SessionEndedNotice({
     if (error) setState("failed");
     else if (!data) setState("signedOut");
     else if (data.user.id !== accountId) reportOtherAccount();
-    else restoreSession();
+    // Same account, but perhaps not the same permissions: the server draws the
+    // page again, still hidden, and what is no longer allowed goes away.
+    else
+      refresh(() => {
+        router.refresh();
+        setState("drawn");
+      });
   }
+  const drawn = state === "drawn" && !refreshing;
+  useEffect(() => {
+    if (drawn) restoreSession();
+  }, [drawn]);
 
   return (
     <dialog
