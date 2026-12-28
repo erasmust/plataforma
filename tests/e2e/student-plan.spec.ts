@@ -478,7 +478,9 @@ test.describe("study plan (M6-25)", () => {
     if (!old || !block) throw new Error("analysis");
     await page.goto(`/estudiante/analisis/${old.id}?bloque=${block.id}`);
     await expect(
-      page.getByText(/^Este análisis es anterior a tu selección/),
+      page.getByText(
+        "Este análisis ya no está al día. Vuelve a analizar antes de añadir este bloque.",
+      ),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Añadir a mi propuesta" }),

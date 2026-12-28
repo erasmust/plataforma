@@ -1396,7 +1396,7 @@
     "verdict_sin_evaluar_ia": "No hubo lectura automática de las guías, así que el bloque solo se basa en el parecido de temario.",
     "verdict_sin_evaluar": "Falta una guía o una cita verificada para poder evaluarlo.",
     "cannotAdd_sin_evaluar": "Un bloque sin evaluar no se puede añadir a la propuesta todavía.",
-    "cannotAdd_anterior": "Este análisis es anterior a tu selección o a una de las guías de hoy. Vuelve a analizar antes de añadir este bloque.",
+    "cannotAdd_anterior": "Este análisis ya no está al día. Vuelve a analizar antes de añadir este bloque.",
     "cannotAdd_a_revisar": "Una guía o una norma ha cambiado desde el análisis. Vuelve a analizarlo antes de añadir este bloque.",
     "noBlockTitle": "{course} en {destination}",
     "noBlockBody": "{result, select, sin_leer {El análisis no leyó ninguna guía de esta asignatura.} sin_evaluar {El análisis se hizo sin lectura automática de las guías.} other {El motor no propone ninguna asignatura de {destination} con cita suficiente.}}",
