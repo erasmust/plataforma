@@ -75,6 +75,8 @@ export type PlanOrigin = {
   outside: boolean;
   /** Another edition of a course that already has its card. */
   otherEdition: boolean;
+  /** Its block has the guide in use: only then it counts as joined. */
+  covered: boolean;
   /** In the draft more than once: it cannot be joined to anything else. */
   ambiguous: boolean;
   /** What tells it from the other one; null when it is the only one. */
@@ -116,6 +118,7 @@ export type PlanView = {
   ribbons: PlanRibbon[];
   /** Credits of the chosen courses; null when they cannot be proven. */
   credits: {
+    /** Only of the guides in use, as «Comprobaciones» counts them. */
     joined: string;
     total: string;
     system: string;
@@ -123,9 +126,15 @@ export type PlanView = {
     condicional: string;
     sin_evaluar: string;
     desactualizada: string;
+    /** Joined with another edition: outside `joined`. */
+    otherGuide: string;
   } | null;
   /** Destination credits of the whole draft, in a single system. */
-  destinationCredits: { amount: string; system: string } | null;
+  destinationCredits:
+    | { amount: string; system: string }
+    /** A course is there twice: any sum would count it twice or choose one. */
+    | "repetida"
+    | null;
   /** Chosen courses in no block. */
   loose: number;
   /** Analysis blocks that can be added together without touching the rest. */
@@ -416,6 +425,7 @@ export function planView(input: PlanInput): PlanView {
       ambiguous: card?.ambiguous ?? false,
       copy: copyOf(card, "destinationItems"),
       blockId: block?.id ?? null,
+      covered: card?.item.editionId != null && inUse.has(card.item.editionId),
       status,
       reason: block && status !== "desactualizada" ? null : reasonOf(c),
       suggestion:
@@ -520,7 +530,9 @@ export function planView(input: PlanInput): PlanView {
     destinations: beside([...destinations.values()], origins),
     ribbons,
     credits: creditsOf(origins.filter((o) => !o.outside && !o.otherEdition)),
-    destinationCredits: destinationCreditsOf(blocks),
+    destinationCredits: destinationCards.some((c) => c.ambiguous)
+      ? "repetida"
+      : destinationCreditsOf(blocks),
     loose: origins.filter((o) => !o.outside && !o.blockId).length,
     completion: together(free).map((b) => b.id),
     outdated,
@@ -572,13 +584,14 @@ function creditsOf(origins: readonly PlanOrigin[]): PlanView["credits"] {
   const of = (match: (o: PlanOrigin) => boolean) =>
     sum(origins.filter(match).map((o) => o.credits ?? "0"));
   return {
-    joined: of((o) => o.blockId !== null),
+    joined: of((o) => o.covered),
     total: of(() => true),
     system,
-    recomendada: of((o) => o.status === "recomendada"),
-    condicional: of((o) => o.status === "condicional"),
-    sin_evaluar: of((o) => o.status === "sin_evaluar"),
-    desactualizada: of((o) => o.status === "desactualizada"),
+    recomendada: of((o) => o.covered && o.status === "recomendada"),
+    condicional: of((o) => o.covered && o.status === "condicional"),
+    sin_evaluar: of((o) => o.covered && o.status === "sin_evaluar"),
+    desactualizada: of((o) => o.covered && o.status === "desactualizada"),
+    otherGuide: of((o) => o.blockId !== null && !o.covered),
   };
 }
 
