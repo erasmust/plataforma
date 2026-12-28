@@ -10,6 +10,7 @@ import {
   signUp,
   signUpAndVerify,
   test,
+  verificationCountFor,
   verificationLinkFor,
   verificationTextFor,
 } from "./helpers.ts";
@@ -147,7 +148,8 @@ test("a confirmation link that does not work says how to get another", async ({
     "busca en tu bandeja el enlace más reciente",
   );
   await expect(notice).toHaveCount(0);
-  await expect.poll(() => verificationLinkFor(email)).not.toBe(link);
+  // Counted, not compared: two links made in the same second are identical.
+  await expect.poll(() => verificationCountFor(email)).toBe(2);
   const second = await verificationLinkFor(email);
   // If that one fails too, the way out is explained again.
   await openBroken(second);
