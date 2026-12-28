@@ -255,6 +255,8 @@ export async function recordCaptureReview(
     notes?: string | null;
     /** Interactive review only: reject terminal decisions and stale extraction views. */
     expectedExtractionId?: string | null;
+    /** Reserved by a form, so that sending it twice adds one review. */
+    newId?: string;
   },
   executor: Executor = getDb(),
 ): Promise<CaptureReviewRecord> {
@@ -307,14 +309,17 @@ export async function recordCaptureReview(
     const [review] = await tx
       .insert(captureReview)
       .values({
+        ...(input.newId !== undefined && { id: input.newId }),
         captureId: input.captureId,
         decision: input.decision,
         decidedBy: input.decidedBy ?? null,
         notes: input.notes ?? null,
         decidedAt: sql`clock_timestamp()`,
       })
+      .onConflictDoNothing({ target: captureReview.id })
       .returning();
-    if (!review) throw new Error("capture_review insert returned no row");
+    // Generated identifiers never repeat: this request was already recorded.
+    if (!review) throw new CaptureReviewConflictError();
 
     await recordAuditEvent(
       {

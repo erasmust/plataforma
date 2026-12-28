@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { listEntries, listRules, ruleTypes } from "@ea/institutions";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -25,13 +26,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function scopeChoices(): Promise<ScopeChoices> {
-  const [institutions, centres, degrees, plans, t] = await Promise.all([
+  const [institutions, centres, degrees, plans, t, shared] = await Promise.all([
     listEntries("institution"),
     listEntries("centre"),
     listEntries("degree"),
     listEntries("studyPlan"),
     getTranslations("Rules"),
+    getTranslations("Institutions"),
   ]);
+  const previousIds = new Set(plans.map(({ previousId }) => previousId));
   const degreeById = new Map(degrees.map((degree) => [degree.id, degree]));
   return {
     institutionId: institutions
@@ -51,23 +54,30 @@ async function scopeChoices(): Promise<ScopeChoices> {
     studyPlanId: plans.map(
       ({ id, code, degreeId, validFrom, validUntil, validAcademicYear }) => {
         const degree = degreeById.get(degreeId ?? "");
+        const values = {
+          code: code ?? id,
+          degree: degree?.name ?? "",
+          validity: formatCompactPlanValidity(
+            { validFrom, validUntil, validAcademicYear },
+            {
+              academicYear: (academicYear) =>
+                t("planValidityAcademicYear", { academicYear }),
+              unknown: t("planValidityUnknown"),
+            },
+          ),
+        };
         return {
           id,
           degreeId: degreeId ?? null,
           institutionId: degree?.institutionId ?? null,
           centreId: degree?.centreId ?? null,
-          label: t("planLabel", {
-            code: code ?? id,
-            degree: degree?.name ?? "",
-            validity: formatCompactPlanValidity(
-              { validFrom, validUntil, validAcademicYear },
-              {
-                academicYear: (academicYear) =>
-                  t("planValidityAcademicYear", { academicYear }),
-                unknown: t("planValidityUnknown"),
-              },
-            ),
-          }),
+          // A rule may still belong to an earlier version, clearly marked.
+          label: previousIds.has(id)
+            ? shared("planOption", {
+                ...values,
+                status: shared("previousVersion"),
+              })
+            : t("planLabel", values),
         };
       },
     ),
@@ -123,6 +133,7 @@ export default async function RulesPage({
         <RuleForm
           key={record?.id ?? "create"}
           record={record}
+          newId={randomUUID()}
           choices={choices}
           types={ruleTypes}
         />
@@ -237,11 +248,14 @@ export default async function RulesPage({
                     <blockquote className="whitespace-pre-wrap break-words border-s-2 ps-3 text-sm">
                       {rule.sourceQuote}
                     </blockquote>
-                    <a href={rule.sourceUrl} className="text-sm underline">
+                    <a
+                      href={rule.sourceUrl}
+                      className="inline-block py-1 text-sm underline"
+                    >
                       {shared("openSource")}
                     </a>
                     <details className="space-y-2 text-sm">
-                      <summary>{t("parameters")}</summary>
+                      <summary className="py-1">{t("parameters")}</summary>
                       <pre className="whitespace-pre-wrap break-words">
                         {JSON.stringify(rule.params, null, 2)}
                       </pre>

@@ -59,7 +59,10 @@ async function saveRequired(
   input: object,
   id: string | null = null,
 ): Promise<string> {
-  const result = await saveEntry(kind, id, input, teamActor);
+  const result = await saveEntry(kind, id, input, teamActor, {
+    // Only study plans are edited here, and their versions need no marker.
+    expectedRevision: undefined,
+  });
   expect(result).toMatchObject({ ok: true });
   if (!result.ok) throw new Error(`saveEntry(${kind}) failed: ${result.error}`);
   return result.id;
@@ -164,6 +167,9 @@ async function loadSaveInstitutionAction() {
   );
   vi.doMock(webRequire.resolve("next/headers"), () => ({
     headers: async () => nextContext.headers,
+  }));
+  vi.doMock(webRequire.resolve("next/cache"), () => ({
+    revalidatePath: () => undefined,
   }));
   vi.doMock(webRequire.resolve("next/navigation"), () => ({
     redirect: (url: string) => {

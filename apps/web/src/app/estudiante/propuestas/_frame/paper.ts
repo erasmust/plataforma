@@ -27,6 +27,8 @@ export type PaperRow = {
   id: string;
   status: ProposalBlock["status"];
   byHand: boolean;
+  /** Its evaluation is older than the selection or than one of its guides. */
+  outdated: boolean;
   origin: PaperCourse[];
   destination: PaperCourse[];
 };
@@ -48,10 +50,20 @@ export type Paper = {
   otherYears: string[];
 };
 
+/** Stored drafts can predate the check of this date: only a real one counts. */
+function knownDate(value: string | null): string | null {
+  const day = value?.match(/^\d{4}-\d{2}-\d{2}(?=T|$)/)?.[0];
+  if (!value || !day || Number.isNaN(Date.parse(value))) return null;
+  // Date.parse moves 30 February to March instead of refusing it.
+  return new Date(day).toISOString().startsWith(day) ? value : null;
+}
+
 export function proposalPaper(input: {
   blocks: readonly ProposalBlock[];
   academicYear: string | null;
   editions: readonly Edition[];
+  /** Ids of the blocks whose evaluation no longer holds. */
+  outdated: readonly string[];
 }): Paper {
   const byId = new Map(input.editions.map((e) => [e.editionId, e]));
   const facts = (item: Item) => {
@@ -59,7 +71,10 @@ export function proposalPaper(input: {
     return {
       href: safeSourceHref(item.sourceUrl ?? edition?.sourceUrl ?? null),
       year: item.academicYear ?? edition?.academicYear ?? null,
-      read: item.sourceDate ?? edition?.capturedAt?.toISOString() ?? null,
+      read:
+        knownDate(item.sourceDate) ??
+        edition?.capturedAt?.toISOString() ??
+        null,
     };
   };
   const course = (item: Item, i: number): PaperCourse => ({
@@ -83,7 +98,8 @@ export function proposalPaper(input: {
         unsourced.add(item.title);
         continue;
       }
-      const key = `${side}:${year}`;
+      // A guide without a date never borrows the one of another.
+      const key = `${side}:${year}:${read ? "read" : "undated"}`;
       const source = sources.get(key) ?? {
         side,
         year,
@@ -93,8 +109,10 @@ export function proposalPaper(input: {
       if (!source.guides.some((g) => g.href === href && g.title === item.title))
         source.guides.push({ title: item.title, href });
       if (read) {
-        // ISO dates: their text order is their order in time.
-        const days = [read, ...Object.values(source.read ?? {})].sort();
+        // By instant: each date may be in another time zone.
+        const days = [read, ...Object.values(source.read ?? {})].sort(
+          (a, b) => Date.parse(a) - Date.parse(b),
+        );
         source.read = { from: days[0] ?? read, to: days.at(-1) ?? read };
       }
       sources.set(key, source);
@@ -105,6 +123,7 @@ export function proposalPaper(input: {
       id: b.id,
       status: b.status,
       byHand: b.analysisId === null,
+      outdated: input.outdated.includes(b.id),
       origin: b.originItems.map(course),
       destination: b.destinationItems.map(course),
     })),

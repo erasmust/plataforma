@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { knownIsoDate } from "./iso-date.ts";
 import { hasUniqueEditionIdsPerSide } from "./proposal-evidence.ts";
 import { proposalBlockStatuses } from "./proposal-types.ts";
 import { mobilityPeriods } from "./schema.ts";
@@ -243,6 +244,12 @@ const exactPositiveCredits = z
     message: "Credits must be strictly positive",
   });
 
+/**
+ * When a course's source was read. An unreadable date is not rejected: a
+ * draft that already holds one must still be saved.
+ */
+const sourceDate = z.string().trim().min(4).max(64).transform(knownIsoDate);
+
 export const proposalBlockItemInput = z
   .object({
     editionId: optional(proposalUuid),
@@ -254,7 +261,7 @@ export const proposalBlockItemInput = z
     period: z.enum(mobilityPeriods),
     academicYear: optional(academicYear),
     sourceUrl: optional(httpUrl),
-    sourceDate: optional(z.string().trim().min(4).max(64)),
+    sourceDate: optional(sourceDate),
     extractionId: optional(proposalUuid),
   })
   .strict();
@@ -306,11 +313,14 @@ function uniqueIds<T extends { id: string }>(items: readonly T[]): boolean {
   return new Set(items.map((item) => item.id)).size === items.length;
 }
 
+/** Optional so a client that omits it gets a conflict, never a free pass. */
+const expectedRevision = z.number().int().min(1).optional();
+
 const proposalDraftFields = {
   academicYear: optional(academicYear),
   period: z.enum(mobilityPeriods),
   title: safeProposalText(200),
-  expectedRevision: z.number().int().min(1).optional(),
+  expectedRevision,
   blocks: z
     .array(proposalBlockInput)
     .max(50)
@@ -345,6 +355,8 @@ export const proposalDraftUpdateInput = z
   })
   .strict();
 
+export const proposalDraftDeleteInput = z.object({ expectedRevision }).strict();
+
 export const proposalIdempotencyKeySchema = z
   .string()
   .trim()
@@ -357,6 +369,7 @@ export const proposalIdempotencyKeySchema = z
 export const proposalVersionSaveInput = z
   .object({
     idempotencyKey: proposalIdempotencyKeySchema,
+    expectedRevision,
   })
   .strict();
 
@@ -364,6 +377,7 @@ export const proposalVersionCreateBodyInput = z
   .object({
     draftId: proposalUuid,
     idempotencyKey: proposalIdempotencyKeySchema,
+    expectedRevision,
   })
   .strict();
 

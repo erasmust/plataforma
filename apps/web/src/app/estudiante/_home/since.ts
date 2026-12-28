@@ -1,3 +1,4 @@
+import { calendarDaysBetween, madridDate } from "../../../lib/madrid-date";
 import type { StudentHome } from "./types";
 
 /**
@@ -31,7 +32,6 @@ export type SinceView = { since: string; items: SinceItem[] };
 /** Same threshold as the deadline alert and next step (ficha, 5.2 and 5.3). */
 const SOON_DAYS = 14;
 const MAX_ITEMS = 3;
-const DAY_MS = 86_400_000;
 
 function after(iso: string | null, since: number): boolean {
   if (!iso) return false;
@@ -60,9 +60,8 @@ export function sinceLastVisit(home: StudentHome): SinceView | null {
       items.push({ kind: "fallido", ...base });
   }
 
-  // `asOf` is the Madrid date the days left were counted from.
-  const today = Date.parse(`${home.asOf}T00:00:00Z`);
-  const daysSince = Math.floor((today - since) / DAY_MS);
+  // Calendar days in Madrid, like the days left: never periods of 24 hours.
+  const daysSince = calendarDaysBetween(madridDate(new Date(since)), home.asOf);
   for (const deadline of home.deadlines) {
     if (deadline.daysLeft === null || deadline.daysLeft < 0) continue;
     if (deadline.daysLeft > SOON_DAYS) continue;

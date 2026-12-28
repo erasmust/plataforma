@@ -8,6 +8,7 @@ import { Button } from "../../../components/ui/button";
 import { Icon } from "./icons";
 import { ProposalMark } from "./status-icon";
 import { BUTTON } from "./ui";
+import { useConfirmation } from "./use-confirmation";
 
 /**
  * «Añadir a mi propuesta» in the evidence of the student home (M6-05,
@@ -20,6 +21,7 @@ import { BUTTON } from "./ui";
 type Add = {
   analysisId: string;
   blockId: string;
+  expectedDraftId: string | null;
   expectedRevision: number | null;
   conflictBlock: number | null;
 };
@@ -59,6 +61,12 @@ export function AddToProposal({
   const t = useTranslations("StudentHomeAddToProposal");
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "idle" });
+  // What it replaces was read from the draft and revision of this page.
+  const confirmation = useConfirmation(
+    `${add?.expectedDraftId}:${add?.expectedRevision}`,
+  );
+  const overlaps =
+    state.kind === "overlap" && confirmation.asking ? state.overlaps : null;
 
   async function send(replaceBlockIds: string[] = []) {
     if (!add) return;
@@ -70,6 +78,7 @@ export function AddToProposal({
         body: JSON.stringify({
           analysisId: add.analysisId,
           blockId: add.blockId,
+          expectedDraftId: add.expectedDraftId,
           expectedRevision: add.expectedRevision,
           replaceBlockIds,
         }),
@@ -84,6 +93,7 @@ export function AddToProposal({
         setState({ kind: "added", created: payload.created === true });
       } else if (payload?.error === "overlap" && payload.overlaps) {
         setState({ kind: "overlap", overlaps: payload.overlaps });
+        confirmation.ask();
         return;
       } else if (
         payload?.error === "conflict" ||
@@ -92,6 +102,7 @@ export function AddToProposal({
         setState({ kind: payload.error });
       } else {
         setState({ kind: "error" });
+        confirmation.close();
         return;
       }
       // The draft (or the analysis) is not what this page showed: ask the
@@ -99,10 +110,11 @@ export function AddToProposal({
       router.refresh();
     } catch {
       setState({ kind: "error" });
+      confirmation.close();
     }
   }
 
-  const showAdd = add !== null && !inProposal && state.kind !== "overlap";
+  const showAdd = add !== null && !inProposal && !overlaps;
   const label =
     add?.expectedRevision === null
       ? t("create")
@@ -111,7 +123,7 @@ export function AddToProposal({
         : t("add");
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div ref={confirmation.areaRef} className="flex flex-col gap-2.5">
       {inProposal && !main ? (
         <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-medium text-accent-text">
           <span className="inline-flex items-center gap-1.5">
@@ -145,6 +157,7 @@ export function AddToProposal({
         ) : null}
         {showAdd ? (
           <Button
+            ref={confirmation.openerRef}
             type="button"
             onClick={() => send()}
             disabled={state.kind === "pending"}
@@ -158,13 +171,13 @@ export function AddToProposal({
         {children}
       </div>
 
-      {state.kind === "overlap" ? (
+      {overlaps ? (
         <div className="flex flex-col gap-2.5 rounded-md border border-status-conditional-border bg-status-conditional-bg px-3.5 py-3">
           <p className="text-[13.5px] text-pretty text-foreground">
-            {t("overlap", { count: state.overlaps.length })}
+            {t("overlap", { count: overlaps.length })}
           </p>
           <ul className="flex flex-col gap-1 text-[13px] text-ink-2">
-            {state.overlaps.map((o) => (
+            {overlaps.map((o) => (
               <li key={o.blockId}>
                 {join(o.origin)} <span aria-hidden="true">↔</span>
                 <span className="sr-only"> {t("versus")} </span>
@@ -176,15 +189,18 @@ export function AddToProposal({
             <Button
               type="button"
               variant="secondary"
-              onClick={() => send(state.overlaps.map((o) => o.blockId))}
+              onClick={() => send(overlaps.map((o) => o.blockId))}
               className={BUTTON}
             >
-              {t("replace", { count: state.overlaps.length })}
+              {t("replace", { count: overlaps.length })}
             </Button>
             <Button
               type="button"
               variant="outline"
-              onClick={() => setState({ kind: "idle" })}
+              onClick={() => {
+                setState({ kind: "idle" });
+                confirmation.close();
+              }}
               className={BUTTON}
             >
               {t("cancel")}
@@ -203,7 +219,9 @@ export function AddToProposal({
               state.kind === "not_ready" ||
               state.kind === "error"
             ? t(state.kind)
-            : null}
+            : state.kind === "overlap" && !overlaps
+              ? t("conflict")
+              : null}
       </p>
     </div>
   );

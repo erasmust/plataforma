@@ -1,6 +1,20 @@
 import type { ExtractedFieldName } from "@ea/sources";
 import { z } from "zod";
 
+/** What exactly a selected plan or academic year fails to prove. */
+export type PublicationIssue =
+  | "guide_year"
+  | "plan_missing"
+  | "plan_unavailable"
+  | "plan_institution"
+  | "plan_source"
+  | "plan_source_scope"
+  | "plan_centre"
+  | "plan_repeated"
+  | "plan_validity"
+  | "plan_quote"
+  | "plan_code";
+
 export class CatalogError extends Error {
   override name = "CatalogError";
   constructor(
@@ -19,6 +33,7 @@ export class CatalogError extends Error {
       | "embedding_invalid"
       | "embedding_conflict"
       | "capture_not_newer",
+    readonly detail?: PublicationIssue,
   ) {
     super(reason);
   }

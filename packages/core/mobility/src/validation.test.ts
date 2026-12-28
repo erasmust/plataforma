@@ -369,6 +369,28 @@ describe("proposal draft and version validation (I2-10)", () => {
     expect(parsed.doubts).toHaveLength(1);
   });
 
+  it("keeps a real source date and stores an unreadable one as unknown", () => {
+    const [block] = validDraft.blocks;
+    const dateOf = (sourceDate: string) =>
+      proposalDraftSaveInput.parse({
+        ...validDraft,
+        blocks: [
+          {
+            ...block,
+            originItems: [{ ...block?.originItems[0], sourceDate }],
+          },
+        ],
+      }).blocks[0]?.originItems[0]?.sourceDate;
+    for (const date of [
+      "2026-09-01",
+      "2026-09-01T10:00:00.000Z",
+      "2026-09-01T10:00:00+02:00",
+    ])
+      expect(dateOf(date)).toBe(date);
+    for (const date of ["s/f.", "2026", "2026-02-30", "01/09/2026"])
+      expect(dateOf(date), date).toBeNull();
+  });
+
   it("rejects unknown, uploaded-file, transcript, grade and ownership-spoofing fields", () => {
     for (const extra of [
       { files: ["expediente.pdf"] },

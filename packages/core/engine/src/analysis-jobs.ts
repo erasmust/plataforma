@@ -24,7 +24,14 @@ export type AnalyzeDestinationJobPayload = z.output<
 export const engineAnalyzeDestinationJob = defineJob(
   "engine.analyze_destination",
   analyzeDestinationJobPayloadSchema,
-  { retryLimit: 2, retryDelaySeconds: 10, retryDelayMaxSeconds: 120 },
+  {
+    retryLimit: 2,
+    retryDelaySeconds: 10,
+    retryDelayMaxSeconds: 120,
+    // Longer than a whole worker run (30 minutes, infra/worker.bicep): an
+    // attempt still alive never shows as failed and then as completed.
+    attemptLimitSeconds: 35 * 60,
+  },
 );
 
 /**

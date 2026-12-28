@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { closeDb } from "@ea/db";
 import { type EntryKind, listEntries, saveEntry } from "@ea/institutions";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
+import { revisionOf } from "../fixtures/entry-revision.ts";
 import { closeSql, sql } from "./helpers.ts";
 
 const actor = "synthetic-team-id";
@@ -15,7 +17,9 @@ const revision = {
 };
 
 async function save(kind: EntryKind, input: object, id: string | null = null) {
-  const result = await saveEntry(kind, id, input, actor);
+  const result = await saveEntry(kind, id, input, actor, {
+    expectedRevision: id === null ? undefined : await revisionOf(kind, id),
+  });
   expect(result).toMatchObject({ ok: true });
   if (!result.ok) throw new Error(result.error);
   return result.id;
@@ -27,6 +31,35 @@ afterAll(async () => {
 });
 
 describe("institution curation in PostgreSQL", () => {
+  it("adds one record when a creation is sent twice with its reserved identifier", async () => {
+    const newId = randomUUID();
+    const create = (name: string, id: string = newId) =>
+      saveEntry(
+        "institution",
+        null,
+        {
+          code: `TWICE-${name}`,
+          name,
+          country: "País de prueba",
+          website: "https://example.test",
+          ...source,
+        },
+        actor,
+        { newId: id },
+      );
+    expect(await create("Primera")).toEqual({ ok: true, id: newId });
+    // Not even with other values: the first request is what was saved.
+    expect(await create("Segunda")).toEqual({ ok: false, error: "conflict" });
+    expect(await create("Tercera", "no-es-un-uuid")).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    const { rows } = await sql().query(
+      "SELECT name FROM institutions.institution WHERE code LIKE 'TWICE-%'",
+    );
+    expect(rows).toEqual([{ name: "Primera" }]);
+  });
+
   it("creates and edits every record as ea_app, preserving and auditing plan revisions", async () => {
     const university = {
       code: "TEST",
@@ -100,7 +133,11 @@ describe("institution curation in PostgreSQL", () => {
     ] as const;
 
     for (const { kind, table, id, values } of forms) {
-      expect(await saveEntry(kind, id, values, actor)).toEqual({
+      expect(
+        await saveEntry(kind, id, values, actor, {
+          expectedRevision: await revisionOf(kind, id),
+        }),
+      ).toEqual({
         ok: false,
         error: "invalid",
       });
@@ -140,7 +177,7 @@ describe("institution curation in PostgreSQL", () => {
           expect.objectContaining({ id: cohortId, studyPlanId: id }),
         );
         expect(
-          await saveEntry(kind, id, { ...values, ...revision }, actor),
+          await saveEntry("studyPlan", id, { ...values, ...revision }, actor),
         ).toEqual({ ok: false, error: "conflict" });
       } else {
         expect(editedId).toBe(id);
@@ -196,8 +233,123 @@ describe("institution curation in PostgreSQL", () => {
         cohortId,
         { ...cohort, ...source, studyPlanId: otherPlan },
         actor,
+        { expectedRevision: await revisionOf("planCohort", cohortId) },
       ),
     ).toEqual({ ok: false, error: "reference" });
+  });
+
+  it("never overwrites a change that the editor has not read", async () => {
+    const institutionId = await save("institution", {
+      code: "STALE-TEST",
+      name: "Institución leída",
+      country: "País leído",
+      website: "https://example.test",
+      ...source,
+    });
+    const centre = { institutionId, name: "Centro leído" };
+    const degree = {
+      institutionId,
+      centreId: null,
+      name: "Titulación leída",
+      level: "Nivel leído",
+    };
+    const degreeId = await save("degree", { ...degree, ...source });
+    const studyPlanId = await save("studyPlan", {
+      degreeId,
+      code: "STALE-1",
+      validFrom: "2026-09-01",
+      ...source,
+    });
+    const cohort = { studyPlanId, academicYear: "2026-27" };
+    const term = {
+      institutionId,
+      key: "STALE",
+      label: "Término leído",
+      scope: "Ámbito leído",
+      validFrom: "2026-09-01",
+      validUntil: null,
+    };
+    const records = [
+      {
+        kind: "institution",
+        id: institutionId,
+        values: {
+          code: "STALE-TEST",
+          name: "Institución leída",
+          country: "País leído",
+          website: "https://example.test",
+          erasmusCode: null,
+        },
+        change: { country: "País corregido" },
+      },
+      {
+        kind: "centre",
+        id: await save("centre", { ...centre, ...source }),
+        values: centre,
+        change: { name: "Centro corregido" },
+      },
+      {
+        kind: "degree",
+        id: degreeId,
+        values: degree,
+        change: { level: "Nivel corregido" },
+      },
+      {
+        kind: "planCohort",
+        id: await save("planCohort", { ...cohort, ...source }),
+        values: cohort,
+        change: { academicYear: "2027-28" },
+      },
+      {
+        kind: "vocabularyTerm",
+        id: await save("vocabularyTerm", { ...term, ...source }),
+        values: term,
+        change: { validUntil: "2027-08-31" },
+      },
+    ] as const;
+
+    for (const { kind, id, values, change } of records) {
+      const read = await revisionOf(kind, id);
+      const first = { ...values, ...source, ...change };
+      // Two people who read the same values save at the same time.
+      const results = await Promise.all(
+        [first, { ...first, ...revision }].map((input) =>
+          saveEntry(kind, id, input, actor, { expectedRevision: read }),
+        ),
+      );
+      expect(results).toContainEqual({ ok: true, id });
+      expect(results).toContainEqual({ ok: false, error: "conflict" });
+      const saved = await revisionOf(kind, id);
+
+      // An outdated or absent marker cannot restore the values read before.
+      for (const outdated of [read, undefined]) {
+        expect(
+          await saveEntry(kind, id, { ...values, ...source }, actor, {
+            // JavaScript callers and forms can still omit it.
+            expectedRevision: outdated as string,
+          }),
+        ).toEqual({ ok: false, error: "conflict" });
+      }
+      expect(await revisionOf(kind, id)).toBe(saved);
+      expect(await listEntries(kind)).toContainEqual(
+        expect.objectContaining({ id, ...change }),
+      );
+      const { rows } = await sql().query(
+        "SELECT count(*)::int AS total FROM audit.event WHERE subject_id = $1 AND action = 'institutions.updated'",
+        [id],
+      );
+      expect(rows).toEqual([{ total: 1 }]);
+    }
+
+    expect(
+      await saveEntry(
+        "centre",
+        "00000000-0000-4000-8000-000000000000",
+        { ...centre, ...source },
+        actor,
+        { expectedRevision: "synthetic-marker" },
+      ),
+    ).toEqual({ ok: false, error: "missing" });
   });
 
   it("rolls back the write when the audit event cannot be recorded", async () => {

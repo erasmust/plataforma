@@ -4,8 +4,8 @@ import { expect, test } from "@playwright/test";
 const titles = [
   "Construye tu perfil",
   "Explora destinos",
-  "Prepara tu Learning Agreement",
-  "Contacta con tu coordinador",
+  "Prepara tu propuesta de asignaturas",
+  "Prepara tus dudas para coordinación",
 ];
 
 test("the reading line follows the active step to the free side, in both directions", async ({

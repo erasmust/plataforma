@@ -147,6 +147,19 @@ describe("study plan transactional advisory lock serialization (#456/#457)", () 
     expect(operations[1]?.kind).toBe("select");
   });
 
+  it("does not compile an edit without the marker of what was read", () => {
+    const edits = [
+      // @ts-expect-error The marker is missing.
+      () => saveEntry("institution", idLow, {}, "synthetic-team-actor"),
+      (id: string | null) =>
+        // @ts-expect-error The call could be an edit, so it must say so.
+        saveEntry("institution", id, {}, "synthetic-team-actor"),
+      () => saveEntry("institution", null, {}, "synthetic-team-actor"),
+      () => saveEntry("studyPlan", idLow, {}, "synthetic-team-actor"),
+    ];
+    expect(edits).toHaveLength(4);
+  });
+
   it("serializes registering a studyPlan successor with an exclusive advisory lock on the same key before reading", async () => {
     const { tx, operations } = createMockTransaction({
       existingDegreeId: degreeId,

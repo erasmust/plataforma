@@ -1,5 +1,5 @@
 // Runs the end-to-end suite locally in parallel: one build, then one server,
-// database and Playwright shard per slot. The CI keeps its single run.
+// database and Playwright shard per slot.
 //
 //   pnpm test:e2e:parallel [--shards 4] [--slot 10] [playwright arguments]
 //

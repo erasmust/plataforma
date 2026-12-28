@@ -1,13 +1,20 @@
 import { getActor } from "@ea/identity";
 import { listProposalVersions, saveProposalVersion } from "@ea/mobility";
-import { attributeProposal } from "../../../../estudiante/propuestas/honest-status-service";
+import { attributeNewVersion } from "../../../../estudiante/propuestas/honest-status-service";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
 } as const;
 
-function jsonError(error: string, status: number): Response {
-  return Response.json({ error }, { status, headers: PRIVATE_HEADERS });
+function jsonError(
+  error: string,
+  status: number,
+  extra: Record<string, unknown> = {},
+): Response {
+  return Response.json(
+    { error, ...extra },
+    { status, headers: PRIVATE_HEADERS },
+  );
 }
 
 function statusForError(
@@ -96,9 +103,14 @@ export async function POST(request: Request): Promise<Response> {
     draftId,
     rest,
     new Date(),
-    attributeProposal,
+    attributeNewVersion,
   );
   if (!result.ok) {
+    if (result.currentRevision !== undefined) {
+      return jsonError("conflict", 409, {
+        currentRevision: result.currentRevision,
+      });
+    }
     return jsonError(result.error, statusForError(result.error));
   }
   return Response.json(
