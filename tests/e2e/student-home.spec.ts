@@ -638,6 +638,57 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
         )
         .toBe(0);
     }
+
+    // At 320 px the title of the saved destinations and its link fit whole,
+    // and a button that names a university of 200 characters takes more lines.
+    const saved = page.locator("section[aria-labelledby=guardados]");
+    const compare = saved.getByRole("link", {
+      name: "Comparar tus finalistas",
+    });
+    const step = page.locator("main a.bg-primary");
+    await step.evaluate((el) => {
+      el.textContent = `Revisar el análisis de ${"Universidad de Ejemplo ".repeat(8)}${"x".repeat(16)}`;
+    });
+    for (const [item, parent] of [
+      [compare, saved],
+      [step, page.locator("section[aria-labelledby=titular]")],
+    ] as const) {
+      const [inner, outer] = await Promise.all([
+        item.boundingBox(),
+        parent.boundingBox(),
+      ]);
+      if (!inner || !outer) throw new Error("no box");
+      expect(inner.x).toBeGreaterThanOrEqual(outer.x);
+      expect(inner.x + inner.width).toBeLessThanOrEqual(
+        outer.x + outer.width + 0.5,
+      );
+      expect(
+        await item.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("the current phase says what is missing in the narrow row too", async ({
+    page,
+  }) => {
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto("/estudiante");
+    const phases = page.getByRole("list", { name: "Fases de tu movilidad" });
+    const detail = phases.getByText("Falta guardar la propuesta");
+    await expect(detail).toBeVisible();
+    // The width where the row has no room for every detail.
+    const width = (await phases.boundingBox())?.width ?? 0;
+    expect(width).toBeGreaterThan(600);
+    expect(width).toBeLessThan(820);
+    const box = await detail.boundingBox();
+    expect(box?.width).toBeGreaterThan(20);
+    await expect(phases.getByRole("listitem").nth(1)).toContainText(
+      "Plazo por confirmar",
+    );
+    await expectNoAxeViolations(page);
   });
 
   test("changing destination with the keyboard goes on from the headline (M6-24)", async ({

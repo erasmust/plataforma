@@ -109,7 +109,7 @@ export async function HomeSaved({ home }: { home: StudentHome }) {
   ]);
   return (
     <section aria-labelledby="guardados" className="pt-2">
-      <div className="mx-0.5 mb-3 flex items-baseline justify-between gap-3">
+      <div className="mx-0.5 mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
         <h2 id="guardados" className={BLOCK_TITLE}>
           {t("title")}
         </h2>

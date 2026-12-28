@@ -140,7 +140,11 @@ async function NextStepButton({ view }: { view: NextStepView }) {
     ? { "data-sheet": "", "data-select": "" }
     : {};
   return (
-    <Button asChild className={BUTTON}>
+    // It can name a destination: long names take more lines, never a cut.
+    <Button
+      asChild
+      className={`h-auto max-w-full py-1.5 text-center whitespace-normal wrap-anywhere ${BUTTON}`}
+    >
       <Link href={view.href} {...sheet}>
         {view.elsewhere
           ? t("ctaElsewhere", {
