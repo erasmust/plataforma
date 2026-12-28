@@ -16,14 +16,15 @@ import {
 type Notice = string | null;
 
 let shared: BroadcastChannel | undefined;
-function channel(): BroadcastChannel {
-  shared ??= new BroadcastChannel("session");
+/** None in some browsers: the tab still checks when it is seen again. */
+function channel(): BroadcastChannel | undefined {
+  if ("BroadcastChannel" in window) shared ??= new BroadcastChannel("session");
   return shared;
 }
 
 /** Once the server has closed the session, also when the account is deleted. */
 export function tellSignedOut(): void {
-  channel().postMessage(null satisfies Notice);
+  channel()?.postMessage(null satisfies Notice);
 }
 
 /** A tab that is seen again asks for the session at most this often. */
@@ -80,13 +81,13 @@ export function useSessionWatch(
     };
 
     const tabs = channel();
-    tabs.addEventListener("message", onNotice);
+    tabs?.addEventListener("message", onNotice);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("pageshow", onPageShow);
-    tabs.postMessage(accountId satisfies Notice);
+    tabs?.postMessage(accountId satisfies Notice);
     return () => {
       current = false;
-      tabs.removeEventListener("message", onNotice);
+      tabs?.removeEventListener("message", onNotice);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onPageShow);
     };
