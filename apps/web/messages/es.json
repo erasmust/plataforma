@@ -1335,6 +1335,8 @@
     "configureContextLink": "Configurar mi contexto académico",
     "noDestinations": "Todavía no hay otras universidades disponibles en el catálogo público para analizar.",
     "errorContextRequired": "Debes guardar tu contexto académico antes de lanzar un análisis.",
+    "errorOriginCoursesRequired": "Todavía no has elegido asignaturas de tu universidad. Elige las que quieres cursar fuera para poder analizar un destino.",
+    "chooseCoursesLink": "Elegir asignaturas",
     "errorCapacity": "No podemos hacer este análisis porque la cantidad de asignaturas o normas supera el límite de la plataforma.",
     "errorSameInstitution": "El destino elegido coincide con tu universidad de origen.",
     "errorReference": "No se ha encontrado la universidad de destino seleccionada.",

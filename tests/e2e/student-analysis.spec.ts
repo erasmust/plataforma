@@ -322,6 +322,65 @@ test("a visitor is redirected to sign in on /estudiante/analisis and gets 401 on
   expect(apiRes.headers()["cache-control"]).toBe("private, no-store");
 });
 
+test("without chosen courses the student is sent to choose them instead of getting an empty analysis", async ({
+  page,
+}) => {
+  const scenario = await seedAnalysisScenario();
+  await signUpAndVerify(page, newEmail());
+  const context = {
+    institutionId: scenario.originInstitutionId,
+    degreeId: scenario.degreeId,
+    studyPlanId: scenario.studyPlanId,
+    academicYear: "2026-27",
+    period: "S1",
+    languages: ["Inglés"],
+  };
+  const save = (originCourseIds: string[]) =>
+    page.request.put("/api/estudiante/contexto", {
+      data: { ...context, originCourseIds },
+    });
+  const data = { destinationInstitutionId: scenario.destinationInstitutionId };
+  const message = "Todavía no has elegido asignaturas de tu universidad.";
+  expect((await save([scenario.originGuide.courseId])).status()).toBe(201);
+
+  // The form was open when the selection was emptied in another tab.
+  await page.goto(ANALYSIS_PATH);
+  await page
+    .getByLabel("Universidad de destino")
+    .selectOption(scenario.destinationInstitutionId);
+  expect((await save([])).ok()).toBe(true);
+  await page.getByRole("button", { name: "Analizar destino" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: message });
+  await expect(
+    alert.getByRole("link", { name: "Elegir asignaturas" }),
+  ).toHaveAttribute("href", "/estudiante/asignaturas");
+  await checkAxe(page);
+
+  const rejected = await page.request.post("/api/estudiante/analisis", {
+    data,
+  });
+  expect(rejected.status()).toBe(409);
+  expect(await rejected.json()).toEqual({ error: "origin_courses_required" });
+
+  // Opened without courses, the page explains it before asking.
+  expect(
+    (await page.request.post("/api/estudiante/destinos", { data })).status(),
+  ).toBe(201);
+  await page.reload();
+  await expect(page.getByText(message)).toBeVisible();
+  await expect(page.getByLabel("Universidad de destino")).toHaveCount(0);
+
+  await page
+    .getByRole("button", { name: `Analizar ${scenario.destinationName}` })
+    .click();
+  await page
+    .getByRole("status")
+    .filter({ hasText: message })
+    .getByRole("link", { name: "Elegir asignaturas" })
+    .click();
+  await expectPath(page, "/estudiante/asignaturas");
+});
+
 test("analysis capacity is private and explained by both the form and the shared button", async ({
   page,
 }) => {

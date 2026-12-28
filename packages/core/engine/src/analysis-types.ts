@@ -295,6 +295,7 @@ export type RequestAnalysisResult =
         | AnalysisAuthError
         | "invalid"
         | "context_required"
+        | "origin_courses_required"
         | "same_institution"
         | "analysis_capacity_exceeded"
         | "reference";
