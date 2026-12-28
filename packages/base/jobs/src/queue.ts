@@ -194,6 +194,22 @@ async function ensureQueue(
   knownQueues.add(job.name);
 }
 
+/** The validated payload and the key under which pg-boss keeps one open job. */
+function identify<P extends JobPayload>(job: JobDefinition<P>, payload: P) {
+  const data = job.schema.parse(payload);
+  assertIdOnlyPayload(data);
+  const field = job.singletonField;
+  let identity: JobPayload = data;
+  if (field) {
+    const value = data[field];
+    if (value === undefined || value === null) {
+      throw new Error("Missing required singleton identifier");
+    }
+    identity = { [field]: value };
+  }
+  return { data, singletonKey: idempotencyKeyFor(job.name, identity) };
+}
+
 export type EnqueueResult =
   { enqueued: true; jobId: string } | { enqueued: false; reason: "duplicate" };
 
@@ -207,26 +223,46 @@ export async function enqueue<P extends JobPayload>(
   payload: P,
   options: { priority?: number } = {},
 ): Promise<EnqueueResult> {
-  const data = job.schema.parse(payload);
-  assertIdOnlyPayload(data);
-  const field = job.singletonField;
-  let identity: JobPayload = data;
-  if (field) {
-    const value = data[field];
-    if (value === undefined || value === null) {
-      throw new Error("Missing required singleton identifier");
-    }
-    identity = { [field]: value };
-  }
+  const { data, singletonKey } = identify(job, payload);
   const instance = await getBoss();
   await ensureQueue(instance, job as JobDefinition<JobPayload>);
   const jobId = await instance.send(job.name, data, {
     ...(options.priority === undefined ? {} : { priority: options.priority }),
-    singletonKey: idempotencyKeyFor(job.name, identity),
+    singletonKey,
   });
   return jobId
     ? { enqueued: true, jobId }
     : { enqueued: false, reason: "duplicate" };
+}
+
+/**
+ * Whether a job with this payload is still waiting, retrying or running. When
+ * it is not, nobody will do that work: the job ended, was lost with its
+ * process on the last attempt, or never reached the queue.
+ */
+export async function hasOpenJob<P extends JobPayload>(
+  job: JobDefinition<P>,
+  payload: P,
+): Promise<boolean> {
+  const { singletonKey } = identify(job, payload);
+  const instance = await getBoss();
+  await ensureQueue(instance, job as JobDefinition<JobPayload>);
+  const found = await instance.findJobs(job.name, { key: singletonKey });
+  return found.some(({ state }) =>
+    ["created", "retry", "active"].includes(state),
+  );
+}
+
+/**
+ * Lets pg-boss retry or fail the attempts that outlived their time limit. Its
+ * own timer first fires after a minute, which a short `drain` never reaches.
+ */
+export async function expireLostJobs(
+  job: JobDefinition<JobPayload>,
+): Promise<void> {
+  const instance = await getBoss();
+  await ensureQueue(instance, job);
+  await instance.supervise(job.name);
 }
 
 export type JobInfo = {

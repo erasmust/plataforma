@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import { reconcileAbandonedAnalyses } from "@ea/engine";
 import { createErrorReporter } from "@ea/error-reporting";
 import {
   closeJobs,
@@ -30,6 +31,7 @@ import {
 } from "./source-sync.ts";
 
 const WATCH_INTERVAL_MS = 5_000;
+const RECONCILE_INTERVAL_MS = 60_000;
 
 const reporter = await createErrorReporter(process.env.SENTRY_DSN, "worker");
 const stopping = new AbortController();
@@ -71,7 +73,25 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.on(signal, () => void shutdown(signal));
 }
 
+let nextReconcileAt = 0;
+
+/** Closes the analyses that no job will finish. It never stops the queues. */
+async function reconcileAnalyses(): Promise<void> {
+  if (Date.now() < nextReconcileAt) return;
+  nextReconcileAt = Date.now() + RECONCILE_INTERVAL_MS;
+  try {
+    const { failed } = await reconcileAbandonedAnalyses();
+    if (failed > 0) log("info", "abandoned analyses closed", { failed });
+  } catch (error) {
+    reporter?.capture(error);
+    log("error", "abandoned analyses check failed", {
+      error: error instanceof Error ? error.name : "unknown",
+    });
+  }
+}
+
 async function drainOnce(): Promise<void> {
+  await reconcileAnalyses();
   const result = await drain(jobHandlers, {
     signal: stopping.signal,
     onJobDone: (event) =>

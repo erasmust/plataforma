@@ -225,7 +225,8 @@ async function analyse(
     { destinationInstitutionId, academicYear: ACADEMIC_YEAR, asOf },
     // No job: the seed runs the analysis itself, so a running worker with
     // another AI configuration can never pick it up. Without a script the
-    // analysis stays queued and the home shows it as "analizando".
+    // analysis stays queued and the home shows it as "analizando", until a
+    // worker pass more than 15 minutes later closes it as abandoned.
     { enqueueJob: false },
   );
   if (!requested.ok) throw new Error(`analysis request: ${requested.error}`);
