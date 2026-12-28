@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { AppError, Common } from "./messages/es.json";
 import {
   HTTPS_FORWARDED_PROTO_PATTERN,
   STATIC_HSTS_HEADERS,
@@ -18,6 +19,14 @@ try {
 
 const config: NextConfig = {
   output: "standalone",
+  // Written into the bundle at build time. app/global-error.tsx has no
+  // provider, and importing es.json there would send every text to everyone.
+  env: {
+    GLOBAL_ERROR_TEXTS: JSON.stringify({
+      ...AppError,
+      appName: Common.appName,
+    }),
+  },
   poweredByHeader: false,
   // Do not write apps/web/AGENTS.md on `next dev`: AGENTS.md at the root is
   // the only entry point for agents (PR-10).

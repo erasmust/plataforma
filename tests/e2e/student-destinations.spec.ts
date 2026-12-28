@@ -210,7 +210,10 @@ test("the table shows how each course fits and compares destinations side by sid
 
   // Choose two by keyboard and put them side by side.
   await page.goto(COMPARISON_PATH);
-  await expect(page.getByText("Marca dos o tres destinos")).toBeVisible();
+  // The boxes are explained in sight, beside the filters (M6-29).
+  const hint = page.getByText("Marca dos o tres destinos");
+  await expect(hint).toBeInViewport({ ratio: 1 });
+  expect((await hint.boundingBox())?.width).toBeGreaterThan(150);
   for (const name of ["Bolonia", "Brno"]) {
     await page
       .getByRole("link", { name: new RegExp(`^Comparar ${name}`) })

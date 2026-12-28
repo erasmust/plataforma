@@ -7,6 +7,7 @@ import {
   formatCredits,
   type Headline,
   headlineFor,
+  type NextStepView,
   nextStepView,
   resultDetails,
 } from "./hero";
@@ -61,6 +62,35 @@ async function HeadlineText({ headline }: { headline: Headline }) {
         title: t(headline.kind, { destination: headline.destination }),
         sub: [t(`${headline.kind}Sub`)],
       };
+    case "sin_candidatas":
+      return {
+        title: t("sin_candidatas", {
+          destination: headline.destination,
+          total: formatCredits(headline.total),
+        }),
+        sub: [
+          t(headline.needsReview ? "resultadoReviewSub" : "sin_candidatasSub"),
+        ],
+      };
+    case "sin_guias_destino":
+      return {
+        title: t(headline.kind, { destination: headline.destination }),
+        sub: [
+          t(
+            headline.needsReview
+              ? "resultadoReviewSub"
+              : "sin_guias_destinoSub",
+          ),
+        ],
+      };
+    case "sistemas_distintos":
+      return {
+        title: t(headline.kind, { destination: headline.destination }),
+        sub: [
+          t(`${headline.kind}Sub`, { partial: String(headline.partial) }),
+          ...(headline.needsReview ? [t("resultadoReviewSub")] : []),
+        ],
+      };
     case "parcial":
       return {
         title: t.rich("parcial", {
@@ -96,17 +126,22 @@ async function HeadlineText({ headline }: { headline: Headline }) {
         sub.push(
           t("uncovered", {
             credits: formatCredits(headline.uncovered),
+            system: headline.system,
             courses: listFormat.format(headline.uncoveredTitles),
           }),
         );
       if (details.conditional)
         sub.push(
-          t("conditional", { credits: formatCredits(headline.conditional) }),
+          t("conditional", {
+            credits: formatCredits(headline.conditional),
+            system: headline.system,
+          }),
         );
       if (details.notEvaluated)
         sub.push(
           t("notEvaluated", {
             credits: formatCredits(headline.notEvaluated),
+            system: headline.system,
           }),
         );
       if (sub.length === 0 && !details.noneRecommended)
@@ -124,30 +159,29 @@ async function HeadlineText({ headline }: { headline: Headline }) {
   }
 }
 
-/** The one primary button of the page; «Te toca» explains the step. */
-async function NextStepButton({ home }: { home: StudentHome }) {
+/** The one primary button of the page; «Te toca» explains the same step. */
+async function NextStepButton({ view }: { view: NextStepView }) {
   const t = await getTranslations("StudentHomeNextStep");
-  const { primary, primaryLabel } = nextStepView(home);
-  if (!primary) return null;
-  const cta = t(`${primaryLabel}Cta`);
+  const action = t(`${view.primaryLabel}Cta`);
   // The evidence is a bottom sheet on phones: the same marks as the courses
   // of «Tu semestre» open it, instead of jumping to a closed dialog.
-  const sheet =
-    primary.kind === "internal" && primary.href.endsWith("#evidencia")
-      ? { "data-sheet": "", "data-select": "" }
-      : {};
+  const sheet = view.href.endsWith("#evidencia")
+    ? { "data-sheet": "", "data-select": "" }
+    : {};
   return (
-    <Button asChild className={BUTTON}>
-      {primary.kind === "internal" ? (
-        <Link href={primary.href} {...sheet}>
-          {cta}
-        </Link>
-      ) : (
-        <a href={primary.href} target="_blank" rel="noopener noreferrer">
-          {cta}
-          <span className="sr-only"> {t("externalHint")}</span>
-        </a>
-      )}
+    // It can name a destination: long names take more lines, never a cut.
+    <Button
+      asChild
+      className={`h-auto max-w-full py-1.5 text-center whitespace-normal wrap-anywhere ${BUTTON}`}
+    >
+      <Link href={view.href} {...sheet}>
+        {view.elsewhere
+          ? t("ctaElsewhere", {
+              action,
+              destination: view.values.destination ?? "",
+            })
+          : action}
+      </Link>
     </Button>
   );
 }
@@ -166,10 +200,6 @@ export async function HomeHero({ home }: { home: StudentHome }) {
     (d) => d.institutionId === home.focus.destinationId,
   );
   const next = nextStepView(home);
-  // A deadline is read in its source, which «Te toca» links: here the button
-  // follows what the headline says.
-  const deadline = next.rule === "plazo_cercano";
-  const nextHref = next.primary?.href;
   const analysisHref = focus?.analysis
     ? `/estudiante/analisis/${focus.analysis.id}`
     : null;
@@ -193,21 +223,9 @@ export async function HomeHero({ home }: { home: StudentHome }) {
             </p>
           ) : null}
           <div className="mt-5 flex flex-wrap gap-2">
-            {!deadline ? (
-              <NextStepButton home={home} />
-            ) : focus && !focus.analysis ? (
-              <Button asChild className={BUTTON}>
-                <Link href="/estudiante/analisis">
-                  {t("sin_analisisCta", { destination: focus.name })}
-                </Link>
-              </Button>
-            ) : null}
-            {analysisHref && analysisHref !== nextHref ? (
-              <Button
-                asChild
-                variant={deadline ? "default" : "outline"}
-                className={BUTTON}
-              >
+            <NextStepButton view={next} />
+            {analysisHref && analysisHref !== next.href ? (
+              <Button asChild variant="outline" className={BUTTON}>
                 <Link href={analysisHref}>{t("openAnalysis")}</Link>
               </Button>
             ) : null}

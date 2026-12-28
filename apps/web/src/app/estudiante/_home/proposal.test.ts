@@ -47,6 +47,7 @@ const proposal = (over: Partial<HomeProposal>): HomeProposal => ({
   title: "Propuesta Bolonia",
   updatedAt: "2026-12-07T10:00:00.000Z",
   blockCount: 3,
+  courseIds: [],
   hasUnversionedChanges: false,
   versions: [],
   ...over,

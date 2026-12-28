@@ -366,11 +366,43 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(stages).toHaveCount(5);
     await expect(stages.first()).toHaveAttribute("aria-current", "step");
     await expect(stages.first()).toContainText("3 de 4 pasos");
+    // Only the first thing missing, so the cell keeps the height of the row.
+    await expect(stages.first()).toContainText(
+      "Falta decidir alguna asignatura",
+    );
+    await expect(stages.first()).not.toContainText("guardar la propuesta");
+    // The Learning Agreement has its date on this page (M6-29).
+    await expect(stages.nth(2)).not.toContainText("Sin fecha");
     await expect(stages.nth(3)).toContainText("Segundo semestre");
     const todo = page.getByRole("region", { name: "Te toca" });
+    // One next step (M6-29): the button and «Te toca» are about the same
+    // course, which is not repeated below. The deadline keeps its date.
     await expect(
-      todo.getByRole("link", { name: /^Revisa Redes I/ }),
+      todo.getByRole("heading", {
+        name: "Resuelve Redes I en Bolonia (demostración)",
+      }),
     ).toBeVisible();
+    const redes = await balance
+      .getByRole("link", { name: /^Redes I/ })
+      .getAttribute("href");
+    expect(redes).toMatch(/asignatura=[^&]+#evidencia$/);
+    await expect(page.locator("main a.bg-primary")).toHaveAttribute(
+      "href",
+      redes ?? "",
+    );
+    await expect(todo.getByRole("link", { name: /Redes I/ })).toHaveCount(0);
+    await expect(
+      todo.getByRole("link", {
+        name: /^Learning Agreement\s*Vence en \d+ días, \d+ \w+ \d{4}/,
+      }),
+    ).toBeVisible();
+
+    // Comparing opens with the finalists, and their cards say so (M6-29).
+    const saved = page.getByRole("region", { name: "Tus destinos guardados" });
+    await expect(
+      saved.getByRole("link", { name: "Comparar tus finalistas" }),
+    ).toHaveAttribute("href", "/estudiante/comparar/frente-a-frente");
+    await expect(saved.getByText(/^Finalista · /)).toHaveCount(3);
 
     // The table of every destination belongs to the comparison, not here.
     await expect(page.getByRole("main").getByRole("table")).toHaveCount(0);
@@ -383,7 +415,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(activity).toHaveCount(4);
     await expect(
       activity.getByRole("link", {
-        name: /^Ha cambiado una guía de Brno \(demostración\)/,
+        name: /^El análisis de Brno \(demostración\) está por revisar/,
       }),
     ).toHaveAttribute("href", /^\/estudiante\/analisis\//);
     await expect(
@@ -399,7 +431,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toBeVisible();
     const proposal = page.getByRole("region", { name: "Tu propuesta" });
     await expect(
-      proposal.getByText("Cambios sin guardar como versión"),
+      proposal.getByText(
+        "Última versión: v1. Después has cambiado el borrador.",
+      ),
     ).toBeVisible();
     await expect(
       proposal.getByRole("button", { name: "PDF NO OFICIAL de la versión v1" }),
@@ -608,6 +642,57 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
         )
         .toBe(0);
     }
+
+    // At 320 px the title of the saved destinations and its link fit whole,
+    // and a button that names a university of 200 characters takes more lines.
+    const saved = page.locator("section[aria-labelledby=guardados]");
+    const compare = saved.getByRole("link", {
+      name: "Comparar tus finalistas",
+    });
+    const step = page.locator("main a.bg-primary");
+    await step.evaluate((el) => {
+      el.textContent = `Revisar el análisis de ${"Universidad de Ejemplo ".repeat(8)}${"x".repeat(16)}`;
+    });
+    for (const [item, parent] of [
+      [compare, saved],
+      [step, page.locator("section[aria-labelledby=titular]")],
+    ] as const) {
+      const [inner, outer] = await Promise.all([
+        item.boundingBox(),
+        parent.boundingBox(),
+      ]);
+      if (!inner || !outer) throw new Error("no box");
+      expect(inner.x).toBeGreaterThanOrEqual(outer.x);
+      expect(inner.x + inner.width).toBeLessThanOrEqual(
+        outer.x + outer.width + 0.5,
+      );
+      expect(
+        await item.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test("the current phase says what is missing in the narrow row too", async ({
+    page,
+  }) => {
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.goto("/estudiante");
+    const phases = page.getByRole("list", { name: "Fases de tu movilidad" });
+    const detail = phases.getByText("Falta decidir alguna asignatura");
+    await expect(detail).toBeVisible();
+    // The width where the row has no room for every detail.
+    const width = (await phases.boundingBox())?.width ?? 0;
+    expect(width).toBeGreaterThan(600);
+    expect(width).toBeLessThan(820);
+    const box = await detail.boundingBox();
+    expect(box?.width).toBeGreaterThan(20);
+    await expect(phases.getByRole("listitem").nth(1)).toContainText(
+      "Plazo por confirmar",
+    );
+    await expectNoAxeViolations(page);
   });
 
   test("changing destination with the keyboard goes on from the headline (M6-24)", async ({
@@ -695,7 +780,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     });
     await expect(evidence).toContainText("es anterior a tu selección actual");
     await expect(
-      evidence.getByRole("link", { name: "Abrir en el motor" }),
+      evidence.getByRole("link", { name: "Ver en el análisis" }),
     ).toHaveAttribute("href", /\/estudiante\/analisis\/.+/);
     await page.keyboard.press("Escape");
 
@@ -744,7 +829,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(other).toBeVisible();
     await expect(page).toHaveURL(/asignatura=/);
     await expect(page.locator("[data-home-pending]")).toHaveCount(0);
-    await other.getByRole("button", { name: "Cerrar la evidencia" }).click();
+    await other.getByRole("button", { name: "Cerrar el detalle" }).click();
     await expect(other).toBeHidden();
   });
 
@@ -757,7 +842,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await seedDemo(email, new Date());
     await page.goto("/estudiante");
 
-    // «Abrir en el motor» opens the Motor on the block of the cell.
+    // «Ver en el análisis» opens the Motor on the block of the cell.
     await page
       .getByRole("region", { name: /^Tu semestre en Bolonia/ })
       .getByRole("link", { name: /^Redes I/ })
@@ -765,7 +850,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     const evidence = page.getByRole("dialog", {
       name: "Redes I frente a Reti di Calcolatori",
     });
-    await evidence.getByRole("link", { name: "Abrir en el motor" }).click();
+    await evidence.getByRole("link", { name: "Ver en el análisis" }).click();
     await expect(page).toHaveURL(
       /\/estudiante\/analisis\/[0-9a-f-]{36}\?bloque=/,
     );
@@ -784,7 +869,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     }).toPass({ timeout: 20_000 });
     await input.fill("sistemas operativi");
     await expect(
-      palette.getByRole("option", { name: /^Bloque 3: Sistemas Operativos/ }),
+      palette.getByRole("option", {
+        name: /^Equivalencia 3: Sistemas Operativos/,
+      }),
     ).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expect(
@@ -797,7 +884,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     const question = page.getByRole("heading", { level: 1 });
     await question.getByRole("button", { name: "Sistemas Operativos" }).click();
     const rows = page
-      .getByRole("list", { name: "Bloques y asignaturas de Bolonia" })
+      .getByRole("list", { name: "Equivalencias y asignaturas de Bolonia" })
       .getByRole("link");
     await expect(rows).toHaveCount(4);
     await rows.filter({ hasText: "Ingeniería del Software" }).click();
@@ -806,7 +893,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toBeVisible();
     await expect(rows).toHaveCount(0);
     await expect(detail).toContainText(
-      "El motor no propone ninguna asignatura de Bolonia (demostración) con cita suficiente.",
+      "El análisis no propone ninguna asignatura de Bolonia (demostración) para esta.",
     );
     await expectNoAxeViolations(page);
 
@@ -873,7 +960,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
         .getByRole("listitem"),
     ).toHaveCount(1);
     await expect(
-      proposal.getByText("Cambios sin guardar como versión"),
+      proposal.getByText(
+        "Última versión: v1. Después has cambiado el borrador.",
+      ),
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
@@ -927,7 +1016,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     });
     await expect(evidence).toBeVisible();
     await expect(
-      evidence.getByRole("button", { name: "Cerrar la evidencia" }),
+      evidence.getByRole("button", { name: "Cerrar el detalle" }),
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(evidence).toBeHidden();
@@ -998,7 +1087,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toHaveAttribute("target", "_blank");
     await expect(
       notices.getByRole("link", {
-        name: /^Ha cambiado una guía de Brno \(demostración\)/,
+        name: /^Revisa el análisis de Brno \(demostración\)/,
       }),
     ).toHaveAttribute("href", /^\/estudiante\/analisis\//);
     await expect(
@@ -1035,7 +1124,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     const proposal = rail.getByRole("link", {
       name: /^Tu propuesta para Bolonia \(demostración\)/,
     });
-    await expect(proposal).toContainText("Cambios sin guardar");
+    await expect(proposal).toContainText("Borrador · última: v1");
     await proposal.click();
     await expect(page).toHaveURL(/\/estudiante\/propuestas\//);
     await back.click();

@@ -29,6 +29,7 @@ const analysis = (
   createdAt: new Date("2026-12-08T10:00:00Z"),
   blocks: [block()],
   inputEditionIds: ["o-net", "o-os", "d-reti"],
+  doubts: [],
   ...over,
 });
 
@@ -60,6 +61,29 @@ const statuses = (over: Partial<CourseFitInput> = {}) =>
     ?.map((cell) => cell.status);
 
 describe("courseFit (M6-20)", () => {
+  it("never says «sin candidata» of a destination without guides", () => {
+    const without = analysis({
+      blocks: [],
+      doubts: [
+        {
+          id: "q",
+          analysisId: "a1",
+          blockId: null,
+          code: "missing_destination_guides",
+          message: "No hay guías publicadas.",
+          sourceUrl: null,
+        },
+      ],
+    });
+    expect(statuses({ analyses: [without] })?.slice(0, 2)).toEqual([
+      "sin_evaluar",
+      "sin_evaluar",
+    ]);
+    expect(
+      statuses({ analyses: [{ ...without, doubts: [] }] })?.slice(0, 2),
+    ).toEqual(["sin_cubrir", "sin_cubrir"]);
+  });
+
   it("keeps the student's order and points every result to its evidence", () => {
     const fit = run();
     expect(fit.courses.map((c) => c.title)).toEqual([
