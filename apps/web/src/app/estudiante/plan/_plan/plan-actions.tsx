@@ -19,7 +19,10 @@ import {
 } from "react";
 import { Button } from "../../../../components/ui/button";
 import { accountFetch } from "../../../../lib/account-fetch";
-import { reportSessionEnded } from "../../../../lib/session-ended";
+import {
+  isSessionEnded,
+  reportSessionEnded,
+} from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
 import { itemKey, joinByHand, planHref } from "./join";
 
@@ -134,12 +137,7 @@ export function PlanActions({
         draftId?: string;
         draft?: { id?: string; revision?: number };
       } | null;
-      if (reportSessionEnded(response)) {
-        // No refresh: without a session it would leave the page.
-        setSending(false);
-        setMessage(message);
-        return;
-      }
+      reportSessionEnded(response);
       if (response.ok) {
         if ("undo" in done)
           next = {
@@ -159,6 +157,13 @@ export function PlanActions({
       }
     } catch {
       next = { kind: "error" };
+    }
+    if (isSessionEnded()) {
+      // This answer, or something else while it was on its way. No refresh:
+      // without a session it would leave the page.
+      setSending(false);
+      setMessage(message);
+      return;
     }
     if (next.kind === "error" && done.kind === "undone" && undoable)
       next = { ...message, ...next };

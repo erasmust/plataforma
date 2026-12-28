@@ -87,7 +87,7 @@ async function send(
     } | null;
     return { ok: false, error: String(answer?.error ?? response.status) };
   } catch {
-    return { ok: false, error: "network" };
+    return { ok: false, error: isSessionEnded() ? SIGNED_OUT : "network" };
   }
 }
 
