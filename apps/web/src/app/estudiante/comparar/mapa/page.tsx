@@ -270,7 +270,10 @@ async function MapScreen({
     <div className="flex flex-col bg-surface lg:grid lg:h-dvh lg:grid-cols-[minmax(360px,0.72fr)_minmax(0,1fr)]">
       <div className="contents lg:block lg:overflow-x-hidden lg:overflow-y-auto lg:pt-6 lg:pr-6 lg:pb-10 lg:pl-7">
         <header className="order-0 px-4 pt-[18px] pb-3.5 sm:px-7 lg:p-0 lg:pb-3.5">
-          <h1 className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground ">
+          <h1
+            tabIndex={-1}
+            className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
             {course ? t("title") : t("titleEmpty")}
           </h1>
           <div className="mt-3.5 flex flex-wrap gap-2">

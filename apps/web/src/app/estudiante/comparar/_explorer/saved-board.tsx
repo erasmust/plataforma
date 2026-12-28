@@ -97,6 +97,18 @@ async function send(
 
 const API = "/api/estudiante/destinos";
 
+/** The button of a destination or, without one to press, the nearest title. */
+function focusOn(place: HTMLElement | null, id: string) {
+  const card = `[data-saved="${CSS.escape(id)}"]`;
+  const all = [
+    `${card} [data-saved-move]:enabled`,
+    `${card} button:enabled`,
+    ":is(h1, h2, [role=heading])[tabindex]",
+  ].flatMap((s) => [...(place?.querySelectorAll<HTMLElement>(s) ?? [])]);
+  // The table hides some of its buttons when it has no room for them.
+  all.find((el) => el.getClientRects().length > 0)?.focus();
+}
+
 export function SavedBoard({
   className,
   children,
@@ -165,21 +177,12 @@ export function SavedBoard({
     // Only what lost its place: a click elsewhere meanwhile is respected.
     if (document.activeElement && document.activeElement !== document.body)
       return;
-    const card = `[data-saved="${CSS.escape(id)}"]`;
-    const place = sheet ?? root.current;
     // What could not be undone is tried again from its notice.
     const retry = document.querySelector<HTMLElement>(
       `[data-retry="${CSS.escape(id)}"]`,
     );
-    if (retry) return retry.focus();
-    // The table hides some of its buttons when it has no room for them.
-    const button = [`${card} [data-saved-move]`, `${card} button`]
-      .flatMap((s) => [...(place?.querySelectorAll<HTMLElement>(s) ?? [])])
-      .find((el) => el.getClientRects().length > 0);
-    (
-      button ??
-      place?.querySelector<HTMLElement>("h1, [role=heading][aria-level='1']")
-    )?.focus();
+    if (retry) retry.focus();
+    else focusOn(sheet ?? root.current, id);
   }, [steps, sheet]);
 
   async function run(
@@ -354,11 +357,7 @@ export function SavedBoard({
             type="button"
             onClick={() => {
               setNotices((now) => now.filter((n) => n !== notice));
-              (sheet ?? root.current)
-                ?.querySelector<HTMLElement>(
-                  "h1, [role=heading][aria-level='1']",
-                )
-                ?.focus();
+              focusOn(sheet ?? root.current, notice.id);
             }}
             className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:size-9"
           >
