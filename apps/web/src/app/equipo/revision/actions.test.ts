@@ -6,6 +6,7 @@ import {
 import { type ActiveMembership, type Actor, getActor } from "@ea/identity";
 import { markCourseEditionSuperseded } from "@ea/memory";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import messages from "../../../../messages/es.json" with { type: "json" };
 import { publishReview, saveReviewNote } from "./actions.ts";
 
 vi.mock("@ea/catalog", async (importOriginal) => ({
@@ -211,25 +212,34 @@ describe("publishReview", () => {
   );
 
   it.each([
-    ["guide_year", "guideYear"],
-    ["plan_missing", "planMissing"],
-    ["plan_unavailable", "planUnavailable"],
-    ["plan_institution", "planInstitution"],
-    ["plan_source", "planSource"],
-    ["plan_source_scope", "planSourceScope"],
-    ["plan_centre", "planCentre"],
-    ["plan_repeated", "planRepeated"],
-    ["plan_validity", "planValidity"],
-    ["plan_quote", "planQuote"],
-    ["plan_code", "planCode"],
-  ] as const)("names what the guide requires for %s", async (detail, error) => {
-    vi.mocked(publishReviewedCapture).mockRejectedValue(
-      new CatalogError("plan_course_conflict", detail),
-    );
-    await expect(
-      publishReview(captureId, extractionId, null, reviewForm([planA])),
-    ).resolves.toEqual({ error });
-  });
+    ["guide_year", "guideYear", /curso elegido no coincide/],
+    ["plan_missing", "planMissing", /Marca al menos un plan/],
+    ["plan_unavailable", "planUnavailable", /ya no es la versión vigente/],
+    ["plan_institution", "planInstitution", /pertenece a otra institución/],
+    ["plan_source", "planSource", /no están en el sitio web registrado/],
+    // Neither a repeated parameter nor an unreadable URL proves another plan.
+    ["plan_source_scope", "planSourceScope", /^No se puede comprobar/],
+    ["plan_centre", "planCentre", /mismo centro registrado/],
+    ["plan_repeated", "planRepeated", /mismo código/],
+    ["plan_validity", "planValidity", /no cubre todo el curso/],
+    [
+      "plan_quote",
+      "planQuote",
+      /plan y el curso.*centro si la titulación tiene uno registrado.*asignatura si el plan no es el que indica la guía/,
+    ],
+    ["plan_code", "planCode", /ninguno de los marcados tiene su código/],
+  ] as const)(
+    "translates %s and explains it to the reviewer",
+    async (detail, error, explanation) => {
+      vi.mocked(publishReviewedCapture).mockRejectedValue(
+        new CatalogError("plan_course_conflict", detail),
+      );
+      await expect(
+        publishReview(captureId, extractionId, null, reviewForm([planA])),
+      ).resolves.toEqual({ error });
+      expect(messages.ReviewErrors[error]).toMatch(explanation);
+    },
+  );
 
   it.each(["   ", "x".repeat(2001)])(
     "explains an empty or too long note on its own (%#)",
