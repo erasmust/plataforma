@@ -77,7 +77,8 @@ export function WelcomeTicket({
   credits: SelectionCreditsSummary | null;
 }) {
   const t = useTranslations("StudentWelcome");
-  const tProfile = useTranslations("StudentContext");
+  // The usual system goes without its name; any other, or several, with it.
+  const named = credits?.breakdown.some((entry) => entry.system !== "ECTS");
   const unchecked = (
     <span className="text-sm font-normal tracking-normal">
       {t("ticketChecking")}
@@ -86,7 +87,7 @@ export function WelcomeTicket({
   const code = institution ? institution.code || institution.name : "";
   const year = resolveAcademicYear(draft);
   const when = [
-    draft.period ? tProfile("periodOption", { value: draft.period }) : null,
+    draft.period ? t("ticketPeriod", { value: draft.period }) : null,
     year ? formatAcademicYear(year) : null,
   ]
     .filter(Boolean)
@@ -137,7 +138,7 @@ export function WelcomeTicket({
               {t("ticketDestination")}
             </span>
           </p>
-          <dl className="grid grid-cols-2 gap-x-[18px] gap-y-2.5">
+          <dl className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-x-[18px] gap-y-2.5">
             <Field label={t("ticketDegree")} value={degree?.name ?? ""} wide />
             <Field label={t("ticketWhen")} value={when} />
             <Field
@@ -164,10 +165,13 @@ export function WelcomeTicket({
                             : undefined
                         }
                       >
-                        {formatCredits(entry.total)}{" "}
-                        <span className="text-xs font-normal tracking-normal text-muted-foreground">
-                          {entry.system}
-                        </span>
+                        {formatCredits(entry.total)}
+                        {named ? (
+                          <span className="text-xs font-normal tracking-normal text-muted-foreground">
+                            {" "}
+                            {entry.system}
+                          </span>
+                        ) : null}
                       </span>
                     ))
                   : 0}

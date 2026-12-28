@@ -525,9 +525,16 @@ export function WelcomeForm({
         <div className="z-[1] min-w-0 self-end border-t bg-soft p-4 @min-[820px]/welcome:border-0 @min-[820px]/welcome:bg-transparent @min-[820px]/welcome:p-0 @min-[820px]/welcome:m-[clamp(16px,2.2vw,28px)]">
           <WelcomeTicket
             draft={draft}
-            institution={institution}
-            degree={degree}
-            credits={unchecked ? null : credits}
+            // Blank while the university is the question on screen.
+            institution={screen === "universidad" ? undefined : institution}
+            degree={screen === "universidad" ? undefined : degree}
+            credits={
+              screen === "universidad"
+                ? summarize([])
+                : unchecked
+                  ? null
+                  : credits
+            }
           />
         </div>
       </div>

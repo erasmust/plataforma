@@ -1776,6 +1776,7 @@
     "ticketDestination": "Destino por descubrir",
     "ticketDegree": "Grado",
     "ticketWhen": "Cuándo",
+    "ticketPeriod": "{value, select, S1 {1.er semestre} S2 {2.º semestre} anual {Curso completo} other {Por elegir}}",
     "ticketLanguages": "Idiomas",
     "ticketCourses": "Asignaturas",
     "ticketCredits": "Créditos",
