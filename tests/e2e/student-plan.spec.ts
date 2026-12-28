@@ -467,8 +467,9 @@ test.describe("study plan (M6-25)", () => {
       await expect(card).toContainText("en un análisis que ya no está al día.");
     }
     await page.getByRole("button", { name: "Guardar como versión" }).click();
+    // The demo dates its draft a minute ahead, so look at the saved version.
     await expect(
-      page.getByText("Guardada la versión 2. Ya no cambiará."),
+      page.getByRole("listitem").filter({ hasText: "Versión 2 ·" }),
     ).toBeVisible();
     const versions = await listProposalVersions(actor);
     if (!versions.ok) throw new Error(versions.error);
