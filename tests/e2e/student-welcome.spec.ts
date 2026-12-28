@@ -141,6 +141,10 @@ async function storedProfile(page: Page) {
   ).context;
 }
 
+/** What this tab, or this browser, keeps. */
+const kept = (page: Page, storage: "localStorage" | "sessionStorage") =>
+  page.evaluate((name) => JSON.stringify({ ...window[name] }), storage);
+
 /** Axe, no sideways scroll and 44 px targets, in both themes. */
 async function checkScreen(page: Page) {
   for (const colorScheme of ["light", "dark"] as const) {
