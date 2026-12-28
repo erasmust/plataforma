@@ -443,7 +443,7 @@ export function ProposalDraftEditor({
           className="group border-y"
         >
           <summary
-            className={`${SUMMARY} min-h-14 flex-wrap justify-between gap-x-4 py-2 md:min-h-14`}
+            className={`${SUMMARY} min-h-14! flex-wrap justify-between gap-x-4 py-2`}
           >
             <span className="flex items-center gap-2">
               <Chevron />
