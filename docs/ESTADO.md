@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 28/12/2026 · M6-13 (#595). Al recargar Plan de estudios tras descartar cambios de Asignaturas, la prueba espera a que se monte la página antes de abrir la paleta. Comprueba el mismo gesto en móvil y escritorio.
 - 28/12/2026 · M7-01 (#415). En un ensayo con ofertas ficticias, retirar la cita de las plazas conserva el centro si tiene respaldo propio. Si falta la evidencia común de sede y periodo, se omiten ambos datos. La ficha sigue sin usar este ensayo.
 - 27/12/2026 · M6-28 (#564). El catálogo público dice cuántas titulaciones tiene cada universidad y cuáles no tienen ninguna todavía.
 - 27/12/2026 · M6-13 (#580). Con cambios sin guardar, Asignaturas pide confirmación en todas las salidas de la aplicación, también en Atrás y al cerrar sesión. Al descartar, lleva a la página pedida.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 27/12/2026 · M7-01 (#415). En Frente a frente, «Solo lo que cambia» conserva la fila de encaje cuando los motivos de «Sin analizar» son distintos.
 - 27/12/2026 · M7-07 (#421). Al guardar o recuperar una oferta ficticia, las fuentes y capturas con hechos contradictorios dejan la evidencia afectada sin analizar. Se conservan las sedes con respaldo independiente.
 - 27/12/2026 · M7-01 (#415). El lector exacto retiene las citas cuya revisión se atribuyen dos capturas, aunque falte una cabecera. La oferta se retiene si pierde su único anexo. El ensayo sigue desconectado.
-- 27/12/2026 · M6-25 (#582). En las guías propias, los dominios largos pasan a la línea siguiente dentro de su columna. Se mantienen los créditos y el enlace a la guía.
