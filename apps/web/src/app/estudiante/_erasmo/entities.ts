@@ -1,5 +1,14 @@
+import { normalizeText } from "../shell/commands";
 import { cityNames, cityOf } from "./cities";
-import { distance, familiar, slip, typoLimit, words } from "./language";
+import {
+  corrected,
+  distance,
+  familiar,
+  SUBJECTS,
+  slip,
+  typoLimit,
+  words,
+} from "./language";
 
 /**
  * Which of the student's courses and destinations a question names. The names
@@ -20,6 +29,8 @@ export type Entities = {
   destinations: string[];
   /** Only alike, or another number of the subject: to be asked, not taken. */
   maybe: { courses: string[]; destinations: string[] };
+  /** The course is not written in full, so it could be another one. */
+  loose: boolean;
   /** Destinations it leaves out: «no quiero ir a Brno». */
   against: string[];
   /** A city that is none of the student's destinations. */
@@ -91,10 +102,38 @@ function initials(name: string): string {
     .join("");
 }
 
-type Hit = { id: string; score: number; at: number[]; sure: boolean };
+type Hit = {
+  id: string;
+  score: number;
+  at: number[];
+  sure: boolean;
+  /** Written with every word of its name. */
+  full: boolean;
+};
 
+/** What joins a title with the word that tells it apart. */
+const LINK = new Set("de del d la el los las of para en y e a".split(" "));
 /** Between the words of a title, they do not start something else. */
 const OF = new Set("de del d la el los las of".split(" "));
+/** After «Redes de…», what does not make it another subject. */
+const AFTER_OF = new Set(
+  `origen destino aqui alli alla ahi primer primero segundo tercer tercero
+  cuarto ultimo curso grado carrera plan universidad facultad escuela mis este
+  esta ese esa ano semestre cuatrimestre creditos ects que cual cuantos cuantas
+  los las uno verdad momento nuevo`
+    .trim()
+    .split(/\s+/),
+);
+/** «Seguridad de Redes» is another subject; «guía de Redes» is not. */
+const BEFORE_OF = new Set(
+  `seguridad gestion proyecto proyectos calidad practicas datos informacion
+  problemas historia`
+    .trim()
+    .split(/\s+/),
+);
+/** What is asked about a place: next to it goes the name of the place. */
+const ABOUT_PLACE =
+  /^(plazos?|fechas?|guias?|creditos?|ects|dudas|encajan?|analisis|propuesta|compara|comparar|condicionales|recomendadas)$/;
 /** After one of these comes a course, a city or an everyday word. */
 const BEFORE_NAME = new Set(
   "en de del a al con para por y e o u ni entre sobre desde hacia in".split(
@@ -121,6 +160,7 @@ function find(
       let numeral = 0;
       let strong = false;
       let sure = true;
+      let full = false;
       for (const part of parts) {
         const free = (match: Match) =>
           tokens.findIndex(
@@ -143,6 +183,7 @@ function find(
       const whole = found === letters && found > 0;
       let score = strong || (whole && letters > 1) ? found + numeral * 0.5 : 0;
       if (score > 0 && whole) score += 0.25;
+      full = whole && (numeral === 1 || letters === parts.length);
       // «Estadística 1» is not «Estadística II».
       const next = Math.max(-1, ...at) + 1;
       if (
@@ -158,10 +199,11 @@ function find(
       if (score === 0 && short.length >= 2 && capitals.has(short)) {
         score = 1;
         sure = true;
+        full = true;
         at.push(tokens.indexOf(short));
       }
       const better = !best || (sure === best.sure ? score > best.score : sure);
-      if (score > 0 && better) best = { id: thing.id, score, at, sure };
+      if (score > 0 && better) best = { id: thing.id, score, at, sure, full };
     }
     return best ? [best] : [];
   });
@@ -203,12 +245,67 @@ const strongest = (hits: readonly Hit[]): Hit[] =>
       ),
   );
 
+/** What kind of university it is, in the languages they are named in. */
+const CLASSES: readonly RegExp[] = [
+  /^pol[iy]te[ck]h?n/,
+  /^(tecnic|technic|technisch|tekni|tehni|technolog|tecnolog)/,
+  /^[ck]ath?ol/,
+  /^(nov[aoy]|nuev[ao]|neue|new)$/,
+  /^(libre|libera|livre|freie?|free|vrije)$/,
+  /^autonom/,
+  /^medi[czk]/,
+  /^(e[ck]onom|wirtschaft)/,
+  /^(aplicad|applied|angewandt)/,
+  /^(artes?|arts|kunst|bellas)$/,
+  /^(estatal|statale|state)$/,
+  /^(negocios|business)$/,
+];
+const classOf = (word: string) => CLASSES.findIndex((c) => c.test(word));
+const UNIVERSITY = /^(universi[a-z]*|univerz[a-z]*|uniwersytet)$/;
+const spelled = (text: string) =>
+  ` ${words(text)
+    .map((w) => (UNIVERSITY.test(w) ? "universidad" : w))
+    .filter((w) => !OF.has(w))
+    .join(" ")} `;
+
+/**
+ * Several of theirs in one city: only its whole name says which. «Lisboa»
+ * alone leaves every one of them to be asked about.
+ */
+function apart(
+  hits: readonly Hit[],
+  text: string,
+  places: readonly Named[],
+): Hit[] {
+  const key = (h: Hit) => [...h.at].sort().join();
+  const said = spelled(text);
+  const whole = (h: Hit) =>
+    places
+      .find((p) => p.id === h.id)
+      ?.names.some((n) => words(n).length > 1 && said.includes(spelled(n)));
+  return hits.flatMap((h) => {
+    const same = hits.filter((o) => o.sure && h.sure && key(o) === key(h));
+    if (same.length < 2) return [h];
+    const [only, second] = same.filter(whole);
+    if (only && !second) return only.id === h.id ? [h] : [];
+    return [{ ...h, sure: false, score: 1 }];
+  });
+}
+
 /** What comes before a destination that is being ruled out. */
 const AGAINST =
   /\b(no (me )?(quiero|quisiera|interesa|gusta|convence|voy|ire|iria|sea)( \w+)?( ir| irme| nada)?( a| en| con| de)?|menos|excepto|salvo|sin contar|descart\w+( a)?|en vez de|en lugar de|quitando)( a| en)?$/;
 /** Or after it: «Bolonia no me convence». */
 const AGAINST_AFTER =
   /^(no (me )?(convence|gusta|interesa|la quiero|lo quiero)|descartad[oa])\b/;
+/** «Bolonia no, Brno» and «Brno, no Bolonia», read with their commas. */
+const ruledOut = (flat: string, word: string, among: boolean) =>
+  !/\bpor que\b/.test(flat) &&
+  (new RegExp(`\\b${word}\\s+no\\s*[,;.:]`).test(flat) ||
+    new RegExp(`(^|[,;.:]|\\b[ye])\\s*no\\s+((a|en|de)\\s+)?${word}\\b`).test(
+      flat,
+    ) ||
+    (among && new RegExp(`\\bno\\s+(a|en)\\s+${word}\\b`).test(flat)));
 const JOINED = /^((y|e|o|u|ni|i|en|a) ?)+$/;
 
 export function entitiesIn(text: string, names: Names): Entities {
@@ -234,7 +331,11 @@ export function entitiesIn(text: string, names: Names): Entities {
   const isCity = (hit: Hit) => !hit.sure && hit.at.some((i) => cityAt(i));
 
   const destinationHits = strongest(
-    find(tokens, capitals, places, true).filter((h) => !isCity(h)),
+    apart(
+      find(tokens, capitals, places, true).filter((h) => !isCity(h)),
+      text,
+      names.destinations,
+    ),
   ).sort((a, b) => (a.at[0] ?? 0) - (b.at[0] ?? 0));
   const courseHits = strongest(
     find(tokens, capitals, names.courses, false).filter(
@@ -259,16 +360,76 @@ export function entitiesIn(text: string, names: Names): Entities {
       !familiar(word)
     );
   };
-  // «Sistemas Distribuidos» is not «Sistemas Operativos».
   const beside = new Set<number>();
-  for (const hit of courseHits)
-    for (const step of [1, -1]) {
-      let i = step > 0 ? Math.max(...hit.at) + 1 : Math.min(...hit.at) - 1;
-      while (OF.has(tokens[i] ?? "")) i += step;
-      if (!unknown(i)) continue;
-      hit.sure = false;
-      beside.add(i);
-    }
+  const doubt = (hit: Hit, i: number) => {
+    hit.sure = false;
+    beside.add(i);
+  };
+  // «Sistemas Distribuidos» and «Sistemas de información» are not «Sistemas
+  // Operativos»: next to a title, any word that says which subject it is.
+  for (const hit of courseHits) {
+    const direct = Math.max(...hit.at) + 1;
+    let i = direct;
+    while (LINK.has(tokens[i] ?? "")) i++;
+    const after = tokens[i] ?? "";
+    const through = i > direct && OF.has(tokens[i - 1] ?? "");
+    if (
+      after !== "" &&
+      !taken.has(i) &&
+      !cityAt(i) &&
+      (SUBJECTS.has(after) ||
+        ((i === direct || through) && unknown(i)) ||
+        (through &&
+          OF.has(tokens[direct] ?? "") &&
+          /^[a-z]{3,}$/.test(after) &&
+          !AFTER_OF.has(after)))
+    )
+      doubt(hit, i);
+    const near = Math.min(...hit.at) - 1;
+    let j = near;
+    while (OF.has(tokens[j] ?? "")) j--;
+    const before = tokens[j] ?? "";
+    if (
+      unknown(j) ||
+      (j < near &&
+        !taken.has(j) &&
+        (BEFORE_OF.has(before) ||
+          // «Qué encaja con Análisis de Redes», but «el análisis de Redes».
+          (before === "analisis" &&
+            /^(con|de|por)$/.test(tokens[j - 1] ?? ""))))
+    )
+      doubt(hit, j);
+  }
+
+  const flat = normalizeText(text);
+  /** Unknown, and not a typo of a word of the rules either. */
+  const odd = (i: number) =>
+    unknown(i) && corrected(tokens[i] ?? "") === tokens[i];
+  /** «Louvain-la-Neuve» is not Lovaina. */
+  const compound = (i: number) =>
+    new RegExp(`\\b${tokens[i]}-[a-z]`).test(flat) ||
+    (/^(la|le|am|an|sur|upon)$/.test(tokens[i + 1] ?? "") &&
+      (odd(i + 2) || odd(i + 3)));
+  // «La Católica de Lisboa» is not the «Universidade de Lisboa».
+  for (const hit of guessed) {
+    if (!hit.sure) continue;
+    const mine = new Set(
+      (names.destinations.find((d) => d.id === hit.id)?.names ?? [])
+        .flatMap(words)
+        .map(classOf),
+    );
+    const strange = (i: number) => {
+      const kind = classOf(tokens[i] ?? "");
+      return !taken.has(i) && kind >= 0 && !mine.has(kind);
+    };
+    const end = Math.max(...hit.at);
+    const near = Math.min(...hit.at) - 1;
+    let i = near;
+    while (OF.has(tokens[i] ?? "")) i--;
+    if (strange(i) || (i < near && odd(i))) doubt(hit, i);
+    if (strange(end + 1)) doubt(hit, end + 1);
+    if (hit.at.length === 1 && compound(end)) hit.sure = false;
+  }
 
   const named = new Set(
     written
@@ -281,8 +442,21 @@ export function entitiesIn(text: string, names: Names): Entities {
       !EVERYDAY_INITIALS.has(word) &&
       tokens.some((t, i) => t === word && !taken.has(i) && !cityAt(i)),
   );
+  const about = tokens.some((word) => ABOUT_PLACE.test(word));
   const stranger =
     initialled ||
+    tokens.some((_, i) => !taken.has(i) && cityAt(i) && compound(i)) ||
+    // «Plazos Villach», without anything before the name.
+    (about &&
+      tokens.length <= 5 &&
+      tokens.some(
+        (_, i) =>
+          !beside.has(i) &&
+          odd(i) &&
+          (i === tokens.length - 1 ||
+            i === 0 ||
+            ABOUT_PLACE.test(tokens[i - 1] ?? "")),
+      )) ||
     tokens.some(
       (word, i) =>
         !beside.has(i) &&
@@ -293,7 +467,7 @@ export function entitiesIn(text: string, names: Names): Entities {
           AFTER_NAME.has(tokens[i + 1] ?? "")),
     );
   const cities = tokens.flatMap((_, i) =>
-    taken.has(i) || beside.has(i) ? [] : (cityAt(i) ?? []),
+    taken.has(i) || beside.has(i) || compound(i) ? [] : (cityAt(i) ?? []),
   );
 
   const against: Hit[] = [];
@@ -308,11 +482,25 @@ export function entitiesIn(text: string, names: Names): Entities {
     const after = tokens.slice(Math.max(...h.at) + 1).join(" ");
     if (
       joined ||
+      ruledOut(flat, tokens[start] ?? "", guessed.length > 1) ||
       AGAINST.test(tokens.slice(0, start).join(" ")) ||
       AGAINST_AFTER.test(after)
     )
       against.push(h);
   }
+  // Without commas, «Bolonia no Brno» may leave out either.
+  if (against.length === 0)
+    for (const [n, h] of guessed.entries()) {
+      const next = guessed[n + 1];
+      if (
+        next &&
+        tokens.slice(Math.max(...h.at) + 1, Math.min(...next.at)).join(" ") ===
+          "no"
+      ) {
+        h.sure = false;
+        next.sure = false;
+      }
+    }
   const kept = guessed.filter((h) => !against.includes(h));
   const ids = (hits: readonly Hit[], sure: boolean) =>
     hits.filter((h) => h.sure === sure).map((h) => h.id);
@@ -320,6 +508,7 @@ export function entitiesIn(text: string, names: Names): Entities {
     courses: ids(courseHits, true),
     destinations: ids(kept, true),
     maybe: { courses: ids(courseHits, false), destinations: ids(kept, false) },
+    loose: courseHits.some((h) => h.sure && !h.full),
     against: against.map((h) => h.id),
     elsewhere: cities[0] ?? null,
     stranger,

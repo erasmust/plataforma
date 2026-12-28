@@ -161,7 +161,33 @@ const EVERYDAY = new Set(
   estudio estudias estudiar tratar trata tratan contar cuenta cuentame habla
   hablar hablo relleno rellenar repetir repito ordenar orden prioridad
   prioritaria importa importan bachillerato master doctorado
-  ambos ambas dos tres uno una unos unas cualquiera cualquier`
+  ambos ambas dos tres uno una unos unas cualquiera cualquier
+  porfa porfavor plis porfi tio tia xfa totales finales amarillo amarilla verde
+  rojo roja gris naranja color colores eres sois somos soy vuestra vuestro
+  vuestras vuestros nuestra nuestro tuya tuyo suya suyo mia mio urgente
+  enseguida basta parado parada raro rara entonces igualmente realmente
+  solamente relacionado relacionada relacionadas apuntado apuntada valdra
+  serviria servira aprovechar aprovecho necesaria necesario necesarios
+  necesarias fallo falla fallado fallan funciona funcionan roto rota`
+    .trim()
+    .split(/\s+/),
+);
+
+/**
+ * Everyday words that also say which subject it is: «Ingeniería de datos» is
+ * not «Ingeniería del Software», however common «datos» is.
+ */
+export const SUBJECTS = new Set(
+  `datos dato informacion requisito requisitos web webs europa espana america
+  movil moviles gestion calidad seguridad proyecto proyectos documentacion
+  documentos general generales basica basicas basico basicos aplicada aplicadas
+  aplicado social sociales internacional internacionales empresa empresas
+  negocio negocios trabajo persona personas tiempo texto textos mensajes
+  idiomas ingles frances aleman italiano espanol problemas numero numeros
+  dinero precios clima mapas practicas maquina maquinas humano humana humanos
+  humanas cuentas costes robot robots digital digitales real reales moderna
+  moderno actual nueva nuevas programa programas salud vida arte artes ciencia
+  ciencias`
     .trim()
     .split(/\s+/),
 );
@@ -220,7 +246,7 @@ export function distance(a: string, b: string, limit: number): number {
 export const typoLimit = (word: string) =>
   word.length >= 9 ? 2 : word.length >= 5 ? 1 : 0;
 
-function corrected(word: string): string {
+export function corrected(word: string): string {
   if (KNOWN.has(word) || LEAVE.has(word)) return word;
   const limit = typoLimit(word);
   if (limit === 0) return word;

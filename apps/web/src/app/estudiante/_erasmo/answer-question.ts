@@ -385,6 +385,7 @@ function fromAsk(home: StudentHome, wanted: Ask): Question {
       .filter((d) => d === destinationId || d === otherId),
     maybe: { courses: [], destinations: [] },
     against: [],
+    loose: false,
     elsewhere: null,
     stranger: false,
     also: null,
