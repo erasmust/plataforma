@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { SignInForm } from "../../components/sign-in-form";
+import { readSignInReturn } from "../../lib/failed-link";
 import { safeNextPath } from "../../lib/safe-redirect";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,5 +15,5 @@ export default async function EntrarPage({
   searchParams: Promise<{ siguiente?: string | string[] }>;
 }) {
   const { siguiente } = await searchParams;
-  return <SignInForm next={safeNextPath(siguiente)} />;
+  return <SignInForm {...readSignInReturn(safeNextPath(siguiente))} />;
 }

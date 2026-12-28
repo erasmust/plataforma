@@ -2,6 +2,7 @@
 
 import { type SaveResult, saveRule } from "@ea/institutions";
 import { markRuleVersionPublished } from "@ea/memory";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAccess } from "../../../lib/access";
 
@@ -20,9 +21,10 @@ export async function saveInstitutionRule(
   } catch {
     return { ok: false, error: "invalid" };
   }
+  const { newId, ...fields } = Object.fromEntries(data);
   const result = await saveRule(
     previousId,
-    { ...Object.fromEntries(data), params },
+    { ...fields, params },
     actor.userId,
     {
       async onRuleVersionPublished(
@@ -37,7 +39,9 @@ export async function saveInstitutionRule(
         );
       },
     },
+    typeof newId === "string" ? newId : undefined,
   );
   if (!result.ok) return result;
+  revalidatePath("/equipo/normas");
   redirect("/equipo/normas?guardado=1");
 }

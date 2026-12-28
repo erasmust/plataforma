@@ -63,6 +63,7 @@ export {
   type RequestAnalysisOptions,
   type RunAnalysisOptions,
   type RunAnalysisResult,
+  reconcileAbandonedAnalyses,
   requestDestinationAnalysis,
   requeueStrandedAnalyses,
   runDestinationAnalysis,

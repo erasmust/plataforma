@@ -37,6 +37,7 @@ function statusForError(error: AnalysisRouteError): number {
     case "mfa_required":
       return 403;
     case "context_required":
+    case "origin_courses_required":
       return 409;
     case "analysis_capacity_exceeded":
       return 422;

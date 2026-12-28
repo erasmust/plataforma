@@ -36,6 +36,8 @@ export type OfferDeadline = CallDeadline & {
   callTitle: string;
   conflict: boolean;
   applicationWindow?: boolean;
+  /** It dates the application, as the call window or as its own milestone. */
+  application?: true;
 };
 
 function isApplication(key: string) {
@@ -148,7 +150,13 @@ export function offerDeadlines(
         const key = d.applicationWindow
           ? `${callId}:window`
           : `${callId}:${d.key}:${d.startsAt ?? ""}:${d.endsAt ?? ""}${index ? `:${index}` : ""}`;
-        result.push({ ...d, key, conflict, callTitle: call.callTitle });
+        result.push({
+          ...d,
+          key,
+          conflict,
+          callTitle: call.callTitle,
+          ...(step === "application" ? { application: true as const } : {}),
+        });
       }
     }
   }

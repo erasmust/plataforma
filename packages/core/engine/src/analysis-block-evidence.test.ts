@@ -479,7 +479,10 @@ describe("doubt source scope", () => {
         {
           originCourseEditionIds: [second.editionId],
           destinationCourseEditionIds: [kept.editionId],
-          doubts: expected,
+          doubts: [
+            { code: "block_composition_changed", sourceUrl: null },
+            ...expected,
+          ],
         },
       ]);
     }

@@ -1,4 +1,7 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { createAiPort, FakeAiAdapter } from "@ea/ai-port";
 import * as catalog from "@ea/catalog";
 import {
@@ -18,11 +21,12 @@ import {
   engineAnalyzeDestinationJob,
   getDestinationAnalysis,
   listDestinationAnalyses,
+  reconcileAbandonedAnalyses,
   requestDestinationAnalysis,
   requeueStrandedAnalyses,
   runDestinationAnalysis,
 } from "@ea/engine";
-import type { ActiveMembership, Actor } from "@ea/identity";
+import { type ActiveMembership, type Actor, getAuth } from "@ea/identity";
 import * as institutions from "@ea/institutions";
 import { type EntryKind, saveEntry, saveRule } from "@ea/institutions";
 import * as jobs from "@ea/jobs";
@@ -43,9 +47,12 @@ import {
   registerSource,
 } from "@ea/sources";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
+import { settleRetries } from "../../apps/worker/src/settle-retries.ts";
+import { getBoss } from "../../packages/base/jobs/src/queue.ts";
 import { addDestinationEditions } from "../fixtures/analysis-capacity.ts";
-import { closeSql, sql } from "./helpers.ts";
+import { closeSql, sql, verificationTokenFor } from "./helpers.ts";
 
 const teamActorId = "synthetic-engine-team";
 const sourceMeta = {
@@ -1159,7 +1166,7 @@ describe("engine analysis core end-to-end (I2-06a)", () => {
       await getDestinationAnalysis(studentA, orphan.analysis.id),
     ).toMatchObject({
       ok: true,
-      analysis: { status: "failed", blocks: [] },
+      analysis: { status: "failed", completedAt: expect.any(Date), blocks: [] },
     });
     expect(await memory.getAnalysisMemory(orphan.analysis.id)).toBeNull();
     expect(disabledAdapter.callCount).toBe(0);
@@ -1355,6 +1362,38 @@ async function seedSingleAnalysisPair(suffix = randomSyntheticSuffix()) {
   };
 }
 
+it("rejects a request without chosen origin courses and creates nothing", async () => {
+  const { suffix, profile, input } = await seedSingleAnalysisPair();
+  const student = makeActor(`synthetic-no-courses-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  const saved = await saveStudentContext(
+    student,
+    { ...profile, originCourseIds: [] },
+    {},
+  );
+  if (!saved.ok) throw new Error("Missing synthetic context");
+  expect(await requestDestinationAnalysis(student, input)).toEqual({
+    ok: false,
+    error: "origin_courses_required",
+  });
+  // Someone else's profile is still denied before any reason about it.
+  const stranger = makeActor(`synthetic-stranger-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  expect(
+    await requestDestinationAnalysis(stranger, {
+      ...input,
+      contextId: saved.context.id,
+    }),
+  ).toEqual({ ok: false, error: "forbidden" });
+  const { rows } = await sql().query(
+    "SELECT id FROM engine.analysis WHERE user_id = $1",
+    [student.userId],
+  );
+  expect(rows).toEqual([]);
+});
+
 it("does not leave an analysis waiting when its job cannot be queued", async () => {
   const { suffix, profile, input } = await seedSingleAnalysisPair();
   const student = makeActor(`synthetic-queue-${suffix}`, [
@@ -1373,13 +1412,51 @@ it("does not leave an analysis waiting when its job cannot be queued", async () 
     expect(enqueue).toHaveBeenCalledOnce();
   }
   const { rows } = await sql().query(
-    "SELECT id, status FROM engine.analysis WHERE user_id = $1",
+    "SELECT id, status, completed_at FROM engine.analysis WHERE user_id = $1",
     [student.userId],
   );
-  expect(rows).toEqual([{ id: expect.any(String), status: "failed" }]);
+  // The home only tells the student about failures that have a date.
+  expect(rows).toEqual([
+    { id: expect.any(String), status: "failed", completed_at: now },
+  ]);
   // A job that did reach the queue can still finish the same analysis.
   const run = await runDestinationAnalysis(rows[0].id, { now });
   expect(run.analysis.status).toBe("completed");
+});
+
+it("keeps an analysis waiting when its job is queued despite the error", async () => {
+  const { suffix, profile, input } = await seedSingleAnalysisPair();
+  const student = makeActor(`synthetic-queued-anyway-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  const now = new Date(`${input.asOf}T12:00:00Z`);
+  const saved = await saveStudentContext(student, profile, {}, now);
+  if (!saved.ok) throw new Error("Missing synthetic context");
+  const queueJob = jobs.enqueue;
+  {
+    using _enqueue = vi
+      .spyOn(jobs, "enqueue")
+      .mockImplementationOnce(async (...args) => {
+        await queueJob(...args);
+        throw new Error("synthetic lost answer");
+      });
+    await expect(
+      requestDestinationAnalysis(student, input, { now }),
+    ).rejects.toThrow("synthetic lost answer");
+  }
+  const row = async () =>
+    (
+      await sql().query(
+        "SELECT status, completed_at FROM engine.analysis WHERE user_id = $1",
+        [student.userId],
+      )
+    ).rows;
+  expect(await row()).toEqual([{ status: "queued", completed_at: null }]);
+  const handlers = createHandlers({ engineAnalysis: { now } }).filter(
+    (handler) => handler.job.name === engineAnalyzeDestinationJob.name,
+  );
+  expect(await drain(handlers)).toMatchObject({ failed: 0 });
+  expect(await row()).toMatchObject([{ status: "completed" }]);
 });
 
 it("queues again, once, a recent analysis whose job was lost with the database", async () => {
@@ -1592,7 +1669,7 @@ it("accepts 499 and 500 editions, rejects 501 after authorization and stops a qu
     await getDestinationAnalysis(student, limit.analysis.id, now),
   ).toMatchObject({
     ok: true,
-    analysis: { status: "failed", blocks: [], doubts: [] },
+    analysis: { status: "failed", completedAt: now, blocks: [], doubts: [] },
   });
   expect(await memory.getAnalysisMemory(limit.analysis.id)).toBeNull();
   expect(fingerprint).not.toHaveBeenCalled();
@@ -3113,5 +3190,282 @@ it("fences the last dependency write and rolls back an unregistered result", asy
         },
       ],
     },
+  });
+});
+
+describe("analyses that nobody will finish", () => {
+  const handlers = createHandlers().filter(
+    (handler) => handler.job.name === engineAnalyzeDestinationJob.name,
+  );
+
+  async function seedStudent(label: string) {
+    const { suffix, profile, input } = await seedSingleAnalysisPair();
+    const student = makeActor(`synthetic-${label}-${suffix}`, [
+      makeMembership("student"),
+    ]);
+    const saved = await saveStudentContext(student, profile, {});
+    if (!saved.ok) throw new Error("Missing synthetic context");
+    const request = async (actor = student) => {
+      const result = await requestDestinationAnalysis(actor, input);
+      if (!result.ok) throw new Error(result.error);
+      return result;
+    };
+    return { student, profile, input, request, suffix };
+  }
+
+  /** As if everything about the analysis had happened that long ago. */
+  async function age(analysisId: string, interval: string) {
+    await sql().query(
+      "UPDATE engine.analysis SET created_at = now() - $2::interval WHERE id = $1",
+      [analysisId, interval],
+    );
+  }
+
+  const rowOf = async (analysisId: string) =>
+    (
+      await sql().query(
+        "SELECT status, completed_at FROM engine.analysis WHERE id = $1",
+        [analysisId],
+      )
+    ).rows[0];
+
+  /** The process dies in the middle of an attempt that began that long ago. */
+  async function dieDuringAttempt(
+    jobId: string,
+    analysisId: string,
+    startedAgo = "1 hour",
+  ) {
+    const boss = await getBoss();
+    await sql().query(
+      "UPDATE jobs.job SET start_after = now() - interval '1 minute' WHERE id = $1",
+      [jobId],
+    );
+    const [fetched] = await boss.fetch(engineAnalyzeDestinationJob.name, {
+      batchSize: 1,
+    });
+    expect(fetched?.id).toBe(jobId);
+    await sql().query(
+      "UPDATE engine.analysis SET status = 'running' WHERE id = $1",
+      [analysisId],
+    );
+    await sql().query(
+      "UPDATE jobs.job SET started_on = now() - $2::interval WHERE id = $1",
+      [jobId, startedAgo],
+    );
+    await sql().query(
+      "UPDATE jobs.queue SET monitor_on = NULL, monitor_claim_on = NULL WHERE name = $1",
+      [engineAnalyzeDestinationJob.name],
+    );
+  }
+
+  it("fails an analysis whose process died on every attempt, and only then", async () => {
+    await drain(handlers);
+    const { request } = await seedStudent("stuck");
+    const queued = await request();
+    if (!queued.jobId) throw new Error("Missing job");
+    await age(queued.analysis.id, "2 days");
+    const { retryLimit } = engineAnalyzeDestinationJob.retry;
+    for (let attempt = 0; attempt <= retryLimit; attempt += 1) {
+      await dieDuringAttempt(queued.jobId, queued.analysis.id);
+      await reconcileAbandonedAnalyses();
+      // While the queue still has an attempt left, the analysis goes on.
+      expect(await rowOf(queued.analysis.id)).toEqual(
+        attempt < retryLimit
+          ? { status: "running", completed_at: null }
+          : { status: "failed", completed_at: expect.any(Date) },
+      );
+    }
+    // The student can ask again and this one ends.
+    const again = await request();
+    expect(again).toMatchObject({ reused: false, enqueued: true });
+    expect(again.analysis.id).not.toBe(queued.analysis.id);
+    expect((await drain(handlers)).failed).toBe(0);
+    expect((await rowOf(again.analysis.id)).status).toBe("completed");
+  });
+
+  it("leaves an analysis that has waited for days in the queue alone", async () => {
+    const { request } = await seedStudent("daily-worker");
+    const queued = await request();
+    await age(queued.analysis.id, "3 days");
+    await reconcileAbandonedAnalyses();
+    expect((await rowOf(queued.analysis.id)).status).toBe("queued");
+    expect((await drain(handlers)).failed).toBe(0);
+    expect((await rowOf(queued.analysis.id)).status).toBe("completed");
+  });
+
+  it("fails a queued analysis that never got its job, after a margin", async () => {
+    const { student, input, request } = await seedStudent("orphan");
+    const orphan = await requestDestinationAnalysis(student, input, {
+      enqueueJob: false,
+    });
+    if (!orphan.ok) throw new Error(orphan.error);
+    // Its request could still be about to queue the job.
+    await reconcileAbandonedAnalyses();
+    expect((await rowOf(orphan.analysis.id)).status).toBe("queued");
+
+    await age(orphan.analysis.id, "1 hour");
+    // Asking again closes it too, without waiting for the worker.
+    const again = await request();
+    expect(again).toMatchObject({ reused: false, enqueued: true });
+    expect(await rowOf(orphan.analysis.id)).toEqual({
+      status: "failed",
+      completed_at: expect.any(Date),
+    });
+    await drain(handlers);
+  });
+
+  it("does not touch the abandoned analysis of another student on a request", async () => {
+    const { student, profile, input, suffix, request } =
+      await seedStudent("owner");
+    const orphan = await requestDestinationAnalysis(student, input, {
+      enqueueJob: false,
+    });
+    if (!orphan.ok) throw new Error(orphan.error);
+    await age(orphan.analysis.id, "1 hour");
+    const peer = makeActor(`synthetic-peer-${suffix}`, [
+      makeMembership("student"),
+    ]);
+    if (!(await saveStudentContext(peer, profile, {})).ok)
+      throw new Error("Missing peer context");
+    const own = await request(peer);
+    expect(own).toMatchObject({ reused: false, enqueued: true });
+    expect(own.analysis.id).not.toBe(orphan.analysis.id);
+    expect((await rowOf(orphan.analysis.id)).status).toBe("queued");
+    await drain(handlers);
+  });
+
+  it("shares one analysis and one job between equal simultaneous requests", async () => {
+    await drain(handlers);
+    const { student, profile, request } = await seedStudent("tabs");
+    const results = await Promise.all([request(), request(), request()]);
+    expect(new Set(results.map((r) => r.analysis.id)).size).toBe(1);
+    expect(results.filter((r) => r.enqueued)).toHaveLength(1);
+    expect(results.filter((r) => r.reused)).toHaveLength(2);
+
+    // Another selection is another analysis, even with one in the queue.
+    const saved = await saveStudentContext(student, {
+      ...profile,
+      languages: ["Inglés", "Alemán"],
+      period: "S2",
+    });
+    if (!saved.ok) throw new Error("Cannot change the selection");
+    const other = await request();
+    expect(other).toMatchObject({ reused: false, enqueued: true });
+    expect(await drain(handlers)).toEqual({ completed: 2, failed: 0 });
+  });
+
+  /** One scheduled run of the worker, as a separate process. */
+  const workerPass = () =>
+    promisify(execFile)(
+      join(import.meta.dirname, "../../apps/worker/node_modules/.bin/tsx"),
+      [join(import.meta.dirname, "../../apps/worker/src/main.ts")],
+      {
+        env: { ...process.env, SENTRY_DSN: "", SOURCE_SYNC_TARGETS: "" },
+        timeout: 90_000,
+      },
+    );
+
+  it("repeats a lost attempt in the same worker pass", async () => {
+    await drain(handlers);
+    const { request } = await seedStudent("same-pass");
+    const queued = await request();
+    if (!queued.jobId) throw new Error("Missing job");
+    await dieDuringAttempt(queued.jobId, queued.analysis.id);
+    await workerPass();
+    expect((await rowOf(queued.analysis.id)).status).toBe("completed");
+  }, 120_000);
+
+  it("does not wait for a retry that is due after the deadline", async () => {
+    await drain(handlers);
+    const { request } = await seedStudent("deadline");
+    const queued = await request();
+    if (!queued.jobId) throw new Error("Missing job");
+    await dieDuringAttempt(queued.jobId, queued.analysis.id);
+    await reconcileAbandonedAnalyses();
+    const startedAt = Date.now();
+    await settleRetries(handlers, {
+      deadline: startedAt + 1_000,
+      signal: new AbortController().signal,
+    });
+    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    // The next pass still finds it.
+    expect(
+      (await getJobInfo(engineAnalyzeDestinationJob, queued.jobId))?.status,
+    ).toBe("retrying");
+    await sql().query("UPDATE jobs.job SET start_after = now() WHERE id = $1", [
+      queued.jobId,
+    ]);
+    await drain(handlers);
+  });
+
+  it("queues the missing job of an analysis it shares", async () => {
+    await drain(handlers);
+    const { student, input, request } = await seedStudent("shared-orphan");
+    // The process died between saving the row and queuing its job.
+    const orphan = await requestDestinationAnalysis(student, input, {
+      enqueueJob: false,
+    });
+    if (!orphan.ok) throw new Error(orphan.error);
+    const shared = await request();
+    expect(shared).toMatchObject({ reused: true, enqueued: true });
+    expect(shared.analysis.id).toBe(orphan.analysis.id);
+    // With its job in the queue, asking again adds nothing.
+    expect(await request()).toMatchObject({
+      reused: true,
+      enqueued: false,
+      jobId: null,
+    });
+    expect(await drain(handlers)).toEqual({ completed: 1, failed: 0 });
+    expect((await rowOf(orphan.analysis.id)).status).toBe("completed");
+  });
+
+  it("does not fail the last attempt while the worker may still be running it", async () => {
+    await drain(handlers);
+    const { request } = await seedStudent("slow");
+    const queued = await request();
+    if (!queued.jobId) throw new Error("Missing job");
+    await age(queued.analysis.id, "2 days");
+    await sql().query("UPDATE jobs.job SET retry_limit = 0 WHERE id = $1", [
+      queued.jobId,
+    ]);
+    // The worker may run for 30 minutes (infra/worker.bicep).
+    await dieDuringAttempt(queued.jobId, queued.analysis.id, "30 minutes");
+    await reconcileAbandonedAnalyses();
+    expect((await rowOf(queued.analysis.id)).status).toBe("running");
+    await sql().query(
+      "UPDATE jobs.job SET started_on = now() - interval '1 hour' WHERE id = $1",
+      [queued.jobId],
+    );
+    await sql().query(
+      "UPDATE jobs.queue SET monitor_on = NULL, monitor_claim_on = NULL WHERE name = $1",
+      [engineAnalyzeDestinationJob.name],
+    );
+    await reconcileAbandonedAnalyses();
+    expect((await rowOf(queued.analysis.id)).status).toBe("failed");
+  });
+
+  it("keeps the analysis that the demo shows as unfinished", async () => {
+    const email = `synthetic-demo-${randomUUID()}@example.test`;
+    await getAuth().api.signUpEmail({
+      body: { name: "Synthetic", email, password: `demo-${randomUUID()}` },
+    });
+    await getAuth().api.verifyEmail({
+      query: { token: verificationTokenFor(email) },
+    });
+    const { userId } = await seedDemo(email);
+    const statuses = async () =>
+      (
+        await sql().query(
+          "SELECT id, status FROM engine.analysis WHERE user_id = $1 AND status <> 'completed'",
+          [userId],
+        )
+      ).rows;
+    const [waiting, ...others] = await statuses();
+    expect(others).toEqual([]);
+    expect(waiting.status).toBe("queued");
+    await age(waiting.id, "3 days");
+    await reconcileAbandonedAnalyses();
+    await drain(handlers);
+    expect(await statuses()).toEqual([waiting]);
   });
 });

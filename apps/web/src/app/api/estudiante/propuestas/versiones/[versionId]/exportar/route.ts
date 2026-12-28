@@ -19,7 +19,8 @@ function statusForError(
     | "forbidden"
     | "mfa_required"
     | "invalid"
-    | "not_found",
+    | "not_found"
+    | "too_large",
 ): number {
   switch (error) {
     case "unauthenticated":
@@ -31,6 +32,8 @@ function statusForError(
       return 404;
     case "invalid":
       return 400;
+    case "too_large":
+      return 413;
   }
 }
 

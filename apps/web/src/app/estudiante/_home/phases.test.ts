@@ -122,23 +122,101 @@ describe("phasesOf", () => {
       "volver",
     ]);
     expect(phases?.filter((p) => "current" in p)).toHaveLength(1);
-    expect(phases?.[0]).toMatchObject({ done: 3, steps: 4 });
+    expect(phases?.[0]).toMatchObject({
+      done: 3,
+      steps: 4,
+      missing: ["propuesta"],
+    });
     expect(phases?.[3]).toMatchObject({ period: "S2" });
   });
 
-  it("dates the application only with a sourced application deadline", () => {
-    const until = (deadlines: SourcedDeadline[]) =>
-      phasesOf(home({ deadlines }))?.[1];
-    expect(until([deadline({})])).toMatchObject({ until: null });
+  it("says which steps of the first phase are missing (M6-29)", () => {
+    const missing = (over: Partial<StudentHome>) => {
+      const phase = phasesOf(home(over))?.[0];
+      return phase?.key === "elegir" ? phase.missing : null;
+    };
+    const draft = {
+      draftId: "d1",
+      revision: 1,
+      title: "",
+      updatedAt: "2026-12-05T10:00:00Z",
+      blockCount: 2,
+      courseIds: ["c1", "c2"],
+      hasUnversionedChanges: true,
+      versions: [],
+    };
+    const v1 = {
+      id: "v1",
+      versionNumber: 1,
+      createdAt: "2026-12-05T11:00:00Z",
+    };
+    expect(missing({ proposal: draft })).toEqual(["guardar_propuesta"]);
     expect(
-      until([
-        deadline({ applicationWindow: true, endsAt: "2027-03-01" }),
-        deadline({ applicationWindow: true }),
-        deadline({ applicationWindow: true, endsAt: null }),
-        // Already over.
-        deadline({ applicationWindow: true, endsAt: "2026-11-30" }),
+      missing({
+        proposal: { ...draft, hasUnversionedChanges: false, versions: [v1] },
+      }),
+    ).toEqual([]);
+    const [bo] = home().destinations;
+    if (!bo?.analysis) throw new Error("destination");
+    expect(
+      missing({ destinations: [{ ...bo, analysis: null, totals: null }] }),
+    ).toEqual(["analisis", "propuesta"]);
+    expect(
+      missing({
+        destinations: [
+          { ...bo, analysis: { ...bo.analysis, status: "needs_review" } },
+        ],
+      }),
+    ).toEqual(["revisar_analisis", "propuesta"]);
+  });
+
+  it("never calls missing an analysis that exists", () => {
+    const [bo] = home().destinations;
+    const { analysis, totals } = bo ?? {};
+    if (!bo || !analysis || !totals) throw new Error("destination");
+    const missing = (
+      over: Partial<HomeDestination>,
+      courses = home().origin?.courses ?? [],
+    ) => {
+      const phase = phasesOf(
+        home({
+          destinations: [{ ...bo, ...over }],
+          origin: { courses, creditsTotal: "12", creditsSystem: "ECTS" },
+        }),
+      )?.[0];
+      return phase?.key === "elegir" ? phase.missing[0] : null;
+    };
+    const old = { ...totals, comparable: false };
+    expect(missing({ analysis: { ...analysis, isPartial: true } })).toBe(
+      "evaluacion",
+    );
+    expect(
+      missing({ analysis: { ...analysis, status: "running" }, totals: null }),
+    ).toBe("terminar_analisis");
+    expect(
+      missing({ analysis: { ...analysis, status: "failed" }, totals: null }),
+    ).toBe("repetir_analisis");
+    expect(missing({ totals: old })).toBe("repetir_analisis");
+    expect(
+      missing({ totals: old }, [
+        course("c1", "Redes I"),
+        { ...course("c2", "Bases de Datos"), editionId: null },
       ]),
-    ).toMatchObject({ until: "2027-02-12" });
+    ).toBe("guia");
+    // Finished, whether or not it found something.
+    expect(
+      missing({ totals: { ...old, noFigure: "sistemas_distintos" } }),
+    ).toBe("propuesta");
+  });
+
+  it("dates the application only with its own date", () => {
+    const solicitar = (over: Partial<StudentHome>) => phasesOf(home(over))?.[1];
+    // Any other deadline does not say when the application closes.
+    expect(solicitar({ deadlines: [deadline({})] })).toMatchObject({
+      date: null,
+    });
+    const application = { endsAt: "2027-02-12", closed: false };
+    expect(solicitar({ application })).toMatchObject({ date: application });
   });
 
   it("has no phases before the first destination", () => {

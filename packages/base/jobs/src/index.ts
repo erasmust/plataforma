@@ -19,8 +19,10 @@ export {
   drain,
   type EnqueueResult,
   enqueue,
+  expireLostJobs,
   getJobInfo,
   handleJob,
+  hasOpenJob,
   installJobsSchema,
   JOBS_SCHEMA,
   type JobContext,
@@ -28,6 +30,7 @@ export {
   type JobHandle,
   type JobHandler,
   type JobInfo,
+  nextRetryAt,
   type RetryPolicy,
 } from "./queue.ts";
 export { type JobStatus, toJobStatus } from "./status.ts";

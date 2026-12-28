@@ -20,6 +20,7 @@ const draft = (over: Partial<HomeProposal> = {}): HomeProposal => ({
   title: "Propuesta",
   updatedAt: "2026-12-02T10:00:00.000Z",
   blockCount: 2,
+  courseIds: [],
   hasUnversionedChanges: false,
   versions: [
     { id: "v1", versionNumber: 1, createdAt: "2026-12-02T10:00:00.000Z" },

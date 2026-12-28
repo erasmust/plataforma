@@ -28,6 +28,7 @@ import {
   mapFrame,
   mapView,
   STATUS_DOT,
+  statusCounts,
 } from "../_explorer/map";
 import { MapPane } from "../_explorer/map-pane";
 import { NoContext } from "../_explorer/no-context";
@@ -358,6 +359,12 @@ export default async function MapPage({
                   <b className="font-semibold text-foreground">{text}</b>
                 ),
               })}
+              {map.counts.sin_evaluar ? (
+                <> {t("unevaluated", { count: map.counts.sin_evaluar })}</>
+              ) : null}
+              {map.counts.analizando ? (
+                <> {t("analysing", { count: map.counts.analizando })}</>
+              ) : null}
               {map.counts.sin_analizar ? (
                 <> {t("unanalyzed", { count: map.counts.sin_analizar })}</>
               ) : null}
@@ -427,6 +434,7 @@ export default async function MapPage({
           name: c.name,
           count: c.destinations.length,
           status: c.status,
+          statuses: statusCounts(c),
           x: c.x,
           y: c.y,
           href: c.code === open?.code ? href() : href({ country: c.code }),

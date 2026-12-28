@@ -831,7 +831,7 @@ function createAuth() {
             "",
             url,
             "",
-            "Si no has creado una cuenta, ignora este mensaje.",
+            "El enlace caduca en una hora. Si ya no funciona y tu cuenta sigue sin confirmar, entra con tu correo y tu contraseña y te enviaremos otro. Si no has creado una cuenta, ignora este mensaje.",
           ].join("\n"),
         });
       },
