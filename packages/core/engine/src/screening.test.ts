@@ -216,6 +216,33 @@ describe("screenDestinations (I3-04 & AR-12 invariants)", () => {
     expect(all.reads).toBe(screen(editions.slice(0, 20)).reads);
   });
 
+  it("gives each course a verdict of its own, so changing one leaves the rest as they were", () => {
+    const screen = () =>
+      screenDestinations({
+        asOf: AS_OF,
+        student: baseStudent,
+        offers: [makeOffer()],
+        editions: ["1", "2"].map((n) =>
+          makeEdition({
+            editionId: `ed-${n}`,
+            courseId: `course-${n}`,
+            code: `INF-${n}`,
+          }),
+        ),
+        rules: [periodRule, languageRule],
+      }).destinations[0]?.courses ?? [];
+
+    const [first, second] = screen();
+    for (const dimension of [first?.period, first?.language]) {
+      const [citation] = dimension?.citations ?? [];
+      if (!dimension || !citation) throw new Error("expected a citation");
+      citation.sourceQuote = "changed";
+      dimension.citations.pop();
+      dimension.status = "desconocido";
+    }
+    expect(second).toEqual(screen()[1]);
+  });
+
   it("excludes known incompatible period/language by sourced rule while preserving unknown data as no_confirmado", () => {
     const report = screenDestinations({
       asOf: AS_OF,

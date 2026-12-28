@@ -16,6 +16,7 @@ import {
   type DestinationScreeningItem,
   type DestinationScreeningReport,
   type DestinationScreeningStatus,
+  type DimensionCompatibility,
   SCREENING_DISCLAIMER,
   SCREENING_VERSION,
   type ScreenDestinationsInput,
@@ -204,21 +205,27 @@ function evaluateTeaching(
 /**
  * Within one screening, the rules, the date and the student are the same for
  * every course: the verdict only depends on its period and its languages, so
- * each combination is evaluated once and its result is shared, never changed.
+ * each combination is evaluated once. Every course gets its own copy, so that
+ * changing one never changes another.
  */
 function teachingEvaluator(
   input: ScreenDestinationsInput,
 ): (edition: ScreeningCourseEdition | null) => TeachingCompatibility {
   const seen = new Map<string, TeachingCompatibility>();
+  const copy = (dimension: DimensionCompatibility): DimensionCompatibility => ({
+    ...dimension,
+    citations: dimension.citations.map((citation) => ({ ...citation })),
+  });
   return (edition) => {
     const key = JSON.stringify(
       edition && [edition.periodNormalized, edition.languages],
     );
-    const known = seen.get(key);
-    if (known) return known;
-    const result = evaluateTeaching(input, edition);
-    seen.set(key, result);
-    return result;
+    let result = seen.get(key);
+    if (!result) {
+      result = evaluateTeaching(input, edition);
+      seen.set(key, result);
+    }
+    return { period: copy(result.period), language: copy(result.language) };
   };
 }
 
