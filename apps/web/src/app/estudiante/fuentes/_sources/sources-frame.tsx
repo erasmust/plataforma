@@ -50,6 +50,8 @@ export function SourcesFrame({
         >
           <span aria-hidden="true">←</span> {back.label}
         </Link>
+        {/* The title of the page is in the list, which is not here now. */}
+        {asked ? <h1 className="sr-only lg:hidden">{title}</h1> : null}
         {children}
       </div>
     </div>
