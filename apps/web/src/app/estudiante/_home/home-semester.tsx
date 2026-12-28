@@ -178,6 +178,12 @@ async function NoBalance({
           cta: t("editSelection"),
           href: "/estudiante/asignaturas",
         };
+      case "plan_desconocido":
+        return {
+          text: t("plan_desconocido"),
+          cta: t("editProfile"),
+          href: "/estudiante/contexto",
+        };
       case "sin_guias":
         return {
           text: t("sin_guias", {

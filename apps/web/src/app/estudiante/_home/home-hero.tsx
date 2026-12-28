@@ -57,6 +57,7 @@ async function HeadlineText({ headline }: { headline: Headline }) {
     case "analizando":
     case "fallido":
     case "fuera_plan":
+    case "plan_desconocido":
     case "sin_comparar":
       return {
         title: t(headline.kind, { destination: headline.destination }),

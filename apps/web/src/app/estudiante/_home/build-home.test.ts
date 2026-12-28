@@ -13,6 +13,8 @@ import { balanceFor, destinationTabs } from "./destinations";
 import { headlineFor, nextStepView } from "./hero";
 import { journeyStages } from "./journey";
 import { evidenceView, matrixView } from "./matrix";
+import { hasMissingGuides, missingGuideTitles } from "./missing-guides";
+import { pendingCourses } from "./pending";
 import { phasesOf } from "./phases";
 import { sinceLastVisit } from "./since";
 import { todoItems } from "./todo";
@@ -529,6 +531,32 @@ describe("student home: state and next step", () => {
       rule: "analizar_destino",
       destinationId: "dr",
     });
+  });
+
+  it("says that the plan cannot be checked, never that a course is outside it", () => {
+    const { context } = sources();
+    if (!context) throw new Error("context");
+    const unknown = buildStudentHome(
+      sources({
+        context: { ...context, updatedAt: new Date("2026-12-03T10:00:00Z") },
+        originEditions: [],
+        planKnown: false,
+      }),
+    );
+    expect(headlineFor(unknown).kind).toBe("plan_desconocido");
+    expect(balanceFor(unknown)?.kind).toBe("plan_desconocido");
+    expect(
+      new Set(destinationTabs(unknown).map((tab) => tab.metric.kind)),
+    ).toEqual(new Set(["plan_desconocido"]));
+    // Nor that its guide is missing: nobody could look for it.
+    expect(hasMissingGuides(unknown)).toBe(false);
+    expect(missingGuideTitles(unknown)).toEqual([]);
+    expect(unknown.nextStep).toEqual({ rule: "revisar_plan" });
+    expect(nextStepView(unknown).href).toBe("/estudiante/contexto");
+    expect(pendingCourses(unknown)).toEqual([]);
+    expect(
+      journeyStages(unknown)?.find((s) => s.status === "actual"),
+    ).toMatchObject({ key: "asignaturas", href: "/estudiante/contexto" });
   });
 
   it("asks to review the courses before anything about a destination", () => {

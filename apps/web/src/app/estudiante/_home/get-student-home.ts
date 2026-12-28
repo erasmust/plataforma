@@ -181,6 +181,7 @@ export async function getStudentHome(
         : undefined,
     courseTitles: selection?.titles,
     outsidePlan: selection?.outsidePlan,
+    planKnown: selection?.planKnown,
     interests,
     institutions,
     screening: screening?.destinations ?? [],

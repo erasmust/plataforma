@@ -815,6 +815,11 @@ async function seedFirstVisitExplorerScenario() {
     name: emptyDegreeName,
     level: "Grado",
   });
+  const unplannedDegreeId = await save("degree", {
+    institutionId: originInstitutionId,
+    name: `Grado Sin Plan E2E ${tag}`,
+    level: "Grado",
+  });
   const emptyStudyPlanId = await save("studyPlan", {
     degreeId: emptyDegreeId,
     code: `PLAN-EMPTY-${tag}`,
@@ -978,6 +983,7 @@ async function seedFirstVisitExplorerScenario() {
     emptyDegreeId,
     emptyDegreeName,
     emptyStudyPlanId,
+    unplannedDegreeId,
     originCourse1Id,
     originCourse2Id,
     staleOriginCourseId,
@@ -1031,6 +1037,28 @@ test("a saved course outside the current plan cannot contribute credits (#268)",
   await expect(
     page.getByText(/1 sin créditos confirmados/).first(),
   ).toBeVisible();
+
+  // Without any plan it cannot be said that a course is outside it.
+  const [destination] = scenario.destinations;
+  const studied = await page.request.post("/api/estudiante/destinos", {
+    data: { destinationInstitutionId: destination?.id },
+  });
+  expect(studied.ok()).toBe(true);
+  await changePlan(scenario.unplannedDegreeId, null);
+  await expect(reminder).toContainText(
+    "No se puede comprobar si 2 asignaturas pertenecen a tu plan actual",
+  );
+  await expect(reminder).not.toContainText("fuera del plan");
+  await expect(reminder).not.toContainText("sin guía publicada");
+  await page.goto("/estudiante");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "no se puede comprobar tu plan de estudios",
+  );
+  await expect(page.getByText(/no figuran en tu plan/)).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Revisar mi perfil" }).first(),
+  ).toHaveAttribute("href", "/estudiante/contexto");
+  await checkAxe(page);
   await changePlan(scenario.degreeId, scenario.studyPlanId);
   await expect(reminder).toContainText("10,5 ECTS");
 });

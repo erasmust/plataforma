@@ -16,6 +16,7 @@ import {
   isOutdated,
   withoutDestinationGuides,
 } from "./course-result";
+import { type PlanIssue, planIssue } from "./missing-guides";
 import { type PendingCourse, pendingCourses } from "./pending";
 import type {
   Decimal,
@@ -57,6 +58,8 @@ export type HomeSources = {
   /** Titles from the public catalogue, for chosen courses without edition. */
   courseTitles?: ReadonlyMap<string, string>;
   outsidePlan?: ReadonlySet<string>;
+  /** False without a study plan to look for the chosen courses in. */
+  planKnown?: boolean;
   interests: readonly {
     destinationInstitutionId: string;
     offerId: string | null;
@@ -295,6 +298,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
         courseId,
         editionId: e?.editionId ?? null,
         outsidePlan: sources.outsidePlan?.has(courseId),
+        planUnknown: sources.planKnown === false && !e,
         code: e?.code ?? "",
         title: e?.title ?? sources.courseTitles?.get(courseId) ?? "",
         credits: e?.creditsValue ?? null,
@@ -746,7 +750,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     focusRepeatable: focus?.repeatable ?? false,
     originGuidesMissing,
     focusUnread: focus?.unread ?? false,
-    coursesOutsidePlan: originCourses.some((c) => c.outsidePlan),
+    planIssue: planIssue(originCourses),
     pending: pendingCourses({
       destinations,
       focus: { destinationId: focusDestination, courseId: focusCourse },
@@ -869,7 +873,7 @@ export function decideNextStep(input: {
   originGuidesMissing: boolean;
   /** It had no guide of the destination either: there is nothing to join. */
   focusUnread: boolean;
-  coursesOutsidePlan: boolean;
+  planIssue: PlanIssue | null;
   pending: readonly PendingCourse[];
   focusProposal: HomeProposal | null;
 }): NextStep {
@@ -877,7 +881,8 @@ export function decideNextStep(input: {
   if (input.state === "sin_asignaturas") return { rule: "elegir_asignaturas" };
   if (input.state === "sin_destinos" || !input.focusDestination)
     return { rule: "anadir_destinos" };
-  if (input.coursesOutsidePlan) return { rule: "revisar_asignaturas" };
+  if (input.planIssue === "fuera_plan") return { rule: "revisar_asignaturas" };
+  if (input.planIssue) return { rule: "revisar_plan" };
 
   const destinationId = input.focusDestination;
   const others = input.interests.filter((i) => i.id !== destinationId);

@@ -130,6 +130,7 @@ async function render(
           system: null,
           withoutGuide: 0,
           outsidePlan: 0,
+          planUnknown: 0,
           withoutCredits: 0,
         },
         unread: { offer: false, own: false, ...unread },

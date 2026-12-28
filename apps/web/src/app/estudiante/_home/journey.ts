@@ -2,6 +2,7 @@ import type { AnalysisStatus } from "@ea/engine";
 import type { MobilityPeriod } from "@ea/mobility";
 import { destinationTabs, type TabMetric } from "./destinations";
 import { formatAcademicYear } from "./hero";
+import { planIssue } from "./missing-guides";
 import { pendingCourses } from "./pending";
 import type { Decimal, NoFigure, StudentHome } from "./types";
 
@@ -27,6 +28,8 @@ export type Stage = { status: StageStatus; href: string } & (
   | {
       key: "asignaturas";
       count: number;
+      /** What has to be reviewed is the plan, not the selection. */
+      planUnknown: boolean;
       /** Only when every course has credits in the same system. */
       credits: { total: Decimal; system: string } | null;
     }
@@ -44,7 +47,8 @@ function analysisStage(
   metric: TabMetric,
   status: AnalysisStatus | undefined,
 ): AnalysisStage {
-  if (metric.kind === "fuera_plan") return metric.kind;
+  if (metric.kind === "fuera_plan" || metric.kind === "plan_desconocido")
+    return metric.kind;
   // First of all, as in the next step: what it says may no longer hold.
   if (status === "needs_review") return "a_revisar";
   return "review" in metric ? "analizado" : metric.kind;
@@ -69,6 +73,8 @@ export function journeyStages(home: StudentHome): Stage[] | null {
   if (home.state !== "en_marcha" || !home.context || !home.origin || !tab)
     return null;
   const { courses, creditsTotal, creditsSystem } = home.origin;
+  const issue = planIssue(courses);
+  const planUnknown = issue === "plan_desconocido";
   const proposal = proposalStage(home);
   const pending = pendingCourses(home).length;
   const latest = home.destinations.find(
@@ -79,7 +85,7 @@ export function journeyStages(home: StudentHome): Stage[] | null {
 
   const done = [
     true,
-    !courses.some((c) => c.outsidePlan),
+    issue === null,
     analysis === "analizado",
     proposal.state === "guardada" && pending === 0,
   ];
@@ -100,8 +106,9 @@ export function journeyStages(home: StudentHome): Stage[] | null {
     {
       key: "asignaturas",
       status: status(1),
-      href: "/estudiante/asignaturas",
+      href: planUnknown ? "/estudiante/contexto" : "/estudiante/asignaturas",
       count: courses.length,
+      planUnknown,
       credits:
         creditsSystem && courses.every((c) => c.credits !== null)
           ? { total: creditsTotal, system: creditsSystem }

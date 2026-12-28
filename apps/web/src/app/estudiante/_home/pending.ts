@@ -1,3 +1,4 @@
+import { planIssue } from "./missing-guides";
 import type { HomeProposal, StudentHome } from "./types";
 
 /**
@@ -39,7 +40,7 @@ export function pendingCourses(
   const { totals } = focus;
   if (focus.repeatable) return [];
   const courses = home.origin?.courses ?? [];
-  if (courses.some((c) => c.outsidePlan)) return [];
+  if (planIssue(courses)) return [];
   const guideMissing = courses.some((c) => c.editionId === null);
   // Otherwise the analysis has to be repeated: its cells can be old.
   if (!totals?.comparable && !totals?.noFigure && !guideMissing) return [];

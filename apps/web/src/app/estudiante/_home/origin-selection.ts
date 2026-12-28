@@ -35,6 +35,8 @@ export async function getOriginSelection(context: StudentContextRecord) {
   const missing = context.originCourseIds.filter((id) => !available.has(id));
   const outsidePlan = new Set<string>();
   const titles = new Map<string, string>();
+  // Without a known plan nothing says which courses are outside it.
+  const planKnown = studyPlanIds.length > 0;
   if (missing.length) {
     const [summaries, plans] = await Promise.all([
       listCourseSummariesByIds(
@@ -45,13 +47,14 @@ export async function getOriginSelection(context: StudentContextRecord) {
       Promise.all(studyPlanIds.map((id) => listPlanCourses(id))),
     ]);
     const inPlan = new Set(plans.flat().map((row) => row.course.id));
-    for (const id of missing) if (!inPlan.has(id)) outsidePlan.add(id);
+    if (planKnown)
+      for (const id of missing) if (!inPlan.has(id)) outsidePlan.add(id);
     for (const row of summaries) titles.set(row.courseId, row.title);
   }
   return {
     editions,
     selected,
-    planKnown: studyPlanIds.length > 0,
+    planKnown,
     outsidePlan,
     titles,
   };

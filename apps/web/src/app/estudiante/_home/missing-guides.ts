@@ -1,4 +1,22 @@
-import type { StudentHome } from "./types";
+import type { OriginCourse, StudentHome } from "./types";
+
+/**
+ * Why the selection cannot be compared with any destination yet, before
+ * anything about its guides. Without a known plan it cannot be said that a
+ * course is outside it, nor that its guide is missing.
+ */
+export type PlanIssue = "fuera_plan" | "plan_desconocido";
+
+export function planIssue(
+  courses: readonly OriginCourse[] | undefined,
+): PlanIssue | null {
+  if (courses?.some((c) => c.outsidePlan)) return "fuera_plan";
+  if (courses?.some((c) => c.planUnknown)) return "plan_desconocido";
+  return null;
+}
+
+const lacksGuide = (c: OriginCourse) =>
+  c.editionId === null && !c.outsidePlan && !c.planUnknown;
 
 /**
  * Chosen courses without a published guide today (M6-11 follow-up). Their
@@ -8,16 +26,14 @@ import type { StudentHome } from "./types";
  */
 export function missingGuideTitles(home: StudentHome): string[] {
   return (home.origin?.courses ?? [])
-    .filter((c) => c.editionId === null && !c.outsidePlan)
+    .filter(lacksGuide)
     .map((c) => c.title)
     .filter((title) => title !== "");
 }
 
 /** Also with a course the catalogue no longer names. */
 export function hasMissingGuides(home: StudentHome): boolean {
-  return (home.origin?.courses ?? []).some(
-    (c) => c.editionId === null && !c.outsidePlan,
-  );
+  return (home.origin?.courses ?? []).some(lacksGuide);
 }
 
 const list = new Intl.ListFormat("es", { style: "long", type: "conjunction" });
