@@ -20,10 +20,12 @@ const graphemes = new Intl.Segmenter("es", { granularity: "grapheme" });
 const UNSEEN =
   /(?![\u202a-\u202e\u2061-\u2069])\p{Default_Ignorable_Code_Point}/gu;
 
-/** The same letters with another drawing, common in the text of a PDF. */
+/** Characters that read the same, common in the text of a PDF. */
 const SAME_LETTERS: Readonly<Record<string, string>> = {
   "\u2010": "-",
   "\u2011": "-",
+  // The Greek letter for the sign of «micro», which the font draws.
+  "\u03bc": "\u00b5",
   "\ufb00": "ff",
   "\ufb03": "ffi",
   "\ufb04": "ffl",

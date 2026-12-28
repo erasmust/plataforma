@@ -335,7 +335,14 @@ describe("quotes in the PDF of new versions", () => {
   it("says that it writes a ligature or a hyphen with common letters", async () => {
     const shown = await pdfText(quoting("eﬃciency, oﬀer, waﬄe, semi‑annual"));
     expect(shown).toContain(
-      "«efficiency, offer, waffle, semi-annual» Algún guion, ligadura o tabulación se muestra con caracteres corrientes.",
+      "«efficiency, offer, waffle, semi-annual» Algún carácter se muestra con otro equivalente. Léela tal cual en su fuente.",
+    );
+  });
+
+  it("writes the Greek letter of «micro» as its sign, and no other", async () => {
+    const shown = await pdfText(quoting("5 \u03bcm y \u03b2"));
+    expect(shown).toContain(
+      "«5 \u00b5m y [?]» Donde pone [?], la cita tiene un carácter que el PDF no puede mostrar. Algún carácter se muestra con otro equivalente.",
     );
   });
 
@@ -346,7 +353,7 @@ describe("quotes in the PDF of new versions", () => {
     const lines = pages.flatMap((page) => page.lines.map((line) => line.text));
     const at = lines.indexOf("Cita literal: «Tema  Horas");
     expect(lines.slice(at + 1, at + 3)).toEqual(["1    20", "2 30»"]);
-    expect(lines[at + 3]).toContain("tabulación");
+    expect(lines[at + 3]).toContain("otro equivalente");
   });
 });
 

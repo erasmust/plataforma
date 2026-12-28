@@ -228,7 +228,7 @@ export function readableProposal(
         ? `La cita tiene ${unseen === 1 ? "un carácter invisible que no se ha copiado" : `${unseen} caracteres invisibles que no se han copiado`}.`
         : null,
       replaced
-        ? "Algún guion, ligadura o tabulación se muestra con caracteres corrientes."
+        ? "Algún carácter se muestra con otro equivalente."
         : null,
     ].filter(Boolean);
     if (changes.length > 0)
