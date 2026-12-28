@@ -239,15 +239,20 @@ function corrected(word: string): string {
 
 /** Words of a text, without accents, signs or repeated letters («holaaa»). */
 export function words(text: string): string[] {
-  return normalizeText(text)
-    .replace(/([a-z])\1{2,}/g, "$1")
-    .replace(/([a-z]{2}[aeiou])[aeiou]\b/g, (all, kept: string) =>
-      all.at(-1) === kept.at(-1) ? kept : all,
-    )
-    .replace(/[^a-z0-9ñ]+/g, " ")
-    .trim()
-    .split(" ")
-    .filter(Boolean);
+  return (
+    normalizeText(text)
+      // «Redes III» has no letter repeated by hand.
+      .replace(/\b(?!iii\b)[a-z]+/g, (word) =>
+        word.replace(/([a-z])\1{2,}/g, "$1"),
+      )
+      .replace(/([a-z]{2}[aeiou])[aeiou]\b/g, (all, kept: string) =>
+        all.at(-1) === kept.at(-1) ? kept : all,
+      )
+      .replace(/[^a-z0-9ñ]+/g, " ")
+      .trim()
+      .split(" ")
+      .filter(Boolean)
+  );
 }
 
 /** The question in plain words, with abbreviations and typos undone. */

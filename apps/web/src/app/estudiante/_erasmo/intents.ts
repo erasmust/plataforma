@@ -213,7 +213,7 @@ const RULES: Record<
       /\b(analisis|analiz\w+)\b.*\b(terminado|list[oa]|tarda|tardar|estado|acabado|fallado|fallo|hecho)\b/,
       2,
     ],
-    [/\bcuando (termin\w*|acab\w*|estara?|sale)\b.*\banalisis\b/, 4],
+    [/\bcuando\b.*\banalisis\b/, 4],
     [/\bcomo (funciona|haceis|se hace) (el|un|vuestro) analisis\b/, 1],
     [/\b(resumen|resume|resumeme|resumir)\b/, 3],
     [/\bmis destinos\b/, 2],
@@ -424,6 +424,10 @@ export function classify(text: string, clues: Clues): Understood {
 
   const place = placeIn(text);
   if (WHERE.test(text)) add("where", place ? 5.5 : 2);
+
+  // «Las citas de Redes en Bolonia» are in its answer, not in a page.
+  if (clues.course && place === "guides" && /\b(citas?|fuentes?)\b/.test(text))
+    add("fit", 7);
 
   // «¿Me convalidan…?» asks who decides; «¿por qué…?» asks for the reasons.
   if (has("why") && has("decision")) add("why", 1);

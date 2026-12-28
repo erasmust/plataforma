@@ -205,7 +205,7 @@ const strongest = (hits: readonly Hit[]): Hit[] =>
 
 /** What comes before a destination that is being ruled out. */
 const AGAINST =
-  /\b(no (me )?(quiero|quisiera|interesa|gusta|convence|voy|ire|iria|sea)( \w+)?( ir| irme| nada)?( a| en| con)?|menos|excepto|salvo|sin contar|descart\w+( a)?|en vez de|en lugar de|quitando)( a| en)?$/;
+  /\b(no (me )?(quiero|quisiera|interesa|gusta|convence|voy|ire|iria|sea)( \w+)?( ir| irme| nada)?( a| en| con| de)?|menos|excepto|salvo|sin contar|descart\w+( a)?|en vez de|en lugar de|quitando)( a| en)?$/;
 /** Or after it: «Bolonia no me convence». */
 const AGAINST_AFTER =
   /^(no (me )?(convence|gusta|interesa|la quiero|lo quiero)|descartad[oa])\b/;
