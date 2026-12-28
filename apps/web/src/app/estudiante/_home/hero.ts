@@ -250,6 +250,7 @@ function stepView(
     }
     case "resolver_condicional":
     case "buscar_alternativa":
+    case "comprobar_equivalencia":
       return {
         rule: step.rule,
         values: {

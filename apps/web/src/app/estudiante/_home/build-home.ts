@@ -826,11 +826,16 @@ export function decideNextStep(input: {
     const uncovered = input.focusCells.find(
       ({ cell }) =>
         cell.kind === "sin_bloque" ||
-        (cell.kind === "bloque" && cell.status === "sin_evaluar"),
+        (cell.kind === "bloque" &&
+          cell.status === "sin_evaluar" &&
+          !cell.inProposal),
     );
     if (uncovered)
       return {
-        rule: "buscar_alternativa",
+        rule:
+          uncovered.cell.kind === "bloque"
+            ? "comprobar_equivalencia"
+            : "buscar_alternativa",
         destinationId,
         courseId: uncovered.course.courseId,
       };

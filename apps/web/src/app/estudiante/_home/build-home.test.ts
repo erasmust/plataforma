@@ -737,6 +737,34 @@ describe("student home: state and next step", () => {
       destinationId: "bo",
     });
 
+    // A candidate the analysis could not evaluate is not a missing one.
+    const notEvaluated = only({
+      analyses: [
+        analysis(
+          "a-bo",
+          "bo",
+          "completed",
+          boBlocks.map((b) =>
+            b.id === "bo2" ? { ...b, status: "sin_evaluar" as const } : b,
+          ),
+          "2026-12-02T10:00:00Z",
+        ),
+      ],
+    });
+    expect(
+      buildStudentHome({
+        ...notEvaluated,
+        // «is», which has no candidate at all, would come first by code.
+        originEditions: originEditions.map((e) =>
+          e.courseId === "red" ? { ...e, code: "00000" } : e,
+        ),
+      }).nextStep,
+    ).toEqual({
+      rule: "comprobar_equivalencia",
+      destinationId: "bo",
+      courseId: "red",
+    });
+
     const allCovered = [
       ...boBlocks.filter((b) => b.id !== "bo2"),
       block("bo4", 4, "recomendada", ["o-red", "o-is"], ["d-bo2"], "12", "12"),

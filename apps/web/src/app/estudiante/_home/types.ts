@@ -205,7 +205,10 @@ export type NextStep =
   /** The same, but a chosen course has no guide: repeating won't solve it. */
   | { rule: "falta_guia"; destinationId: string }
   | { rule: "resolver_condicional"; destinationId: string; courseId: string }
+  /** Read by the analysis, without a candidate. */
   | { rule: "buscar_alternativa"; destinationId: string; courseId: string }
+  /** There is a candidate the analysis could not evaluate. */
+  | { rule: "comprobar_equivalencia"; destinationId: string; courseId: string }
   /** No draft, or an empty one (`draftId` set): there is nothing to version yet. */
   | { rule: "crear_borrador"; destinationId: string; draftId: string | null }
   | { rule: "guardar_version"; destinationId: string; draftId: string }
