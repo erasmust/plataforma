@@ -293,8 +293,9 @@ test("leaves the page its room beside the column", async ({ page }) => {
   await page.goto("/estudiante");
   const deadlines = page.getByRole("region", { name: "Próximas fechas" });
   const next = page.locator("main h1").first();
+  const month = page.locator('section[aria-labelledby="mes"]');
   const beside = async () => {
-    const [a, b] = [await deadlines.boundingBox(), await next.boundingBox()];
+    const [a, b] = [await month.boundingBox(), await next.boundingBox()];
     return a !== null && b !== null && a.x > b.x + 300;
   };
   for (const width of [1280, 1440, 1535]) {
