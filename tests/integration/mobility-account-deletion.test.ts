@@ -19,7 +19,7 @@ import {
   saveProposalVersion,
   saveStudentContext,
 } from "@ea/mobility";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   closeSql,
   cookieHeaders,
@@ -581,6 +581,47 @@ describe("student writes while the account is deleted (S-07, S-17)", () => {
       });
       expect(stored).toEqual([]);
       expect(await countRows("mobility.proposal_export", userId)).toBe(0);
+    });
+
+    it("gives up on a store that does not answer, and can be asked again", async () => {
+      const { userId, actor, versionId } = await withVersion();
+      const deadline = new AbortController();
+      const timeout = vi
+        .spyOn(AbortSignal, "timeout")
+        .mockReturnValue(deadline.signal);
+      const lockAccount = () =>
+        sql().query(
+          'SELECT 1 FROM identity."user" WHERE id = $1 FOR UPDATE NOWAIT',
+          [userId],
+        );
+      const files: FileStore = {
+        ...getFileStore(),
+        put: (_bytes, options) =>
+          new Promise((_, reject) => {
+            const stop = () => reject(new Error("synthetic deadline"));
+            // Without a deadline this store would never answer.
+            if (!options?.signal) return stop();
+            options.signal.addEventListener("abort", stop);
+            void expect(lockAccount())
+              .rejects.toMatchObject({ code: "55P03" })
+              .finally(() => deadline.abort());
+          }),
+      };
+      try {
+        await expect(
+          exportProposalVersion(actor, versionId, { files }),
+        ).rejects.toThrow("synthetic deadline");
+        expect(timeout).toHaveBeenCalledExactlyOnceWith(10_000);
+      } finally {
+        timeout.mockRestore();
+      }
+      // Nothing is held or recorded, and the next attempt works.
+      expect((await lockAccount()).rowCount).toBe(1);
+      expect(await countRows("mobility.proposal_export", userId)).toBe(0);
+      expect(await exportProposalVersion(actor, versionId)).toMatchObject({
+        ok: true,
+        created: true,
+      });
     });
 
     it("is stored with its record before the account goes", async () => {

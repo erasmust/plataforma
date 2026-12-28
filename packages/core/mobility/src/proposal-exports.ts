@@ -12,6 +12,9 @@ import type { ProposalVersionRecord } from "./proposal-versions.ts";
 import { proposalExport, proposalVersion } from "./schema.ts";
 import { versionIdSchema } from "./validation.ts";
 
+/** The SDK would wait and retry with no limit, with the account locked. */
+const UPLOAD_TIMEOUT_MS = 10_000;
+
 export type ProposalExportRecord = typeof proposalExport.$inferSelect;
 
 export type ExportProposalVersionOptions = {
@@ -170,7 +173,10 @@ export async function exportProposalVersion(
       return { ok: false, error: "unauthenticated" };
     // With the account locked: an export cannot be deleted, and its key may
     // belong to several records, so it is only stored if the account exists.
-    const fileKey = await files.put(pdfBytes, { space: "exports" });
+    const fileKey = await files.put(pdfBytes, {
+      space: "exports",
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
     assertExportKey(fileKey);
     const [inserted] = await tx
       .insert(proposalExport)

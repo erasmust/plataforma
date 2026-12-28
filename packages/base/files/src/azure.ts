@@ -11,7 +11,11 @@ import {
 
 /** The part of the SDK the adapter uses; lets tests inject a fake. */
 export type BlobContainer = {
-  uploadIfAbsent(name: string, bytes: Uint8Array): Promise<void>;
+  uploadIfAbsent(
+    name: string,
+    bytes: Uint8Array,
+    signal?: AbortSignal,
+  ): Promise<void>;
   /** Null when the blob does not exist. */
   download(name: string): Promise<Uint8Array | null>;
   exists(name: string): Promise<boolean>;
@@ -34,9 +38,10 @@ export function azureContainer(
       containerName,
     );
   return {
-    async uploadIfAbsent(name, bytes) {
+    async uploadIfAbsent(name, bytes, signal) {
       try {
         await container.getBlockBlobClient(name).uploadData(bytes, {
+          abortSignal: signal,
           // Write-once: never overwrite an existing blob.
           conditions: { ifNoneMatch: "*" },
           blobHTTPHeaders: { blobContentType: "application/octet-stream" },
@@ -78,7 +83,7 @@ export function azureFileStore(container: BlobContainer): CaptureFileStore {
     async put(bytes, options) {
       assertSize(bytes);
       const key = fileKeyOf(bytes, options?.space);
-      await container.uploadIfAbsent(key, bytes);
+      await container.uploadIfAbsent(key, bytes, options?.signal);
       return key;
     },
     async get(key) {

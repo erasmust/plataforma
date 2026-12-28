@@ -11,6 +11,8 @@ export type FileKey = string;
 
 export type PutFileOptions = {
   space?: FileSpace;
+  /** Stops an upload over the network, for callers that cannot wait. */
+  signal?: AbortSignal;
 };
 
 /**

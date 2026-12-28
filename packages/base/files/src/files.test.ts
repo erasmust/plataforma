@@ -8,10 +8,11 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { azureFileStore, type BlobContainer } from "./azure.ts";
+import { azureContainer, azureFileStore, type BlobContainer } from "./azure.ts";
 import { createFileStore } from "./index.ts";
 import { localFileStore } from "./local.ts";
 import {
@@ -300,6 +301,38 @@ describe("localFileStore", () => {
 });
 
 describe("azureFileStore", () => {
+  it("stops an upload when its signal says so", async () => {
+    // Accepts connections and never answers.
+    const server = createServer(() => {});
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as { port: number };
+    const sockets = new Set<import("node:net").Socket>();
+    server.on("connection", (socket) => sockets.add(socket));
+    const key = Buffer.from("synthetic").toString("base64");
+    const store = azureFileStore(
+      azureContainer(
+        `DefaultEndpointsProtocol=http;AccountName=synthetic;AccountKey=${key};BlobEndpoint=http://127.0.0.1:${port}/synthetic;`,
+        "files",
+      ),
+    );
+    try {
+      const uploading = store.put(bytes("hello"), {
+        space: "exports",
+        signal: AbortSignal.timeout(300),
+      });
+      await expect(
+        Promise.race([
+          uploading,
+          new Promise((done) => setTimeout(done, 3000, "still waiting")),
+        ]),
+      ).rejects.toThrow();
+      expect(sockets.size).toBe(1);
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      server.close();
+    }
+  });
+
   sharedContract("azure", () => azureFileStore(fakeContainer()));
 
   it("names each blob after its key", async () => {
