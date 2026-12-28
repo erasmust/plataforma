@@ -102,6 +102,12 @@ async function send(
 
 const API = "/api/estudiante/destinos";
 
+const reachable = () =>
+  fetch(API, { cache: "no-store" }).then(
+    () => true,
+    () => false,
+  );
+
 /** The button of a destination or, without one to press, the nearest title. */
 function focusOn(place: HTMLElement | null, id: string) {
   const card = `[data-saved="${CSS.escape(id)}"]`;
@@ -220,7 +226,10 @@ export function SavedBoard({
     const answer = await request();
     // Another tab may have filled the places, or taken this one out.
     const redraw =
-      answer.ok || ["limit", "forbidden", "unsure"].includes(answer.error);
+      answer.ok ||
+      ["limit", "forbidden"].includes(answer.error) ||
+      // Without a connection it would leave the page, and what it can undo.
+      (answer.error === "unsure" && (await reachable()));
     mark(item.id, redraw ? "drawing" : null);
     if (redraw) startTransition(() => router.refresh());
     if (!answer.ok) {
