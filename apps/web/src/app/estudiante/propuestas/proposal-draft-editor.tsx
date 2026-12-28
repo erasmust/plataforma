@@ -25,6 +25,8 @@ import { Label } from "../../../components/ui/label";
 import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { useConfirmation } from "../_home/use-confirmation";
+import { watchDeparture } from "../shell/departure";
+import { UnsavedExit } from "../shell/unsaved-exit";
 import { BlockCard } from "./_frame/block-card";
 import { Chevron } from "./_frame/chevron";
 import { setDraftDirty, useDraftLocked } from "./_frame/draft-dirty";
@@ -389,6 +391,7 @@ export function ProposalDraftEditor({
     if (busy || !confirmation.asking) return;
     setDeleting(true);
     setDeleteError(null);
+    const departure = watchDeparture();
     try {
       const response = await accountFetch(
         `/api/estudiante/propuestas/borradores/${draft.id}?expectedRevision=${revision}`,
@@ -418,11 +421,13 @@ export function ProposalDraftEditor({
         setDeleting(false);
         return;
       }
-      router.push("/estudiante/propuestas");
+      if (departure.stayed()) router.push("/estudiante/propuestas");
       router.refresh();
     } catch {
       setDeleteError(t("deleteError"));
       setDeleting(false);
+    } finally {
+      departure.stop();
     }
   }
 
@@ -434,6 +439,8 @@ export function ProposalDraftEditor({
 
   return (
     <div className="flex flex-col gap-9">
+      {/* Deleting it leaves the page on its own. */}
+      <UnsavedExit when={dirty && !deleting} saving={saving} />
       {/* The save button is outside, linked by `form`: blocks and doubts have
           their own small forms, which cannot be nested in this one. */}
       <form id={FORM_ID} onSubmit={handleSave}>

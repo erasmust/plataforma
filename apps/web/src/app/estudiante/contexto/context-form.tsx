@@ -24,6 +24,8 @@ import { Button } from "../../../components/ui/button";
 import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { Icon } from "../_home/icons";
+import { requestExit } from "../shell/exit-guard";
+import { UnsavedExit } from "../shell/unsaved-exit";
 import {
   ConfirmChangeDialog,
   type PendingChange,
@@ -345,7 +347,8 @@ export function StudentContextForm({
       navigateStage("step", (step - 1) as ProfileStep);
       return;
     }
-    router.push("/estudiante");
+    const leave = () => router.push("/estudiante");
+    if (requestExit(leave)) leave();
   }
 
   function handleEditRow(index: ProfileStep) {
@@ -495,6 +498,11 @@ export function StudentContextForm({
 
   return (
     <div className="space-y-6">
+      {/* On the profile itself each change is already on its way. */}
+      <UnsavedExit
+        when={screen !== "profile" && !isDraftEqualToContext(draft, saved)}
+        saving={submitting}
+      />
       <nav
         aria-label={t("breadcrumbLabel")}
         hidden={screen === "profile"}
