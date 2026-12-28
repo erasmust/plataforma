@@ -226,6 +226,8 @@ export function EntryForm({
                 {type === "quote" && (
                   <p id="quote-help" className="text-sm text-muted-foreground">
                     {t(quoteHelpKey)}
+                    {kind === "studyPlan" &&
+                      ` ${t("planPublicationQuoteHelp")}`}
                   </p>
                 )}
                 {isPlanAcademicYear && (

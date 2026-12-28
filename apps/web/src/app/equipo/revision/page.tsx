@@ -23,6 +23,7 @@ const outcomeMessages = {
   in_review: "noteSaved",
   rejected: "captureRejected",
   published: "editionPublished",
+  unlisted: "editionUnlisted",
   unchanged: "editionUnchanged",
 } as const;
 

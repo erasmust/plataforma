@@ -6,7 +6,7 @@ import {
 import { type ActiveMembership, type Actor, getActor } from "@ea/identity";
 import { markCourseEditionSuperseded } from "@ea/memory";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { publishReview } from "./actions.ts";
+import { publishReview, saveReviewNote } from "./actions.ts";
 
 vi.mock("@ea/catalog", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@ea/catalog")>()),
@@ -103,12 +103,12 @@ describe("publishReview", () => {
   );
 
   it.each([
-    { studyPlanIds: [planA, planB], changed: true },
-    { studyPlanIds: [], changed: true },
-    { studyPlanIds: [planA], changed: false },
+    { studyPlanIds: [planA, planB], changed: true, outcome: "published" },
+    { studyPlanIds: [], changed: true, outcome: "unlisted" },
+    { studyPlanIds: [planA], changed: false, outcome: "unchanged" },
   ])(
     "passes exactly the selected plan UUIDs in one publication",
-    async ({ studyPlanIds, changed }) => {
+    async ({ studyPlanIds, changed, outcome }) => {
       const previous = { error: "invalid" } as const;
       const form = reviewForm(studyPlanIds);
       form.append("$ACTION_REF_0", "$ACTION_0:0");
@@ -118,7 +118,7 @@ describe("publishReview", () => {
       await expect(
         publishReview(captureId, extractionId, previous, form),
       ).rejects.toThrow(
-        `redirect:/equipo/revision?captura=${captureId}&resultado=${changed ? "published" : "unchanged"}`,
+        `redirect:/equipo/revision?captura=${captureId}&resultado=${outcome}`,
       );
       expect(publishReviewedCapture).toHaveBeenCalledExactlyOnceWith(
         {
@@ -207,6 +207,39 @@ describe("publishReview", () => {
       ).resolves.toEqual({ error: "invalid" });
       expect(publishReviewedCapture).not.toHaveBeenCalled();
       expect(markCourseEditionSuperseded).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["guide_year", "guideYear"],
+    ["plan_missing", "planMissing"],
+    ["plan_unavailable", "planUnavailable"],
+    ["plan_institution", "planInstitution"],
+    ["plan_source", "planSource"],
+    ["plan_source_scope", "planSourceScope"],
+    ["plan_centre", "planCentre"],
+    ["plan_repeated", "planRepeated"],
+    ["plan_validity", "planValidity"],
+    ["plan_quote", "planQuote"],
+    ["plan_code", "planCode"],
+  ] as const)("names what the guide requires for %s", async (detail, error) => {
+    vi.mocked(publishReviewedCapture).mockRejectedValue(
+      new CatalogError("plan_course_conflict", detail),
+    );
+    await expect(
+      publishReview(captureId, extractionId, null, reviewForm([planA])),
+    ).resolves.toEqual({ error });
+  });
+
+  it.each(["   ", "x".repeat(2001)])(
+    "explains an empty or too long note on its own (%#)",
+    async (notes) => {
+      const form = new FormData();
+      form.set("decision", "in_review");
+      form.set("notes", notes);
+      await expect(
+        saveReviewNote(captureId, extractionId, null, form),
+      ).resolves.toEqual({ error: "note" });
     },
   );
 

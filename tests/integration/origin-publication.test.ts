@@ -191,6 +191,7 @@ async function rejectBatch(
   f: Fixture,
   selection: Partial<Publication>,
   reason: string,
+  detail?: string,
 ) {
   const before = await snapshot(f);
   expect(before.reviews.filter((row) => row.decision !== "in_review")).toEqual(
@@ -200,7 +201,11 @@ async function rejectBatch(
   try {
     await expect(
       publishReviewedCapture({ ...f.input, ...selection }, reviewer),
-    ).rejects.toMatchObject({ name: "CatalogError", reason });
+    ).rejects.toMatchObject({
+      name: "CatalogError",
+      reason,
+      ...(detail && { detail }),
+    });
     expect(review).not.toHaveBeenCalled();
     expect(await snapshot(f)).toEqual(before);
   } finally {
@@ -211,7 +216,7 @@ async function rejectBatch(
 it("requires the server's origin plan even with a custom profile and an existing membership", async () => {
   const f = await fixture();
   expect((await snapshot(f)).reviews).toEqual([]);
-  await rejectBatch(f, {}, "plan_course_conflict");
+  await rejectBatch(f, {}, "plan_course_conflict", "plan_missing");
   const a = await f.plan("P-A");
   const course = await resolveCourse(
     { institutionId: f.institutionId, code: f.code, title: "Materia ficticia" },
@@ -221,7 +226,12 @@ it("requires the server's origin plan even with a custom profile and an existing
     { studyPlanId: a, courseId: course.id, yearOfStudy: 2 },
     curator,
   );
-  await rejectBatch(f, { studyPlanIds: [] }, "plan_course_conflict");
+  await rejectBatch(
+    f,
+    { studyPlanIds: [] },
+    "plan_course_conflict",
+    "plan_missing",
+  );
   const forged = { ...f.input, connector: sources.AGH_CONNECTOR_ID };
   const before = await snapshot(f);
   await expect(publishReviewedCapture(forged, reviewer)).rejects.toMatchObject({
@@ -292,19 +302,30 @@ it("rejects foreign, missing and superseded plan versions even alongside two pro
   });
   const old = await f.plan("P-D");
   await f.plan("P-D", {}, old);
-  for (const invalid of [foreign, randomUUID(), old]) {
+  for (const [invalid, detail] of [
+    [foreign, "plan_institution"],
+    [randomUUID(), "plan_unavailable"],
+    [old, "plan_unavailable"],
+  ]) {
     await rejectBatch(
       f,
-      { studyPlanIds: [a, invalid, b] },
+      { studyPlanIds: [a, invalid as string, b] },
       "plan_issuer_mismatch",
+      detail,
     );
   }
-  await rejectBatch(f, { studyPlanIds: [b] }, "plan_course_conflict");
+  await rejectBatch(
+    f,
+    { studyPlanIds: [b] },
+    "plan_course_conflict",
+    "plan_code",
+  );
   const duplicate = await f.plan("P-A");
   await rejectBatch(
     f,
     { studyPlanIds: [a, duplicate] },
     "plan_course_conflict",
+    "plan_repeated",
   );
 });
 
@@ -317,12 +338,22 @@ it("rejects an invalid additional citation or URL without consuming the review",
     `Plan P-B. Curso 2026/27. Asignatura ${f.code}. Materia OTRA.`,
   ]) {
     const b = await f.plan("P-B", { sourceQuote });
-    await rejectBatch(f, { studyPlanIds: [a, b] }, "plan_course_conflict");
+    await rejectBatch(
+      f,
+      { studyPlanIds: [a, b] },
+      "plan_course_conflict",
+      "plan_quote",
+    );
   }
   const impostor = await f.plan("P-B", {
     sourceUrl: "https://origin.test.foreign.test/planes/b",
   });
-  await rejectBatch(f, { studyPlanIds: [a, impostor] }, "plan_issuer_mismatch");
+  await rejectBatch(
+    f,
+    { studyPlanIds: [a, impostor] },
+    "plan_issuer_mismatch",
+    "plan_source",
+  );
   const misleading = await f.plan("P-B", {
     sourceUrl: sources.buildUrjcGuideUrl({
       academicYear,

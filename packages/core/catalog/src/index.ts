@@ -69,4 +69,5 @@ export {
   CatalogError,
   type FieldFragmentRefs,
   type Period,
+  type PublicationIssue,
 } from "./validation.ts";

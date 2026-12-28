@@ -724,6 +724,7 @@
     "planSourceUrlHelp": "URL oficial pública (http:// o https://) que acredita el código de versión y la vigencia.",
     "planDatesQuoteHelp": "Copia solo el fragmento público que acredita el código de versión y las fechas exactas. Omite los datos personales.",
     "planAcademicYearQuoteHelp": "Copia solo el fragmento público que acredita el código de versión aislado y ese curso (con guion o barra y final de dos o cuatro cifras, como 2026-27, 2026/27 o 2026/2027). Omite los datos personales.",
+    "planPublicationQuoteHelp": "Hay guías que solo se publican si la cita del plan se compone de datos con su etiqueta, tal como figuran en la fuente: plan y curso y, si los exige la guía, centro o asignatura. «Plan 2099. Curso 2026-27.» sirve. «Plan 2099, en vigor. Curso 2026-27.» se guarda, pero no sirve para publicar.",
     "planValidityAcademicYear": "Curso {academicYear}",
     "planValidityUnknown": "Vigencia sin acreditar",
     "planEditHelp": "Guardar crea una nueva versión. Cada cohorte conserva el plan que tenía asignado.",
@@ -900,6 +901,7 @@
     "noteSaved": "Nota guardada.",
     "captureRejected": "Captura rechazada.",
     "editionPublished": "Edición publicada en el catálogo.",
+    "editionUnlisted": "Edición publicada sin planes marcados. No aparece en el catálogo público, que se ordena por planes, salvo que la asignatura ya estuviera asociada a uno.",
     "editionUnchanged": "La captura coincide con la edición vigente."
   },
   "ReviewFields": {
@@ -914,11 +916,24 @@
   },
   "ReviewErrors": {
     "invalid": "Comprueba los datos del formulario. El curso debe tener el formato AAAA-AA y corresponder a dos años consecutivos.",
-    "stale": "La captura o su extracción ha cambiado. Recarga la página para ver su estado actual.",
+    "stale": "La captura o su extracción ha cambiado y no se ha guardado nada. Copia lo que hayas escrito y recarga la página para ver su estado actual.",
     "plan": "Alguno de los planes seleccionados no está disponible para esta asignatura.",
     "provenance": "No se ha podido confirmar que la guía corresponde a la edición vigente. Revisa las fuentes antes de vincular los planes.",
     "older": "La captura es anterior a la edición vigente.",
-    "evidence": "La extracción no aporta una guía pública válida o citas suficientes para publicar."
+    "evidence": "La extracción no aporta una guía pública válida o citas suficientes para publicar.",
+    "note": "Escribe la nota antes de guardar. Admite hasta 2000 caracteres.",
+    "unreachable": "No sabemos si se ha guardado: se ha cortado la conexión o el servidor no ha respondido bien. Lo que has escrito sigue aquí. Antes de repetir, comprueba en otra pestaña si el cambio ya aparece.",
+    "guideYear": "El curso elegido no coincide con el que figura en la dirección de la guía.",
+    "planMissing": "Esta guía solo se puede publicar asociada a su plan. Marca al menos un plan de estudios.",
+    "planUnavailable": "Alguno de los planes marcados ya no es la versión vigente. Copia lo que necesites y recarga la página para ver las versiones actuales.",
+    "planInstitution": "Alguno de los planes marcados pertenece a otra institución.",
+    "planSource": "La guía o la fuente del plan no están en el sitio web registrado de la institución. Comprueba ambas direcciones en Instituciones y en Planes de estudio.",
+    "planSourceScope": "La URL de la fuente del plan corresponde a otro plan, curso o centro. Revísala en Planes de estudio.",
+    "planCentre": "La guía indica un centro. Todos los planes marcados deben pertenecer a titulaciones con ese mismo centro registrado.",
+    "planRepeated": "Hay dos planes marcados con el mismo código. Marca solo uno.",
+    "planValidity": "La vigencia registrada de algún plan marcado no cubre todo el curso elegido. Si se registró con fechas, debe abarcar completos los dos años naturales del curso. Si la fuente solo acredita ese curso, registra la vigencia como curso académico único.",
+    "planQuote": "La cita del plan no basta para publicar esta guía. Debe componerse solo de datos con su etiqueta, tal como figuran en la fuente: plan y curso y, si los exige la guía, centro o asignatura. Por ejemplo, «Plan 2099. Curso 2026-27.»",
+    "planCode": "Falta el plan que indica la guía: ninguno de los marcados tiene su código. Marca también ese plan."
   },
   "ReviewCoverage": {
     "title": "Cobertura de guías",
