@@ -35,6 +35,7 @@ const STATUS: Record<
 > = {
   completado: { icon: "recomendada", text: STATUS_TEXT.recomendada },
   a_revisar: { icon: "a_revisar", text: "text-status-needs-review" },
+  anterior: { icon: "a_revisar", text: "text-status-needs-review" },
   parcial: { icon: "sin_evaluar", text: STATUS_TEXT.sin_evaluar },
   analizando: { icon: "analizando", text: STATUS_TEXT.analizando },
   fallido: { icon: "fallido", text: STATUS_TEXT.fallido },
@@ -238,6 +239,7 @@ async function AnalysisList({
   const rows = analysisList({
     interests,
     analyses,
+    selection: context,
     institutions: institutions.map((i) => ({
       id: i.id,
       name: i.name,

@@ -9,6 +9,7 @@ const analysis = (
   over: Partial<AnalysisListInput["analyses"][number]> = {},
 ): AnalysisListInput["analyses"][number] => ({
   id,
+  contextId: "ctx",
   destinationInstitutionId: destination,
   status: "completed",
   isPartial: false,
@@ -39,6 +40,7 @@ function input(over: Partial<AnalysisListInput> = {}): AnalysisListInput {
         createdAt: at("2026-12-07T10:00:00Z"),
       }),
     ],
+    selection: { id: "ctx", updatedAt: at("2026-12-01T09:00:00Z") },
     institutions: [
       { id: "bo", name: "Bolonia", code: "UNIBO" },
       { id: "br", name: "Brno", code: "" },
@@ -103,6 +105,31 @@ describe("analysisList (M6-09, block 5)", () => {
     expect(
       analysisList(input({ totals: new Map([["a-bo", null]]) }))[0]?.figure,
     ).toBeNull();
+  });
+
+  it("asks to analyse again what is older than the saved selection", () => {
+    const own = (updatedAt: string, id = "ctx") =>
+      analysisList(input({ selection: { id, updatedAt: at(updatedAt) } }));
+    // Saved after every analysis: only what has a result to repeat says it.
+    expect(
+      own("2026-12-09T10:00:00Z").map((r) => [r.destinationId, r.status]),
+    ).toEqual([
+      ["bo", "anterior"],
+      ["br", "a_revisar"],
+      ["lo", "sin_analisis"],
+      ["tu", "fallido"],
+      ["pz", "anterior"],
+    ]);
+    expect(own("2026-12-09T10:00:00Z")[0]).toMatchObject({
+      figure: null,
+      href: "/estudiante/analisis/a-bo",
+    });
+    // Another profile, whatever its date.
+    expect(own("2026-12-01T09:00:00Z", "new")[0]?.status).toBe("anterior");
+    // Without a profile there is nothing to compare with.
+    expect(analysisList(input({ selection: null }))[0]?.status).toBe(
+      "completado",
+    );
   });
 
   it("does not date a failed analysis as if it had been analysed", () => {

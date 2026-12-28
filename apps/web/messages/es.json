@@ -1523,6 +1523,8 @@
   },
   "StudentMotorChanges": {
     "bandTitle": "Algo ha cambiado desde el análisis",
+    "bandOwn": "Has guardado cambios en tus asignaturas o en tu perfil después de este análisis.",
+    "bandOwnBody": "Lo que ves aquí es de antes del cambio y no se puede añadir a la propuesta. Pulsa «Volver a analizar» para verlo con tus datos de hoy.",
     "bandGuide": "{side, select, origen {La guía de {course}, de tu universidad, cambió el {date}.} other {La guía de {course}, de {institution}, cambió el {date}.}}",
     "bandGuideUnknown": "Una guía que usó el análisis cambió el {date}.",
     "bandRule": "Una norma de tu centro cambió el {date}.",
@@ -1548,7 +1550,7 @@
     "loading": "Cargando tus análisis…",
     "empty": "Todavía no estudias ningún destino ni has pedido ningún análisis.",
     "notInStudy": "Fuera de tus destinos",
-    "status": "{value, select, completado {Completado} a_revisar {A revisar} parcial {Sin lectura automática: sin evaluar} analizando {Analizando…} fallido {No se pudo analizar} other {Sin analizar}}",
+    "status": "{value, select, completado {Completado} a_revisar {A revisar} anterior {Vuelve a analizar} parcial {Sin lectura automática: sin evaluar} analizando {Analizando…} fallido {No se pudo analizar} other {Sin analizar}}",
     "requestHeading": "Analizar otro destino",
     "figure": "{recommended} de {total} {system}",
     "figureLabel": "recomendados"
