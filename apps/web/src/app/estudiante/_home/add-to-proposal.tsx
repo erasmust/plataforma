@@ -20,6 +20,7 @@ import { BUTTON } from "./ui";
 type Add = {
   analysisId: string;
   blockId: string;
+  expectedDraftId: string | null;
   expectedRevision: number | null;
   conflictBlock: number | null;
 };
@@ -70,6 +71,7 @@ export function AddToProposal({
         body: JSON.stringify({
           analysisId: add.analysisId,
           blockId: add.blockId,
+          expectedDraftId: add.expectedDraftId,
           expectedRevision: add.expectedRevision,
           replaceBlockIds,
         }),

@@ -36,9 +36,9 @@ export type AddBlockInput = {
   alsoBlockIds: string[];
   /** Revision of the draft the student saw; absent when there was none. */
   expectedRevision: number | null;
-  /** Which draft that was, null for none: another one of the same destination
-   * may be at the same revision. Not checked when it is not sent. */
-  expectedDraftId?: string | null;
+  /** Which draft that was: another one of the same destination may be at the
+   * same revision. Always with it, and absent when there was none. */
+  expectedDraftId: string | null;
   /** Blocks the student agreed to replace after an overlap warning. */
   replaceBlockIds: string[];
 };
@@ -98,13 +98,11 @@ export function parseAddBlockInput(body: unknown): AddBlockInput | null {
       revision < 1)
   )
     return null;
-  const draftId = b.expectedDraftId;
-  if (
-    draftId !== undefined &&
-    draftId !== null &&
-    (typeof draftId !== "string" || !UUID.test(draftId))
-  )
+  const draftId = b.expectedDraftId ?? null;
+  if (draftId !== null && (typeof draftId !== "string" || !UUID.test(draftId)))
     return null;
+  // A revision says nothing without the draft it belongs to.
+  if ((draftId === null) !== (revision === null)) return null;
   const replace = b.replaceBlockIds ?? [];
   const also = b.alsoBlockIds ?? [];
   if (!isIdList(replace) || !isIdList(also)) return null;
@@ -113,7 +111,7 @@ export function parseAddBlockInput(body: unknown): AddBlockInput | null {
     blockId: b.blockId,
     alsoBlockIds: also,
     expectedRevision: revision as number | null,
-    ...(draftId !== undefined && { expectedDraftId: draftId }),
+    expectedDraftId: draftId,
     replaceBlockIds: replace,
   };
 }
@@ -196,8 +194,7 @@ export async function addAnalysisBlockToDraft(
     ) ?? null;
   if (
     (draft?.revision ?? null) !== input.expectedRevision ||
-    (input.expectedDraftId !== undefined &&
-      (draft?.id ?? null) !== input.expectedDraftId)
+    (draft?.id ?? null) !== input.expectedDraftId
   )
     return {
       ok: false,

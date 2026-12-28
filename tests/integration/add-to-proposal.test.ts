@@ -103,14 +103,32 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     expect((await post(undefined, add)).status).toBe(401);
     expect((await post(headers, { ...add, blockId: "" })).status).toBe(400);
     expect(
-      (await post(headers, { ...add, expectedRevision: 2, title: "x" })).status,
+      (
+        await post(headers, {
+          ...add,
+          expectedDraftId: draft.id,
+          expectedRevision: 2,
+          title: "x",
+        })
+      ).status,
     ).toBe(400);
     expect((await post(headers, { ...add, analysisId: "nope" })).status).toBe(
       400,
     );
+    // A revision without its draft proves nothing, nor the other way round.
+    expect((await post(headers, { ...add, expectedRevision: 2 })).status).toBe(
+      400,
+    );
+    expect(
+      (await post(headers, { ...add, expectedDraftId: draft.id })).status,
+    ).toBe(400);
 
     // A stale revision (another tab saved meanwhile) changes nothing.
-    const stale = await post(headers, { ...add, expectedRevision: 1 });
+    const stale = await post(headers, {
+      ...add,
+      expectedDraftId: draft.id,
+      expectedRevision: 1,
+    });
     expect(stale.status).toBe(409);
     expect(await stale.json()).toEqual({
       error: "conflict",
@@ -120,7 +138,11 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     expect((await post(headers, add)).status).toBe(409);
 
     // Redes I, with its doubt, is added whole; no version is saved.
-    const added = await post(headers, { ...add, expectedRevision: 2 });
+    const added = await post(headers, {
+      ...add,
+      expectedDraftId: draft.id,
+      expectedRevision: 2,
+    });
     expect(added.status).toBe(200);
     expect(await added.json()).toMatchObject({
       outcome: "added",
@@ -142,7 +164,11 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     expect(await versionCount()).toBe(1);
 
     // Adding it again is a no-op.
-    const again = await post(headers, { ...add, expectedRevision: 3 });
+    const again = await post(headers, {
+      ...add,
+      expectedDraftId: draft.id,
+      expectedRevision: 3,
+    });
     expect(again.status).toBe(200);
     expect(await again.json()).toMatchObject({
       outcome: "already_included",
@@ -170,7 +196,11 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     );
     if (!withManual.ok) throw new Error(withManual.error);
     const first = { analysisId: boAnalysis.id, blockId: bo1.id };
-    const overlap = await post(headers, { ...first, expectedRevision: 4 });
+    const overlap = await post(headers, {
+      ...first,
+      expectedDraftId: draft.id,
+      expectedRevision: 4,
+    });
     expect(overlap.status).toBe(409);
     expect(await overlap.json()).toMatchObject({
       error: "overlap",
@@ -179,6 +209,7 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     });
     const replaced = await post(headers, {
       ...first,
+      expectedDraftId: draft.id,
       expectedRevision: 4,
       replaceBlockIds: ["manual-est"],
     });
@@ -209,6 +240,7 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
         await post(headers, {
           analysisId: boAnalysis.id,
           blockId: "not-a-block",
+          expectedDraftId: draft.id,
           expectedRevision: 5,
         })
       ).status,
@@ -217,7 +249,11 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     // Another student cannot add from this analysis, nor learn about it.
     const other = await verifiedAccount();
     const otherHeaders = await signInHeaders(other);
-    const foreign = await post(otherHeaders, { ...add, expectedRevision: 5 });
+    const foreign = await post(otherHeaders, {
+      ...add,
+      expectedDraftId: draft.id,
+      expectedRevision: 5,
+    });
     expect(foreign.status).toBe(403);
     expect(await foreign.json()).toEqual({ error: "forbidden" });
     expect((await draftFor(bo))?.revision).toBe(5);
@@ -243,6 +279,7 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
       analysisId: boAnalysis.id,
       blockId: bo1.id,
       alsoBlockIds: others.map((b) => b.id),
+      expectedDraftId: fresh?.id,
       expectedRevision: 1,
     };
     // A real block, but of another analysis of the same student.
@@ -293,11 +330,17 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     const add = (blockId: string, over: object) =>
       post(headers, { analysisId: analysis.id, blockId, ...over });
     expect(
-      (await add(bo1.id, { expectedDraftId: seen.id })).status,
+      (
+        await add(bo1.id, {
+          expectedDraftId: seen.id,
+          expectedRevision: seen.revision,
+        })
+      ).status,
       "there is no draft any more",
     ).toBe(409);
     expect((await add(bo1.id, { expectedDraftId: null })).status).toBe(201);
-    expect((await add(bo3.id, { expectedRevision: 1 })).status).toBe(200);
+    const first = { expectedDraftId: (await draft())?.id, expectedRevision: 1 };
+    expect((await add(bo3.id, first)).status).toBe(200);
     const fresh = await draft();
     expect(fresh?.revision).toBe(seen.revision);
     expect(fresh?.id).not.toBe(seen.id);
@@ -311,7 +354,10 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
       error: "conflict",
       currentRevision: seen.revision,
     });
-    expect((await add(bo2.id, { expectedDraftId: "nope" })).status).toBe(400);
+    expect(
+      (await add(bo2.id, { expectedDraftId: "nope", expectedRevision: 1 }))
+        .status,
+    ).toBe(400);
     expect(await draft()).toEqual(fresh);
 
     // The selection is saved again: that analysis is no longer of today.
