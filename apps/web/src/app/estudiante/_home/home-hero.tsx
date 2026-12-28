@@ -70,7 +70,11 @@ async function HeadlineText({ headline }: { headline: Headline }) {
           num,
           dest,
         }),
-        sub: [t("parcialSub")],
+        sub: [
+          t("parcialSub", {
+            candidates: formatCredits(headline.notEvaluated),
+          }),
+        ],
       };
     case "resultado": {
       const details = resultDetails(headline);
