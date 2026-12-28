@@ -333,6 +333,15 @@ describe("saveReviewNote", () => {
     },
   );
 
+  it("asks to reload when the form carries no identifier for the note", async () => {
+    const form = noteForm("in_review");
+    form.delete("newId");
+    await expect(
+      saveReviewNote(captureId, extractionId, null, form),
+    ).resolves.toEqual({ error: "stale" });
+    expect(recordCaptureReview).not.toHaveBeenCalled();
+  });
+
   it.each(["   ", "x".repeat(2001)])(
     "explains an empty or too long note on its own (%#)",
     async (notes) => {

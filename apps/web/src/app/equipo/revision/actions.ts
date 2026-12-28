@@ -60,10 +60,11 @@ export async function saveReviewNote(
     !isCaptureId(captureId) ||
     (extractionId !== null && !isCaptureId(extractionId)) ||
     (action !== "in_review" && action !== "rejected") ||
-    typeof notes !== "string" ||
-    !isCaptureId(newId)
+    typeof notes !== "string"
   )
     return { error: "invalid" };
+  // Only a form from an earlier version of the page lacks its identifier.
+  if (!isCaptureId(newId)) return { error: "stale" };
   if (!notes.trim() || notes.length > 2000) return { error: "note" };
 
   try {
