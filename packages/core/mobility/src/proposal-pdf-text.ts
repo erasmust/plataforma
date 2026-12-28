@@ -193,6 +193,7 @@ export function readableProposal(
   const paragraphs: PdfParagraph[] = [];
   let work = 0;
   let anyHidden = false;
+  let anyChanged = false;
   const spend = (amount: number) => {
     work += amount;
     if (work > MAX_WORK) throw new ProposalPdfTooLargeError();
@@ -202,7 +203,11 @@ export function readableProposal(
     if (shown.hidden) anyHidden = true;
     return shown.text;
   };
-  const plain = (text: string) => show(text, shownText(text, mark));
+  const plain = (text: string) => {
+    const shown = shownText(text, mark);
+    if (shown.unseen || shown.replaced) anyChanged = true;
+    return show(text, shown);
+  };
   const code = (text: string) =>
     show(text, shownText(text, mark, { exact: true }));
   const url = (text: string) => show(text, shownUrl(text, mark));
@@ -227,9 +232,7 @@ export function readableProposal(
       unseen
         ? `La cita tiene ${unseen === 1 ? "un carácter invisible que no se ha copiado" : `${unseen} caracteres invisibles que no se han copiado`}.`
         : null,
-      replaced
-        ? "Algún carácter se muestra con otro equivalente."
-        : null,
+      replaced ? "Algún carácter se muestra con otro equivalente." : null,
     ].filter(Boolean);
     if (changes.length > 0)
       write(`${changes.join(" ")} Léela tal cual en su fuente.`, options);
@@ -446,6 +449,10 @@ export function readableProposal(
   );
   if (anyHidden)
     detail(`Donde pone ${mark} hay caracteres que este PDF no puede mostrar.`);
+  if (anyChanged)
+    detail(
+      "Algún nombre, título, nota, duda o localizador tenía caracteres invisibles, que no se han copiado, o caracteres que se muestran con otro equivalente.",
+    );
   detail(`Guardada (UTC): ${snapshot.savedAt}`);
   for (const [label, institution] of institutions)
     detail(`${label}: ${code(institution.code)}`);

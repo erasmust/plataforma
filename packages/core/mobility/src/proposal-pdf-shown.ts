@@ -31,12 +31,16 @@ const SAME_LETTERS: Readonly<Record<string, string>> = {
   "\ufb04": "ffl",
 };
 
+/** They look like a space, but searching for one does not find them. */
+const OTHER_SPACE = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/;
 /** Without the byte order mark, that JavaScript takes for a space. */
-const SPACE = /[^\S\ufeff]/g;
 const SPACES = /[^\S\ufeff]+/g;
 const PADDED = /^([^\S\ufeff]*)([\s\S]*?)([^\S\ufeff]*)$/;
 
 const LINE_END = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/g;
+
+/** Without looking at the font: the letters of most texts. */
+const PLAIN = /^[\x20-\x7e\xa1-\xac\xae-\xff]*$/;
 
 const allDrawn = (text: string) => {
   for (const char of text) if (!isDrawn(char)) return false;
@@ -46,23 +50,32 @@ const allDrawn = (text: string) => {
 /**
  * `mark` takes the place of what has no drawing; the characters that go
  * together share one. `exact` is for codes, where no character is equivalent
- * to another. `lines` keeps the lines and the spaces of a quote.
+ * to another and one that nobody sees is marked too. `lines` keeps the lines
+ * and the spaces of a quote.
  */
 export function shownText(
   source: string,
   mark: string,
   { exact = false, lines = false } = {},
 ): ShownText {
-  const text = lines
-    ? source.replace(LINE_END, "\n")
-    : source.replace(exact ? SPACE : SPACES, " ").trim();
-  const result = { text, hidden: 0, unseen: 0, replaced: false };
-  // Most texts only have letters that are always drawn.
-  if (/^[\x20-\x7e\xa1-\xac\xae-\xff\n]*$/.test(text)) return result;
+  const text = exact
+    ? source
+    : lines
+      ? source.replace(LINE_END, "\n")
+      : source.replace(SPACES, " ").trim();
+  const replaced = !exact && OTHER_SPACE.test(source);
+  const result = { text, hidden: 0, unseen: 0, replaced };
+  if (PLAIN.test(lines ? text.replaceAll("\n", " ") : text)) return result;
   const parts: string[] = [];
   let afterMark = false;
+  const hide = () => {
+    result.hidden += 1;
+    if (!afterMark) parts.push(mark);
+    afterMark = true;
+  };
   const addSpace = (space: string) => {
     if (!space) return;
+    if (exact && /[^ ]/.test(space)) return hide();
     result.replaced ||= space.includes("\t");
     parts.push(space.replace(/\t/g, "    ").replace(/[^\n]/g, " "));
     afterMark = false;
@@ -74,17 +87,16 @@ export function shownText(
     const seen = whole.replace(UNSEEN, "").normalize("NFC");
     const same = exact ? undefined : SAME_LETTERS[seen];
     const drawn = same ?? seen;
-    if (allDrawn(drawn)) {
-      result.unseen += whole.match(UNSEEN)?.length ?? 0;
+    const unseen = whole.match(UNSEEN)?.length ?? 0;
+    if (allDrawn(drawn) && !(exact && unseen)) {
+      result.unseen += unseen;
       result.replaced ||= same !== undefined;
       if (drawn) {
         parts.push(drawn);
         afterMark = false;
       }
     } else {
-      result.hidden += 1;
-      if (!afterMark) parts.push(mark);
-      afterMark = true;
+      hide();
     }
     addSpace(after);
   }

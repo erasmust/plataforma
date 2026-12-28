@@ -339,6 +339,12 @@ describe("quotes in the PDF of new versions", () => {
     );
   });
 
+  it("says that it writes another kind of space with a common one", async () => {
+    expect(await pdfText(quoting("6\u00a0ECTS"))).toContain(
+      "«6 ECTS» Algún carácter se muestra con otro equivalente.",
+    );
+  });
+
   it("writes the Greek letter of «micro» as its sign, and no other", async () => {
     const shown = await pdfText(quoting("5 \u03bcm y \u03b2"));
     expect(shown).toContain(
@@ -387,6 +393,44 @@ describe("addresses and codes in the PDF of new versions", () => {
     expect(shown).toContain(
       "Donde pone [?] hay caracteres que este PDF no puede mostrar.",
     );
+  });
+
+  it.each([
+    ["AB\u200bC", "AB[?]C"],
+    ["A\u00adB", "A[?]B"],
+    ["A\u00a0B", "A[?]B"],
+    ["A\nB", "A[?]B"],
+    ["5\u03bc", "5[?]"],
+  ])("marks in the code %j what nobody sees", async (code, written) => {
+    const shown = await pdfText(withItem({ code }));
+    expect(shown).toContain(`(${written})`);
+    expect(shown).toContain("Donde pone [?] hay caracteres");
+  });
+
+  const changed = "caracteres invisibles, que no se han copiado";
+  it.each(["Redes\u200b locales", "Redes\u00a0locales"])(
+    "says that a title, a note or a place is not written as it is: %j",
+    async (text) => {
+      const written = [
+        makeSnapshot({ schemaVersion: 3, title: text }),
+        withItem({ title: text }),
+        ...[
+          { notes: text },
+          { citations: [{ ...citation, locator: text }] },
+        ].map((over) =>
+          makeSnapshot({ schemaVersion: 3, blocks: [{ ...block, ...over }] }),
+        ),
+      ];
+      for (const one of written) {
+        const shown = await pdfText(one);
+        expect(shown).toContain("Redes locales");
+        expect(shown).toContain(changed);
+      }
+    },
+  );
+
+  it("does not give that notice when nothing changes", () => {
+    expect(check).not.toContain(changed);
   });
 });
 
@@ -495,7 +539,7 @@ describe("the page of new versions", () => {
         quote.length * 4 + 10,
       );
       expect(shown.slice(at).includes("Léelatalcual")).toBe(
-        /[^\x20-\x7eŁłЩю⁄«»\s]/.test(quote) || quote.includes("\t"),
+        /[^\x20-\x7eŁłЩю⁄«»\n]/.test(quote),
       );
     }
   }, 60_000);
