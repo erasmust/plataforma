@@ -1,4 +1,4 @@
-import { listPublicInstitutions } from "@ea/institutions";
+import { listPublicInstitutionsWithDegreeCount } from "@ea/institutions";
 import { getTranslations } from "next-intl/server";
 import { requireAccess } from "../../lib/access";
 import { SharedPageFrame } from "../estudiante/shell/student-frame";
@@ -13,7 +13,7 @@ export async function generateMetadata() {
 export default async function CatalogPage() {
   const actor = await requireAccess("catalog.public.read", "/catalogo");
   const [institutions, t] = await Promise.all([
-    listPublicInstitutions(),
+    listPublicInstitutionsWithDegreeCount(),
     getTranslations("PublicCatalog"),
   ]);
   return (
@@ -22,9 +22,10 @@ export default async function CatalogPage() {
         <CatalogHeader title={t("title")}>{t("intro")}</CatalogHeader>
         <CatalogLinks
           kind="institutions"
-          items={institutions.map(({ id, name }) => ({
+          items={institutions.map(({ id, name, degreeCount }) => ({
             href: `/catalogo/${id}`,
             name,
+            description: t("institutionDegrees", { count: degreeCount }),
           }))}
         />
       </div>
