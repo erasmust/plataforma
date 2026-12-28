@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAILED_LINK_PATH, readSignInReturn } from "./failed-link";
+import { signInHref } from "./return-path";
 import { safeNextPath } from "./safe-redirect";
 
 describe("return path of a confirmation link that did not work", () => {
@@ -8,6 +9,14 @@ describe("return path of a confirmation link that did not work", () => {
       next: "/estudiante",
       failedLink: true,
     });
+  });
+
+  it("reaches the sign-in page through the list of known addresses", () => {
+    const href = signInHref(FAILED_LINK_PATH);
+    const next = new URL(href, "http://localhost").searchParams.get(
+      "siguiente",
+    );
+    expect(readSignInReturn(next ?? "").failedLink).toBe(true);
   });
 
   it("leaves any other path as it is", () => {

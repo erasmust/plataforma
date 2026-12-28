@@ -17,7 +17,11 @@ const BLOCK = new RegExp(`^(curso-)?${UUID}$`, "i");
 type Parameters = Readonly<Record<string, RegExp>>;
 
 const PAGES: readonly (readonly [path: string, parameters?: Parameters])[] = [
-  ["/estudiante", { destino: ID, asignatura: COURSE }],
+  [
+    "/estudiante",
+    // «enlace»: a confirmation link that did not work (`failed-link.ts`).
+    { destino: ID, asignatura: COURSE, enlace: /^fallido$/ },
+  ],
   ["/estudiante/analisis"],
   ["/estudiante/analisis/:id", { bloque: BLOCK }],
   ["/estudiante/asignaturas"],
