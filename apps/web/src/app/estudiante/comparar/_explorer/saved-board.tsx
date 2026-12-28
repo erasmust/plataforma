@@ -574,9 +574,7 @@ export function SavedBookmark({ item }: { item: SavedItem }) {
       type="button"
       disabled={busy(item.id)}
       aria-pressed={saved}
-      aria-label={t(saved ? "removeInterestNamed" : "addInterestNamed", {
-        destination: item.name,
-      })}
+      aria-label={t("interestNamed", { destination: item.name })}
       onClick={() => void (saved ? remove(item) : save(item))}
       className={cn(
         "absolute top-2.5 right-2.5 flex size-11 items-center justify-center rounded-[8px] bg-surface/95 hover:bg-surface disabled:opacity-60 md:pointer-fine:size-[34px]",
