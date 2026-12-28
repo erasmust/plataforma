@@ -23,6 +23,12 @@ describe("StudentAnalysis copy guard (I2-09, D05, M5)", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("asks for the profile with the same words on every page", () => {
+    const ask = messages.StudentPlan.sin_contextoAction;
+    expect(messages.StudentAnalysis.configureContextLink).toBe(ask);
+    expect(messages.StudentExplorer.configureContextLink).toBe(ask);
+  });
+
   it("says the reading is automatic in plain words, without «IA» labels (MA-04)", () => {
     const namespaces = {
       StudentAnalysis: messages.StudentAnalysis,
