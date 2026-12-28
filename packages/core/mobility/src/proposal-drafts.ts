@@ -226,10 +226,11 @@ export async function getProposalDraft(
 }
 
 /**
- * Creates or updates a proposal draft with optimistic concurrency control
- * (`expectedRevision`). When `expectedRevision` does not match the stored
- * `revision`, returns `{ ok: false, error: "conflict", currentRevision }`
- * without overwriting the draft.
+ * Creates a proposal draft, or updates the one of `draftId` with optimistic
+ * concurrency control (`expectedRevision`). Without `draftId`, a destination
+ * that already has a draft is always a conflict. When `expectedRevision` does
+ * not match the stored `revision`, returns
+ * `{ ok: false, error: "conflict", currentRevision }` without overwriting it.
  */
 export async function saveProposalDraft(
   actor: Actor,
@@ -392,72 +393,13 @@ export async function saveProposalDraft(
           return { ok: false, error: decision.reason };
         }
 
-        if (
-          parsed.data.expectedRevision === undefined ||
-          parsed.data.expectedRevision !== existing.revision
-        ) {
-          return {
-            ok: false,
-            error: "conflict",
-            currentRevision: existing.revision,
-          };
-        }
-
-        const blocks = await prepareDraftBlocks(
-          tx,
-          actor,
-          existing,
-          parsed.data.blocks,
-          now,
-          options.attribute,
-          existing.blocks,
-        );
-        if (!blocks) {
-          return { ok: false, error: "reference" };
-        }
-        const [updated] = await tx
-          .update(proposalDraft)
-          .set({
-            academicYear: parsed.data.academicYear,
-            period: parsed.data.period,
-            title: parsed.data.title,
-            revision: sql`${proposalDraft.revision} + 1`,
-            blocks,
-            doubts: parsed.data.doubts,
-            updatedAt: now,
-          })
-          .where(
-            and(
-              eq(proposalDraft.id, existing.id),
-              eq(proposalDraft.revision, parsed.data.expectedRevision),
-            ),
-          )
-          .returning();
-
-        if (!updated) {
-          const [latest] = await tx
-            .select({ revision: proposalDraft.revision })
-            .from(proposalDraft)
-            .where(eq(proposalDraft.id, existing.id));
-          return {
-            ok: false,
-            error: "conflict",
-            currentRevision: latest?.revision ?? existing.revision,
-          };
-        }
-
-        await recordAuditEvent(
-          {
-            actorUserId: actor.userId,
-            action: "mobility.proposal_draft_updated",
-            subjectType: "proposal_draft",
-            subjectId: updated.id,
-            metadata: { revision: updated.revision },
-          },
-          tx,
-        );
-
-        return { ok: true, draft: updated, created: false };
+        // Its revision does not identify it: another draft of this
+        // destination, deleted since, may have had the same one.
+        return {
+          ok: false,
+          error: "conflict",
+          currentRevision: existing.revision,
+        };
       }
 
       const [ctx] = await tx
