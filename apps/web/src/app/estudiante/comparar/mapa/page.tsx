@@ -273,7 +273,7 @@ async function MapScreen({
         <header className="order-0 px-4 pt-[18px] pb-3.5 sm:px-7 lg:p-0 lg:pb-3.5">
           <h1
             tabIndex={-1}
-            className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {course ? t("title") : t("titleEmpty")}
           </h1>

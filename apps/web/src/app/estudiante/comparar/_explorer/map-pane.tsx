@@ -451,7 +451,7 @@ export function MapPane({
               router.push(closeHref, { scroll: false });
           }}
           className={cn(
-            "rounded-[10px] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             "absolute inset-x-3 bottom-3 z-40 flex max-h-[calc(100%-1.5rem)] md:inset-x-auto md:top-4 md:bottom-auto md:max-h-[calc(100%-6rem)] md:w-[300px]",
             // On the other side of the country it talks about.
             openPin && openPin.x < frame.cx ? "md:right-[70px]" : "md:left-4",

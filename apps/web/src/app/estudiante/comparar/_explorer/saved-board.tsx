@@ -688,7 +688,7 @@ export function DestinationNote({
           timer.current = window.setTimeout(() => void flush(), WAIT);
         }}
         onBlur={() => void flush()}
-        className="field-sizing-content max-h-48 min-h-[55px] w-full resize-none rounded-sm bg-transparent pt-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:text-base"
+        className="field-sizing-content max-h-48 min-h-[55px] w-full resize-none rounded-sm bg-transparent pt-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:text-base"
       />
       <p
         role="status"

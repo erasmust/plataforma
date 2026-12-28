@@ -296,7 +296,7 @@ export async function HomeEvidence({
       <h3
         id="evidencia"
         tabIndex={-1}
-        className="scroll-mt-6 font-display text-lg font-bold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="scroll-mt-6 font-display text-lg font-bold text-balance text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {ev.kind === "bloque" ? (
           <>

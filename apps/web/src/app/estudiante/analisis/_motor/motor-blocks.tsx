@@ -390,7 +390,7 @@ async function Answer({ detail }: { detail: MotorDetail }) {
         id={DETAIL_HEADING_ID}
         tabIndex={-1}
         aria-describedby={DETAIL_STATUS_ID}
-        className="mt-2 scroll-mt-20 rounded-sm font-display text-[25px] leading-[1.15] font-semibold tracking-[-0.035em] text-balance wrap-break-word text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring md:text-[34px]"
+        className="mt-2 scroll-mt-20 rounded-sm font-display text-[25px] leading-[1.15] font-semibold tracking-[-0.035em] text-balance wrap-break-word text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring md:text-[34px]"
       >
         {detail.kind === "bloque" ? (
           <>

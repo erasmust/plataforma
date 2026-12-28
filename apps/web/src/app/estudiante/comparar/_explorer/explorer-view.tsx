@@ -513,7 +513,7 @@ async function Detail({
             <h2
               id={DETAIL_HEADING_ID}
               tabIndex={-1}
-              className="scroll-mt-20 font-display text-[25px] leading-[1.2] font-semibold [overflow-wrap:anywhere] text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="scroll-mt-20 font-display text-[25px] leading-[1.2] font-semibold [overflow-wrap:anywhere] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {row.name}
             </h2>
@@ -805,7 +805,7 @@ async function ExplorerScreen({
           <h2
             id="resultados"
             tabIndex={-1}
-            className="sr-only font-display text-lg font-bold text-foreground focus:not-sr-only focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            className="sr-only font-display text-lg font-bold text-foreground focus:not-sr-only focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           >
             {t("count", { count: view.rows.length })}
           </h2>
