@@ -244,6 +244,7 @@ test("another account sees nothing of the first one and its data is safe", async
   expect(await page.content()).not.toContain("Texto privado");
 
   // A confirmation given for one profile never reaches another.
+  await page.goto("about:blank");
   await page.context().clearCookies();
   await page.context().addCookies(mine);
   await page.goto("/estudiante/contexto");
