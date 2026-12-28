@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { requestExit } from "../app/estudiante/shell/exit-guard";
 import { authClient } from "../lib/auth-client";
+import { tellSignedOut } from "../lib/session-watch";
 import { Button } from "./ui/button";
 
 /** With `className` it is a plain row, for the menu of the student area. */
@@ -28,6 +29,7 @@ export function SignOutButton({
       setFailed(true);
       throw error;
     }
+    tellSignedOut();
     // Full navigation: no page of the signed-in session stays in memory.
     window.location.assign("/entrar");
   }

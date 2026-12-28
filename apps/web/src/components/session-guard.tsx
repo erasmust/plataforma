@@ -19,6 +19,7 @@ import {
   restoreSession,
   useInterruption,
 } from "../lib/session-ended";
+import { useSessionWatch } from "../lib/session-watch";
 import { Button } from "./ui/button";
 
 /** Emptied as soon as the session ends, also while they are being shown. */
@@ -61,6 +62,8 @@ export function SessionGuard({
   }, [accountId]);
   // What was interrupted is this page, not the one that replaces it.
   useLayoutEffect(() => restoreSession, []);
+
+  useSessionWatch(accountId);
 
   // By now the page is empty: nothing in it asks before leaving, and its
   // address, which may hold a search, is not for the other account.

@@ -41,11 +41,14 @@ export function reportSessionEnded(
     return true;
   }
   if (answer?.status !== 401) return false;
-  if (!interruption) {
-    const { pathname, search } = window.location;
-    set({ reason: "ended", returnTo: returnPath(pathname + search) });
-  }
+  reportSignedOut();
   return true;
+}
+
+export function reportSignedOut(): void {
+  if (interruption) return;
+  const { pathname, search } = window.location;
+  set({ reason: "ended", returnTo: returnPath(pathname + search) });
 }
 
 export function reportOtherAccount(): void {

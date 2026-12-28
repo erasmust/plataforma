@@ -5,6 +5,7 @@ import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { isNetworkError } from "../lib/network-error";
 import { reportSessionEnded } from "../lib/session-ended";
+import { tellSignedOut } from "../lib/session-watch";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { SettingsSection } from "./settings-section";
@@ -36,6 +37,7 @@ export function DeleteAccountSection() {
     setPending(false);
 
     if (!error) {
+      tellSignedOut();
       window.location.assign("/cuenta/eliminada");
       return;
     }
