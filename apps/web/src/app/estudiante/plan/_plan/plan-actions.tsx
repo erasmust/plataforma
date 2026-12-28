@@ -52,6 +52,8 @@ type Message =
         | "undone"
         | "alreadyJoined"
         | "conflict"
+        /** The draft in view is gone: repeating the change cannot work. */
+        | "replaced"
         | "notReady"
         | "ambiguous"
         | "error";
@@ -158,7 +160,10 @@ export function PlanActions({
               ? "conflict"
               : answer?.error === "not_ready"
                 ? "notReady"
-                : "error",
+                : answer?.error === "forbidden" &&
+                    path.startsWith("borradores/")
+                  ? "replaced"
+                  : "error",
         };
       }
     } catch {

@@ -116,10 +116,20 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     expect((await post(headers, { ...add, analysisId: "nope" })).status).toBe(
       400,
     );
-    // A revision without its draft proves nothing, nor the other way round.
-    expect((await post(headers, { ...add, expectedRevision: 2 })).status).toBe(
-      400,
-    );
+    // A page opened before the draft was sent learns that it has to refresh,
+    // even at the right revision; a malformed request is still refused.
+    const older = await post(headers, { ...add, expectedRevision: 2 });
+    expect(older.status).toBe(409);
+    expect(await older.json()).toEqual({ error: "conflict" });
+    for (const wrong of [
+      { expectedRevision: 0 },
+      { expectedRevision: 2, replaceBlockIds: "b" },
+      { expectedRevision: 2, expectedDraftId: null },
+      { expectedRevision: 2, expectedDraftId: "nope" },
+    ])
+      expect((await post(headers, { ...add, ...wrong })).status).toBe(400);
+    const untouched = await listProposalDrafts(actor);
+    expect(untouched.ok && untouched.drafts).toContainEqual(draft);
     expect(
       (await post(headers, { ...add, expectedDraftId: draft.id })).status,
     ).toBe(400);

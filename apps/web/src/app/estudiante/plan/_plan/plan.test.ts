@@ -1,5 +1,7 @@
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import messages from "../../../../../messages/es.json";
 import { draftChecks } from "../../propuestas/_frame/checks";
 import { joinByHand, withCourseIds } from "./join";
 import { outdatedBlocks, type PlanInput, planView } from "./plan";
@@ -257,6 +259,20 @@ describe("planView, what no longer holds", () => {
     expect(reason([...read, "e-n"], same)).toBe("sin_resultado");
   });
 
+  it("tells a running analysis from one that has to be repeated", () => {
+    const reasons = (status: "queued" | "running", selection = later) =>
+      planView(
+        input({
+          selection,
+          analysis: { ...analysis, status, blocks: [] },
+        }),
+      ).origins.map((o) => o.reason);
+    const all = (reason: string) => input().courses.map(() => reason);
+    expect(reasons("queued")).toEqual(all("analizando_anterior"));
+    expect(reasons("running")).toEqual(all("analizando_anterior"));
+    expect(reasons("running", input().selection)).toEqual(all("analizando"));
+  });
+
   it("keeps an old recommendation joined, out of the recommended credits", () => {
     const [a, ...rest] = input().courses;
     if (!a) throw new Error("course");
@@ -374,6 +390,21 @@ describe("two editions of one course", () => {
       false,
       true,
     ]);
+  });
+
+  it("does not say which guide a joined course has when it is unknown", () => {
+    const view = planView(
+      input({ blocks: [block("1", [item("a", { editionId: null })], [])] }),
+    );
+    expect(view.credits).toMatchObject({ joined: "0", otherGuide: "6" });
+    const t = createTranslator({
+      locale: "es",
+      messages,
+      namespace: "StudentPlan",
+    });
+    expect(t("credits_otherGuide", { credits: "6" })).toBe(
+      "Aparte, 6 sin comprobar con la guía de hoy",
+    );
   });
 
   it("asks the analysis for the course, not for the card", () => {

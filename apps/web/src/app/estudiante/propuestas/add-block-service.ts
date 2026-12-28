@@ -71,8 +71,14 @@ const isIdList = (value: unknown): value is string[] =>
   value.length <= 50 &&
   value.every((id) => typeof id === "string" && id.length <= 100);
 
-/** Strict reading of the request body: nothing else is accepted. */
-export function parseAddBlockInput(body: unknown): AddBlockInput | null {
+/**
+ * Strict reading of the request body: nothing else is accepted. «conflict» is
+ * a page opened before `expectedDraftId` existed: it cannot say which draft it
+ * saw, but it knows how to refresh with that answer.
+ */
+export function parseAddBlockInput(
+  body: unknown,
+): AddBlockInput | "conflict" | null {
   if (typeof body !== "object" || body === null || Array.isArray(body))
     return null;
   const allowed = new Set([
@@ -103,11 +109,12 @@ export function parseAddBlockInput(body: unknown): AddBlockInput | null {
   const draftId = b.expectedDraftId ?? null;
   if (draftId !== null && (typeof draftId !== "string" || !UUID.test(draftId)))
     return null;
-  // A revision says nothing without the draft it belongs to.
-  if ((draftId === null) !== (revision === null)) return null;
   const replace = b.replaceBlockIds ?? [];
   const also = b.alsoBlockIds ?? [];
   if (!isIdList(replace) || !isIdList(also)) return null;
+  // A revision says nothing without the draft it belongs to.
+  if (revision !== null && !("expectedDraftId" in b)) return "conflict";
+  if ((draftId === null) !== (revision === null)) return null;
   return {
     analysisId: b.analysisId,
     blockId: b.blockId,

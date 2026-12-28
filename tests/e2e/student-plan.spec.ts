@@ -82,6 +82,9 @@ async function replaceDraft(email: string, blocks: ProposalBlock[]) {
   return second.draft;
 }
 
+const REPLACED =
+  "Esta propuesta ya no está disponible y no hemos guardado el cambio. Ya ves la situación actual.";
+
 const total = (page: Page) =>
   page.getByRole("main").getByText(/^\d+(,\d+)? de 30 ECTS$/);
 const status = (page: Page) => page.getByRole("main").getByRole("status");
@@ -252,9 +255,54 @@ test.describe("study plan (M6-25)", () => {
     const { draft } = await bolognaDraft(email);
     const second = await replaceDraft(email, draft.blocks.slice(1));
     await undo.click();
+    await expect(status(page).getByText(REPLACED)).toBeVisible();
     await expect(undo).toHaveCount(0);
     await expect(status(page).getByText("Cambio deshecho.")).toHaveCount(0);
     expect((await bolognaDraft(email)).draft).toEqual(second);
+  });
+
+  test("removing or joining by hand says that the draft is gone", async ({
+    page,
+  }) => {
+    const email = await openPlan(page);
+    const { draft } = await bolognaDraft(email);
+    const refused = () =>
+      page.waitForResponse(
+        (r) => r.request().method() === "PUT" && r.status() === 403,
+      );
+
+    await page
+      .getByRole("link", { name: /^Sistemas Operativos/ })
+      .first()
+      .click();
+    const remove = aside(page).getByRole("button", {
+      name: "Quitar esta unión",
+    });
+    await expect(remove).toBeVisible();
+    const second = await replaceDraft(email, draft.blocks);
+    let answer = refused();
+    await remove.click();
+    await answer;
+    await expect(status(page).getByText(REPLACED)).toBeVisible();
+    expect((await bolognaDraft(email)).draft).toEqual(second);
+
+    await page.reload();
+    await page
+      .getByRole("button", {
+        name: "Elegir con qué unir Ingeniería del Software",
+      })
+      .click();
+    await aside(page)
+      .getByRole("searchbox", { name: "Buscar por nombre o código" })
+      .fill("reti");
+    const third = await replaceDraft(email, draft.blocks);
+    answer = refused();
+    await aside(page)
+      .getByRole("button", { name: /^Reti di Calcolatori/ })
+      .click();
+    await answer;
+    await expect(status(page).getByText(REPLACED)).toBeVisible();
+    expect((await bolognaDraft(email)).draft).toEqual(third);
   });
 
   test("each edition of a course opens the evidence of its own block", async ({
@@ -433,7 +481,9 @@ test.describe("study plan (M6-25)", () => {
     if (!old || !block) throw new Error("analysis");
     await page.goto(`/estudiante/analisis/${old.id}?bloque=${block.id}`);
     await expect(
-      page.getByText(/^Este análisis es anterior a tu selección/),
+      page.getByText(
+        "Este análisis ya no está al día. Vuelve a analizar antes de añadir este bloque.",
+      ),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Añadir a mi propuesta" }),
@@ -479,6 +529,41 @@ test.describe("study plan (M6-25)", () => {
       "sin_evaluar",
     ]);
     expect(first?.snapshot.blocks[0]?.status).toBe("recomendada");
+  });
+
+  test("an analysis that failed can be asked for again", async ({ page }) => {
+    const email = await openPlan(page);
+    const { actor, draft } = await bolognaDraft(email);
+    if (actor.kind !== "user") throw new Error("actor");
+    const db = new pg.Client({
+      connectionString: process.env.DATABASE_ADMIN_URL,
+    });
+    await db.connect();
+    await db
+      .query(
+        `UPDATE engine.analysis SET status = 'failed'
+         WHERE user_id = $1 AND destination_institution_id = $2`,
+        [actor.userId, draft.destinationInstitutionId],
+      )
+      .finally(() => db.end());
+    await page.reload();
+    const again = aside(page).getByRole("button", {
+      name: "Volver a analizar",
+    });
+    // The loose course, and one whose join needs a new analysis.
+    await expect(
+      aside(page).getByText(/^El último análisis de .+ no terminó\.$/),
+    ).toBeVisible();
+    await expect(again).toBeVisible();
+    await page
+      .getByRole("link", { name: /^Sistemas Operativos/ })
+      .first()
+      .click();
+    await expect(
+      aside(page).getByText(/Hace falta un análisis nuevo/),
+    ).toBeVisible();
+    await expect(again).toBeVisible();
+    await expectNoAxeViolations(page);
   });
 
   test("the proposal is a document that can be copied and go back to a saved version", async ({

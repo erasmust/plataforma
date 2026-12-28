@@ -26,6 +26,8 @@ export type LooseReason =
   | "sin_leer"
   | "anterior"
   | "analizando"
+  /** Running, but it read the selection before its last change. */
+  | "analizando_anterior"
   | "a_revisar"
   | "fallido"
   | "parcial"
@@ -126,7 +128,7 @@ export type PlanView = {
     condicional: string;
     sin_evaluar: string;
     desactualizada: string;
-    /** Joined with another edition: outside `joined`. */
+    /** Joined with another edition, or with none known: outside `joined`. */
     otherGuide: string;
   } | null;
   /** Destination credits of the whole draft, in a single system. */
@@ -391,6 +393,8 @@ export function planView(input: PlanInput): PlanView {
       case "sin_leer":
         return "sin_leer";
       case "anterior":
+        if (analysis.status === "queued" || analysis.status === "running")
+          return "analizando_anterior";
         // Added later: the finished analysis never looked at it.
         return !result.block &&
           (analysis.status === "completed" ||
