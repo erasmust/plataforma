@@ -350,6 +350,8 @@ for (const width of [390, 1440]) {
       await page.keyboard.press("Tab");
       await page.reload();
       await expectPath(page, PLAN);
+      // Next mounts the route announcer in a client effect after the page.
+      await expect(page.locator("next-route-announcer")).toBeAttached();
       await runCommand(page, "Inicio");
       await expectPath(page, HOME);
       await expect(leaveDialog(page)).toBeHidden();
