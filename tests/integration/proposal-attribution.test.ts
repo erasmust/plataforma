@@ -25,6 +25,7 @@ import {
   cookieHeaders,
   newEmail,
   PASSWORD,
+  pageHeaders,
   sql,
   verificationTokenFor,
 } from "./helpers.ts";
@@ -104,7 +105,11 @@ async function student() {
     originCourseIds: [data.home.courseId],
   });
   if (!result.ok) throw new Error(result.error);
-  return { email, context: result.context, headers: cookieHeaders(headers) };
+  return {
+    email,
+    context: result.context,
+    headers: await pageHeaders(cookieHeaders(headers)),
+  };
 }
 
 async function analysedBlock() {

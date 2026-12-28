@@ -18,6 +18,11 @@ import {
   useTransition,
 } from "react";
 import { Button } from "../../../../components/ui/button";
+import { accountFetch } from "../../../../lib/account-fetch";
+import {
+  isSessionEnded,
+  reportSessionEnded,
+} from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
 import { itemKey, joinByHand, planHref } from "./join";
 
@@ -40,7 +45,8 @@ type Snapshot = Pick<PlanDraft, "blocks" | "doubts">;
 
 type Message =
   | {
-      kind: "joined" | "completed" | "removed";
+      // An error carries it when what failed was undoing.
+      kind: "joined" | "completed" | "removed" | "error";
       courses: string;
       undo: Snapshot;
       /** Draft and revision this change left: undoing it on any other would
@@ -133,11 +139,14 @@ export function PlanActions({
     setMessage(null);
     let next: Message = done;
     try {
-      const response = await fetch(`/api/estudiante/propuestas/${path}`, {
-        method,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      const response = await accountFetch(
+        `/api/estudiante/propuestas/${path}`,
+        {
+          method,
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
       const answer = (await response.json().catch(() => null)) as {
         error?: string;
         outcome?: string;
@@ -145,6 +154,7 @@ export function PlanActions({
         revision?: number;
         draft?: { id?: string; revision?: number };
       } | null;
+      reportSessionEnded(response);
       if (response.ok) {
         const draftId = answer?.draft?.id ?? answer?.draftId;
         const revision = answer?.draft?.revision ?? answer?.revision;
@@ -169,6 +179,15 @@ export function PlanActions({
     } catch {
       next = { kind: "error" };
     }
+    if (isSessionEnded()) {
+      // This answer, or something else while it was on its way. No refresh:
+      // without a session it would leave the page.
+      setSending(false);
+      setMessage(message);
+      return;
+    }
+    if (next.kind === "error" && done.kind === "undone" && undoable)
+      next = { ...message, ...next };
     setSending(false);
     setMessage(next);
     // Also after a refusal: the table was not what the server has.

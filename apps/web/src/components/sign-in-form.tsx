@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { isNetworkError } from "../lib/network-error";
 import { DEFAULT_NEXT_PATH, safeNextPath } from "../lib/safe-redirect";
 import { AuthLink } from "./auth/auth-link";
 import { AuthPanel } from "./auth/auth-panel";
@@ -62,12 +63,15 @@ export function SignInForm({
     if (error) {
       setPending(false);
       setErrors({
-        summary:
-          error.status === 429
+        summary: isNetworkError(error)
+          ? t("Common.networkError")
+          : error.status === 429
             ? t("Common.tooManyAttempts")
-            : // Same text for every failure: it must not reveal whether an
-              // email exists, is unverified, or has a different password.
-              t("SignIn.genericError"),
+            : error.status >= 500
+              ? t("SignIn.serverError")
+              : // Same text for every rejected sign-in: it must not reveal whether an
+                // email exists, is unverified, or has a different password.
+                t("SignIn.genericError"),
       });
       return;
     }

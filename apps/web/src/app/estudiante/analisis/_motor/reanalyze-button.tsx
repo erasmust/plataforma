@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "../../../../components/ui/button";
+import { accountFetch } from "../../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../../lib/session-ended";
 
 /**
  * «Volver a analizar» (M6-09): asks for a new analysis of the same
@@ -38,7 +40,7 @@ export function ReanalyzeButton({
   async function request() {
     setState("pending");
     try {
-      const response = await fetch("/api/estudiante/analisis", {
+      const response = await accountFetch("/api/estudiante/analisis", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ destinationInstitutionId: destinationId }),
@@ -50,11 +52,13 @@ export function ReanalyzeButton({
       const id = payload?.analysis?.id;
       if (!response.ok || !id) {
         setState(
-          payload?.error === "analysis_capacity_exceeded"
-            ? "capacity"
-            : payload?.error === "origin_courses_required"
-              ? "courses"
-              : "error",
+          reportSessionEnded(response)
+            ? "idle"
+            : payload?.error === "analysis_capacity_exceeded"
+              ? "capacity"
+              : payload?.error === "origin_courses_required"
+                ? "courses"
+                : "error",
         );
         return;
       }

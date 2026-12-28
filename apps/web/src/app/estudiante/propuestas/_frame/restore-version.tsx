@@ -4,6 +4,8 @@ import type { ProposalSnapshot } from "@ea/mobility";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { accountFetch } from "../../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../../lib/session-ended";
 import { useConfirmation } from "../../_home/use-confirmation";
 import { TEXT_ACTION } from "../proposal-ui";
 import { setDraftLocked, useDraftDirty, useDraftLocked } from "./draft-dirty";
@@ -38,16 +40,25 @@ export function RestoreVersion({
     if (dirty || locked || !confirmation.asking) return;
     setState("working");
     setDraftLocked(true);
+    /** Stops here if the session has ended; any other refusal is an error. */
+    const refused = (response: Response) => {
+      if (response.ok) return false;
+      if (!reportSessionEnded(response)) throw new Error("refused");
+      confirmation.close();
+      setDraftLocked(false);
+      setState("idle");
+      return true;
+    };
     try {
-      const read = await fetch(
+      const read = await accountFetch(
         `/api/estudiante/propuestas/versiones/${versionId}`,
       );
-      if (!read.ok) throw new Error("read");
+      if (refused(read)) return;
       const { version } = (await read.json()) as {
         version: { snapshot: ProposalSnapshot };
       };
       const { title, academicYear, period, blocks, doubts } = version.snapshot;
-      const saved = await fetch(
+      const saved = await accountFetch(
         `/api/estudiante/propuestas/borradores/${draftId}`,
         {
           method: "PUT",
@@ -70,7 +81,7 @@ export function RestoreVersion({
         router.refresh();
         return;
       }
-      if (!saved.ok) throw new Error("save");
+      if (refused(saved)) return;
       // The editor keeps its own copy of the draft: start again from the new.
       window.location.assign(window.location.pathname);
     } catch {

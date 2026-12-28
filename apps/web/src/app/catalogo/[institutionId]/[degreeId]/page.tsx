@@ -61,7 +61,7 @@ export default async function CatalogDegreePage({
   if (!degree) notFound();
 
   return (
-    <SharedPageFrame actor={actor}>
+    <SharedPageFrame actor={actor} isPublic>
       <div className="space-y-8">
         <CatalogHeader
           title={degree.name}

@@ -22,6 +22,8 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { accountFetch } from "../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../lib/session-ended";
 import { useConfirmation } from "../_home/use-confirmation";
 import { BlockCard } from "./_frame/block-card";
 import { Chevron } from "./_frame/chevron";
@@ -341,7 +343,7 @@ export function ProposalDraftEditor({
     setStatusMessage("");
     const body = { ...payload, expectedRevision: revision };
     try {
-      const response = await fetch(
+      const response = await accountFetch(
         `/api/estudiante/propuestas/borradores/${draft.id}`,
         {
           method: "PUT",
@@ -362,6 +364,7 @@ export function ProposalDraftEditor({
         });
         return;
       }
+      if (reportSessionEnded(response)) return;
       if (!response.ok || typeof result?.draft?.revision !== "number") {
         setErrors(errorFor(result?.error));
         setDetailsOpen(true);
@@ -385,7 +388,7 @@ export function ProposalDraftEditor({
     setDeleting(true);
     setDeleteError(null);
     try {
-      const response = await fetch(
+      const response = await accountFetch(
         `/api/estudiante/propuestas/borradores/${draft.id}?expectedRevision=${revision}`,
         { method: "DELETE" },
       );
@@ -403,7 +406,11 @@ export function ProposalDraftEditor({
       }
       if (!response.ok) {
         const gone = response.status === 403;
-        setDeleteError(t(gone ? "draftGone" : "deleteError"));
+        setDeleteError(
+          reportSessionEnded(response)
+            ? null
+            : t(gone ? "draftGone" : "deleteError"),
+        );
         // Nothing is left to confirm.
         if (gone) confirmation.close();
         setDeleting(false);

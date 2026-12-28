@@ -9,6 +9,7 @@ import {
 } from "@ea/identity";
 import { headers } from "next/headers";
 import { forbidden, redirect } from "next/navigation";
+import { signInHref } from "./return-path";
 
 type SignedInActor = Extract<Actor, { kind: "user" }>;
 
@@ -24,8 +25,8 @@ type ResourceArg<A extends Action> = ResourceFor[A] extends GlobalResource
  * Call it at the top of each protected `page.tsx`: layouts do not run again on
  * client-side navigation, so a check in a layout alone is not enough.
  *
- * `currentPath` is the path of the page (a constant of the caller, never user
- * input); it is where sign-in returns to. The resource, when the action needs
+ * `currentPath` is the address of the page, where sign-in returns to. Only what
+ * `returnPath` allows of it is kept. The resource, when the action needs
  * one, is built from data read from the database, never from the request.
  */
 export async function requireAccess(
@@ -60,7 +61,7 @@ export async function requireAccess<A extends Action>(
   const reason = decision.allowed ? "unauthenticated" : decision.reason;
   switch (reason) {
     case "unauthenticated":
-      return redirect(`/entrar?siguiente=${encodeURIComponent(currentPath)}`);
+      return redirect(signInHref(currentPath));
     case "mfa_required":
       return redirect("/cuenta/seguridad?motivo=equipo");
     default:

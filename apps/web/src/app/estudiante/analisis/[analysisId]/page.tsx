@@ -13,6 +13,7 @@ import { forbidden, notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
+import { pageAddress } from "../../../../lib/return-path";
 import { stillHolds } from "../../_home/course-result";
 import { HomeNotice } from "../../_home/home-proposal";
 import {
@@ -58,11 +59,11 @@ export default async function StudentAnalysisDetailPage({
   params,
   searchParams,
 }: DetailPageProps) {
+  const { analysisId } = await params;
   const actor = await requireAccess(
     "student.area.enter",
-    "/estudiante/analisis",
+    pageAddress(`/estudiante/analisis/${analysisId}`, await searchParams),
   );
-  const { analysisId } = await params;
   const result = await getDestinationAnalysis(actor, analysisId);
   if (!result.ok) {
     if (result.error === "invalid") {

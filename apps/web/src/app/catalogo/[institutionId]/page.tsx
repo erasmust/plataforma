@@ -25,7 +25,7 @@ export default async function CatalogInstitutionPage({
   if (!institution) notFound();
 
   return (
-    <SharedPageFrame actor={actor}>
+    <SharedPageFrame actor={actor} isPublic>
       <div className="space-y-8">
         <CatalogHeader
           title={institution.name}

@@ -58,11 +58,11 @@ type DraftPageProps = {
 export default async function StudentProposalDraftPage({
   params,
 }: DraftPageProps) {
+  const { draftId } = await params;
   const actor = await requireAccess(
     "student.area.enter",
-    "/estudiante/propuestas",
+    `/estudiante/propuestas/${draftId}`,
   );
-  const { draftId } = await params;
 
   // Unknown, foreign and malformed ids all answer 404: no existence leak.
   const result = await getProposalDraft(actor, draftId);

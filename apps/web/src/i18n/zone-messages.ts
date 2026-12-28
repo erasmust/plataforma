@@ -25,6 +25,8 @@ export const ZONE_NAMESPACES = {
   catalogo: [
     "Common",
     "PublicCatalog",
+    "SessionEnded",
+    "SessionUnchecked",
     "SignOut",
     "StudentCommands",
     "StudentHomeSince",
@@ -36,6 +38,8 @@ export const ZONE_NAMESPACES = {
     "DeleteAccount",
     "FormErrors",
     "PasswordInput",
+    "SessionEnded",
+    "SessionUnchecked",
     "SignOut",
     "StudentCommands",
     "StudentHomeSince",
@@ -58,6 +62,8 @@ export const ZONE_NAMESPACES = {
   ],
   estudiante: [
     "FormErrors",
+    "SessionEnded",
+    "SessionUnchecked",
     "SignOut",
     "StudentAnalysis",
     "StudentCommands",

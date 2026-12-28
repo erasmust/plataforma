@@ -105,7 +105,7 @@ async function verifyInlineDeleteKeyboardFocus(
   const trackDeleteRequest = (request: Request) => {
     if (
       request.method() === "DELETE" &&
-      new URL(request.url()).pathname === "/api/estudiante/contexto"
+      new URL(request.url()).pathname.startsWith("/api/estudiante/contexto")
     ) {
       deleteRequests += 1;
     }

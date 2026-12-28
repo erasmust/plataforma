@@ -11,6 +11,8 @@
     "enterCode6": "Escribe el código de 6 dígitos.",
     "tooManyAttempts": "Demasiados intentos. Espera un momento y vuelve a probar.",
     "tooManyAttemptsShort": "Demasiados intentos. Espera un momento.",
+    "serverError": "No hemos podido completarlo por un problema nuestro. Espera unos minutos e inténtalo de nuevo.",
+    "networkError": "No hemos podido conectar. Comprueba tu conexión a internet e inténtalo de nuevo. Lo que has escrito sigue aquí.",
     "checking": "Comprobando…"
   },
   "NotFound": {
@@ -265,6 +267,7 @@
   "SignIn": {
     "metaTitle": "Entrar",
     "title": "Entra en tu cuenta",
+    "serverError": "No hemos podido iniciar sesión por un problema nuestro. Espera unos minutos e inténtalo de nuevo.",
     "genericError": "No hemos podido iniciar sesión. Comprueba el correo y la contraseña. Si aún no has confirmado tu correo, busca en tu bandeja el enlace más reciente: cada vez que entras con la contraseña correcta te enviamos uno nuevo.",
     "failedLinkTitle": "El enlace de confirmación no ha funcionado",
     "failedLinkBody": "Puede que haya caducado o que ya no sea válido. Entra con tu correo y tu contraseña: si tu cuenta sigue sin confirmar, te enviaremos otro enlace.",
@@ -668,8 +671,27 @@
     "errorHelp": "Puede ser un corte de conexión o un fallo momentáneo del servidor. Vuelve a intentarlo en unos segundos.",
     "retry": "Reintentar"
   },
+  "SessionEnded": {
+    "title": "Tu sesión ha terminado",
+    "body": "Hemos ocultado la página para proteger tus datos. Puede que lo último que has pedido no se haya guardado. Compruébalo al volver. Entra en otra pestaña, vuelve aquí y pulsa «Ya he entrado». Recuperarás lo que estabas haciendo, salvo contraseñas y códigos.",
+    "otherTab": "Entrar en otra pestaña",
+    "resume": "Ya he entrado",
+    "checking": "Comprobando…",
+    "signedOut": "Todavía no has entrado. Entra en otra pestaña y vuelve a pulsar «Ya he entrado».",
+    "failed": "No hemos podido comprobar tu sesión. Espera un momento y vuelve a pulsar «Ya he entrado».",
+    "here": "Entrar aquí y descartar lo no guardado"
+  },
+  "SessionUnchecked": {
+    "title": "Comprobamos tu sesión",
+    "body": "Has vuelto a una página que tenías abierta. La mostraremos cuando sepamos que sigues en tu cuenta.",
+    "checking": "Comprobando…",
+    "failed": "No hemos podido comprobarla. Revisa tu conexión a internet y vuelve a intentarlo. Conservamos lo que estabas escribiendo, salvo contraseñas y códigos.",
+    "again": "Volver a comprobar",
+    "leave": "Salir de esta página y descartar lo no guardado"
+  },
   "SignOut": {
-    "button": "Cerrar sesión"
+    "button": "Cerrar sesión",
+    "error": "No hemos podido confirmar que la sesión se haya cerrado. Comprueba tu conexión a internet e inténtalo de nuevo."
   },
   "TwoFactorVerify": {
     "metaTitle": "Verificación en dos pasos",

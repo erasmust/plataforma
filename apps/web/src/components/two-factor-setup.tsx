@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { isIncompleteAnswer, serviceError } from "../lib/network-error";
+import { reportSessionEnded, useInterruption } from "../lib/session-ended";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { SettingsSection } from "./settings-section";
@@ -44,13 +46,21 @@ export function TwoFactorSetup({
   teamReason: boolean;
 }) {
   const t = useTranslations();
-  const wrongPassword: FormErrors = {
-    summary: t("TwoFactorSetup.cannotContinue"),
-    fields: { password: t("TwoFactorSetup.wrongPassword") },
-  };
-  const [phase, setPhase] = useState<Phase>(
-    mfaEnabled ? { name: "on" } : { name: "off" },
-  );
+  /** What to say when an action that asks for the password fails. */
+  function passwordErrors(
+    error: { code?: string | undefined; status: number } | null,
+  ): FormErrors | null {
+    if (reportSessionEnded(error)) return null;
+    const service = serviceError(error);
+    if (service) return { summary: t(`Common.${service}`) };
+    return {
+      summary: t("TwoFactorSetup.cannotContinue"),
+      fields: { password: t("TwoFactorSetup.wrongPassword") },
+    };
+  }
+  /** What was done here; until then, what the server said. */
+  const [done, setPhase] = useState<Phase | null>(null);
+  const phase: Phase = done ?? { name: mfaEnabled ? "on" : "off" };
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [regenerateErrors, setRegenerateErrors] = useState<FormErrors | null>(
     null,
@@ -58,6 +68,13 @@ export function TwoFactorSetup({
   const [disableErrors, setDisableErrors] = useState<FormErrors | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const pending = pendingAction !== null;
+
+  // The key and the backup codes do not outlive the session, which may have
+  // ended because the second factor changed: what the server says now counts.
+  const ended = useInterruption() !== null;
+  useEffect(() => {
+    if (ended) setPhase(null);
+  }, [ended]);
 
   async function onEnable(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,11 +96,7 @@ export function TwoFactorSetup({
     });
     setPendingAction(null);
     if (error || !data || data.method !== "totp") {
-      setErrors(
-        error?.status === 429
-          ? { summary: t("Common.tooManyAttemptsShort") }
-          : wrongPassword,
-      );
+      setErrors(passwordErrors(error));
       return;
     }
     setPhase({
@@ -111,12 +124,31 @@ export function TwoFactorSetup({
     setPendingAction("verify");
     setErrors(null);
     const { error } = await authClient.twoFactor.verifyTotp({ code });
-    setPendingAction(null);
-    if (error) {
-      setErrors({
-        summary: t("TwoFactorSetup.activationFailed"),
-        fields: { code: t("TwoFactorSetup.codeWrongTryNext") },
+    // A wrong code is also a 401; any other one means that nobody is signed in.
+    let wrongCode = error?.code === "INVALID_CODE";
+    if (error?.status === 401 && isIncompleteAnswer(error)) {
+      const session = await authClient.getSession({
+        query: { disableCookieCache: true },
       });
+      if (session.error) {
+        setPendingAction(null);
+        setErrors({ summary: t("Common.networkError") });
+        return;
+      }
+      wrongCode = session.data !== null;
+    }
+    setPendingAction(null);
+    if (!wrongCode && reportSessionEnded(error)) return;
+    if (error) {
+      const service = serviceError(error);
+      setErrors(
+        service
+          ? { summary: t(`Common.${service}`) }
+          : {
+              summary: t("TwoFactorSetup.activationFailed"),
+              fields: { code: t("TwoFactorSetup.codeWrongTryNext") },
+            },
+      );
       return;
     }
     setPhase({ name: "backup", backupCodes: backup, source: "enabled" });
@@ -141,11 +173,7 @@ export function TwoFactorSetup({
     });
     setPendingAction(null);
     if (error || !data?.backupCodes?.length) {
-      setRegenerateErrors(
-        error?.status === 429
-          ? { summary: t("Common.tooManyAttemptsShort") }
-          : wrongPassword,
-      );
+      setRegenerateErrors(passwordErrors(error));
       return;
     }
     form.reset();
@@ -173,11 +201,7 @@ export function TwoFactorSetup({
     const { error } = await authClient.twoFactor.disable({ password });
     setPendingAction(null);
     if (error) {
-      setDisableErrors(
-        error.status === 429
-          ? { summary: t("Common.tooManyAttemptsShort") }
-          : wrongPassword,
-      );
+      setDisableErrors(passwordErrors(error));
       return;
     }
     form.reset();

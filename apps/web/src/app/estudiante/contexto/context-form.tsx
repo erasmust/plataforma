@@ -21,6 +21,8 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
+import { accountFetch } from "../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../lib/session-ended";
 import { Icon } from "../_home/icons";
 import {
   ACADEMIC_YEAR_OTHER,
@@ -407,7 +409,7 @@ export function StudentContextForm({
       : payload;
 
     try {
-      const response = await fetch("/api/estudiante/contexto", {
+      const response = await accountFetch("/api/estudiante/contexto", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(requestBody),
@@ -415,7 +417,9 @@ export function StudentContextForm({
       const result = await readProfileSaveResponse(response);
       if ("error" in result) {
         setSaveConflict(result.error === "errorConflict");
-        setSaveErrors({ summary: t(result.error) });
+        setSaveErrors(
+          reportSessionEnded(response) ? null : { summary: t(result.error) },
+        );
         if (inPlace && saved) setDraft(draftFromContext(saved, yearPresets));
         setSubmitting(false);
         return;
@@ -456,17 +460,24 @@ export function StudentContextForm({
   }
 
   async function handleDelete() {
-    if (deleting || submitting) return;
+    if (deleting || submitting || !saved) return;
     setDeleting(true);
     setDeleteErrors(null);
     setStatusMessage(null);
 
     try {
-      const response = await fetch("/api/estudiante/contexto", {
-        method: "DELETE",
-      });
+      // The profile on screen and no other.
+      const response = await accountFetch(
+        `/api/estudiante/contexto/${saved.id}`,
+        {
+          method: "DELETE",
+        },
+      );
       if (!response.ok) {
-        setDeleteErrors({ summary: t("deleteError") });
+        const ended = reportSessionEnded(response);
+        // Asked again after signing in.
+        if (ended) setConfirmDelete(false);
+        setDeleteErrors(ended ? null : { summary: t("deleteError") });
         setDeleting(false);
         return;
       }

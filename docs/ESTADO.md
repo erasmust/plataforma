@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 28/12/2026 · M6-18. Si la sesión termina, la página se oculta y conserva lo escrito hasta volver a entrar con la misma cuenta. Una página abierta con una cuenta no puede guardar en otra.
 - 28/12/2026 · I1-01. Si PostgreSQL no contesta, la web deja de esperar a los 25 segundos y recupera la conexión. El worker vuelve a encolar cada día los análisis recientes que se quedaron sin trabajo.
 - 28/12/2026 · I2-10. El PDF de las versiones nuevas incluye las citas de las dos universidades, usa la tipografía de la marca y avisa de lo que no puede mostrar. Una propuesta que no cabe en un PDF se rechaza al guardar la versión, con el motivo.
 - 28/12/2026 · I1-07. En la mesa del equipo, dos personas ya no se sobrescriben al editar, los formularios conservan lo escrito tras un error y solo se publica la extracción que se ha leído.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · Textos de la interfaz del estudiante. Inicio, Destinos, Análisis, Fuentes y la portada dejan de afirmar más de lo que consta: un análisis sin lectura automática válida no promete citas, y una asignatura sin plan conocido no figura como guía ausente. Tras confirmar el correo se vuelve a la pantalla de partida.
 - 28/12/2026 · M6-29. Inicio propone un único siguiente paso, dice qué falta en cada fase y usa los mismos textos de borrador y versión que Mis propuestas. En las pantallas del estudiante, «bloque» pasa a «equivalencia» y «Motor» a «Tus análisis».
 - 28/12/2026 · M6-27 (#494). Con muchos datos ficticios, Comparar, Guardados e Inicio tardan menos porque cada norma se evalúa una vez por combinación. Cada zona envía solo sus textos y los errores inesperados muestran una pantalla con «Reintentar».
-- 28/12/2026 · S-28 (#609). La CI reparte las pruebas de navegador en dos trabajos paralelos. `ci` sigue siendo el control obligatorio y solo pasa si terminan bien los demás.

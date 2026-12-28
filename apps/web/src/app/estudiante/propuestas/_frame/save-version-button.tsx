@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "../../../../components/ui/button";
+import { accountFetch } from "../../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../../lib/session-ended";
 import { STUDENT_DOCUMENTS_PATH } from "../../shell/navigation";
 import { ProposalExportButton } from "../proposal-export-button";
 import { TEXT_ACTION } from "../proposal-ui";
@@ -17,7 +19,15 @@ const REFUSED = {
 } as const;
 
 type Attempt = { revision: number; idempotencyKey: string } & (
-  | { kind: "pending" | "error" | "conflict" | "gone" | keyof typeof REFUSED }
+  | {
+      kind:
+        | "pending"
+        | "error"
+        | "conflict"
+        | "gone"
+        | "signedOut"
+        | keyof typeof REFUSED;
+    }
   | { kind: "saved"; number: number }
 );
 
@@ -70,15 +80,18 @@ export function SaveVersionButton({
     };
     setAttempt({ ...request, kind: "pending" });
     try {
-      const response = await fetch("/api/estudiante/propuestas/versiones", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          draftId,
-          idempotencyKey: request.idempotencyKey,
-          expectedRevision: revision,
-        }),
-      });
+      const response = await accountFetch(
+        "/api/estudiante/propuestas/versiones",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            draftId,
+            idempotencyKey: request.idempotencyKey,
+            expectedRevision: revision,
+          }),
+        },
+      );
       const result = (await response.json().catch(() => null)) as {
         version?: {
           draftId?: string;
@@ -88,6 +101,11 @@ export function SaveVersionButton({
         currentRevision?: number;
         error?: string;
       } | null;
+      if (reportSessionEnded(response)) {
+        // Keep the key: an earlier attempt may have saved it without an answer.
+        setAttempt({ ...request, kind: "signedOut" });
+        return;
+      }
       if (response.status === 409 && result?.currentRevision !== undefined) {
         setAttempt({ ...request, kind: "conflict" });
         return;

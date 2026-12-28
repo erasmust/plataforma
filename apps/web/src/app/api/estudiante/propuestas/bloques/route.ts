@@ -1,4 +1,4 @@
-import { getActor } from "@ea/identity";
+import { pageWrite } from "../../../../../lib/page-write";
 import {
   addAnalysisBlockToDraft,
   parseAddBlockInput,
@@ -28,8 +28,7 @@ const STATUS = {
  * Several blocks are saved together or not at all. Never creates a saved
  * version.
  */
-export async function POST(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const POST = pageWrite(async (request, actor) => {
   if (actor.kind !== "user")
     return Response.json(
       { error: "unauthenticated" },
@@ -65,4 +64,4 @@ export async function POST(request: Request): Promise<Response> {
     status: result.created ? 201 : 200,
     headers: PRIVATE_HEADERS,
   });
-}
+});
