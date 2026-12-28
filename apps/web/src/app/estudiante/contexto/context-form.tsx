@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   FormErrorSummary,
   type FormErrors,
@@ -170,6 +171,7 @@ export function StudentContextForm({
   const [stepError, setStepError] = useState<StepValidationError | null>(null);
   const [saveErrors, setSaveErrors] = useState<FormErrors | null>(null);
   const [saveConflict, setSaveConflict] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pendingChange, setPendingChange] = useState<PendingChange | null>(
@@ -500,7 +502,11 @@ export function StudentContextForm({
     <div className="space-y-6">
       {/* On the profile itself each change is already on its way. */}
       <UnsavedExit
-        when={screen !== "profile" && !isDraftEqualToContext(draft, saved)}
+        when={
+          screen !== "profile" &&
+          !reloading &&
+          !isDraftEqualToContext(draft, saved)
+        }
         saving={submitting}
       />
       <nav
@@ -692,7 +698,11 @@ export function StudentContextForm({
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => window.location.reload()}
+                    onClick={() => {
+                      // They have asked to: the page does not ask again.
+                      flushSync(() => setReloading(true));
+                      window.location.reload();
+                    }}
                   >
                     {t("reloadButton")}
                   </Button>
