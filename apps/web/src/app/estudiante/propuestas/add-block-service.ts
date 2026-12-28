@@ -8,8 +8,10 @@ import { listInstitutionsByIds } from "@ea/institutions";
 import {
   getStudentContext,
   listProposalDrafts,
+  type ProposalAttribution,
   type ProposalBlock,
   saveProposalDraft,
+  studentContextHolds,
 } from "@ea/mobility";
 import { listFragmentsByIds } from "@ea/sources";
 import { createTranslator } from "next-intl";
@@ -116,6 +118,9 @@ export function parseAddBlockInput(body: unknown): AddBlockInput | null {
   };
 }
 
+/** Undoes the save: the analysis stopped being of today meanwhile. */
+class StaleAnalysis extends Error {}
+
 const titles = (block: ProposalBlock) => ({
   origin: block.originItems.map((i) => i.title),
   destination: block.destinationItems.map((i) => i.title),
@@ -221,41 +226,56 @@ export async function addAnalysisBlockToDraft(
     };
   if (plan.kind !== "apply") return { ok: false, error: "invalid" };
 
+  // Read again in the transaction that writes: the selection, a guide or a
+  // rule may have changed since the checks above.
+  const attribute: ProposalAttribution = async (tx, ...rest) => {
+    if (!(await studentContextHolds(tx, context))) throw new StaleAnalysis();
+    const blocks = await attributeProposal(tx, ...rest);
+    if (blocks.some((b) => wanted.includes(b.id) && !b.analysisId))
+      throw new StaleAnalysis();
+    return blocks;
+  };
   let saved: Awaited<ReturnType<typeof saveProposalDraft>>;
-  if (draft) {
-    saved = await saveProposalDraft(
-      actor,
-      {
-        academicYear: draft.academicYear,
-        period: draft.period,
-        title: draft.title,
-        expectedRevision: draft.revision,
-        blocks: plan.blocks,
-        doubts: plan.doubts,
-      },
-      { draftId: draft.id, now, attribute: attributeProposal },
-    );
-  } else {
-    const [destination] = await listInstitutionsByIds([
-      analysis.destinationInstitutionId,
-    ]);
-    const t = createTranslator({
-      locale: "es",
-      messages,
-      namespace: "StudentProposals",
-    });
-    saved = await saveProposalDraft(
-      actor,
-      {
-        destinationInstitutionId: analysis.destinationInstitutionId,
-        academicYear: context.academicYear,
-        period: context.period,
-        title: t("defaultTitle", { destination: destination?.name ?? "" }),
-        blocks: plan.blocks,
-        doubts: plan.doubts,
-      },
-      { now, attribute: attributeProposal },
-    );
+  try {
+    if (draft) {
+      saved = await saveProposalDraft(
+        actor,
+        {
+          academicYear: draft.academicYear,
+          period: draft.period,
+          title: draft.title,
+          expectedRevision: draft.revision,
+          blocks: plan.blocks,
+          doubts: plan.doubts,
+        },
+        { draftId: draft.id, now, attribute },
+      );
+    } else {
+      const [destination] = await listInstitutionsByIds([
+        analysis.destinationInstitutionId,
+      ]);
+      const t = createTranslator({
+        locale: "es",
+        messages,
+        namespace: "StudentProposals",
+      });
+      saved = await saveProposalDraft(
+        actor,
+        {
+          destinationInstitutionId: analysis.destinationInstitutionId,
+          academicYear: context.academicYear,
+          period: context.period,
+          title: t("defaultTitle", { destination: destination?.name ?? "" }),
+          blocks: plan.blocks,
+          doubts: plan.doubts,
+        },
+        { now, attribute },
+      );
+    }
+  } catch (error) {
+    if (error instanceof StaleAnalysis)
+      return { ok: false, error: "not_ready" };
+    throw error;
   }
 
   if (!saved.ok) {

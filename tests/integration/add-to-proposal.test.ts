@@ -18,6 +18,7 @@ import {
   cookieHeaders,
   newEmail,
   PASSWORD,
+  sql,
   verificationTokenFor,
 } from "./helpers.ts";
 
@@ -382,5 +383,92 @@ describe("add a block to the proposal from the evidence (M6-05)", () => {
     expect(await old.json()).toEqual({ error: "not_ready" });
     // What was already there stays.
     expect(await draft()).toEqual(fresh);
+  });
+
+  async function bologna() {
+    const email = await verifiedAccount();
+    const [bo] = (await seedDemo(email, new Date())).destinations;
+    const actor = await loadUserActorByEmail(email);
+    const headers = await signInHeaders(email);
+    const analyses = await listDestinationAnalyses(actor);
+    if (!analyses.ok) throw new Error(analyses.error);
+    const analysis = analyses.analyses.find(
+      (a) => a.destinationInstitutionId === bo,
+    );
+    const block = analysis?.blocks[1];
+    if (!analysis || !block || actor.kind !== "user")
+      throw new Error("bologna analysis");
+    const draft = async () => {
+      const drafts = await listProposalDrafts(actor);
+      if (!drafts.ok) throw new Error(drafts.error);
+      return drafts.drafts.find((d) => d.destinationInstitutionId === bo);
+    };
+    const seen = await draft();
+    return {
+      userId: actor.userId,
+      block,
+      draft,
+      seen,
+      add: () =>
+        post(headers, {
+          analysisId: analysis.id,
+          blockId: block.id,
+          expectedDraftId: seen?.id,
+          expectedRevision: seen?.revision,
+        }),
+    };
+  }
+
+  it("refuses the block when the selection is saved while it is being added", async () => {
+    const { userId, draft, seen, add } = await bologna();
+    // The other tab has written its selection but not confirmed it yet: every
+    // check before the write still reads the old one.
+    const other = await sql().connect();
+    try {
+      await other.query("BEGIN");
+      await other.query(
+        "UPDATE mobility.student_context SET updated_at = now() WHERE user_id = $1",
+        [userId],
+      );
+      let settled = false;
+      const adding = add().finally(() => {
+        settled = true;
+      });
+      const waiting = async () =>
+        (
+          await sql().query(
+            "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%student_context%for share%'",
+          )
+        ).rowCount;
+      await expect
+        .poll(async () => settled || (await waiting()), { timeout: 15_000 })
+        .toBeTruthy();
+      await other.query("COMMIT");
+      const response = await adding;
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: "not_ready" });
+    } finally {
+      await other.query("ROLLBACK");
+      other.release();
+    }
+    expect(await draft()).toEqual(seen);
+  });
+
+  it("refuses the block when one of its guides was replaced", async () => {
+    const { block, draft, seen, add } = await bologna();
+    // Without marking the analysis for review, nor touching the selection.
+    const replaced = await sql().query(
+      `INSERT INTO catalog.course_edition
+       SELECT (jsonb_populate_record(e, jsonb_build_object(
+         'id', gen_random_uuid(), 'supersedes_edition_id', e.id,
+         'credits_value', 9))).*
+       FROM catalog.course_edition e WHERE e.id = $1`,
+      [block.destinationCourseEditionIds[0]],
+    );
+    expect(replaced.rowCount).toBe(1);
+    const response = await add();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "not_ready" });
+    expect(await draft()).toEqual(seen);
   });
 });
