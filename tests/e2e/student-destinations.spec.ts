@@ -787,18 +787,10 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     (await interests(page))
       .filter((i) => i.notes)
       .map(({ offerId, priority, notes }) => ({ offerId, priority, notes }));
-  const patch = (page: Page, id: string, data: object) =>
-    page.evaluate(
-      async ([url, body]) => {
-        const answer = await fetch(url as string, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: body as string,
-        });
-        if (!answer.ok) throw new Error(String(answer.status));
-      },
-      [`${API}/${id}`, JSON.stringify(data)],
-    );
+  const patch = async (page: Page, id: string, data: object) => {
+    const answer = await page.request.patch(`${API}/${id}`, { data });
+    expect(answer.ok()).toBe(true);
+  };
 
   /** Brno, a finalist with a note, on the page asked for. */
   async function open(page: Page, path = COMPARISON_PATH) {
