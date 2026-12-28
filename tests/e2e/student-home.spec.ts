@@ -889,7 +889,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toBeVisible();
     await expect(rows).toHaveCount(0);
     await expect(detail).toContainText(
-      "El análisis no propone ninguna asignatura de Bolonia (demostración) con cita suficiente.",
+      "El análisis no propone ninguna asignatura de Bolonia (demostración) para esta.",
     );
     await expectNoAxeViolations(page);
 

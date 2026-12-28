@@ -72,6 +72,17 @@ async function HeadlineText({ headline }: { headline: Headline }) {
           t(headline.needsReview ? "resultadoReviewSub" : "sin_candidatasSub"),
         ],
       };
+    case "sin_guias_destino":
+      return {
+        title: t(headline.kind, { destination: headline.destination }),
+        sub: [
+          t(
+            headline.needsReview
+              ? "resultadoReviewSub"
+              : "sin_guias_destinoSub",
+          ),
+        ],
+      };
     case "sistemas_distintos":
       return {
         title: t(headline.kind, { destination: headline.destination }),

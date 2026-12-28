@@ -29,6 +29,8 @@ function isNextStep(alert: HomeAlert, home: StudentHome): boolean {
   const step = home.nextStep;
   if (alert.kind === "guia_cambiada" && step.rule === "revisar_guia_cambiada")
     return step.analysisId === alert.analysisId;
+  if (alert.kind === "guias_incompletas" && step.rule === "sin_guias_destino")
+    return step.destinationId === alert.destinationId;
   return false;
 }
 

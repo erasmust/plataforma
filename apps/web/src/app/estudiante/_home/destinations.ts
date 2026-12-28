@@ -23,6 +23,8 @@ export type TabMetric =
   | { kind: NoFigure | "sin_candidatas"; review: boolean }
   /** A chosen course has no published guide: no figure, no new analysis. */
   | { kind: "sin_guias" | "fuera_plan" }
+  /** The analysis had no guide of the destination: nothing to compare. */
+  | { kind: "sin_guias_destino" }
   | { kind: "sin_analisis" };
 
 export type DestinationTab = {
@@ -108,6 +110,8 @@ function metricOf(
     return { kind: "analizando" };
   if (a.status === "failed" || !d.totals) return { kind: "fallido" };
   // Same order as the headline and the balance of the destination.
+  if (d.unread && (d.totals.comparable || d.totals.noFigure))
+    return { kind: "sin_guias_destino" };
   if (d.totals.noFigure)
     return a.isPartial
       ? { kind: "parcial" }

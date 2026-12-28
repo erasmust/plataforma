@@ -12,6 +12,7 @@ export type MissingStep =
   | "revisar_analisis"
   | "evaluacion"
   | "guia"
+  | "guias_destino"
   | "comparar_creditos"
   | "propuesta"
   | "guardar_propuesta"
@@ -29,6 +30,7 @@ const MISSING_ANALYSIS: Record<
   a_revisar: "revisar_analisis",
   parcial: "evaluacion",
   sin_guias: "guia",
+  sin_guias_destino: "guias_destino",
   fuera_plan: "comparar_creditos",
 };
 

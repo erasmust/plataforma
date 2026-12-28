@@ -158,6 +158,11 @@ function latestAnalysis(
   return best;
 }
 
+/** By its own doubts, it had no guide of the destination to compare with. */
+function withoutDestinationGuides(analysis: Analysis): boolean {
+  return analysis.doubts.some((d) => d.code === "missing_destination_guides");
+}
+
 function isReadable(analysis: Analysis | null): analysis is Analysis {
   return (
     analysis !== null &&
@@ -325,20 +330,28 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     block.originCourseEditionIds
       .map((id) => editionById.get(id)?.courseId)
       .filter((id): id is string => id !== undefined);
-  const resultFor = (analysis: Analysis, courseId: string) =>
-    context
-      ? courseResult(
-          analysis,
-          context,
-          courseId,
-          (id) => editionById.get(id)?.courseId,
-        )
-      : null;
+  const resultFor = (analysis: Analysis, courseId: string) => {
+    if (!context) return null;
+    const result = courseResult(
+      analysis,
+      context,
+      courseId,
+      (id) => editionById.get(id)?.courseId,
+    );
+    // It had nothing to compare the course with: that is not a result.
+    return result.kind === "sin_candidata" && withoutDestinationGuides(analysis)
+      ? ({ kind: "sin_evaluar" } as const)
+      : result;
+  };
 
   const destinations: HomeDestination[] = interests.map((interest) => {
     const id = interest.destinationInstitutionId;
     const inst = institutionById.get(id);
     const analysis = latest.get(id) ?? null;
+    const coverage = screeningById.get(id)?.coverage.status ?? null;
+    const unread = isReadable(analysis) && withoutDestinationGuides(analysis);
+    // Its guides were published later: only a new analysis can read them.
+    const guidesSince = unread && coverage !== null && coverage !== "sin_guias";
     let totals: HomeDestination["totals"] = null;
     if (isReadable(analysis)) {
       const byStatus = (status: Block["status"]) =>
@@ -355,8 +368,9 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
               : [],
           ),
         );
-      const comparable = comparableWithToday(analysis.id);
-      const noFigure = comparable ? undefined : noFigureOf(analysis);
+      const comparable = !guidesSince && comparableWithToday(analysis.id);
+      const noFigure =
+        comparable || guidesSince ? undefined : noFigureOf(analysis);
       totals = {
         recomendada: byStatus("recomendada"),
         condicional: byStatus("condicional"),
@@ -376,7 +390,8 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
       code: inst?.code ?? "",
       name: inst?.name ?? "",
       country: inst?.country ?? "",
-      coverage: screeningById.get(id)?.coverage.status ?? null,
+      coverage,
+      ...(unread ? { unread } : {}),
       analysis: analysis
         ? {
             id: analysis.id,
@@ -511,6 +526,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
       null;
   }
 
+  const focus = destinations.find((d) => d.institutionId === focusDestination);
   let evidence: EvidencePanel | null = null;
   if (focusDestination && focusCourse) {
     const cell = cellFor(focusDestination, focusCourse);
@@ -518,6 +534,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
       destinationId: focusDestination,
       courseId: focusCourse,
       cell: cell.kind,
+      ...(focus?.unread ? { unread: true } : {}),
       blockId: cell.kind === "anterior" ? cell.blockId : null,
       blockIndex: null,
       status: null,
@@ -661,9 +678,6 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
         creditsSystem: originSystem,
       }
     : null;
-  const focusTotals = destinations.find(
-    (d) => d.institutionId === focusDestination,
-  )?.totals;
   const nextStep = decideNextStep({
     state,
     interests: interests.map((i) => ({
@@ -674,8 +688,9 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     focusAnalysis,
     focusOutdated:
       !!context && !!focusAnalysis && isOutdated(focusAnalysis, context),
-    focusUnproven: !focusTotals?.comparable && !focusTotals?.noFigure,
+    focusUnproven: !focus?.totals?.comparable && !focus?.totals?.noFigure,
     originGuidesMissing: originCourses.some((c) => c.editionId === null),
+    focusUnread: focus?.unread ?? false,
     coursesOutsidePlan: originCourses.some((c) => c.outsidePlan),
     pending: pendingCourses({
       destinations,
@@ -789,6 +804,8 @@ export function decideNextStep(input: {
   focusUnproven: boolean;
   /** Without them analysing again would not make it comparable. */
   originGuidesMissing: boolean;
+  /** It had no guide of the destination either: there is nothing to join. */
+  focusUnread: boolean;
   coursesOutsidePlan: boolean;
   pending: readonly PendingCourse[];
   focusProposal: HomeProposal | null;
@@ -835,12 +852,17 @@ export function decideNextStep(input: {
     };
 
   // An empty draft is not "up to date": it still has to be filled.
-  if (!input.focusProposal || input.focusProposal.blockCount === 0)
+  if (!input.focusProposal || input.focusProposal.blockCount === 0) {
+    if (input.focusUnread)
+      return (
+        analysisStep(others) ?? { rule: "sin_guias_destino", destinationId }
+      );
     return {
       rule: "crear_borrador",
       destinationId,
       draftId: input.focusProposal?.draftId ?? null,
     };
+  }
   if (input.focusProposal.hasUnversionedChanges)
     return {
       rule: "guardar_version",

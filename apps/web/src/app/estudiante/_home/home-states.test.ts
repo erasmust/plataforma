@@ -1,7 +1,11 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import type { ProposalBlock } from "@ea/mobility";
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import messages from "../../../../messages/es.json";
 import { buildStudentHome, type HomeSources } from "./build-home";
+import { headlineFor, nextStepView } from "./hero";
+import { evidenceView } from "./matrix";
 import { phasesOf } from "./phases";
 import { todoItems } from "./todo";
 import type { StudentHome } from "./types";
@@ -142,6 +146,58 @@ const missing = (h: StudentHome) => {
 const suggestions = (h: StudentHome) =>
   todoItems(h).filter((i) => i.kind !== "aviso");
 
+/** The button as the student reads it; a missing value fails. */
+const stepText = (h: StudentHome) => {
+  const view = nextStepView(h);
+  const t = createTranslator({
+    locale: "es",
+    messages,
+    namespace: "StudentHomeNextStep",
+    onError: (error) => {
+      throw error;
+    },
+  });
+  const say = (part: "Title" | "Body") =>
+    t(`${view.rule}${part}`, view.values as never);
+  return {
+    href: view.href,
+    title: say("Title"),
+    body: say("Body"),
+    cta: t(`${view.primaryLabel}Cta`),
+  };
+};
+
+const screening = (
+  status: "disponible" | "parcial" | "sin_guias",
+  offer?: { closes: string | null; milestones?: string[] },
+): HomeSources["screening"] => [
+  {
+    destinationInstitutionId: "bo",
+    coverage: { status },
+    offers: offer
+      ? [
+          {
+            offerId: "A",
+            callId: "call",
+            callTitle: "Convocatoria A",
+            applicationOpensAt: null,
+            applicationClosesAt: offer.closes,
+            callSourceUrl: "https://example.test/a",
+            callSourceQuote: "Convocatoria A.",
+            callDeadlines: (offer.milestones ?? []).map((endsAt, i) => ({
+              key: `hito-${i}`,
+              label: `Hito ${i}`,
+              startsAt: null,
+              endsAt,
+              sourceUrl: "https://example.test/c",
+              sourceQuote: "Hito.",
+            })),
+          },
+        ]
+      : [],
+  },
+];
+
 describe("a course joined by hand in the draft", () => {
   for (const [name, status] of [
     ["without a candidate", null],
@@ -182,5 +238,66 @@ describe("a course joined by hand in the draft", () => {
     });
     expect(h.nextStep.rule).toBe("buscar_alternativa");
     expect(missing(h)).toEqual(["asignaturas_pendientes"]);
+  });
+});
+
+describe("an analysis without any guide of the destination", () => {
+  const unread = (over: Partial<Analysis> = {}) =>
+    analysis([], {
+      doubts: [
+        {
+          id: "q",
+          analysisId: "a-bo",
+          blockId: null,
+          code: "missing_destination_guides",
+          message: "No hay guías publicadas.",
+          sourceUrl: null,
+        },
+      ],
+      ...over,
+    });
+
+  for (const isPartial of [false, true])
+    it(`cannot be checked, ${isPartial ? "without" : "with"} the AI`, () => {
+      const h = home({
+        analyses: [unread({ isPartial })],
+        screening: screening("sin_guias"),
+      });
+      expect(headlineFor(h).kind).toBe("sin_guias_destino");
+      expect(h.nextStep.rule).toBe("sin_guias_destino");
+      expect(stepText(h).title).toBe(
+        "Mira otros destinos mientras no haya guías de Bolonia",
+      );
+      expect(missing(h)).toEqual(["guias_destino", "propuesta"]);
+      // Neither «sin candidata» nor said again in the list.
+      expect(h.matrix.map((row) => row.cells[0]?.kind)).toEqual([
+        "sin_evaluar",
+        "sin_evaluar",
+        "sin_evaluar",
+      ]);
+      expect(evidenceView(h)).toMatchObject({
+        kind: "sin_evaluar",
+        unread: true,
+      });
+      expect(todoItems(h)).toEqual([]);
+    });
+
+  it("is repeated once the guides are published", () => {
+    const h = home({
+      analyses: [unread()],
+      screening: screening("disponible"),
+    });
+    expect(headlineFor(h).kind).toBe("sin_comparar");
+    expect(h.nextStep.rule).toBe("repetir_analisis");
+    expect(missing(h)).toEqual(["repetir_analisis", "propuesta"]);
+  });
+
+  it("still asks for an alternative when it read them, without a cause", () => {
+    const h = home({ analyses: [analysis([])] });
+    expect(headlineFor(h).kind).toBe("sin_candidatas");
+    expect(h.nextStep.rule).toBe("buscar_alternativa");
+    expect(stepText(h).body).toBe(
+      "El análisis no propone ninguna asignatura para esta. Puedes consultar sus dudas o buscarla tú.",
+    );
   });
 });

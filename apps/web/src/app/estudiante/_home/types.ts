@@ -59,6 +59,11 @@ export type HomeDestinationTotals = {
 export type NoFigure = "sistemas_distintos";
 
 export type HomeDestination = {
+  /**
+   * The analysis had no guide of the destination to read, by its own doubts:
+   * nothing it lacks can be called «sin candidata».
+   */
+  unread?: true;
   institutionId: string;
   code: string;
   name: string;
@@ -135,6 +140,8 @@ export type EvidencePanel = {
   destinationId: string;
   courseId: string;
   cell: MatrixCell["kind"];
+  /** The analysis had no guide of the destination. */
+  unread?: true;
   blockId: string | null;
   blockIndex: number | null;
   status: AnalysisBlockStatus | null;
@@ -209,6 +216,8 @@ export type NextStep =
   | { rule: "repetir_analisis"; destinationId: string; analysisId: string }
   /** The same, but a chosen course has no guide: repeating won't solve it. */
   | { rule: "falta_guia"; destinationId: string }
+  /** The analysis had no guide of the destination: nothing can be checked. */
+  | { rule: "sin_guias_destino"; destinationId: string }
   | { rule: "resolver_condicional"; destinationId: string; courseId: string }
   /** Read by the analysis, without a candidate. */
   | { rule: "buscar_alternativa"; destinationId: string; courseId: string }

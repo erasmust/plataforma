@@ -45,6 +45,8 @@ export type Headline =
     }
   /** A chosen course has no published guide: analysing again won't help. */
   | { kind: "sin_guias"; destination: string; courses: string[] }
+  /** The analysis had no guide of the destination to compare with. */
+  | { kind: "sin_guias_destino"; destination: string; needsReview: boolean }
   | {
       kind: "parcial";
       destination: string;
@@ -107,12 +109,15 @@ export function headlineFor(home: StudentHome): Headline {
   if (analysis.status === "failed" || !focus.totals)
     return { kind: "fallido", destination };
 
+  const needsReview = analysis.status === "needs_review";
+  if (focus.unread && (focus.totals.comparable || focus.totals.noFigure))
+    return { kind: "sin_guias_destino", destination, needsReview };
   if (focus.totals.noFigure)
     return {
       kind: focus.totals.noFigure,
       destination,
       partial: analysis.isPartial,
-      needsReview: analysis.status === "needs_review",
+      needsReview,
     };
   if (!focus.totals.comparable) {
     const courses = missingGuideTitles(home);
@@ -130,7 +135,6 @@ export function headlineFor(home: StudentHome): Headline {
       total,
     };
 
-  const needsReview = analysis.status === "needs_review";
   if (withoutCandidates(focus.totals))
     return { kind: "sin_candidatas", destination, total, needsReview };
 
@@ -243,6 +247,13 @@ function stepView(
         primaryLabel: step.rule,
       };
     }
+    case "sin_guias_destino":
+      return {
+        rule: step.rule,
+        values: { destination: nameOf(step.destinationId) },
+        href: "/estudiante/comparar",
+        primaryLabel: step.rule,
+      };
     case "revisar_guia_cambiada":
     case "repetir_analisis":
       return {

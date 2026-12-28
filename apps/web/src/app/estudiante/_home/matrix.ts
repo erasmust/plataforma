@@ -229,7 +229,15 @@ export type EvidenceView =
     }
   | {
       /** Without a block, and why. */
-      kind: "sin_cubrir" | "sin_evaluar" | "sin_leer";
+      kind: "sin_cubrir" | "sin_leer";
+      destination: string;
+      course: string;
+      engineHref: string;
+    }
+  | {
+      kind: "sin_evaluar";
+      /** The analysis had no guide of the destination; else, no AI. */
+      unread: boolean;
       destination: string;
       course: string;
       engineHref: string;
@@ -293,6 +301,7 @@ export function evidenceView(home: StudentHome): EvidenceView | null {
     case "sin_evaluar":
       return {
         kind: ev.cell,
+        unread: ev.unread ?? false,
         ...base,
         engineHref: engineHref(`curso-${ev.courseId}`),
       };
