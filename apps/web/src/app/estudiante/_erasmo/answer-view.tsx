@@ -13,7 +13,7 @@ import type { Answer, AnswerQuote, AnswerRow, Suggestion } from "./types";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const CHIP = cn(
-  "min-h-11 rounded-[8px] border bg-surface px-3 py-2 text-left text-sm text-pretty text-foreground transition-colors hover:border-border-strong hover:bg-soft lg:min-h-9",
+  "min-h-11 rounded-[8px] border bg-surface px-3 py-2 text-left text-sm text-pretty text-foreground transition-colors hover:border-border-strong hover:bg-soft lg:pointer-fine:min-h-9",
   FOCUS,
 );
 
@@ -126,7 +126,7 @@ function Quotes({ quotes }: { quotes: AnswerQuote[] }) {
     <details className="group/quotes text-sm">
       <summary
         className={cn(
-          "inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-accent-text lg:min-h-7 [&::-webkit-details-marker]:hidden",
+          "inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-accent-text lg:pointer-fine:min-h-7 [&::-webkit-details-marker]:hidden",
           FOCUS,
         )}
       >
@@ -151,7 +151,7 @@ function Quotes({ quotes }: { quotes: AnswerQuote[] }) {
                 target="_blank"
                 rel="noreferrer noopener"
                 className={cn(
-                  "inline-flex min-h-11 items-center rounded-sm text-[13px] font-medium text-accent-text underline underline-offset-4 lg:min-h-6",
+                  "inline-flex min-h-11 items-center rounded-sm text-[13px] font-medium text-accent-text underline underline-offset-4 lg:pointer-fine:min-h-6",
                   FOCUS,
                 )}
               >
@@ -174,7 +174,7 @@ function CopyButton({ text }: { text: string }) {
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 bg-surface lg:min-h-9"
+        className="min-h-11 bg-surface lg:pointer-fine:min-h-9"
         onClick={async () => {
           setState("idle");
           try {
@@ -252,7 +252,7 @@ export function AnswerView({
                 key={action.label}
                 type="button"
                 variant="outline"
-                className="h-auto min-h-11 bg-surface py-1.5 text-left whitespace-normal lg:min-h-9"
+                className="h-auto min-h-11 bg-surface py-1.5 text-left whitespace-normal lg:pointer-fine:min-h-9"
                 onClick={async () => guideFailed(await openGuide(action.guide))}
               >
                 {action.label}
@@ -262,7 +262,7 @@ export function AnswerView({
                 key={action.label}
                 asChild
                 variant="outline"
-                className="h-auto min-h-11 bg-surface py-1.5 text-left whitespace-normal lg:min-h-9"
+                className="h-auto min-h-11 bg-surface py-1.5 text-left whitespace-normal lg:pointer-fine:min-h-9"
               >
                 <AnswerLink href={action.href} reveal={action.reveal} go={go}>
                   {action.label}

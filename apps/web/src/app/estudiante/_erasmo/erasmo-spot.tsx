@@ -150,7 +150,7 @@ export function ErasmoSpot() {
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
-                className="min-h-11 px-3 lg:min-h-8"
+                className="min-h-11 px-3 lg:pointer-fine:min-h-8"
                 onClick={() => pointAt(null)}
               >
                 {t("spotClose")}
@@ -159,7 +159,7 @@ export function ErasmoSpot() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="min-h-11 bg-surface px-3 lg:min-h-8"
+                  className="min-h-11 bg-surface px-3 lg:pointer-fine:min-h-8"
                   onClick={() => {
                     pointAt(null);
                     showErasmo();

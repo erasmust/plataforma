@@ -73,7 +73,7 @@ export function ErasmoChips({ items }: { items: Suggestion[] }) {
             type="button"
             onClick={() => askErasmo(item.label, item.ask)}
             className={cn(
-              "min-h-11 rounded-full border bg-surface px-3.5 text-sm whitespace-nowrap text-ink-2 transition-colors hover:border-border-strong hover:text-foreground md:min-h-8",
+              "min-h-11 rounded-full border bg-surface px-3.5 text-sm whitespace-nowrap text-ink-2 transition-colors hover:border-border-strong hover:text-foreground md:pointer-fine:min-h-8",
               FOCUS,
             )}
           >

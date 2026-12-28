@@ -43,7 +43,7 @@ export function GuideCard({
         <button
           type="button"
           onClick={closeGuide}
-          className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-stone hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:size-9"
+          className="flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-stone hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:pointer-fine:size-9"
         >
           <Icon name="close" size={16} />
           <span className="sr-only">{t("closeGuide")}</span>
@@ -89,7 +89,7 @@ export function GuideCard({
             {step === current ? (
               <Button
                 type="button"
-                className="min-h-11 shrink-0 px-3 lg:min-h-8"
+                className="min-h-11 shrink-0 px-3 lg:pointer-fine:min-h-8"
                 onClick={() => onShow(step)}
               >
                 {t("show")}

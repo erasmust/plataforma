@@ -42,7 +42,7 @@ import { type GuideStep, MAX_QUESTION } from "./types";
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const TOOL = cn(
-  "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-stone hover:text-foreground lg:size-9",
+  "flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-stone hover:text-foreground lg:pointer-fine:size-9",
   FOCUS,
 );
 /**
@@ -112,7 +112,7 @@ function Problem({
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 lg:min-h-9"
+        className="min-h-11 lg:pointer-fine:min-h-9"
         onClick={onRetry}
       >
         {t("retry")}
@@ -162,13 +162,13 @@ function Composer({ pending }: { pending: boolean }) {
           aria-label={t("inputLabel")}
           placeholder={t("placeholder")}
           enterKeyHint="send"
-          className="field-sizing-content max-h-32 min-h-11 min-w-0 grow resize-none bg-transparent py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none lg:min-h-9 lg:py-1.5 lg:text-[15px]"
+          className="field-sizing-content max-h-32 min-h-11 min-w-0 grow resize-none bg-transparent py-2.5 text-base leading-6 text-foreground placeholder:text-muted-foreground focus:outline-none lg:pointer-fine:min-h-9 lg:py-1.5 lg:text-[15px]"
         />
         <button
           type="submit"
           aria-disabled={pending || !text.trim()}
           className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-[8px] bg-action text-on-action transition-colors hover:bg-action-hover aria-disabled:opacity-60 lg:size-9",
+            "flex size-11 shrink-0 items-center justify-center rounded-[8px] bg-action text-on-action transition-colors hover:bg-action-hover aria-disabled:opacity-60 lg:pointer-fine:size-9",
             FOCUS,
           )}
         >
