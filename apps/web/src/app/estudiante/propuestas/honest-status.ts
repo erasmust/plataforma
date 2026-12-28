@@ -1,6 +1,7 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 import { outdatedBlocks } from "../plan/_plan/plan";
+import { blockEvidence, type SeedFragment } from "./proposal-seed";
 
 type Analysis = Pick<
   AnalysisDetailRecord,
@@ -13,7 +14,12 @@ type Analysis = Pick<
 > & {
   blocks: readonly Pick<
     AnalysisDetailRecord["blocks"][number],
-    "id" | "status" | "originCourseEditionIds" | "destinationCourseEditionIds"
+    | "id"
+    | "status"
+    | "originCourseEditionIds"
+    | "destinationCourseEditionIds"
+    | "claims"
+    | "ruleVerdicts"
   >[];
 };
 
@@ -60,12 +66,15 @@ function matchesEditions(
  * Rewrites draft statuses using analyses indexed by canonical UUID. Only a
  * completed one can give a block its status. One that needs review since still
  * says where a block comes from, but only if the draft already held that block
- * with the same analysis and editions: a request alone never proves it. Whether
- * its status still holds today is a different question (`stillHolds`).
+ * with the same analysis and editions: a request alone never proves it. The
+ * quotes and rules of such a block are those of its analysis too, taken from
+ * `fragments`. Whether its status still holds today is a different question
+ * (`stillHolds`).
  */
 export function attributedBlocks(
   blocks: readonly ProposalBlock[],
   analyses: ReadonlyMap<string, Analysis>,
+  fragments: ReadonlyMap<string, SeedFragment>,
   scope: {
     userId: string;
     originInstitutionId: string;
@@ -109,6 +118,7 @@ export function attributedBlocks(
       ) {
         return {
           ...block,
+          ...blockEvidence(source, fragments),
           status: analysis.isPartial ? "sin_evaluar" : source.status,
         };
       }

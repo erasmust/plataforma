@@ -8,6 +8,7 @@ import {
   getStudentContextForAction,
   type ProposalAttribution,
 } from "@ea/mobility";
+import { listFragmentsByIds } from "@ea/sources";
 import {
   currentOriginEditions,
   editionsInUse,
@@ -34,7 +35,22 @@ export const attributeProposal: ProposalAttribution = async (
     const result = await getDestinationAnalysis(actor, id, now, tx);
     if (result.ok) analyses.set(result.analysis.id, result.analysis);
   }
-  return attributedBlocks(blocks, analyses, scope, stored);
+  const blockIds = new Set(blocks.map(({ id }) => id.toLowerCase()));
+  const fragments = await listFragmentsByIds(
+    [...analyses.values()].flatMap((analysis) =>
+      analysis.blocks
+        .filter(({ id }) => blockIds.has(id))
+        .flatMap(({ claims }) => claims.map((claim) => claim.fragmentId)),
+    ),
+    tx,
+  );
+  return attributedBlocks(
+    blocks,
+    analyses,
+    new Map(fragments.map((fragment) => [fragment.id, fragment])),
+    scope,
+    stored,
+  );
 };
 
 /**

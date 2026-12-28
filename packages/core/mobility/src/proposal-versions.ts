@@ -485,21 +485,22 @@ export async function saveProposalVersion(
         };
       }
 
-      const resolved = await resolveAndValidateProposalReferences(
-        tx,
-        draft.originInstitutionId,
-        draft.destinationInstitutionId,
-        draft.blocks,
-      );
-      if (!resolved.ok) {
-        return resolved;
-      }
-
       // Old drafts can predate validation. Recheck new snapshots only, after
       // both idempotency checks, without rewriting the draft or saved versions.
       const blocks = attribute
         ? await attribute(tx, actor, draft, draft.blocks, now, draft.blocks)
         : draft.blocks;
+      // After the attribution, which decides what an evaluated block cites.
+      const resolved = await resolveAndValidateProposalReferences(
+        tx,
+        draft.originInstitutionId,
+        draft.destinationInstitutionId,
+        blocks,
+      );
+      if (!resolved.ok) {
+        return resolved;
+      }
+
       const snapshot = buildProposalSnapshot(
         { ...draft, blocks },
         resolved,
