@@ -29,6 +29,10 @@ describe("StudentProposals copy guard (I2-10, D05, D19)", () => {
     expect(messages.StudentProposalChecks.ruleNone).toBe(
       "no se puede comprobar. No disponemos de una norma aplicable con fuente para este caso.",
     );
+    expect(messages.StudentHomeEvidence.noRules).toBe(
+      "No disponemos de una norma aplicable con fuente.",
+    );
+    expect(JSON.stringify(messages)).not.toMatch(/ninguna norma de tu centro/i);
   });
 
   it("labels every block status with visible text", () => {
