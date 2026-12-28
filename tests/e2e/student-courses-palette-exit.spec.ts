@@ -325,7 +325,7 @@ for (const width of [390, 1440]) {
       });
     }
 
-    test("another palette command (Plan de estudios) navigates directly as scope control and cleans up guards", async ({
+    test("another palette command (Plan de estudios) also confirms, leads there on discard and cleans up guards", async ({
       page,
     }) => {
       const prompts = recordUnexpectedPrompts(page);
@@ -333,6 +333,14 @@ for (const width of [390, 1440]) {
       await expectSelection(page, 24);
 
       await runCommand(page, "Plan de estudios");
+      await expect(leaveDialog(page)).toBeVisible();
+      await expectSelection(page, 24);
+      await activate(
+        leaveDialog(page).getByRole("button", {
+          name: "Salir sin guardar",
+          exact: true,
+        }),
+      );
       await expectPath(page, PLAN);
       await expect(leaveDialog(page)).toBeHidden();
       await expect(paletteDialog(page)).toBeHidden();

@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 27/12/2026 · M6-13 (#580). Con cambios sin guardar, Asignaturas pide confirmación en todas las salidas de la aplicación, también en Atrás y al cerrar sesión. Al descartar, lleva a la página pedida.
 - 28/12/2026 · M7-01 (#415). Cuando hay un análisis terminado a la vista pero no hay totales comparables, la cabecera de Destinos explica que falta una cifra. El pie conserva el recuento histórico.
 - 27/12/2026 · M6-27 (#494). Inicio lee solo las guías de los destinos que sigue el estudiante. En local, con 308 ofertas y 30.307 ediciones ficticias, preparar sus datos baja de 1.565 a 63 ms con la misma respuesta.
 - 27/12/2026 · I2-06a (#30). Si las guías o las normas superan el límite de un análisis, el estudiante recibe el motivo en vez de un error. Un análisis que no llega a encolarse queda como fallido y no «Analizando…» sin fin. El límite no cambia.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 27/12/2026 · M6-25 (#582). En las guías propias, los dominios largos pasan a la línea siguiente dentro de su columna. Se mantienen los créditos y el enlace a la guía.
 - 27/12/2026 · M6-13 (#580). Asignaturas pide confirmación al volver a Inicio desde el menú, el logotipo o la paleta y solicita el aviso del navegador al recargar con cambios pendientes. En móvil y escritorio, cancelar conserva la edición y descartar recupera lo guardado.
 - 27/12/2026 · M7-05 (#419). En el ensayo en memoria con datos ficticios, reordenar los vínculos de una oferta con dos sedes conserva las muestras vigentes. Retirar un vínculo invalida las muestras que dependían de él y conserva las de sedes independientes. El mapa y la lista siguen sin usar este ensayo.
-- 27/12/2026 · M7-01 (#415). En el ensayo ficticio, cada vínculo de una edición y cada aviso de desfase de curso se contrastan con el catálogo y la revisión editorial. Si la fecha de publicación difiere en un microsegundo, la edición queda sin analizar. Si dos capturas reclaman la misma decisión de revisión, ninguna sirve de prueba, aunque una quede fuera de la selección.
