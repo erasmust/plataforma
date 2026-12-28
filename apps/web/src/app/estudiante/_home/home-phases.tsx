@@ -37,7 +37,10 @@ async function Detail({ phase }: { phase: Phase }) {
   }
 }
 
-/** The five phases of the mobility (M6-23). On phones, only the current one. */
+/**
+ * The five phases of the mobility (M6-23). On phones, only the current one;
+ * in the narrow row, only the current one shows its detail.
+ */
 export async function HomePhases({ home }: { home: StudentHome }) {
   const phases = phasesOf(home);
   if (!phases) return null;
@@ -67,7 +70,9 @@ export async function HomePhases({ home }: { home: StudentHome }) {
               >
                 {t(`${phase.key}Title`)}
               </span>
-              <span className="text-xs text-pretty text-muted-foreground @min-[600px]/home:@max-[820px]/home:hidden">
+              <span
+                className={`text-xs text-pretty wrap-break-word text-muted-foreground ${current ? "" : "@min-[600px]/home:@max-[820px]/home:sr-only"}`}
+              >
                 <Detail phase={phase} />
               </span>
             </span>
@@ -80,7 +85,7 @@ export async function HomePhases({ home }: { home: StudentHome }) {
             key={phase.key}
             aria-current={current ? "step" : undefined}
             className={
-              current ? "bg-accent-soft" : "border-l @max-[600px]/home:hidden"
+              current ? "bg-accent-soft" : "relative border-l @max-[600px]/home:hidden"
             }
           >
             {"href" in phase ? (
