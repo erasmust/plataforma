@@ -347,3 +347,32 @@ describe("the date of «Solicitar»", () => {
     expect(other("2026-12-01")).toBeNull();
   });
 });
+
+describe("credits in several systems", () => {
+  const originEditions = [edition("est"), edition("red"), edition("so", "hp")];
+  const provenTotals = new Map([["a-bo", null]]);
+  const blocks = each("recomendada", "recomendada");
+
+  it("has no figure, and nothing to repeat, once every guide was read", () => {
+    const h = home({
+      originEditions,
+      provenTotals,
+      analyses: [analysis([...blocks, block(2, "recomendada", ["so"])])],
+    });
+    expect(headlineFor(h).kind).toBe("sistemas_distintos");
+    expect(h.nextStep.rule).toBe("crear_borrador");
+    expect(missing(h)).toEqual(["propuesta"]);
+  });
+
+  it("asks to repeat an analysis that did not read a course", () => {
+    const h = home({
+      originEditions,
+      provenTotals,
+      analyses: [analysis(blocks, { inputEditionIds: ["o-est", "o-red"] })],
+    });
+    expect(h.matrix[2]?.cells[0]?.kind).toBe("sin_leer");
+    expect(headlineFor(h).kind).toBe("sin_comparar");
+    expect(h.nextStep.rule).toBe("repetir_analisis");
+    expect(missing(h)).toEqual(["repetir_analisis", "propuesta"]);
+  });
+});

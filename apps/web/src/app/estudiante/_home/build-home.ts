@@ -341,7 +341,14 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
   };
   /** Known reasons for an up-to-date analysis without a figure. */
   const noFigureOf = (analysis: Analysis): NoFigure | undefined =>
-    context && !isOutdated(analysis, context) && systems.size > 1
+    context &&
+    !isOutdated(analysis, context) &&
+    systems.size > 1 &&
+    // A guide it did not read would go unnoticed: only a new one covers it.
+    !originCourses.some(
+      (c) =>
+        c.editionId && resultFor(analysis, c.courseId)?.kind === "sin_leer",
+    )
       ? "sistemas_distintos"
       : undefined;
   const creditsOf = (courseId: string) =>
