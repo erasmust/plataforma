@@ -1,7 +1,4 @@
-import {
-  listCurrentAnalysisEditions,
-  listEditionSnapshotsByIds,
-} from "@ea/catalog";
+import { listEditionSnapshotsByIds } from "@ea/catalog";
 import {
   type AnalysisDetailRecord,
   getDestinationAnalysis,
@@ -19,10 +16,6 @@ import { requireAccess } from "../../../../lib/access";
 import { stillHolds } from "../../_home/course-result";
 import { HomeNotice } from "../../_home/home-proposal";
 import {
-  editionsInUse,
-  getOriginSelection,
-} from "../../_home/origin-selection";
-import {
   type ExplorerData,
   loadExplorer,
 } from "../../comparar/_explorer/load-explorer";
@@ -35,6 +28,7 @@ import {
 } from "../_motor/blocks";
 import { motorReview } from "../_motor/changes";
 import { motorHeader } from "../_motor/header";
+import { analysisEditionsInUse } from "../_motor/in-use";
 import { MotorBlocksView } from "../_motor/motor-blocks";
 import { MotorCommands } from "../_motor/motor-commands";
 import { MotorFacts, MotorQuestion } from "../_motor/motor-header";
@@ -222,16 +216,7 @@ async function AnalysisDetail({
   const originRecord = institutions.find(
     (entry) => entry.id === analysis.originInstitutionId,
   );
-  const [selection, destinationEditions] = await Promise.all([
-    context ? getOriginSelection(context) : null,
-    listCurrentAnalysisEditions({
-      institutionId: analysis.destinationInstitutionId,
-    }),
-  ]);
-  const inUse =
-    context && selection
-      ? editionsInUse(context, selection.selected, destinationEditions)
-      : new Set<string>();
+  const inUse = await analysisEditionsInUse(analysis, context, blockEditions);
   const blocks = motorBlocks({
     analysis,
     destination: {
