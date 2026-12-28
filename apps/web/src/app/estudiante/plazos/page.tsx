@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { type ReactNode, Suspense } from "react";
 import { requireAccess } from "../../../lib/access";
+import { Chevron } from "../propuestas/_frame/chevron";
 import {
   STUDENT_CONTEXT_PATH,
   STUDENT_DEADLINES_PATH,
@@ -103,8 +104,9 @@ function Filters({
   return (
     <>
       <div className="hidden sm:block">{nav}</div>
-      <details key={selected?.id ?? ""} className="sm:hidden">
-        <summary className="w-fit min-h-11 cursor-pointer rounded-md border border-border-control bg-surface px-3 py-2.5 text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <details key={selected?.id ?? ""} className="group sm:hidden">
+        <summary className="flex w-fit min-h-11 cursor-pointer list-none items-center gap-2 rounded-md border border-border-control bg-surface px-3 py-2.5 text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          <Chevron />
           <span className="sr-only">{t("filter")} </span>
           {selected ? selected.name || t("unknown") : t("all")}
         </summary>
