@@ -36,6 +36,7 @@ import {
   createEmptyDraft,
   needsDegreeChangeConfirmation,
   type ProfileDraft,
+  resolveAcademicYear,
   type StepValidationError,
 } from "../profile-model";
 import { readProfileSaveResponse } from "../profile-save";
@@ -457,6 +458,7 @@ export function WelcomeForm({
                   state={ready ? "ready" : failed ? "failed" : "loading"}
                   courses={courses}
                   selected={selected}
+                  requestedYear={resolveAcademicYear(draft)}
                   maxCourses={maxCourses}
                   credits={credits}
                   removed={removed}

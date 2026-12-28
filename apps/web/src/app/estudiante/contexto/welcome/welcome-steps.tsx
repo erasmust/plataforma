@@ -7,12 +7,14 @@ import { type ReactNode, useMemo, useState } from "react";
 import { Input } from "../../../../components/ui/input";
 import { Label } from "../../../../components/ui/label";
 import { formatAcademicYear } from "../../_home/hero";
+import { Icon } from "../../_home/icons";
 import {
   availableYearFilters,
   filterOriginCourses,
   formatCredits,
   type SelectableOriginCourse,
   type SelectionCreditsSummary,
+  safeGuideUrl,
 } from "../../asignaturas/courses-model";
 import {
   ACADEMIC_YEAR_OTHER,
@@ -506,14 +508,41 @@ function CreditsFigure({ credits }: { credits: SelectionCreditsSummary }) {
   );
 }
 
+/** The public guide where the credits of the row were read. */
+function GuideLink({ course }: { course: SelectableOriginCourse }) {
+  const t = useTranslations("StudentWelcome");
+  const url = safeGuideUrl(course.sourceUrl);
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={t("courseGuide")}
+      className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-soft hover:text-accent-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    >
+      <Icon name="document" size={18} />
+      <span className="sr-only">
+        {t("courseGuideOf", {
+          title: course.title,
+          year: formatAcademicYear(course.academicYear),
+        })}
+      </span>
+    </a>
+  );
+}
+
 function CourseList({
   courses,
   selected,
+  requestedYear,
   maxCourses,
   onToggle,
 }: {
   courses: readonly SelectableOriginCourse[];
   selected: readonly string[];
+  /** Academic year answered, or null. An edition can be of another one. */
+  requestedYear: string | null;
   maxCourses: number;
   onToggle: (courseId: string, on: boolean) => void;
 }) {
@@ -566,7 +595,12 @@ function CourseList({
           {tCourses("courseCount", { count: visible.length })}
         </p>
       ) : null}
-      <p role="status" className={full ? "mb-3 rounded-md bg-accent-soft px-3 py-2 text-sm" : undefined}>
+      <p
+        role="status"
+        className={
+          full ? "mb-3 rounded-md bg-accent-soft px-3 py-2 text-sm" : undefined
+        }
+      >
         {full ? t("coursesFull", { count: maxCourses }) : null}
       </p>
       {visible.length === 0 ? (
@@ -590,6 +624,11 @@ function CourseList({
                 course.yearOfStudy === null
                   ? null
                   : tCourses("courseYearMeta", { year: course.yearOfStudy }),
+                course.academicYear === requestedYear
+                  ? null
+                  : t("courseEdition", {
+                      year: formatAcademicYear(course.academicYear),
+                    }),
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -601,6 +640,7 @@ function CourseList({
                   })}
                 </span>
               }
+              aside={<GuideLink course={course} />}
             >
               {course.title}
             </ChoiceRow>
@@ -616,6 +656,7 @@ export function CoursesStep({
   state,
   courses,
   selected,
+  requestedYear,
   maxCourses,
   credits,
   removed,
@@ -626,6 +667,8 @@ export function CoursesStep({
   state: "loading" | "ready" | "failed";
   courses: readonly SelectableOriginCourse[];
   selected: readonly string[];
+  /** Academic year answered, or null. An edition can be of another one. */
+  requestedYear: string | null;
   maxCourses: number;
   credits: SelectionCreditsSummary;
   /** Chosen before, but not offered for the studies chosen now. */
@@ -680,7 +723,13 @@ export function CoursesStep({
         </div>
       ) : null}
       {listed ? (
-        <CourseList courses={courses} selected={selected} maxCourses={maxCourses} onToggle={onToggle} />
+        <CourseList
+          courses={courses}
+          selected={selected}
+          requestedYear={requestedYear}
+          maxCourses={maxCourses}
+          onToggle={onToggle}
+        />
       ) : null}
     </>
   );

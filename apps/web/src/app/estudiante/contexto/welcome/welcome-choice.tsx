@@ -50,27 +50,36 @@ export function CheckMark() {
 export function ChoiceRow({
   detail,
   end,
+  aside,
   children,
   ...control
-}: ChoiceProps & { detail?: string | null; end?: ReactNode }) {
+}: ChoiceProps & {
+  detail?: string | null;
+  end?: ReactNode;
+  /** Its own control, out of the label. */
+  aside?: ReactNode;
+}) {
   return (
-    <label
-      className={`group relative flex min-h-[60px] cursor-pointer items-center gap-4 border-t has-[:disabled]:cursor-default has-[:disabled]:opacity-60 px-0.5 py-2 last:border-b has-[:focus-visible]:-outline-offset-2 ${FOCUS}`}
-    >
-      <input {...controlProps(control)} />
-      <CheckMark />
-      <span className="min-w-0 flex-1 leading-snug wrap-anywhere">
-        <span className="block text-lg group-has-[:checked]:font-bold">
-          {children}
-        </span>
-        {detail ? (
-          <span className="block font-data text-sm text-muted-foreground">
-            {detail}
+    <div className="flex items-center border-t last:border-b">
+      <label
+        className={`group relative flex min-h-[60px] min-w-0 flex-1 cursor-pointer items-center gap-4 has-[:disabled]:cursor-default has-[:disabled]:opacity-60 px-0.5 py-2 has-[:focus-visible]:-outline-offset-2 ${FOCUS}`}
+      >
+        <input {...controlProps(control)} />
+        <CheckMark />
+        <span className="min-w-0 flex-1 leading-snug wrap-anywhere">
+          <span className="block text-lg group-has-[:checked]:font-bold">
+            {children}
           </span>
-        ) : null}
-      </span>
-      {end}
-    </label>
+          {detail ? (
+            <span className="block font-data text-sm text-muted-foreground">
+              {detail}
+            </span>
+          ) : null}
+        </span>
+        {end}
+      </label>
+      {aside}
+    </div>
   );
 }
 
