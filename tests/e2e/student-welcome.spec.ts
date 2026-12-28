@@ -435,6 +435,7 @@ test("clearing answers is asked first, and cancelling keeps them", async ({
   await course(page, 0).check();
   await button(page, "Atrás").click();
   await button(page, "Atrás").click();
+  await page.getByText("Añadir mi plan o año de acceso").click();
   await page
     .getByLabel("Plan de estudios (opcional)")
     .selectOption(studyPlanId);

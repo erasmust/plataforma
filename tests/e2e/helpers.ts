@@ -114,7 +114,14 @@ export async function chooseWelcomeUniversity(
   const radio = page.getByRole("radio", { name: new RegExp(name) });
   const search = page.getByRole("searchbox", { name: "Buscar universidad" });
   await expect(radio.or(search).first()).toBeVisible();
-  if (await search.isVisible()) await search.fill(name);
+  if (await search.isVisible()) {
+    // Right after a load, what is typed before React arrives does not filter.
+    await expect(async () => {
+      await search.fill("");
+      await search.fill(name);
+      await expect(radio).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  }
   await radio.check();
 }
 
