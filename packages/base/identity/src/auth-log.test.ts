@@ -46,9 +46,13 @@ describe("the log of Better Auth", () => {
     });
     logger.error("Failed to run background task:", query);
     logger.error("INTERNAL_SERVER_ERROR", api);
+    // `@ea/db` names its errors: Better Auth passes that name as the message.
+    query.name = "DatabaseQueryError";
+    logger.error(query.name, query);
     expect(lines).toEqual([
       "error [Better Auth] Failed to run background task: Error 57014",
       "error [Better Auth] INTERNAL_SERVER_ERROR: TypeError INTERNAL_SERVER_ERROR 500",
+      "error [Better Auth] DatabaseQueryError: DatabaseQueryError 57014",
     ]);
   });
 });

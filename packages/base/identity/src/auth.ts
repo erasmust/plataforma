@@ -19,7 +19,7 @@ import {
   lockAccountForWrite,
   runAccountDeletionCleanups,
 } from "./account-deletion.ts";
-import { logAuthEvent } from "./auth-log.ts";
+import { logAuthEvent, STORAGE_FAILURE } from "./auth-log.ts";
 import { readIdentityEnv } from "./env.ts";
 import { ensureInitialStudentMembership } from "./memberships.ts";
 import {
@@ -237,7 +237,7 @@ type PendingFactor = Pick<
 
 function authenticationStorageFailure() {
   return new APIError("INTERNAL_SERVER_ERROR", {
-    message: "Authentication storage operation failed",
+    message: STORAGE_FAILURE,
   });
 }
 
@@ -246,7 +246,8 @@ async function authStorage<T>(operation: () => Promise<T>): Promise<T> {
     return await operation();
   } catch (error) {
     if (isAPIError(error)) throw error;
-    // Drizzle errors include bound values, which can contain live credentials.
+    // The cause stays here: it can contain live credentials.
+    logAuthEvent("error", STORAGE_FAILURE, error);
     throw authenticationStorageFailure();
   }
 }

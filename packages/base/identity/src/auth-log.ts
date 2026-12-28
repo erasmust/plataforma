@@ -2,6 +2,11 @@ import type { BetterAuthOptions } from "better-auth";
 
 type Log = NonNullable<NonNullable<BetterAuthOptions["logger"]>["log"]>;
 
+/** Ours: the answer hides the cause, so only the log can tell it. */
+export const STORAGE_FAILURE = "Authentication storage operation failed";
+/** Name that `@ea/db` gives to its errors. */
+const DATABASE_ERROR = "DatabaseQueryError";
+
 /**
  * Start of the messages of Better Auth that we want to tell apart. What comes
  * after it can quote the request, so only this text is written.
@@ -31,6 +36,8 @@ const CATEGORIES = [
   "Failed to run background task",
   "Failed to run an after-commit hook",
   "INTERNAL_SERVER_ERROR",
+  STORAGE_FAILURE,
+  DATABASE_ERROR,
   "[better-auth] Base URL is not set",
   "[better-auth] Misconfiguration detected",
   "[better-auth] Warning: your BETTER_AUTH_SECRET",
@@ -52,7 +59,9 @@ function describeError(error: Error): string {
       typeof value === "number" ||
       (typeof value === "string" && IDENTIFIER.test(value)),
   );
-  return [error.constructor.name, ...details].join(" ");
+  const name =
+    error.name === DATABASE_ERROR ? DATABASE_ERROR : error.constructor.name;
+  return [name, ...details].join(" ");
 }
 
 /** Logs the kind of problem without the values of the request (S-07). */

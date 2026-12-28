@@ -252,6 +252,42 @@ describe("sign-up", () => {
     }
   });
 
+  it("logs a database failure of each access without personal data", async () => {
+    const { email } = await signUpVerified();
+    const headers = await signIn(email);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = async (
+      permission: string,
+      access: () => Promise<unknown>,
+    ) => {
+      log.mockClear();
+      await sql().query(`REVOKE ${permission} FROM ea_app`);
+      try {
+        await expect(access()).rejects.toMatchObject({ statusCode: 500 });
+      } finally {
+        await sql().query(`GRANT ${permission} TO ea_app`);
+      }
+      const lines = log.mock.calls.map((values) => values.map(String).join());
+      expect(lines).toContain(
+        "[Better Auth] Authentication storage operation failed: DatabaseQueryError 42501",
+      );
+      expect(lines.join()).not.toContain(email);
+    };
+    try {
+      await failing("INSERT ON identity.session", () => signIn(email));
+      await failing("INSERT ON identity.verification", () =>
+        getAuth().api.requestPasswordReset({ body: { email } }),
+      );
+      await failing("SELECT ON identity.session", () => getActor(headers));
+      // What is not a failure of ours stays out of the log.
+      log.mockClear();
+      expect(await getActor(headers)).toMatchObject({ kind: "user" });
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("sends the verification email through the file outbox, in Spanish", async () => {
     const { email } = await signUp();
     const messages = readOutbox().filter((m) => m.to === email);
