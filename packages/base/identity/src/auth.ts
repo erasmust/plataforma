@@ -763,6 +763,8 @@ function createAuth() {
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database,
+    // We collect no name and no image, so nothing may write them later.
+    disabledPaths: ["/update-user"],
     emailAndPassword: {
       enabled: true,
       minPasswordLength: MIN_PASSWORD_LENGTH,

@@ -245,6 +245,33 @@ describe("rate limiting behind Container Apps proxy (S-01)", () => {
   });
 });
 
+describe("profile fields", () => {
+  it("cannot be written: no name and no image are collected", async () => {
+    const { email, userId } = await signUpVerified();
+    const { headers } = await getAuth().api.signInEmail({
+      body: { email, password: PASSWORD },
+      returnHeaders: true,
+    });
+    const baseUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+    const session = cookieHeaders(headers);
+    session.set("content-type", "application/json");
+    session.set("origin", baseUrl);
+    const response = await getAuth().handler(
+      new Request(new URL("/api/auth/update-user", baseUrl), {
+        method: "POST",
+        headers: session,
+        body: JSON.stringify({ name: "Nombre ficticio", image: "synthetic" }),
+      }),
+    );
+    expect(response.status).toBe(404);
+    const { rows } = await sql().query(
+      'SELECT name, image FROM identity."user" WHERE id = $1',
+      [userId],
+    );
+    expect(rows).toEqual([{ name: "", image: null }]);
+  });
+});
+
 describe("sign-in", () => {
   it("is blocked before the email is verified", async () => {
     const { email } = await signUp();
