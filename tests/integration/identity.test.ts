@@ -48,6 +48,33 @@ async function signUpVerified() {
   return created;
 }
 
+/** What a browser gets when it signs up. */
+async function answer(email: string, ip: string) {
+  const baseUrl = process.env.BETTER_AUTH_URL ?? "";
+  const response = await getAuth().handler(
+    new Request(new URL("/api/auth/sign-up/email", baseUrl), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: baseUrl,
+        // One client each: the limit of attempts is not what is compared.
+        "x-envoy-external-address": ip,
+      },
+      body: JSON.stringify({
+        email,
+        password: PASSWORD,
+        name: "Nombre ficticio",
+        image: "https://example.test/imagen.png",
+      }),
+    }),
+  );
+  return {
+    status: response.status,
+    headers: [...response.headers],
+    body: await response.text(),
+  };
+}
+
 async function signIn(email: string) {
   const { headers } = await getAuth().api.signInEmail({
     body: { email, password: PASSWORD },
@@ -151,32 +178,6 @@ describe("sign-up", () => {
   it("answers the same whatever the email", async () => {
     const pending = await signUp();
     const confirmed = await signUpVerified();
-    const baseUrl = process.env.BETTER_AUTH_URL ?? "";
-    const answer = async (email: string, ip: string) => {
-      const response = await getAuth().handler(
-        new Request(new URL("/api/auth/sign-up/email", baseUrl), {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            origin: baseUrl,
-            // One client each: the limit of attempts is not what is compared.
-            "x-envoy-external-address": ip,
-          },
-          body: JSON.stringify({
-            email,
-            password: PASSWORD,
-            name: "Nombre ficticio",
-            image: "https://example.test/imagen.png",
-          }),
-        }),
-      );
-      return {
-        status: response.status,
-        headers: [...response.headers],
-        body: await response.text(),
-      };
-    };
-
     const email = newEmail();
     const created = await answer(email, "198.51.100.61");
     expect(created).toMatchObject({ status: 200, body: '{"success":true}' });
@@ -184,6 +185,58 @@ describe("sign-up", () => {
     expect(verificationTokenFor(email)).toBeTruthy();
     expect(await answer(pending.email, "198.51.100.62")).toEqual(created);
     expect(await answer(confirmed.email, "198.51.100.63")).toEqual(created);
+  });
+
+  it("answers the same to simultaneous sign-ups, but not to a failure", async () => {
+    const email = newEmail();
+    const failing = newEmail();
+    const barrier = await sql().connect();
+    // Accounts can be read but not created until the barrier ends.
+    const blocked = async (count: number) => {
+      let pids: number[] = [];
+      await expect
+        .poll(
+          async () => {
+            const { rows } = await sql().query<{ pid: number }>(
+              `SELECT pid FROM pg_stat_activity
+               WHERE datname = current_database() AND wait_event_type = 'Lock'
+                 AND query ILIKE 'insert into "identity"."user"%'`,
+            );
+            pids = rows.map(({ pid }) => pid);
+            return pids.length;
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(count);
+      return pids;
+    };
+    try {
+      await barrier.query(
+        'BEGIN; LOCK TABLE identity."user" IN SHARE ROW EXCLUSIVE MODE',
+      );
+      const failed = answer(failing, "198.51.100.64");
+      for (const pid of await blocked(1))
+        await sql().query("SELECT pg_cancel_backend($1)", [pid]);
+      expect((await failed).status).toBe(500);
+
+      const answers = Promise.all([
+        answer(email, "198.51.100.65"),
+        answer(email, "198.51.100.66"),
+      ]);
+      await blocked(2);
+      await barrier.query("COMMIT");
+      const [first, second] = await answers;
+      expect(first).toMatchObject({ status: 200, body: '{"success":true}' });
+      expect(second).toEqual(first);
+    } finally {
+      barrier.release(true);
+    }
+    const { rows } = await sql().query(
+      `SELECT count(*)::int AS n FROM identity.user WHERE email = ANY($1)`,
+      [[email, failing]],
+    );
+    expect(rows).toEqual([{ n: 1 }]);
+    expect(readOutbox().filter((m) => m.to === email)).toHaveLength(1);
   });
 
   it("sends the verification email through the file outbox, in Spanish", async () => {

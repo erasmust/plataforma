@@ -246,6 +246,12 @@ async function authStorage<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Better Auth answers a 403 here as it does for an email it already had. */
+function isTakenEmail(error: unknown): boolean {
+  const cause = (error as { cause?: Record<string, unknown> } | null)?.cause;
+  return cause?.code === "23505" && cause.constraint === "user_email_unique";
+}
+
 function authTransaction<T>(
   work: (tx: DbTransaction) => Promise<T>,
 ): Promise<T> {
@@ -607,7 +613,17 @@ function protectAuthStorage(
   return {
     ...adapter,
     count: (data) => authStorage(() => adapter.count(data)),
-    create: (data) => authStorage(() => adapter.create(data)),
+    create: (data) =>
+      authStorage(async () => {
+        try {
+          return await adapter.create(data);
+        } catch (error) {
+          // Another sign-up with the same email finished first.
+          if (data.model === "user" && isTakenEmail(error))
+            throw new APIError("FORBIDDEN");
+          throw error;
+        }
+      }),
     async findOne<T>(data: Parameters<AuthAdapter["findOne"]>[0]) {
       const row = await authStorage(() => adapter.findOne<T>(data));
       if (row && data.model === "session" && data.join?.user) {
