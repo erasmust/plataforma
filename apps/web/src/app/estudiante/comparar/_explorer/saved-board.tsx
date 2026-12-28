@@ -193,15 +193,13 @@ export function SavedBoard({
     const together = latest.current.size > 0;
     const setNotice = (notice: Notice | null) =>
       setNotices((now) => [
-        ...now.filter((other) => other.id !== item.id),
+        // The newest on top: there may be more than fit.
         ...(notice ? [{ ...notice, id: item.id, name: item.name }] : []),
+        ...now.filter((other) => other.id !== item.id),
       ]);
     if (together) setNotice(null);
-    // Nor is a removal that could not be undone yet.
-    else
-      setNotices((now) =>
-        now.filter((n) => n.id !== item.id && n.error && n.undo),
-      );
+    // Nor is what can still be undone, however long ago it was.
+    else setNotices((now) => now.filter((n) => n.id !== item.id && n.undo));
     follow.current = item.id;
     mark(item.id, "sending");
     const answer = await request();
@@ -341,6 +339,7 @@ export function SavedBoard({
           {notice.undo ? (
             <button
               type="button"
+              aria-label={`${t("undo")}: ${notice.name}`}
               data-retry={notice.error ? notice.id : undefined}
               disabled={busy(notice.id)}
               onClick={() => void notice.undo?.()}
@@ -362,7 +361,7 @@ export function SavedBoard({
             className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:size-9"
           >
             <Icon name="close" size={16} strokeWidth={1.8} />
-            <span className="sr-only">{t("dismiss")}</span>
+            <span className="sr-only">{`${t("dismiss")}: ${notice.name}`}</span>
           </button>
         </div>
       ))}
