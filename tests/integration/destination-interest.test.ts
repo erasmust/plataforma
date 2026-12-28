@@ -741,6 +741,26 @@ describe("finalists among the saved destinations (M6-25)", () => {
       interest: { priority: 1 },
     });
 
+    // A place that somebody else holds is not given twice.
+    const [taken] = await finalists();
+    const leaver = (await finalists())[2]?.[0] as string;
+    const gone = await removeDestinationInterest(actor, leaver, now);
+    if (!gone.ok) throw new Error(gone.error);
+    const back = await addDestinationInterest(
+      actor,
+      {
+        destinationInstitutionId: gone.interest.destinationInstitutionId,
+        priority: taken?.[1],
+        notes: gone.interest.notes,
+      },
+      now,
+    );
+    expect(back).toMatchObject({
+      ok: true,
+      interest: { notes: "Nota propia" },
+    });
+    expect((await finalists()).map(([, place]) => place)).toEqual([1, 2, 3]);
+
     // Contradictory or malformed input changes nothing.
     for (const input of [
       { finalist: true, priority: 1 },

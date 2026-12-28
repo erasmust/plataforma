@@ -146,8 +146,9 @@ async function finalistPlace(
   if (own && isFinalist(own)) return asked ?? own.priority;
   const others = rows.filter((row) => row.id !== interestId && isFinalist(row));
   if (others.length >= MAX_FINALISTS) return null;
-  if (asked !== undefined) return asked;
   const taken = new Set(others.map((row) => row.priority));
+  // The place asked for may be somebody else's by now: any free one will do.
+  if (asked !== undefined && !taken.has(asked)) return asked;
   for (let place = 1; place <= MAX_FINALISTS; place += 1)
     if (!taken.has(place)) return place;
   return null;
