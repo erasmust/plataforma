@@ -1575,6 +1575,7 @@
     "savedSeal": "v{number}",
     "openInDocuments": "Abrir en Documentos",
     "saveError": "No se pudo confirmar el guardado de la versión. Inténtalo de nuevo.",
+    "saveTooLarge": "La propuesta tiene demasiado texto para un solo PDF, así que no se ha guardado la versión. Tu borrador sigue igual. Quita alguna cita o asignatura y vuelve a guardarla.",
     "pdfNeedsVersion": "El PDF «NO OFICIAL» sale de una versión guardada.",
     "deletedVersions": "Propuestas borradas · {count, plural, one {# versión} other {# versiones}}",
     "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo sin especificar}}",

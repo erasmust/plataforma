@@ -11,7 +11,7 @@ import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
 
 type Attempt = { revision: number; idempotencyKey: string } & (
-  | { kind: "pending" | "error" }
+  | { kind: "pending" | "error" | "too_large" }
   | { kind: "saved"; number: number }
 );
 
@@ -69,7 +69,12 @@ export function SaveVersionButton({
           versionNumber?: number;
           idempotencyKey?: string;
         };
+        error?: string;
       } | null;
+      if (result?.error === "too_large") {
+        setAttempt({ ...request, kind: "too_large" });
+        return;
+      }
       const number = result?.version?.versionNumber;
       if (
         !response.ok ||
@@ -153,9 +158,13 @@ export function SaveVersionButton({
           >
             {saved
               ? t("saved", { number: saved.number })
-              : !dirty && current?.kind === "error" && unchangedSince === null
-                ? t("saveError")
-                : null}
+              : dirty || unchangedSince !== null
+                ? null
+                : current?.kind === "error"
+                  ? t("saveError")
+                  : current?.kind === "too_large"
+                    ? t("saveTooLarge")
+                    : null}
           </p>
         </div>
         {lastVersion ? (
