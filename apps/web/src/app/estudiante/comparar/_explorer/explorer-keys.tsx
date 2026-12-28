@@ -433,7 +433,7 @@ export function ViewTitle({
     title.current?.focus();
   }, [view]);
   const className =
-    "font-display text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
+    "font-display text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring";
   // The panels of the sentence hold lists, which an <h1> cannot.
   return sentence ? (
     // biome-ignore lint/a11y/useSemanticElements: see above
