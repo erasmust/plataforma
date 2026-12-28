@@ -148,6 +148,44 @@ describe("sign-up", () => {
     ).rejects.toThrow();
   });
 
+  it("answers the same whatever the email", async () => {
+    const pending = await signUp();
+    const confirmed = await signUpVerified();
+    const baseUrl = process.env.BETTER_AUTH_URL ?? "";
+    const answer = async (email: string, ip: string) => {
+      const response = await getAuth().handler(
+        new Request(new URL("/api/auth/sign-up/email", baseUrl), {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: baseUrl,
+            // One client each: the limit of attempts is not what is compared.
+            "x-envoy-external-address": ip,
+          },
+          body: JSON.stringify({
+            email,
+            password: PASSWORD,
+            name: "Nombre ficticio",
+            image: "https://example.test/imagen.png",
+          }),
+        }),
+      );
+      return {
+        status: response.status,
+        headers: [...response.headers],
+        body: await response.text(),
+      };
+    };
+
+    const email = newEmail();
+    const created = await answer(email, "198.51.100.61");
+    expect(created).toMatchObject({ status: 200, body: '{"success":true}' });
+    // It did create the account, and the email to confirm it was sent.
+    expect(verificationTokenFor(email)).toBeTruthy();
+    expect(await answer(pending.email, "198.51.100.62")).toEqual(created);
+    expect(await answer(confirmed.email, "198.51.100.63")).toEqual(created);
+  });
+
   it("sends the verification email through the file outbox, in Spanish", async () => {
     const { email } = await signUp();
     const messages = readOutbox().filter((m) => m.to === email);

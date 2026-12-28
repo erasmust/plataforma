@@ -945,6 +945,15 @@ function createAuth() {
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
+        // The answer does not depend on the email, and the form only needs to
+        // know that the request was accepted. Server code gets the user.
+        if (
+          ctx.path === "/sign-up/email" &&
+          ctx.request &&
+          !isAPIError(ctx.context.returned)
+        ) {
+          return ctx.json({ success: true });
+        }
         const userId = ctx.context.session?.user?.id;
         if (
           ctx.path === "/two-factor/generate-backup-codes" &&
