@@ -230,20 +230,45 @@ export function SavedBoard({
       item.notes ??
       ""
     ).trim();
-    const kept = text ? { notes: text } : {};
+    let { offerId, priority } = item;
+    let found = false;
     await run(
       item,
       async () => {
-        const answer = await add(
-          item,
-          item.priority ? { ...kept, priority: item.priority } : kept,
-        );
-        // Its place may be taken by now: it comes back without one.
-        return !answer.ok && answer.error === "limit"
-          ? add(item, kept)
-          : answer;
+        for (;;) {
+          const answer = await add(
+            { ...item, offerId },
+            {
+              ...(text ? { notes: text } : {}),
+              ...(priority ? { priority } : {}),
+            },
+          );
+          if (answer.ok) return answer;
+          // Its offer may be gone and its place taken by now: it comes back
+          // without them, and the notice says so.
+          if (answer.error === "reference" && offerId) offerId = null;
+          else if (answer.error === "limit" && priority) priority = null;
+          // Already there: an answer that got lost, or another tab.
+          else if (answer.error === "conflict") {
+            found = true;
+            return { ok: true };
+          } else return answer;
+        }
       },
-      { text: t("restored", { name: item.name }) },
+      () => ({
+        text: t(
+          found
+            ? "restoredBefore"
+            : offerId !== item.offerId
+              ? priority !== item.priority
+                ? "restoredBare"
+                : "restoredNoOffer"
+              : priority !== item.priority
+                ? "restoredNoPlace"
+                : "restored",
+          { name: item.name },
+        ),
+      }),
       removed(item),
     );
   }
