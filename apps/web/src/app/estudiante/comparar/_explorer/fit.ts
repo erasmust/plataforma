@@ -58,6 +58,7 @@ type Analysis = Pick<
   | "isPartial"
   | "createdAt"
   | "inputEditionIds"
+  | "doubts"
 > & {
   blocks: readonly Pick<
     AnalysisDetailRecord["blocks"][number],

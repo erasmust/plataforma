@@ -1,5 +1,12 @@
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
-import { type GuidesInput, guidesView, periodFits } from "./guides";
+import messages from "../../../../../messages/es.json";
+import {
+  type GuidesInput,
+  guidesView,
+  ownGuidesView,
+  periodFits,
+} from "./guides";
 import { type RulesInput, rulesView } from "./rules";
 
 const edition = (id: string, extra = {}) => ({
@@ -271,5 +278,72 @@ describe("rules (M6-25)", () => {
         ],
       },
     ]);
+  });
+});
+
+describe("the student's own guides", () => {
+  const credits = { value: "6", system: "ECTS" };
+  const course = (title: string, extra = {}) => ({
+    title,
+    credits: null,
+    outsidePlan: false,
+    ...extra,
+  });
+  const t = createTranslator({
+    locale: "es",
+    messages,
+    namespace: "StudentOwnGuides",
+  });
+
+  it("does not wait for the guide of a course outside the plan", () => {
+    const view = ownGuidesView(
+      [
+        course("Redes", { credits }),
+        course("Bases de Datos"),
+        course("Dibujo", { outsidePlan: true }),
+      ],
+      { planKnown: true },
+    );
+    expect(view.have.map((c) => c.title)).toEqual(["Redes"]);
+    expect(view.missing.map((c) => c.title)).toEqual(["Bases de Datos"]);
+    expect(view.outside.map((c) => c.title)).toEqual(["Dibujo"]);
+    expect(view.heading).toBe("missing");
+  });
+
+  it("does not say all the guides are there when a course is outside", () => {
+    const outside = course("Dibujo", { outsidePlan: true });
+    expect(
+      ownGuidesView([course("Redes", { credits }), outside], {
+        planKnown: true,
+      }).heading,
+    ).toBe("outside");
+    expect(
+      ownGuidesView([course("Redes", { credits })], { planKnown: true })
+        .heading,
+    ).toBe("all");
+    expect(t("outside", { courses: "Dibujo", count: 1 })).toBe(
+      "Dibujo no figura en tu plan actual",
+    );
+    expect(t("outsideBody", { count: 1 })).toBe(
+      "Mientras siga en tu selección sin ser de tu plan, no podemos compararla con tus destinos. Revisa tu selección o tu plan.",
+    );
+  });
+
+  it("does not call a guide missing while the plan is unknown", () => {
+    const view = ownGuidesView(
+      [course("Redes", { credits }), course("Dibujo"), course("Física")],
+      { planKnown: false },
+    );
+    expect(view.have.map((c) => c.title)).toEqual(["Redes"]);
+    expect(view.missing).toEqual([]);
+    expect(view.outside).toEqual([]);
+    expect(view.unknown.map((c) => c.title)).toEqual(["Dibujo", "Física"]);
+    expect(view.heading).toBe("unknown");
+    expect(t("unknown", { courses: "Dibujo", count: 1 })).toBe(
+      "No se puede comprobar si Dibujo pertenece a tu plan actual",
+    );
+    expect(t("unknownBody", { count: 1 })).not.toMatch(
+      /no hemos encontrado|vuelve a analizar/i,
+    );
   });
 });

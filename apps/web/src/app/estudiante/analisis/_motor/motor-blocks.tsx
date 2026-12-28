@@ -410,6 +410,7 @@ async function Answer({ detail }: { detail: MotorDetail }) {
         {detail.kind === "sin_bloque"
           ? t("noBlockBody", {
               result: detail.result,
+              unread: String(detail.unread),
               destination: detail.destination,
             })
           : v

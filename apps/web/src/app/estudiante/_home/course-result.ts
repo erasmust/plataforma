@@ -8,13 +8,14 @@ import type { AnalysisDetailRecord } from "@ea/engine";
  *   not: a course added later is neither being analysed nor failed;
  * - «sin candidata» is a result: the analysis has to have read a guide of the
  *   course, by its own record (one published later proves nothing);
- * - without the AI nothing was evaluated.
+ * - without the AI, or any guide of the destination, nothing was evaluated.
  */
 
 type Analysis = Pick<
   AnalysisDetailRecord,
   "contextId" | "status" | "isPartial" | "createdAt" | "inputEditionIds"
 > & {
+  doubts: readonly { code: string }[];
   blocks: readonly Pick<
     AnalysisDetailRecord["blocks"][number],
     "originCourseEditionIds"
@@ -29,7 +30,7 @@ export type CourseResult<Block> =
   | { kind: "anterior"; block: Block | null }
   | { kind: "bloque"; block: Block }
   | { kind: "sin_candidata" }
-  /** No block, and the analysis ran without the AI. */
+  /** No block: the analysis had no AI, or no guide of the destination. */
   | { kind: "sin_evaluar" }
   /** The analysis read no guide of the course: nothing is known. */
   | { kind: "sin_leer" };
@@ -82,13 +83,25 @@ export function courseResult<A extends Analysis>(
   return uncoveredResult(analysis, isCourse);
 }
 
+/** By its own doubts, it had no guide of the destination to compare with. */
+export function withoutDestinationGuides(
+  analysis: Pick<Analysis, "doubts">,
+): boolean {
+  return analysis.doubts.some((d) => d.code === "missing_destination_guides");
+}
+
 export function uncoveredResult(
-  analysis: Pick<Analysis, "inputEditionIds" | "isPartial">,
+  analysis: Pick<Analysis, "doubts" | "inputEditionIds" | "isPartial">,
   isCourse: (id: string) => boolean,
 ): Extract<
   CourseResult<never>,
   { kind: "sin_leer" | "sin_evaluar" | "sin_candidata" }
 > {
   if (!analysis.inputEditionIds?.some(isCourse)) return { kind: "sin_leer" };
-  return { kind: analysis.isPartial ? "sin_evaluar" : "sin_candidata" };
+  return {
+    kind:
+      analysis.isPartial || withoutDestinationGuides(analysis)
+        ? "sin_evaluar"
+        : "sin_candidata",
+  };
 }

@@ -9,9 +9,7 @@ import type { ReviewItem, TimelineEntry } from "./changes";
 
 const date = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
+  dateStyle: "medium",
 });
 
 export const formatDay = (iso: string) => date.format(new Date(iso));

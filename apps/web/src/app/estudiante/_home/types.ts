@@ -39,7 +39,8 @@ export type HomeDestinationTotals = {
   sinBloque: Decimal;
   /** The same without the AI: no block, but nothing was evaluated either. */
   sinBloqueSinEvaluar: Decimal;
-  destino: Decimal;
+  /** Null when its courses do not share one system with the origin ones. */
+  destino: Decimal | null;
   system: string;
   /**
    * The analysis proves the origin total it was computed for, and it is the
@@ -47,9 +48,27 @@ export type HomeDestinationTotals = {
    * are not compared with today's credits: old and current data never mix.
    */
   comparable: boolean;
+  /**
+   * Why an analysis that is up to date has no figure to compare. Repeating
+   * it would say the same; without a reason, only a new analysis can tell.
+   */
+  noFigure?: NoFigure;
 };
 
+/** The origin credits are in several systems: they cannot be added up. */
+export type NoFigure = "sistemas_distintos";
+
 export type HomeDestination = {
+  /**
+   * The analysis had no guide of the destination to compare with, and there
+   * is still none: nothing can be checked, and repeating it changes nothing.
+   */
+  unread?: true;
+  /**
+   * There are guides it did not read, published since: only a new analysis
+   * says something of them, whatever else is missing.
+   */
+  repeatable?: true;
   institutionId: string;
   code: string;
   name: string;
@@ -126,6 +145,8 @@ export type EvidencePanel = {
   destinationId: string;
   courseId: string;
   cell: MatrixCell["kind"];
+  /** The analysis had no guide of the destination. */
+  unread?: true;
   blockId: string | null;
   blockIndex: number | null;
   status: AnalysisBlockStatus | null;
@@ -153,6 +174,8 @@ export type HomeProposal = {
   title: string;
   updatedAt: string;
   blockCount: number;
+  /** Origin courses in the draft, from an analysis or joined by hand. */
+  courseIds: string[];
   hasUnversionedChanges: boolean;
   versions: { id: string; versionNumber: number; createdAt: string }[];
 };
@@ -160,6 +183,8 @@ export type HomeProposal = {
 export type SourcedDeadline = {
   callTitle?: string;
   applicationWindow?: boolean;
+  /** It dates the application, whichever of its sources is shown. */
+  application?: true;
   key: string;
   label: string;
   startsAt: string | null;
@@ -178,19 +203,31 @@ export type HomeAlert =
       coverage: "parcial" | "sin_guias";
     };
 
-/** The first rule that applies, in this order (ficha, section 5.2). */
+/**
+ * The one next step of the home (M6-29): the main button, «Te toca» and the
+ * phases all read it. It is always something to do in the platform; a near
+ * deadline is an alert with its date, never a second next step.
+ */
 export type NextStep =
   | { rule: "completar_contexto" }
   | { rule: "elegir_asignaturas" }
   | { rule: "anadir_destinos" }
-  | { rule: "plazo_cercano"; deadline: SourcedDeadline }
+  /** The selection keeps courses outside the study plan. */
+  | { rule: "revisar_asignaturas" }
   | { rule: "revisar_guia_cambiada"; destinationId: string; analysisId: string }
   | { rule: "analizar_destino"; destinationId: string }
   | { rule: "reintentar_analisis"; destinationId: string; analysisId: string }
-  /** The result in focus is older than the saved selection. */
+  /** The result in focus cannot be compared with today's selection. */
   | { rule: "repetir_analisis"; destinationId: string; analysisId: string }
+  /** The same, but a chosen course has no guide: repeating won't solve it. */
+  | { rule: "falta_guia"; destinationId: string }
+  /** The analysis had no guide of the destination: nothing can be checked. */
+  | { rule: "sin_guias_destino"; destinationId: string }
   | { rule: "resolver_condicional"; destinationId: string; courseId: string }
+  /** Read by the analysis, without a candidate. */
   | { rule: "buscar_alternativa"; destinationId: string; courseId: string }
+  /** There is a candidate the analysis could not evaluate. */
+  | { rule: "comprobar_equivalencia"; destinationId: string; courseId: string }
   /** No draft, or an empty one (`draftId` set): there is nothing to version yet. */
   | { rule: "crear_borrador"; destinationId: string; draftId: string | null }
   | { rule: "guardar_version"; destinationId: string; draftId: string }
@@ -236,6 +273,8 @@ export type StudentHome = {
     createdAt: string;
   }[];
   deadlines: SourcedDeadline[];
+  /** Null without a sourced date, or when its sources disagree. */
+  application?: { endsAt: string; closed: boolean } | null;
   /**
    * End of the student's previous visit to the home (M6-08); null on the
    * first visit. «Desde tu última visita» compares against it.

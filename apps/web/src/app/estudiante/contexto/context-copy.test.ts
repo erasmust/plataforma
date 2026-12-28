@@ -19,8 +19,13 @@ describe("StudentContext and onboarding i18n copy (I2-08, M6-12)", () => {
 
   it("preserves the full privacy notice about uploads, data use, and deletion", () => {
     expect(es.StudentContext.privacyBody).toBe(
-      "No subas expedientes ni notas. Solo guardamos tu selección académica para filtrar y comparar destinos, " +
-        "y puedes borrarla en cualquier momento.",
+      "No subas expedientes ni notas. Guardamos tu perfil para filtrar y comparar destinos, " +
+        "y también lo que preparas aquí: destinos, notas propias, análisis y propuestas. " +
+        "Puedes borrar tu perfil en cualquier momento.",
+    );
+    // Deleting the profile leaves the rest of the student's work.
+    expect(es.StudentContext.deleteBody).toContain(
+      "Tus destinos, análisis y propuestas se conservan.",
     );
   });
 });
