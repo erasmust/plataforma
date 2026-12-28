@@ -404,3 +404,23 @@ describe("an equivalence that joins several courses", () => {
     expect(suggestions(h).map((i) => i.key)).toEqual(["sin_evaluar:est"]);
   });
 });
+
+describe("an analysis whose guides changed", () => {
+  const blocks = each("recomendada", "condicional", "recomendada");
+  const changed = { status: "needs_review" } as const;
+
+  for (const [name, over, sourcesOver] of [
+    ["without the AI", { isPartial: true }, {}],
+    ["that cannot be compared", {}, { provenTotals: new Map() }],
+    ["older than the selection", { createdAt: new Date("2026-11-01") }, {}],
+  ] as const)
+    it(`is reviewed first, ${name}`, () => {
+      const h = home({
+        analyses: [analysis(blocks, { ...changed, ...over })],
+        ...sourcesOver,
+      });
+      expect(h.nextStep.rule).toBe("revisar_guia_cambiada");
+      expect(missing(h)).toEqual(["revisar_analisis", "propuesta"]);
+      expect(todoItems(h)).toEqual([]);
+    });
+});

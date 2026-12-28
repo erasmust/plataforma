@@ -1,3 +1,4 @@
+import type { AnalysisStatus } from "@ea/engine";
 import type { MobilityPeriod } from "@ea/mobility";
 import { destinationTabs, type TabMetric } from "./destinations";
 import { formatAcademicYear } from "./hero";
@@ -39,9 +40,14 @@ export type Stage = { status: StageStatus; href: string } & (
     }
 );
 
-function analysisStage(metric: TabMetric): AnalysisStage {
-  if (!("review" in metric)) return metric.kind;
-  return metric.review ? "a_revisar" : "analizado";
+function analysisStage(
+  metric: TabMetric,
+  status: AnalysisStatus | undefined,
+): AnalysisStage {
+  if (metric.kind === "fuera_plan") return metric.kind;
+  // First of all, as in the next step: what it says may no longer hold.
+  if (status === "needs_review") return "a_revisar";
+  return "review" in metric ? "analizado" : metric.kind;
 }
 
 function proposalStage(home: StudentHome) {
@@ -62,11 +68,13 @@ export function journeyStages(home: StudentHome): Stage[] | null {
   if (home.state !== "en_marcha" || !home.context || !home.origin || !tab)
     return null;
   const { courses, creditsTotal, creditsSystem } = home.origin;
-  const analysis = analysisStage(tab.metric);
   const proposal = proposalStage(home);
   const pending = pendingCourses(home).length;
-  const analysisId = home.destinations.find((d) => d.institutionId === tab.id)
-    ?.analysis?.id;
+  const latest = home.destinations.find(
+    (d) => d.institutionId === tab.id,
+  )?.analysis;
+  const analysisId = latest?.id;
+  const analysis = analysisStage(tab.metric, latest?.status);
 
   const done = [
     true,
