@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 28/12/2026 · Textos de la interfaz del estudiante. Inicio, Destinos, Análisis, Fuentes y la portada dejan de afirmar más de lo que consta: un análisis sin lectura automática válida no promete citas, y una asignatura sin plan conocido no figura como guía ausente. Tras confirmar el correo se vuelve a la pantalla de partida.
 - 28/12/2026 · M6-29. Inicio propone un único siguiente paso, dice qué falta en cada fase y usa los mismos textos de borrador y versión que Mis propuestas. En las pantallas del estudiante, «bloque» pasa a «equivalencia» y «Motor» a «Tus análisis».
 - 28/12/2026 · M6-27 (#494). Con muchos datos ficticios, Comparar, Guardados e Inicio tardan menos porque cada norma se evalúa una vez por combinación. Cada zona envía solo sus textos y los errores inesperados muestran una pantalla con «Reintentar».
 - 28/12/2026 · S-28 (#609). La CI reparte las pruebas de navegador en dos trabajos paralelos. `ci` sigue siendo el control obligatorio y solo pasa si terminan bien los demás.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 27/12/2026 · M6-28 (#564). El catálogo público dice cuántas titulaciones tiene cada universidad y cuáles no tienen ninguna todavía.
 - 27/12/2026 · M6-13 (#580). Con cambios sin guardar, Asignaturas pide confirmación en todas las salidas de la aplicación, también en Atrás y al cerrar sesión. Al descartar, lleva a la página pedida.
 - 28/12/2026 · M7-01 (#415). Cuando hay un análisis terminado a la vista pero no hay totales comparables, la cabecera de Destinos explica que falta una cifra. El pie conserva el recuento histórico.
-- 27/12/2026 · M6-27 (#494). Inicio lee solo las guías de los destinos que sigue el estudiante. En local, con 308 ofertas y 30.307 ediciones ficticias, preparar sus datos baja de 1.565 a 63 ms con la misma respuesta.

@@ -29,7 +29,7 @@ export const ANALYSIS_DISCLAIMER =
 
 /** Mandatory partial-mode notice when AI is disabled or unavailable (AR-12, I2-06a). */
 export const ANALYSIS_PARTIAL_NOTICE =
-  "Parecido de temario, sin evaluar. La IA no estaba disponible o está desactivada; se muestran las candidatas ordenadas y los veredictos de normas con su cita. El análisis se repetirá cuando vuelva la IA." as const;
+  "Parecido de temario, sin evaluar. La IA no estaba disponible o está desactivada; se muestran las candidatas ordenadas y los veredictos de normas con su cita. El análisis no se repite solo: vuelve a analizar más adelante." as const;
 
 export const DEFAULT_SIMILARITY_MODEL_VERSION = "base-lexical-v1" as const;
 export const DEFAULT_LLM_MODEL_VERSION = "fake-analysis-v1" as const;

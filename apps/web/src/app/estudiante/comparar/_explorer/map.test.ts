@@ -1,7 +1,18 @@
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import messages from "../../../../../messages/es.json";
 import type { ExplorerRow } from "./explorer";
 import { type FitCell, unknownCell } from "./fit";
-import { countryCode, countryPoint, mapFrame, mapStatus, mapView } from "./map";
+import {
+  countryCode,
+  countryPoint,
+  mapFrame,
+  mapStatus,
+  mapView,
+  pinLabel,
+  STATUS_DOT,
+  statusCounts,
+} from "./map";
 
 const cell = (over: Partial<FitCell> = {}): FitCell => ({
   ...unknownCell("net"),
@@ -37,13 +48,11 @@ describe("the map of Destinos (M7-05)", () => {
 
   it("never reads what is unknown as a course that does not fit", () => {
     expect(mapStatus(null)).toBe("sin_analizar");
-    for (const status of [
-      "sin_analisis",
-      "sin_evaluar",
-      "analizando",
-      "fallido",
-    ] as const)
+    for (const status of ["sin_analisis", "fallido"] as const)
       expect(mapStatus(cell({ status }))).toBe("sin_analizar");
+    // Analysed or on its way: it is not left to analyse.
+    for (const status of ["sin_evaluar", "analizando"] as const)
+      expect(mapStatus(cell({ status }))).toBe(status);
     expect(mapStatus(cell({ previous: true }))).toBe("sin_analizar");
     expect(mapStatus(cell({ status: "sin_cubrir" }))).toBe("sin_candidata");
     expect(mapStatus(cell())).toBe("encaja");
@@ -78,8 +87,41 @@ describe("the map of Destinos (M7-05)", () => {
       encaja: 1,
       aclarar: 1,
       sin_candidata: 1,
+      sin_evaluar: 0,
+      analizando: 0,
       sin_analizar: 1,
     });
+  });
+
+  it("names every state of a country and not only its best one", () => {
+    const t = createTranslator({
+      locale: "es",
+      messages,
+      namespace: "StudentMap",
+    });
+    const label = (...statuses: FitCell["status"][]) => {
+      const [country] = mapView(
+        statuses.map((_, i) => row(String(i), "Italia")),
+        (id) => cell({ status: statuses[Number(id)] }),
+      ).countries;
+      return country ? pinLabel(statusCounts(country), t) : "";
+    };
+    expect(label("sin_evaluar", "analizando")).toBe(
+      "2 destinos: 1 sin evaluar, 1 analizando",
+    );
+    expect(
+      label("recomendada", "sin_cubrir", "recomendada", "condicional"),
+    ).toBe(
+      "4 destinos: 2 recomendadas, 1 con algo por aclarar, 1 sin candidata",
+    );
+    expect(label("recomendada")).toBe("1 destino, recomendada");
+    expect(label("sin_evaluar", "sin_evaluar")).toBe("2 destinos, sin evaluar");
+  });
+
+  it("tells the states apart with the shared styles only", () => {
+    const dots = Object.values(STATUS_DOT);
+    expect(new Set(dots).size).toBe(dots.length);
+    expect(dots.join(" ")).not.toMatch(/[[\]#]/);
   });
 
   it("frames what there is without coming too close", () => {
