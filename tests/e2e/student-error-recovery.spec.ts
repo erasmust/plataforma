@@ -146,6 +146,13 @@ test.describe("student error boundary and DB pool recovery", () => {
           .analyze();
         expect(violations).toEqual([]);
       }
+      // Retrying with the DB still down: the keyboard stays on the message.
+      await page.getByRole("button", { name: "Reintentar" }).press("Enter");
+      await expect(
+        page.getByRole("heading", {
+          name: "No hemos podido cargar esta página",
+        }),
+      ).toBeFocused();
     } finally {
       await withAdminClient((admin) => setConnectionLimit(admin, -1));
     }

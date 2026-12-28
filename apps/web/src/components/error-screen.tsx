@@ -1,6 +1,11 @@
 import Link from "next/link";
 import { Button, buttonVariants } from "./ui/button";
 
+/** A retry that fails again draws the screen anew, without the focused button. */
+function focusIfLost(heading: HTMLHeadingElement | null) {
+  if (document.activeElement === document.body) heading?.focus();
+}
+
 /**
  * What happened, a way to try again and a way out. The error itself is never
  * shown: the server log keeps it.
@@ -20,7 +25,13 @@ export function ErrorScreen({
 }) {
   return (
     <div role="alert">
-      <h1 className="text-display font-bold">{title}</h1>
+      <h1
+        ref={focusIfLost}
+        tabIndex={-1}
+        className="text-display font-bold focus:outline-none"
+      >
+        {title}
+      </h1>
       <p className="mt-2 max-w-prose text-pretty text-muted-foreground">
         {body}
       </p>
