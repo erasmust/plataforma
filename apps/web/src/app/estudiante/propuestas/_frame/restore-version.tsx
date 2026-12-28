@@ -10,6 +10,12 @@ import { useConfirmation } from "../../_home/use-confirmation";
 import { TEXT_ACTION } from "../proposal-ui";
 import { setDraftLocked, useDraftDirty, useDraftLocked } from "./draft-dirty";
 
+const FAILED = {
+  error: "restoreError",
+  refused: "restoreRefused",
+  tooLarge: "restoreTooLarge",
+} as const;
+
 /**
  * «Recuperar esta versión»: copies a saved version into the draft. The
  * version stays as it was, and the server evaluates every block again.
@@ -32,21 +38,31 @@ export function RestoreVersion({
   const dirty = useDraftDirty();
   // Only one version at a time.
   const locked = useDraftLocked();
-  const [state, setState] = useState<"idle" | "working" | "changed" | "error">(
-    "idle",
-  );
+  const [state, setState] = useState<
+    "idle" | "working" | "changed" | keyof typeof FAILED
+  >("idle");
 
   async function restore() {
     if (dirty || locked || !confirmation.asking) return;
     setState("working");
     setDraftLocked(true);
-    /** Stops here if the session has ended; any other refusal is an error. */
-    const refused = (response: Response) => {
-      if (response.ok) return false;
-      if (!reportSessionEnded(response)) throw new Error("refused");
+    const stop = (next: typeof state) => {
       confirmation.close();
       setDraftLocked(false);
-      setState("idle");
+      setState(next);
+    };
+    const refused = (response: Response) => {
+      if (response.ok) return false;
+      stop(
+        // The notice of the session already says it.
+        reportSessionEnded(response)
+          ? "idle"
+          : response.status === 403
+            ? "refused"
+            : response.status === 413
+              ? "tooLarge"
+              : "error",
+      );
       return true;
     };
     try {
@@ -74,9 +90,7 @@ export function RestoreVersion({
         },
       );
       if (saved.status === 409) {
-        confirmation.close();
-        setDraftLocked(false);
-        setState("changed");
+        stop("changed");
         // Nothing is unsaved here: bring the draft as it is now.
         router.refresh();
         return;
@@ -85,9 +99,7 @@ export function RestoreVersion({
       // The editor keeps its own copy of the draft: start again from the new.
       window.location.assign(window.location.pathname);
     } catch {
-      confirmation.close();
-      setDraftLocked(false);
-      setState("error");
+      stop("error");
     }
   }
 
@@ -131,11 +143,11 @@ export function RestoreVersion({
         {t("restore")}
       </button>
       <span role="status" className="text-destructive">
-        {state === "error"
-          ? t("restoreError")
-          : state === "changed" || confirmation.dropped
-            ? tp("askAgain")
-            : null}
+        {state === "changed" || (state === "idle" && confirmation.dropped)
+          ? tp("askAgain")
+          : state === "idle"
+            ? null
+            : t(FAILED[state])}
       </span>
     </span>
   );

@@ -1747,7 +1747,9 @@
     "restoreConfirm": "Sí, recuperarla",
     "restoring": "Recuperando…",
     "restoreCancel": "Cancelar",
-    "restoreError": "No se ha podido recuperar. Recarga la página e inténtalo de nuevo."
+    "restoreError": "No se ha podido recuperar. Recarga la página e inténtalo de nuevo.",
+    "restoreRefused": "No la hemos recuperado: el borrador o esta versión ya no están disponibles, o ahora no tienes permiso para cambiarlos.",
+    "restoreTooLarge": "Esta versión ocupa demasiado para copiarla en el borrador, que sigue igual. Puedes seguir descargando su PDF."
   },
   "StudentContext": {
     "metaTitle": "Mi perfil",
