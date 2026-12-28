@@ -44,8 +44,8 @@ type Board = {
   setFinalist: (item: SavedItem, finalist: boolean) => Promise<void>;
   save: (item: SavedItem) => Promise<void>;
   remove: (item: SavedItem) => Promise<void>;
-  /** The note as it is on screen, so undoing a removal does not lose it. */
-  noted: (item: SavedItem, notes: string) => void;
+  /** A note not saved yet, or null once it is: undoing does not lose it. */
+  noted: (item: SavedItem, notes: string | null) => void;
 };
 
 const BoardContext = createContext<Board | null>(null);
@@ -55,7 +55,9 @@ export function useBoard(): Board {
   return board;
 }
 
-type Answer = { ok: true } | { ok: false; error: string };
+/** What was saved of a destination; a deletion answers with it. */
+type Kept = Pick<SavedItem, "offerId" | "priority" | "notes">;
+type Answer = { ok: true; interest?: Kept } | { ok: false; error: string };
 
 async function send(
   url: string,
@@ -74,7 +76,12 @@ async function send(
           }
         : {}),
     });
-    if (response.ok) return { ok: true };
+    if (response.ok) {
+      const saved = (await response.json().catch(() => null)) as {
+        interest?: Kept;
+      } | null;
+      return { ok: true, interest: saved?.interest };
+    }
     const answer = (await response.json().catch(() => null)) as {
       error?: unknown;
     } | null;
@@ -136,7 +143,7 @@ export function SavedBoard({
   async function run(
     item: SavedItem,
     request: () => Promise<Answer>,
-    done: Notice,
+    done: Notice | ((kept?: Kept) => Notice),
   ) {
     if (busy) return;
     setSending(true);
@@ -156,7 +163,7 @@ export function SavedBoard({
       return;
     }
     follow.current = item.id;
-    setNotice(done);
+    setNotice(typeof done === "function" ? done(answer.interest) : done);
     startTransition(() => router.refresh());
   }
 
@@ -171,7 +178,11 @@ export function SavedBoard({
     busy,
     dragged,
     drag,
-    noted: (item, text) => notes.current.set(item.interestId ?? "", text),
+    noted: (item, text) => {
+      const id = item.interestId ?? "";
+      if (text === null) notes.current.delete(id);
+      else notes.current.set(id, text);
+    },
     setFinalist: (item, finalist) =>
       run(
         item,
@@ -188,11 +199,27 @@ export function SavedBoard({
     save: (item) =>
       run(item, () => add(item, {}), { text: t("saved", { name: item.name }) }),
     remove: (item) =>
-      run(item, () => send(`${API}/${item.interestId}`, "DELETE"), {
-        text: t("removed", { name: item.name }),
-        undo: () => restore(item),
-      }),
+      run(
+        item,
+        () => send(`${API}/${item.interestId}`, "DELETE"),
+        // What was deleted, not what this page drew: another tab may have
+        // changed it since.
+        (kept) =>
+          removed({
+            ...item,
+            ...(kept && {
+              offerId: kept.offerId,
+              priority: kept.priority,
+              notes: kept.notes,
+            }),
+          }),
+      ),
   };
+
+  const removed = (item: SavedItem): Notice => ({
+    text: t("removed", { name: item.name }),
+    undo: () => restore(item),
+  });
 
   async function restore(item: SavedItem) {
     const text = (
@@ -436,8 +463,10 @@ export function DestinationNote({
     ).then((answer) => {
       if (control.signal.aborted) return;
       inFlight.current = null;
-      if (answer.ok) stored.current = text;
-      else sent.current = stored.current;
+      if (answer.ok) {
+        stored.current = text;
+        if (field.current?.value === text) noted(item, null);
+      } else sent.current = stored.current;
       // Something typed meanwhile is not saved yet, and it does not say so.
       if (field.current?.value === text)
         setState(answer.ok ? "saved" : "error");
