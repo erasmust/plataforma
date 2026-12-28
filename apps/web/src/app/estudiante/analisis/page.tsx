@@ -12,12 +12,15 @@ import { requireAccess } from "../../../lib/access";
 import { AnalyzedAt } from "../_home/analyzed-at";
 import { formatCredits } from "../_home/hero";
 import { HomeNotice } from "../_home/home-proposal";
+import { HomeAnalysisWatcher } from "../_home/home-watcher";
 import { STATUS_TEXT, StatusIcon } from "../_home/status-icon";
+import { watchedOf } from "../_home/watch";
 import { PAGE } from "../comparar/_explorer/page-class";
 import {
   type AnalysisListRow,
   analysisList,
   type ListStatus,
+  latestByDestination,
 } from "./_motor/list";
 import { provenTotalsFor } from "./_motor/proven-totals";
 import { ReanalyzeButton } from "./_motor/reanalyze-button";
@@ -256,6 +259,17 @@ async function AnalysisList({
 
   return (
     <>
+      <HomeAnalysisWatcher
+        watched={watchedOf(
+          [...latestByDestination(analyses).values()].map((a) => ({
+            id: a.id,
+            status: a.status,
+            destination: institutions.find(
+              (i) => i.id === a.destinationInstitutionId,
+            )?.name,
+          })),
+        )}
+      />
       <section aria-labelledby="tus-analisis" className="flex flex-col gap-3">
         <h2 id="tus-analisis" className="sr-only">
           {t("listHeading")}

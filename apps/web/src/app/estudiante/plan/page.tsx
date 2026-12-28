@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Button } from "../../../components/ui/button";
 import { requireAccess } from "../../../lib/access";
 import { pageAddress } from "../../../lib/return-path";
+import { HomeAnalysisWatcher } from "../_home/home-watcher";
 import { PAGE } from "../comparar/_explorer/page-class";
 import { RememberDestination } from "../shell/remember-destination";
 import { loadPlan, PLAN_PATH } from "./_plan/load-plan";
@@ -96,6 +97,7 @@ async function Plan({
           destination: plan.destination.name,
         })}
       />
+      <HomeAnalysisWatcher watched={plan.watched} />
       {destino === plan.destination.id && plan.destination.saved ? (
         <RememberDestination
           accountId={actor.userId}

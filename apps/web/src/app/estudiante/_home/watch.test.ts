@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HomeDestination, StudentHome } from "./types";
-import { pollDelay, watchedAnalyses } from "./watch";
+import { pollDelay, watchedAnalyses, watchedOf } from "./watch";
 
 const destination = (
   id: string,
@@ -39,6 +39,16 @@ describe("watchedAnalyses", () => {
       { analysisId: "a-r", destination: "Destino r" },
     ]);
   });
+});
+
+it("does not wait for a destination that the page cannot name", () => {
+  expect(
+    watchedOf([
+      { id: "a", status: "running", destination: undefined },
+      { id: "b", status: "running", destination: "Brno" },
+      { id: "c", status: "needs_review", destination: "Bolonia" },
+    ]),
+  ).toEqual([{ analysisId: "b", destination: "Brno" }]);
 });
 
 describe("pollDelay", () => {

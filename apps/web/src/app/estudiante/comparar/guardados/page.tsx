@@ -6,6 +6,7 @@ import { artFor } from "../../_home/art";
 import { DestinationArt } from "../../_home/destination-art";
 import { formatCredits } from "../../_home/hero";
 import { HomeNotice } from "../../_home/home-proposal";
+import { HomeAnalysisWatcher } from "../../_home/home-watcher";
 import { Icon } from "../../_home/icons";
 import {
   currentRows,
@@ -352,6 +353,7 @@ export default async function SavedPage() {
           </ul>
         </section>
       ) : null}
+      <HomeAnalysisWatcher watched={data.watched} />
       <div className="mt-10">
         <HomeNotice />
       </div>

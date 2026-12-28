@@ -9,6 +9,7 @@ import { getPublicDegree, listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext, listDestinationInterests } from "@ea/mobility";
 import { madridDate } from "../../../../lib/madrid-date";
 import { getOriginSelection } from "../../_home/origin-selection";
+import { type WatchedAnalysis, watchedOf } from "../../_home/watch";
 import { verifiedOriginTotal } from "../../analisis/_motor/header";
 import { latestByDestination } from "../../analisis/_motor/list";
 import { verifiedOriginCoverage } from "../../analisis/_motor/origin-coverage";
@@ -30,6 +31,8 @@ export type ExplorerData = {
   fit: CourseFit;
   /** The latest analysis of each destination, whatever its state. */
   latest: ReadonlyMap<string, string>;
+  /** What is still being analysed, for the page to change when it ends. */
+  watched: WatchedAnalysis[];
   summary: ExplorerContextSummary;
   /** Country of the student's university, as stored. */
   originCountry: string | null;
@@ -134,6 +137,13 @@ export async function loadExplorer(actor: Actor): Promise<ExplorerData | null> {
     ),
   });
 
+  const names = new Map([
+    ...extraInstitutions.map((i) => [i.id, i.name] as const),
+    ...screening.map(
+      (s) =>
+        [s.destinationInstitutionId, s.destinationInstitutionName] as const,
+    ),
+  ]);
   const chosen = new Map(fit.courses.map((c, i) => [c.courseId, i]));
   const input: Omit<ExplorerInput, "query"> = {
     screening,
@@ -163,6 +173,13 @@ export async function loadExplorer(actor: Actor): Promise<ExplorerData | null> {
     fit,
     latest: new Map(
       latestAnalyses.map((a) => [a.destinationInstitutionId, a.id]),
+    ),
+    watched: watchedOf(
+      latestAnalyses.map((a) => ({
+        id: a.id,
+        status: a.status,
+        destination: names.get(a.destinationInstitutionId),
+      })),
     ),
     summary,
     originCountry: originInstitution?.country ?? null,

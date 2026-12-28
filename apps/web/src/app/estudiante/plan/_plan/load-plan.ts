@@ -20,6 +20,7 @@ import {
   getOriginSelection,
   noGuideReason,
 } from "../../_home/origin-selection";
+import { watchedOf } from "../../_home/watch";
 import { latestByDestination } from "../../analisis/_motor/list";
 import {
   currentDestination,
@@ -159,6 +160,11 @@ export async function loadPlan(
     context,
     draft,
     analysis,
+    watched: watchedOf(
+      summary
+        ? [{ ...summary, destination: byId.get(destinationId)?.name }]
+        : [],
+    ),
     view: planView(input),
     originName: byId.get(context.institutionId)?.name ?? "",
     destination: {
