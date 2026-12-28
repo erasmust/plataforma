@@ -334,7 +334,7 @@ export function SavedBoard({
       {notices.map((notice) => (
         <div
           key={notice.id}
-          className="pointer-events-auto flex min-h-12 max-w-full items-center gap-3 rounded-[9px] bg-foreground py-1 pr-1.5 pl-4 text-sm text-background shadow-[0_16px_44px_rgb(20_24_28/0.28)]"
+          className="pointer-events-auto flex min-h-12 max-w-full items-center gap-3 rounded-lg border border-border-strong bg-foreground py-1 pr-1.5 pl-4 text-sm text-background"
         >
           <span className="min-w-0 text-pretty">
             {notice.error && notices.length > 1
