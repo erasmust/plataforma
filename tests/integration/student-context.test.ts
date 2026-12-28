@@ -16,6 +16,7 @@ import {
   registerSource,
 } from "@ea/sources";
 import { afterAll, describe, expect, it } from "vitest";
+import { GET as getStudyCoursesRoute } from "../../apps/web/src/app/api/estudiante/asignaturas/route.ts";
 import {
   DELETE as deleteByIdRoute,
   GET as getByIdRoute,
@@ -212,6 +213,27 @@ describe("student academic context and UserResource authorization through real r
       [teamUser.userId],
     );
     const headersScoped = await signInHeaders(scopedStudent.email);
+
+    // The published courses of some studies (M6-26) are only for students.
+    const studies = `/api/estudiante/asignaturas?${new URLSearchParams({
+      institutionId: instA,
+      degreeId: degreeA,
+    })}`;
+    for (const [headers, status] of [
+      [undefined, 401],
+      [headersTeam, 403],
+      [headersScoped, 403],
+      [headersA, 200],
+    ] as const) {
+      const response = await getStudyCoursesRoute(
+        makeRequest(studies, "GET", headers),
+      );
+      expect(response.status).toBe(status);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      if (status !== 200) {
+        expect(Object.keys(await response.json())).toEqual(["error"]);
+      }
+    }
 
     // 3. Visitor gets 401 across GET/PUT/DELETE.
     expect(
