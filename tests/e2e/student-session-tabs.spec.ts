@@ -226,6 +226,25 @@ test("a tab checks the session when it is seen again, but not every time", async
   await expect(notice(page)).toBeVisible();
 });
 
+test("a public page stays in view for a visitor when the account signs out", async ({
+  page,
+  context,
+}) => {
+  await demoStudent(page);
+  await page.goto("/catalogo");
+  const menu = page.getByRole("navigation", { name: "Principal" });
+  await expect(menu).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/estudiante");
+  await signOut(other);
+  await expect(menu).toHaveCount(0);
+  await expect(
+    main(page).getByRole("heading", { name: "Catálogo público", level: 1 }),
+  ).toBeVisible();
+  await expect(notice(page)).toHaveCount(0);
+  await expectPath(page, "/catalogo");
+});
+
 test("a public page seen without an account stays as it is", async ({
   page,
   context,

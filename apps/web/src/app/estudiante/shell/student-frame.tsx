@@ -40,9 +40,12 @@ const accountIdOf = (actor: Actor) =>
 /** Menu, search and main landmark of the student area. */
 export async function StudentFrame({
   actor,
+  isPublic = false,
   children,
 }: {
   actor: Actor;
+  /** Whether the page can also be read without an account. */
+  isPublic?: boolean;
   children: ReactNode;
 }) {
   // Not awaited: the menu paints first and its foot streams in.
@@ -50,7 +53,7 @@ export async function StudentFrame({
   const context = await loadContextSummary(actor);
   const navigation = studentNavigation(context?.degreePath);
   return (
-    <SessionGuard accountId={accountIdOf(actor)}>
+    <SessionGuard accountId={accountIdOf(actor)} isPublic={isPublic}>
       <CommandPaletteProvider navigation={navigation}>
         <div className="min-h-screen lg:flex">
           <StudentSidebar
@@ -74,15 +77,20 @@ export async function StudentFrame({
  */
 export function SharedPageFrame({
   actor,
+  isPublic = false,
   children,
 }: {
   actor: Actor;
+  /** Whether the page can also be read without an account. */
+  isPublic?: boolean;
   children: ReactNode;
 }) {
   return authorize(actor, "student.area.enter", GLOBAL_RESOURCE).allowed ? (
-    <StudentFrame actor={actor}>{children}</StudentFrame>
+    <StudentFrame actor={actor} isPublic={isPublic}>
+      {children}
+    </StudentFrame>
   ) : (
-    <SessionGuard accountId={accountIdOf(actor)}>
+    <SessionGuard accountId={accountIdOf(actor)} isPublic={isPublic}>
       <PublicFrame>{children}</PublicFrame>
     </SessionGuard>
   );

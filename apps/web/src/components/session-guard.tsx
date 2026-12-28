@@ -38,10 +38,13 @@ const SECRETS = [
  */
 export function SessionGuard({
   accountId,
+  isPublic = false,
   children,
 }: {
   /** Who the page was made for; null for a visitor. */
   accountId: string | null;
+  /** Whether anybody may read it, so that signing out does not hide it. */
+  isPublic?: boolean;
   children: ReactNode;
 }) {
   const interruption = useInterruption();
@@ -63,7 +66,7 @@ export function SessionGuard({
   // What was interrupted is this page, not the one that replaces it.
   useLayoutEffect(() => restoreSession, []);
 
-  useSessionWatch(accountId);
+  useSessionWatch(accountId, isPublic);
 
   // By now the page is empty: nothing in it asks before leaving, and its
   // address, which may hold a search, is not for the other account.

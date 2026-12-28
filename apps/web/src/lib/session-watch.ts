@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { authClient } from "./auth-client";
 import {
@@ -32,13 +33,23 @@ const RECENT_MS = 60_000;
  * Keeps the page of an account up to date with a session that can change
  * somewhere else: in another tab, or while this one was hidden. It only acts
  * on what the server says; an answer that does not arrive changes nothing.
- * A page that is already hidden waits for the student instead.
+ * A page that is already hidden waits for the student instead. A public page
+ * is not hidden without a session: the server draws it again for a visitor.
  */
-export function useSessionWatch(accountId: string | null): void {
+export function useSessionWatch(
+  accountId: string | null,
+  isPublic: boolean,
+): void {
+  const router = useRouter();
   useEffect(() => {
     if (!accountId) return;
     let current = true;
     let checkedAt = Date.now();
+
+    const signedOut = () => {
+      if (isPublic) router.refresh();
+      else reportSignedOut();
+    };
 
     async function check() {
       const before = checkedAt;
@@ -49,13 +60,13 @@ export function useSessionWatch(accountId: string | null): void {
       });
       if (!current) return;
       if (error) checkedAt = before;
-      else if (!data) reportSignedOut();
+      else if (!data) signedOut();
       else if (data.user.id !== accountId) reportOtherAccount();
     }
 
     const onNotice = ({ data }: MessageEvent<Notice>) => {
       if (isSessionEnded()) return;
-      if (data === null) reportSignedOut();
+      if (data === null) signedOut();
       // That page may be the old one, so the server decides.
       else if (data !== accountId) void check();
     };
@@ -79,5 +90,5 @@ export function useSessionWatch(accountId: string | null): void {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [accountId]);
+  }, [accountId, isPublic, router]);
 }
