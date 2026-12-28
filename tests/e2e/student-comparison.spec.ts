@@ -556,16 +556,12 @@ test("student compares studied destinations with viability, unknown metadata kep
   ).toHaveAttribute("href", "/estudiante/asignaturas");
 
   // The bookmark adds the ready destination to «en estudio» right from its card.
-  await page
-    .getByRole("button", {
-      name: `Añadir ${scenario.destReadyName} a destinos en estudio`,
-    })
-    .click();
-  await expect(
-    page.getByRole("button", {
-      name: `Quitar ${scenario.destReadyName} de destinos en estudio`,
-    }),
-  ).toHaveAttribute("aria-pressed", "true");
+  const saved = page.getByRole("button", {
+    name: `Guardar ${scenario.destReadyName} en destinos en estudio`,
+  });
+  await expect(saved).toHaveAttribute("aria-pressed", "false");
+  await saved.click();
+  await expect(saved).toHaveAttribute("aria-pressed", "true");
 
   // «Solo en estudio» keeps both studied destinations.
   await page.getByRole("button", { name: "Buscar y filtrar" }).click();
@@ -1377,7 +1373,7 @@ test("first-visit Explorer shows provable ECTS, handles stale selection, empty o
   expect(firstDest).toBeDefined();
   if (!firstDest) return;
   const bookmark = page.getByRole("button", {
-    name: `Añadir ${firstDest.name} a destinos en estudio`,
+    name: `Guardar ${firstDest.name} en destinos en estudio`,
   });
   await expect(bookmark).toHaveAttribute("aria-pressed", "false");
   await page

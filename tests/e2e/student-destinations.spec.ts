@@ -470,8 +470,10 @@ test("the detail opens beside the table, follows the arrows and closes; columns 
   await rows.filter({ hasText: "Brno" }).focus();
   await page.keyboard.press("g");
   await expect(
-    page.getByRole("button", { name: /^Añadir Brno.* a destinos en estudio$/ }),
-  ).toBeVisible();
+    page.getByRole("button", {
+      name: /^Guardar Brno.* en destinos en estudio$/,
+    }),
+  ).toHaveAttribute("aria-pressed", "false");
 
   // A destination that is no longer there does not take a place.
   const gone = "00000000-0000-4000-8000-000000000000";
@@ -720,7 +722,12 @@ test("taking a destination out of the table or its sheet can be undone with its 
 
   await page.goto(COMPARISON_PATH);
   const remove = page.getByRole("button", {
-    name: /^Quitar Brno.* en estudio$/,
+    name: /^Guardar Brno.* en estudio$/,
+    pressed: true,
+  });
+  const add = page.getByRole("button", {
+    name: /^Guardar Brno.* en estudio$/,
+    pressed: false,
   });
   const add = page.getByRole("button", { name: /^Añadir Brno.* en estudio$/ });
   const undo = page.getByRole("button", { name: "Deshacer" });
@@ -776,7 +783,7 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
   const undo = (page: Page) => page.getByRole("button", { name: "Deshacer" });
   const bookmark = (page: Page, name: string) =>
     page.getByRole("button", {
-      name: new RegExp(`^(Quitar|Añadir) ${name}.* en estudio$`),
+      name: new RegExp(`^Guardar ${name}.* en estudio$`),
     });
 
   async function interests(page: Page) {
@@ -1024,7 +1031,12 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     const before = await noted(page);
     // A finalist has no bookmark: it is taken out after leaving them.
     await card.getByRole("button", { name: /^Quitar de finalistas/ }).click();
-    await card.getByRole("button", { name: /^Quitar .+ en estudio$/ }).click();
+    await card
+      .getByRole("button", {
+        name: /^Guardar .+ en estudio$/,
+        pressed: true,
+      })
+      .click();
     await undo(page).click();
     await expect(page.getByText(/^Brno.+ vuelve a estar en/)).toBeVisible();
     expect((await noted(page))[0]?.notes).toBe(before[0]?.notes);
@@ -1093,7 +1105,10 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     await expect(brno).toHaveAttribute("aria-pressed", "false");
     await expect(brno).toBeEnabled();
     const other = page
-      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .getByRole("button", {
+        name: /^Guardar .+ en estudio$/,
+        pressed: true,
+      })
       .first();
     await context.setOffline(true);
     await other.click();
@@ -1130,7 +1145,7 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     await page.setViewportSize({ width: 390, height: 500 });
     await page.goto(`${COMPARISON_PATH}/guardados`);
     const last = page
-      .getByRole("button", { name: /^(Quitar|Añadir) .+ en estudio$/ })
+      .getByRole("button", { name: /^Guardar .+ en estudio$/ })
       .last();
     const was = await last.getAttribute("aria-pressed");
     if (was === "false") {
@@ -1138,7 +1153,10 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
       await expect(page.getByText(/^Has guardado/)).toBeVisible();
     }
     const removable = page
-      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .getByRole("button", {
+        name: /^Guardar .+ en estudio$/,
+        pressed: true,
+      })
       .last();
     await removable.scrollIntoViewIfNeeded();
     await expect(removable).toBeEnabled();
@@ -1182,7 +1200,10 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     // Its card may be gone: then, to the title of the page.
     await page.goto(`${COMPARISON_PATH}/guardados`);
     await page
-      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .getByRole("button", {
+        name: /^Guardar .+ en estudio$/,
+        pressed: true,
+      })
       .first()
       .click();
     await expect(undo(page)).toBeVisible();
