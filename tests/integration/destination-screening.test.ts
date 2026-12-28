@@ -1747,7 +1747,7 @@ describe("Madrid day agreement validity across Inicio, Plazos, Explorador and GE
     }
   });
 
-  it("tells a guide with text from a blank one without reading long guides whole", async () => {
+  it("tells a guide with text from a blank one, however long it is and however it is stored", async () => {
     const institutionId = await requireSavedId(
       saveEntry(
         "institution",
