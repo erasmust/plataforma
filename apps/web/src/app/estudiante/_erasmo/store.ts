@@ -31,6 +31,8 @@ export type Turn = {
   id: number;
   question: string;
   request: Pick<ErasmoRequest, "text" | "ask">;
+  /** The address it was asked at. */
+  page?: string;
   answer?: Answer;
   failure?: Failure;
 };
@@ -198,11 +200,23 @@ async function send(request: ErasmoRequest): Promise<Sent> {
   }
 }
 
+/** An analysis or a proposal, which are of one destination. */
+const OF_ONE = /^\/estudiante\/(analisis|propuestas)\/./;
+const pageNow = () => window.location.pathname + window.location.search;
+
 function lastAsk(before: number): Ask | undefined {
   const last = state.turns
     .filter((turn) => turn.id < before && turn.answer)
-    .at(-1)?.answer;
-  return last && { intent: last.intent, ...last.subject };
+    .at(-1);
+  if (!last?.answer) return undefined;
+  const { intent, subject } = last.answer;
+  const seen = placeOf(window.location);
+  // Another thing has been opened since: it speaks of that one now.
+  const moved =
+    last.page !== undefined &&
+    last.page !== pageNow() &&
+    (seen.destinationId !== undefined || OF_ONE.test(seen.path));
+  return { intent, ...(moved ? {} : subject) };
 }
 
 async function resolve(turn: Turn) {
@@ -225,6 +239,7 @@ async function resolve(turn: Turn) {
             id: turn.id,
             question: turn.question,
             request: turn.request,
+            page: turn.page,
             ...outcome,
           }
         : other,
@@ -242,6 +257,7 @@ export function askErasmo(question: string, ask?: Ask): void {
     id: (state.turns.at(-1)?.id ?? 0) + 1,
     question: text,
     request: ask ? { ask } : { text },
+    page: pageNow(),
   };
   set({ turns: [...state.turns, turn].slice(-MAX_TURNS) });
   void resolve(turn);

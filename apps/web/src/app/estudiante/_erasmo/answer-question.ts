@@ -42,6 +42,7 @@ const askInput = z.strictObject({
   courseId: id.optional(),
   otherId: id.optional(),
   place: z.enum(PLACES).optional(),
+  change: z.enum(["course", "destination"]).optional(),
 });
 const erasmoInput = z
   .strictObject({
@@ -130,6 +131,9 @@ const ABOUT_DESTINATION: ReadonlySet<Intent> = new Set([
   "analysis",
 ]);
 
+/** Of every destination, unless the question goes on about one. */
+const GOES_ON: ReadonlySet<Intent> = new Set(["deadlines", "guides"]);
+
 type Asked = {
   actor: Extract<Actor, { kind: "user" }>;
   now: Date;
@@ -148,16 +152,19 @@ const ABOUT_THEIRS: ReadonlySet<Intent> = new Set([
 
 const pickDestination = (
   home: StudentHome,
-  { intent, courses }: Question,
+  { intent, courses, destinations }: Question,
   among: readonly string[],
 ) =>
   home.destinations
     .filter((d) => among.includes(d.institutionId))
-    .slice(0, 4)
+    .slice(0, 6)
     .map((d) =>
       ask(intent, d.name, {
         destinationId: d.institutionId,
         ...(courses.length === 1 ? { courseId: courses[0] } : {}),
+        ...(intent === "compare" && destinations[0]
+          ? { otherId: destinations[0] }
+          : {}),
       }),
     );
 const pickCourse = (
@@ -167,7 +174,7 @@ const pickCourse = (
 ) =>
   (home.origin?.courses ?? [])
     .filter((c) => among.includes(c.courseId))
-    .slice(0, 5)
+    .slice(0, 8)
     .map((c) =>
       ask(intent === "compare" ? "fit" : intent, c.title, {
         courseId: c.courseId,
@@ -188,6 +195,7 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
     (intent === "unknown" || (intent === "where" && !question.place));
   if (!ABOUT_THEIRS.has(intent) && !lost) return null;
   const all = home.destinations.map((d) => d.institutionId);
+  const mine = (home.origin?.courses ?? []).map((c) => c.courseId);
   const others = all.filter((d) => !question.against.includes(d));
   const aboutCourse = ABOUT_COURSE.has(intent) || intent === "compare";
   const say = (text: string, choices: Answer["choices"]): Answer => ({
@@ -196,6 +204,24 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
     choices,
   });
 
+  if (question.change === "destination")
+    return say(
+      t("whichDestination"),
+      pickDestination(
+        home,
+        question,
+        all.filter((d) => !destinations.includes(d)),
+      ),
+    );
+  if (question.change === "course")
+    return say(
+      t("otherCourse"),
+      pickCourse(
+        home,
+        question,
+        mine.filter((c) => !courses.includes(c)),
+      ),
+    );
   if (elsewhere && home.destinations.length > 0) {
     if (intent === "compare" && destinations.length >= 2) return null;
     return {
@@ -214,7 +240,7 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
   }
   if (maybe.destinations.length > 0)
     return say(
-      t("didYouMean"),
+      t(maybe.destinations.length > 1 ? "whichOne" : "didYouMean"),
       pickDestination(home, question, maybe.destinations),
     );
   if (aboutCourse && maybe.courses.length > 0)
@@ -222,15 +248,13 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
       t("didYouMean"),
       pickCourse(home, question, [...courses, ...maybe.courses]),
     );
-  if (question.stranger && (home.origin?.courses.length ?? 0) > 0) {
-    const mine = (home.origin?.courses ?? []).map((c) => c.courseId);
+  if (question.stranger && mine.length > 0)
     return say(
       t("stranger"),
       destinations.length > 0 && ABOUT_COURSE.has(intent)
         ? pickCourse(home, question, mine)
         : pickDestination(home, question, others),
     );
-  }
   if (aboutCourse && courses.length > 1)
     return say(t("whichCourse"), pickCourse(home, question, courses));
   // «No quiero ir a Brno» does not say which of the rest.
@@ -247,8 +271,16 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
 async function answer(question: Question, asked: Asked): Promise<Answer> {
   const { actor, now, home, here, last } = asked;
   const { courses, destinations } = question;
+  // The destination stays while the subject changes: «¿qué encaja allí?».
+  const kept =
+    home.destinations.find(
+      (d) =>
+        d.institutionId === last?.destinationId &&
+        !question.against.includes(d.institutionId),
+    )?.institutionId ?? null;
   const unclear = toClarify(question, home);
-  if (unclear) return unclear;
+  if (unclear)
+    return kept ? { ...unclear, subject: { destinationId: kept } } : unclear;
   // «Compara Redes en Bolonia y Brno» is about that course in each.
   const intent =
     question.intent === "compare" && courses.length === 1
@@ -261,14 +293,15 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
   const destinationId =
     named ??
     (ABOUT_DESTINATION.has(intent)
-      ? (home.destinations.find(
-          (d) => d.institutionId === before?.destinationId,
-        )?.institutionId ?? here.destinationId)
-      : null);
+      ? (kept ?? here.destinationId)
+      : GOES_ON.has(intent) && question.goesOn
+        ? kept
+        : null);
   const courseId = !ABOUT_COURSE.has(intent)
     ? null
     : (courses[0] ??
       (named ? before?.courseId : undefined) ??
+      (question.sameCourse ? last?.courseId : undefined) ??
       (intent === "why" || (intent === "fit" && !named)
         ? here.courseId
         : null));
@@ -306,6 +339,11 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
         focused.origin?.courses.find((c) => c.courseId === courseId)
           ?.courseId ?? null,
       explicit: destinationId !== null,
+      open: {
+        course: courses.length === 0 || question.loose,
+        destination: !named,
+      },
+      kept,
       ...(question.place ? { place: question.place } : {}),
       ...(question.outside ? { outside: question.outside } : {}),
       ...(question.task ? { task: question.task } : {}),
@@ -373,10 +411,13 @@ function greet(home: StudentHome, here: Here, path: string): Hello {
 
 /** A button carries the question already understood; its ids are checked. */
 function fromAsk(home: StudentHome, wanted: Ask): Question {
-  const { intent, place, destinationId, courseId, otherId } = wanted;
+  const { intent, place, destinationId, courseId, otherId, change } = wanted;
   return {
     intent,
     ...(place ? { place } : {}),
+    ...(change ? { change } : {}),
+    goesOn: false,
+    sameCourse: false,
     courses: (home.origin?.courses ?? [])
       .map((c) => c.courseId)
       .filter((c) => c === courseId),

@@ -209,6 +209,28 @@ export const familiar = (word: string): boolean =>
   // «Programación» is no typo of «programa», but it is a subject.
   (word !== "programacion" && isEveryday(word));
 
+const LITTLE = new Set(
+  `a al ahi ano aun ay con da dan de del dia di doy e el en era eran es ese esa
+  eso fue ha han has hay he hoy i ir la las le les lo los mal mas me mi mia mio
+  mis muy ni no nos o os par por que se ser si sin son su sus tal tan te ti tu
+  tus u un una uno va van ve ven ver vez voy y ya yo q k x d ok hey dos`
+    .trim()
+    .split(/\s+/),
+);
+
+/**
+ * Right after a title nothing is taken for granted: «Biología molecular» ends
+ * like a verb, and «Redes WAN» is not a little word.
+ */
+export const plainAfterTitle = (word: string): boolean =>
+  word.length < 4
+    ? LITTLE.has(word)
+    : EVERYDAY.has(word) ||
+      Object.hasOwn(SHORT, word) ||
+      LEAVE.has(word) ||
+      KNOWN.has(word) ||
+      VOCABULARY.some((known) => slip(word, known));
+
 const isEveryday = (word: string): boolean =>
   EVERYDAY.has(word) ||
   Object.hasOwn(SHORT, word) ||

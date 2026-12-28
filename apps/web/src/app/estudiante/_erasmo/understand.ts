@@ -10,12 +10,22 @@ export type Question = Omit<Entities, "rest"> & {
   task?: Task;
   /** Something else it asks in the same sentence. */
   also: Intent | null;
+  /** «Allí», «¿y los plazos?»: it goes on about the same destination. */
+  goesOn: boolean;
+  /** «Esa asignatura», «¿y su guía?»: about the same course. */
+  sameCourse: boolean;
+  /** A button of the line that says what it is about. */
+  change?: Ask["change"];
   /** How sure the rules are. */
   sure: boolean;
 };
 
 /** «¿Y en Brno?», «¿y Redes?»: the same question about something else. */
 const FOLLOW_UP = /^(y|e|o|pero|ahora)\b/;
+const THERE =
+  /\b(alli|alla|ahi|(ese|este|dicho|mismo) (destino|sitio)|(esa|esta|misma) (universidad|ciudad))\b/;
+const THAT_COURSE =
+  /\b(esa|dicha|misma) (asignatura|materia)\b|^(y )?(la|su|sus|los|que) (guia|creditos)( tiene)?$/;
 
 /** Intents that make sense again with another course or destination. */
 const REPEATABLE: ReadonlySet<Intent> = new Set([
@@ -56,7 +66,10 @@ export function understand(text: string, names: Names, last?: Ask): Question {
   const clues = {
     course: courses.length + maybe.courses.length > 0,
     destinations:
-      destinations.length + maybe.destinations.length + (elsewhere ? 1 : 0),
+      // Two universities of one city are one place in the question.
+      destinations.length +
+      Math.min(1, maybe.destinations.length) +
+      (elsewhere ? 1 : 0),
   };
   let found: Understood = classify(question, clues);
 
@@ -86,6 +99,8 @@ export function understand(text: string, names: Names, last?: Ask): Question {
     ...(found.outside ? { outside: found.outside } : {}),
     ...(found.intent === "action" ? taskOf(found.task, clues) : {}),
     ...entities,
+    goesOn: FOLLOW_UP.test(plain(words(text))) || THERE.test(question),
+    sameCourse: THAT_COURSE.test(question),
     also: partsOf(text, names).find((i) => i !== found.intent) ?? null,
     // «¿Bolonia o Brno?» can only be one thing; in a longer question, two
     // names alone do not say that they are to be compared.

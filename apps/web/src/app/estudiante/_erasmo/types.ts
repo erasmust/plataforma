@@ -19,6 +19,7 @@ export const INTENTS = [
   "where",
   "rules",
   "analysis",
+  "sources",
   "decision",
   "abilities",
   "action",
@@ -98,6 +99,8 @@ export type Ask = Subject & {
   place?: Place;
   /** Second destination of a comparison. */
   otherId?: string;
+  /** The course or the destination was another one: ask which. */
+  change?: "course" | "destination";
 };
 
 export type ErasmoRequest = {
@@ -130,8 +133,13 @@ export type AnswerAction =
 
 export type Suggestion = { label: string; ask: Ask };
 
+/** What Erasmo has understood that the question is about. */
+export type About = { label: string; change: Suggestion[] };
+
 export type Answer = {
   intent: Intent;
+  /** Always there when it speaks of a course or a destination of theirs. */
+  about?: About;
   /** Short paragraphs. */
   text: string[];
   rows?: AnswerRow[];

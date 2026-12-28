@@ -229,6 +229,15 @@ const alike = [
   edition("est1", "Estadística II"),
 ];
 
+const mixed = [
+  edition("bio", "Biología Celular"),
+  edition("his", "Historia de España"),
+  edition("fis", "Física Cuántica"),
+  edition("pen", "Derecho Penal I"),
+  edition("con", "Contabilidad Financiera"),
+];
+const inputEditionIds = mixed.map((c) => c.editionId);
+
 export const WORLDS = {
   /** Bolonia up to date, Brno to review, Łódź running, Dresde without any. */
   base,
@@ -276,5 +285,48 @@ export const WORLDS = {
     ],
     analyses: [],
     provenTotals: new Map(),
+  },
+  /** Other studies, and two universities in the same city. */
+  cities: {
+    ...base,
+    context: {
+      ...base.context,
+      originCourseIds: mixed.map((c) => c.courseId),
+    } as World["context"],
+    originEditions: mixed,
+    ...places(
+      saved("lis", "Universidade de Lisboa", "PT", 1),
+      saved("nov", "Universidade NOVA de Lisboa", "PT", 2),
+      saved("leu", "KU Leuven", "BE", 3),
+      saved("tur", "University of Turku", "FI", 4),
+    ),
+    screening: [
+      {
+        destinationInstitutionId: "leu",
+        coverage: { status: "disponible" },
+        offers: [offer],
+      },
+    ],
+    analyses: [
+      {
+        ...analysis(
+          "a-leu",
+          "leu",
+          "completed",
+          [
+            block("a-leu", 1, "recomendada", ["o-bio"], ["d-cel"], ["6", "6"]),
+            block("a-leu", 2, "condicional", ["o-pen"], ["d-law"], ["6", "6"]),
+          ],
+          "2026-12-02T10:00:00Z",
+        ),
+        inputEditionIds,
+      },
+    ],
+    editions: [
+      edition("cel", "Cell Biology", "6", "d"),
+      edition("law", "Criminal Law", "6", "d"),
+    ],
+    fragments: [],
+    provenTotals: new Map([["a-leu", { credits: "30", system: "ECTS" }]]),
   },
 } satisfies Record<string, World>;

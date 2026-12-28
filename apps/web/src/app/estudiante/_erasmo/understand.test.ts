@@ -140,6 +140,11 @@ const PHRASES: Record<Exclude<Intent, "unknown">, string[]> = {
     "estado de mis análisis",
     "que ha salido en el analisis de lodz",
   ],
+  sources: [
+    "de dónde sacáis la información",
+    "cuáles son vuestras fuentes",
+    "de donde salen los datos",
+  ],
   decision: [
     "¿Me convalidan Redes I?",
     "¿Me van a aceptar esta propuesta?",

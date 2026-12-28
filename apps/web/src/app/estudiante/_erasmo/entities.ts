@@ -4,6 +4,7 @@ import {
   corrected,
   distance,
   familiar,
+  plainAfterTitle,
   SUBJECTS,
   slip,
   typoLimit,
@@ -378,7 +379,9 @@ export function entitiesIn(text: string, names: Names): Entities {
       !taken.has(i) &&
       !cityAt(i) &&
       (SUBJECTS.has(after) ||
-        ((i === direct || through) && unknown(i)) ||
+        ((i === direct || through) &&
+          !/^\d/.test(after) &&
+          !plainAfterTitle(after)) ||
         (through &&
           OF.has(tokens[direct] ?? "") &&
           /^[a-z]{3,}$/.test(after) &&
@@ -512,6 +515,8 @@ export function entitiesIn(text: string, names: Names): Entities {
     against: against.map((h) => h.id),
     elsewhere: cities[0] ?? null,
     stranger,
-    rest: tokens.filter((_, i) => !taken.has(i) && !cityAt(i)),
+    rest: tokens.filter(
+      (_, i) => !taken.has(i) && !beside.has(i) && !cityAt(i),
+    ),
   };
 }

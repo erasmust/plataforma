@@ -1,7 +1,13 @@
 import type { Answer } from "./types";
 
 /** The answer as it is heard: its rows are part of it, and so is a choice. */
-export function spoken({ text, rows, choices, actions }: Answer): string {
+export function spoken({
+  about,
+  text,
+  rows,
+  choices,
+  actions,
+}: Answer): string {
   const said = rows?.length
     ? rows.map((r) =>
         [r.label, r.value, r.word, r.note].filter(Boolean).join(", "),
@@ -10,5 +16,9 @@ export function spoken({ text, rows, choices, actions }: Answer): string {
       text.length === 1 && !actions?.length
       ? (choices ?? []).map((c) => c.label)
       : [];
-  return [...text, ...said.map((line) => `${line}.`)].join(" ");
+  return [
+    ...(about ? [`${about.label}.`] : []),
+    ...text,
+    ...said.map((line) => `${line}.`),
+  ].join(" ");
 }

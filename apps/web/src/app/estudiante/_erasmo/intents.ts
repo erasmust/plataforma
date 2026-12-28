@@ -39,7 +39,8 @@ const RULES: Record<
     [/\bcomo voy\b/, 3],
     [/^(y )?que sigue$/, 4],
     [/\b(avanzar|adelantar)\b/, 3],
-    [/\bque (me )?falta( por)? hacer\b/, 3],
+    [/\bque (me )?(falta|queda)n?( por)? hacer\b/, 4],
+    [/\bcomo (va|esta) todo\b/, 4],
   ],
   proposal: [
     [/\bpropuestas?\b/, 2],
@@ -74,6 +75,7 @@ const RULES: Record<
     ],
     [/\b(ningun|ninguna|no \w+|sin) (\w+ )?(candidat[oa]s?|equivalencia)\b/, 2],
     [/\bcomo (asi )?que\b/, 2.5],
+    [/\bque (tengo que|hay que|debo) (mirar|revisar|comprobar)\b/, 2.5],
     [
       /\bno (esta|sale|aparece|se ha|han|ha|sido) ?(\w+ )?(evaluad|analizad|recomendad)/,
       2.5,
@@ -107,6 +109,8 @@ const RULES: Record<
     ],
     [/\bpor (cual|que asignatura|cuales) (la|lo|se)?\b/, 2],
     [/\b(sirve|sirven|vale|valen|valdria|serviria)\b.*\b(para|por|como)\b/, 2],
+    [/\b(cuantas?|cuantos|cuales|que) me recomiendan\b/, 3],
+    [/\bse quedan? (sin|fuera)\b/, 3],
     [/\b(emparej\w+|calz\w+|calc[ea]n?|empalm\w+|parecen)\b/, 3],
     [
       /\bque (asignaturas?|materias?|ramos?|cursos?) .*(alla|alli|ahi|puedo|podria|tomar|cursar)/,
@@ -129,6 +133,11 @@ const RULES: Record<
     [/\b(credito|creditos)\b/, 3],
     [/\bcuantos\b.*\b(creditos|llevo|sumo|tengo|son)\b/, 1],
     [/\bcarga (academica|total|minima)\b/, 2],
+    // The answer is the list of what has been chosen.
+    [
+      /\b(cuantas|que|cuales) (son )?(mis )?(asignaturas|materias)\b.*\b(elegidas?|elegido|seleccionadas?|escogidas?|puestas?|apuntadas?)\b/,
+      5,
+    ],
   ],
   deadlines: [
     [
@@ -164,6 +173,7 @@ const RULES: Record<
     [/\b(mejor|peor|mas creditos|cubre mas|me conviene)\b/, 1],
     [/\b(entre|los dos|ambos)\b/, 1.5],
     [/\b(lado a lado|cara a cara|uno al lado)\b/, 4],
+    [/\bque (me )?(recomiendas?|aconsejas|sugieres|recomendais)\b/, 4],
     [
       /\b(cual|que) (de )?(mis |los |estos )?(\w+ )?(destinos|universidades|ciudades)\b.*\bmas\b/,
       5,
@@ -224,6 +234,14 @@ const RULES: Record<
     [/\b(en que estado|como (va|esta|anda) lo)\b/, 3],
     [/\b(ha terminado|termino|acabo|acabado|sigue|esta) (de )?analiz/, 3],
   ],
+  sources: [
+    [/\bde donde (sac\w+|sale|salen|viene|vienen|coge\w*)\b/, 5],
+    [/\b(que|cuales) (son )?(vuestras |tus )?fuentes\b/, 5],
+    [
+      /\b(origen|procedencia) de (la |los |esta |estos )?(informacion|datos)\b/,
+      5,
+    ],
+  ],
   decision: [
     [/\b(convalid\w+)\b/, 3.5],
     [/\b(reconoc\w+)\b/, 3],
@@ -259,6 +277,7 @@ const RULES: Record<
     ],
     [/\bque no (puedes|sabes)\b/, 4],
     [/\b(no puedes|no sabes)( hacer)?$/, 5],
+    [/\b(lo|la|los|las|esto|quien) (ve|ven|lee|leen|vera|veran)\b/, 4],
     [/\b(limitaciones|limites tuyos|cualquier cosa)\b/, 4],
     [
       /\b(sabes|eres capaz de|puedes) (responder|contestar|resolver|entender)\b/,
@@ -267,6 +286,7 @@ const RULES: Record<
     [/\b(esta|la) (web|plataforma|pagina|app) (puede|sirve|hace|me)\b/, 3.5],
   ],
   action: [
+    [/\bpuedo (cambiar|quitar|borrar|anadir|repetir|guardar|descargar)\b/, 4],
     // The period of the stay, which is part of the profile.
     [/^(\w+ )?(el )?(primer|segundo|1|2|1er|2o) (cuatrimestre|semestre)$/, 4],
     [
@@ -366,7 +386,7 @@ const WHERE =
   /\b(donde (esta|estan|veo|encuentro|puedo|se|miro|busco|consulto|aparece|aparecen|salen|sale|tengo|cambio|edito|guardo|descargo|elijo|pongo)|en que (parte|pagina|apartado|sitio|seccion|pantalla)|como (llego|voy|entro|accedo|encuentro)|llevame|abre(me)?|abrir|^(quiero )?ir a|ensename|muestrame|no encuentro|quiero (ver|ir|entrar))\b/;
 
 const GREETING =
-  /^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|hi|hello|que tal|como estas|gracias|muchas gracias|mil gracias|vale|ok|okey|perfecto|genial|adios|hasta luego|hasta manana|chao|chau|bien|grax|listo|entendido)( (erasmo|gracias|hola|que tal|buenas|muchas|por todo|por la ayuda|crack|tio|tia|a todos|como estas|vale|ok|perfecto|genial|adios|grax|me (ha servido|has ayudado|sirve)|un monton|mucho|de nuevo|hasta luego|chao|eres de (gran|mucha) ayuda|eres genial))*$/;
+  /^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|hi|hello|que tal|como estas|gracias|muchas gracias|mil gracias|vale|ok|okey|perfecto|genial|adios|hasta luego|hasta manana|chao|chau|bien|eso es todo|nada mas|era eso|grax|listo|entendido)( (erasmo|gracias|eso es todo|es todo|ya esta|nada mas|era eso|de momento|por ahora|hola|que tal|buenas|muchas|por todo|por la ayuda|crack|tio|tia|a todos|como estas|vale|ok|perfecto|genial|adios|grax|me (ha servido|has ayudado|sirve)|un monton|mucho|de nuevo|hasta luego|chao|eres de (gran|mucha) ayuda|eres genial))*$/;
 
 export type Understood = {
   intent: Intent;
@@ -388,7 +408,10 @@ export const outsideIn = (text: string): Outside | undefined =>
 
 /** `text`: plain words, without the names of courses and destinations. */
 export function classify(text: string, clues: Clues): Understood {
-  if (GREETING.test(text)) return { intent: "greeting", score: 5, margin: 5 };
+  // «Bolonia, ¿qué tal?» is no greeting.
+  const named = clues.course || clues.destinations > 0;
+  if (GREETING.test(text) && !(named && /\bque tal\b/.test(text)))
+    return { intent: "greeting", score: 5, margin: 5 };
 
   const scores = new Map<Intent, number>();
   const add = (intent: Intent, weight: number) =>
@@ -408,6 +431,12 @@ export function classify(text: string, clues: Clues): Understood {
   if (clues.course && clues.destinations === 1 && !has("why")) add("fit", 1.5);
   if (clues.destinations >= 2) add("compare", 2.4);
   if (clues.destinations === 1 && has("fit")) add("fit", 1);
+  // «¿Qué me recomiendas en Bolonia?» and «¿qué me queda por hacer allí?».
+  const there = clues.destinations === 1;
+  if (there && /\bque (me )?(recomiendas?|aconsejas|sugieres)\b/.test(text))
+    add("fit", 6);
+  if (there && /\bque (me )?(falta|queda)n?( por)? hacer\b/.test(text))
+    add("proposal", 6);
 
   const outside = outsideIn(text);
   // «¿Qué nivel de idioma exige mi universidad?» has an answer in its rules.

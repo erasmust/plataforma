@@ -2,7 +2,7 @@ import type { Actor } from "@ea/identity";
 import { afterAll, expect, it, vi } from "vitest";
 import { buildStudentHome, type HomeSources } from "../_home/build-home";
 import { NOW, WORLDS } from "./trap-worlds";
-import type { Answer, Ask } from "./types";
+import { type Answer, type Ask, INTENTS, type Intent } from "./types";
 
 const world = vi.hoisted(() => ({ now: null as unknown }));
 const today = () => world.now as HomeSources;
@@ -1122,11 +1122,127 @@ const TRAPS: Trap[] = [
     ["credits"],
     /no tuvo lectura automática.*Sin evaluar 30 ECTS/,
   ],
+  ["base", "bolonia no, brno: que encaja", ["fit"], /^\{Brno/, /Statistical/],
+  ["base", "brno, no bolonia: que encaja", ["fit"], /^\{Brno/, /Statistical/],
+  ["base", "bolonia no brno que encaja", ["fit"], /más de uno de tus destinos/],
+  ["base", "que encaja en bolonia, no en brno", ["fit"], /^\{Bolonia/, /Brno/],
+  ["base", "plazos villach", ["deadlines"], /un nombre que no es/, /13 dic/],
+  ["base", "guias vigo", ["guides"], /un nombre que no es/, /Tenemos/],
+  ["base", "plazos groningen", ["deadlines"], /Groninga no está/, /13 dic/],
+  ["base", "plazos porfa", ["deadlines"], /13 dic/],
+  [
+    "cities",
+    "plazos de lisboa",
+    ["deadlines"],
+    /más de uno de tus destinos.*> Universidade de Lisboa ; Universidade NOVA de Lisboa/,
+  ],
+  [
+    "cities",
+    "plazos de la universidade de lisboa",
+    ["deadlines"],
+    /^\{Universidade de Lisboa\}/,
+  ],
+  [
+    "cities",
+    "plazos de la universidad de lisboa",
+    ["deadlines"],
+    /^\{Universidade de Lisboa\}/,
+  ],
+  [
+    "cities",
+    "plazos de la nova de lisboa",
+    ["deadlines"],
+    /^\{Universidade NOVA de Lisboa\}/,
+  ],
+  [
+    "cities",
+    "plazos de la catolica de lisboa",
+    ["deadlines"],
+    /más de uno de tus destinos/,
+    /No hay/,
+  ],
+  [
+    "cities",
+    "historia de españa en lisboa",
+    ["fit"],
+    /más de uno de tus destinos/,
+  ],
+  [
+    "cities",
+    "que encaja en louvain-la-neuve",
+    ["fit"],
+    /¿Te refieres a.*> KU Leuven/,
+    /Cell/,
+  ],
+  [
+    "cities",
+    "plazos louvain la neuve",
+    ["deadlines"],
+    /¿Te refieres a.*> KU Leuven/,
+    /13 dic/,
+  ],
+  ["cities", "plazos de lovaina", ["deadlines"], /^\{KU Leuven\}.*13 dic/],
+  [
+    "alike",
+    "plazos politecnico de siena",
+    ["deadlines"],
+    /¿Te refieres a.*Siena/,
+    /13 dic/,
+  ],
+  [
+    "alike",
+    "que encaja en la catolica de parma",
+    ["fit"],
+    /¿Te refieres a.*Parma/,
+    /Sin analizar/,
+  ],
+  ["base", "que me recomiendas", ["compare"], /No elijo por ti/],
+  ["base", "que me recomiendas en bolonia", ["fit"], /^\{Bolonia/],
+  [
+    "base",
+    "que me queda por hacer en Bolonia",
+    ["proposal"],
+    /^\{Bolonia.*no tienes propuesta/,
+  ],
+  ["base", "que me queda por hacer", ["next"], /Lo siguiente/],
+  [
+    "base",
+    "cuantas asignaturas tengo elegidas",
+    ["credits"],
+    /Has elegido 5 asignaturas/,
+  ],
+  [
+    "base",
+    "de donde sacais la informacion",
+    ["sources"],
+    /guías docentes, las normas y las convocatorias/,
+  ],
+  ["base", "gracias, eso es todo", ["greeting"], /Aquí me tienes/],
+  [
+    "base",
+    "por que redes sale en amarillo",
+    ["why"],
+    /^\{Redes I · Bolonia.*es condicional/,
+  ],
+  ["base", "bolonia que tal", ["fit"], /^\{Bolonia/],
+  [
+    "base",
+    "puedo cambiar de asignaturas despues",
+    ["action"],
+    /No cambio nada por ti/,
+  ],
+  [
+    "previous",
+    "dudas de Bolonia",
+    ["questions"],
+    /^\{Bolonia.*Ojo: el análisis de Bolonia .* es anterior/,
+  ],
 ];
 
 /** The whole answer as it is read, with its choices after a «>». */
-function written({ text, rows = [], choices = [] }: Answer): string {
+function written({ about, text, rows = [], choices = [] }: Answer): string {
   return [
+    ...(about ? [`{${about.label}}`] : []),
     ...text,
     ...rows.map((r) =>
       [r.label, r.value, r.word, r.note].filter(Boolean).join(" "),
@@ -1137,6 +1253,240 @@ function written({ text, rows = [], choices = [] }: Answer): string {
 }
 
 let missed = 0;
+const doubt = (title: string) => new RegExp(`¿Te refieres a.*> ${title}$`);
+
+// A word beside a title that is not in it: another subject, until confirmed.
+it.each([
+  ...[
+    "ingeniería de datos en bolonia",
+    "ingenieria de requisitos en bolonia",
+    "ingenieria web en bolonia",
+    "que encaja con ingenieria de proyectos en brno",
+  ].map((q) => ["base", q, "Ingeniería del Software"] as const),
+  ...[
+    "que encaja con sistemas de informacion en bolonia",
+    "sistemas de gestion en bolonia",
+    "por que sistemas de informacion no tiene nada en brno",
+    "que encaja con sistemas en tiempo real en brno",
+    "que encaja con sistemas de analisis en bolonia",
+    "creditos de sistemas digitales",
+  ].map((q) => ["base", q, "Sistemas Operativos"] as const),
+  ...[
+    "redes de datos en bolonia",
+    "redes sociales en bolonia",
+    "redes wan en bolonia",
+    "seguridad de redes en bolonia",
+    "que encaja con analisis de redes en bolonia",
+    "que encaja con redes y seguridad en bolonia",
+  ].map((q) => ["base", q, "Redes I"] as const),
+  ["base", "creditos de estadistica aplicada", "Estadística II"],
+  ["base", "estadistica basica en bolonia", "Estadística II"],
+  ["base", "inteligencia de negocio en bolonia", "Inteligencia Artificial"],
+  ["cities", "biologia molecular en lovaina", "Biología Celular"],
+  ["cities", "fisica nuclear en lovaina", "Física Cuántica"],
+  ["cities", "historia de europa en lovaina", "Historia de España"],
+  ["cities", "guia de contabilidad de costes", "Contabilidad Financiera"],
+  ["cities", "derecho civil en lovaina", "Derecho Penal I"],
+] as const)("%s: %s is not taken for theirs", async (name, text, title) => {
+  const [answer] = await talk(name, [text]);
+  expect(written(answer as Answer)).toMatch(doubt(title));
+});
+
+/** Asks one after another, as the panel does. */
+async function talk(name: keyof typeof WORLDS, questions: string[]) {
+  world.now = WORLDS[name];
+  const answers: Answer[] = [];
+  let last: Ask | undefined;
+  for (const text of questions) {
+    const result = await answerQuestion(
+      actor,
+      { text, ...(last ? { last } : {}) },
+      NOW,
+    );
+    if (!result.ok || result.reply.kind !== "answer")
+      throw new Error("no answer");
+    const { answer } = result.reply;
+    answers.push(answer);
+    last = { intent: answer.intent, ...answer.subject };
+  }
+  return answers;
+}
+
+it.each<[keyof typeof WORLDS, string[], RegExp[]]>([
+  [
+    "base",
+    ["analisis de Dresde", "qué encaja allí", "y con redes?"],
+    [/^\{Dresde/, /^\{Dresde/, /^\{Redes I · Dresde/],
+  ],
+  [
+    "base",
+    ["plazos de brno", "que encaja"],
+    [/^\{Brno/, /^\{Brno .*Probability/],
+  ],
+  [
+    "base",
+    ["creditos en brno", "cuantas recomendadas"],
+    [/^\{Brno/, /^\{Brno/],
+  ],
+  [
+    "base",
+    ["analisis de dresde", "quien decide", "que encaja alli"],
+    [/^\{Dresde/, /lo puede decir tu universidad/, /^\{Dresde/],
+  ],
+  [
+    "base",
+    ["que encaja en brno", "y los plazos?", "que plazos tengo"],
+    [/^\{Brno/, /^\{Brno/, /^\{Todos tus destinos\}/],
+  ],
+  [
+    "base",
+    ["que encaja con redes en bolonia", "y en brno?", "y sistemas?"],
+    [
+      /^\{Redes I · Bolonia/,
+      /^\{Redes I · Brno/,
+      /^\{Sistemas Operativos · Brno/,
+    ],
+  ],
+  [
+    "base",
+    ["creditos en brno", "no quiero brno, que encaja"],
+    [/^\{Brno/, /¿Sobre cuál de tus otros destinos\?.*Bolonia/],
+  ],
+  [
+    "base",
+    ["compara bolonia y brno", "que encaja en dresde", "y en lodz?"],
+    [/^\{Bolonia .* y Brno/, /^\{Dresde/, /^\{Łódź/],
+  ],
+  [
+    "base",
+    ["redes en bolonia", "cuantos creditos tiene esa asignatura"],
+    [/^\{Redes I · Bolonia/, /^\{Redes I.*son 6 ECTS/],
+  ],
+  [
+    "cities",
+    ["plazos de lovaina", "y que encaja", "y en lisboa?"],
+    [
+      /^\{KU Leuven\}/,
+      /^\{KU Leuven\}.*Cell Biology/,
+      /más de uno de tus destinos/,
+    ],
+  ],
+])("%s: goes on, %j", async (name, questions, says) => {
+  const answers = await talk(name, questions);
+  for (const [i, answer] of answers.entries())
+    expect(written(answer)).toMatch(says[i] as RegExp);
+});
+
+/** Said for the student, not about one of their courses or destinations. */
+const GENERAL = new Set<Intent>([
+  "where",
+  "rules",
+  "sources",
+  "decision",
+  "abilities",
+  "action",
+  "outside",
+  "greeting",
+  "unknown",
+]);
+
+it("always says which course and destination it is about", async () => {
+  const course = "Redes I";
+  for (const name of ["base", "previous", "partial"] as const) {
+    world.now = WORLDS[name];
+    for (const intent of INTENTS)
+      for (const ids of [
+        {},
+        { destinationId: "bo" },
+        { destinationId: "br" },
+        { destinationId: "dr" },
+        { courseId: "red" },
+        { courseId: "red", destinationId: "bo" },
+        { courseId: "red", destinationId: "dr" },
+      ]) {
+        const result = await answerQuestion(
+          actor,
+          { ask: { intent, ...ids } },
+          NOW,
+        );
+        if (!result.ok || result.reply.kind !== "answer")
+          throw new Error("no answer");
+        const { answer } = result.reply;
+        const label = answer.about?.label ?? "";
+        const what = `${name} ${intent} ${JSON.stringify(ids)}: ${label}`;
+        if (GENERAL.has(intent)) {
+          expect(answer.about, what).toBeUndefined();
+          continue;
+        }
+        const body = written({ ...answer, about: undefined, choices: [] });
+        const spoken = WORLDS.base.institutions
+          .map((i) => i.name)
+          .filter((place) => body.includes(place));
+        // Whatever name is in the answer, or was asked for, is in the line.
+        if (answer.subject?.courseId) expect(label, what).toContain(course);
+        if (answer.subject?.destinationId)
+          expect(label, what).toContain(
+            WORLDS.base.institutions.find(
+              (i) => i.id === answer.subject?.destinationId,
+            )?.name,
+          );
+        if (!["guides", "credits"].includes(intent) && spoken.length > 0)
+          expect(label, what).not.toBe("");
+      }
+  }
+});
+
+it("warns that an analysis is old whatever is asked about it", async () => {
+  world.now = WORLDS.previous;
+  for (const intent of [
+    "why",
+    "fit",
+    "credits",
+    "questions",
+    "analysis",
+    "compare",
+  ] as const) {
+    const result = await answerQuestion(
+      actor,
+      { ask: { intent, destinationId: "bo" } },
+      NOW,
+    );
+    if (!result.ok || result.reply.kind !== "answer")
+      throw new Error("no answer");
+    expect(written(result.reply.answer), intent).toMatch(/es anterior a/);
+  }
+});
+
+it("offers to change only what was not written in full", async () => {
+  const change = async (text: string) => {
+    const [answer] = await talk("base", [text]);
+    return answer?.about?.change.map((c) => c.label);
+  };
+  expect(await change("que encaja con redes en bolonia")).toEqual([
+    "Cambiar asignatura",
+  ]);
+  expect(await change("que encaja con Redes I en bolonia")).toEqual([]);
+  expect(await change("creditos en bolonia")).toEqual([]);
+  expect(await change("por que Redes I es condicional")).toEqual([
+    "Cambiar destino",
+  ]);
+  const [first] = await talk("base", ["por que Redes I es condicional"]);
+  const button = first?.about?.change[0]?.ask;
+  const result = await answerQuestion(actor, { ask: button }, NOW);
+  if (!result.ok || result.reply.kind !== "answer")
+    throw new Error("no answer");
+  const { choices = [] } = result.reply.answer;
+  expect(choices.map((c) => c.label)).toEqual([
+    "Brno (demostración)",
+    "Łódź (demostración)",
+    "Dresde (demostración)",
+  ]);
+  expect(choices[0]?.ask).toEqual({
+    intent: "why",
+    destinationId: "br",
+    courseId: "red",
+  });
+});
 
 it.each(TRAPS)("%s: %s", async (name, text, intents, says, never, last) => {
   world.now = WORLDS[name];

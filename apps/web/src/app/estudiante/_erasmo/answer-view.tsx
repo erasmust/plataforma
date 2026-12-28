@@ -8,7 +8,13 @@ import { cn } from "../../../lib/utils";
 import { Icon } from "../_home/icons";
 import { STATUS_TEXT, StatusIcon } from "../_home/status-icon";
 import { askErasmo, type Failure, openGuide } from "./store";
-import type { Answer, AnswerQuote, AnswerRow, Suggestion } from "./types";
+import type {
+  About,
+  Answer,
+  AnswerQuote,
+  AnswerRow,
+  Suggestion,
+} from "./types";
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -214,6 +220,34 @@ export function Suggestions({ items }: { items: Suggestion[] }) {
   );
 }
 
+/** What has been understood, always in sight, and the way to put it right. */
+function AboutLine({ about, last }: { about: About; last: boolean }) {
+  const t = useTranslations("Erasmo");
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 border-b pb-1.5 text-[13px]">
+      <p className="mr-auto min-w-0 font-medium wrap-break-word text-ink-2">
+        <span className="sr-only">{t("about")}: </span>
+        {about.label}
+      </p>
+      {last
+        ? about.change.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => askErasmo(item.label, item.ask)}
+              className={cn(
+                "inline-flex min-h-11 items-center rounded-sm font-medium text-accent-text underline underline-offset-4 lg:pointer-fine:min-h-7",
+                FOCUS,
+              )}
+            >
+              {item.label}
+            </button>
+          ))
+        : null}
+    </div>
+  );
+}
+
 /** One answer: its text, the facts with their status, quotes and buttons. */
 export function AnswerView({
   answer,
@@ -229,6 +263,7 @@ export function AnswerView({
 }) {
   return (
     <div className="flex flex-col gap-3">
+      {answer.about ? <AboutLine about={answer.about} last={last} /> : null}
       <div className="flex flex-col gap-2 text-[15px] leading-[1.5] text-pretty wrap-break-word text-foreground">
         {answer.text.map((line) => (
           <p key={line}>{line}</p>
