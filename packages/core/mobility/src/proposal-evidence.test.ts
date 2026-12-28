@@ -28,6 +28,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@ea/db", () => ({ getDb: mocks.getDb }));
+// The account exists: integration tests cover the lock with PostgreSQL.
+vi.mock("@ea/identity", async (original) => ({
+  ...(await original<typeof import("@ea/identity")>()),
+  lockAccountForWrite: vi.fn().mockResolvedValue(true),
+}));
 vi.mock("@ea/institutions", () => ({
   listInstitutionsByIds: mocks.listInstitutionsByIds,
   listRulesByIds: mocks.listRulesByIds,
@@ -715,6 +720,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     chain.where.mockReturnValue(
       Object.assign(Promise.resolve(rows), {
         orderBy: vi.fn().mockResolvedValue(rows),
+        for: vi.fn().mockResolvedValue(rows),
       }),
     );
     return chain;
@@ -937,7 +943,10 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
         .fn()
         .mockReturnValueOnce(makeSelectChain([legacyDupDraft]))
         .mockReturnValueOnce(makeSelectChain([]))
-        .mockReturnValueOnce(makeSelectChain([])),
+        .mockReturnValueOnce(makeSelectChain([]))
+        // The context and the draft, locked.
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([legacyDupDraft])),
       execute: vi.fn().mockResolvedValue(undefined),
       insert: insertMock,
     };
@@ -964,7 +973,10 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
         .fn()
         .mockReturnValueOnce(makeSelectChain([legacyStaleDraft]))
         .mockReturnValueOnce(makeSelectChain([]))
-        .mockReturnValueOnce(makeSelectChain([])),
+        .mockReturnValueOnce(makeSelectChain([]))
+        // The context and the draft, locked.
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([legacyStaleDraft])),
       execute: vi.fn().mockResolvedValue(undefined),
       insert: insertMock,
     };
@@ -1100,6 +1112,9 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
         .mockReturnValueOnce(makeSelectChain([nmDraft]))
         .mockReturnValueOnce(makeSelectChain([]))
         .mockReturnValueOnce(makeSelectChain([]))
+        // The context and the draft, locked.
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([nmDraft]))
         .mockReturnValueOnce(makeSelectChain([{ maxVersion: 0 }])),
       execute: vi.fn().mockResolvedValue(undefined),
       insert: vi.fn(() => ({

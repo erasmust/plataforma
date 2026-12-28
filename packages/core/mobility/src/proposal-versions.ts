@@ -1,6 +1,6 @@
 import { recordAuditEvent } from "@ea/audit";
 import { getDb } from "@ea/db";
-import { type Actor, authorize } from "@ea/identity";
+import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {
   canManageOwnEmptyProposals,
@@ -377,16 +377,18 @@ export async function saveProposalVersion(
 
   try {
     return await getDb().transaction(async (tx) => {
-      const [draft] = await tx
+      if (!(await lockAccountForWrite(tx, actor.userId)))
+        return { ok: false, error: "unauthenticated" };
+      const [found] = await tx
         .select()
         .from(proposalDraft)
         .where(eq(proposalDraft.id, canonicalDraftId));
 
-      if (draft) {
+      if (found) {
         const decision = authorize(
           actor,
           "student.proposals.manage",
-          resourceFromProposalRow(draft),
+          resourceFromProposalRow(found),
           now,
         );
         if (!decision.allowed) {
@@ -400,7 +402,7 @@ export async function saveProposalVersion(
       if (!parsed.success) {
         // An unknown draft id must look like another user's id, so the body is
         // not even reported as invalid until the draft is known to be the actor's.
-        return { ok: false, error: draft ? "invalid" : "forbidden" };
+        return { ok: false, error: found ? "invalid" : "forbidden" };
       }
       const { idempotencyKey, expectedRevision } = parsed.data;
 
@@ -433,14 +435,14 @@ export async function saveProposalVersion(
         return { ok: false, error: "conflict" };
       }
 
-      if (!draft) {
+      if (!found) {
         // Unknown draft id (and no replay of an own version): same answer as
         // another user's draft id, never a distinguishable "not found".
         return { ok: false, error: "forbidden" };
       }
 
       // Serialize version numbering and idempotency per (user, destination).
-      const lockKey = `ea.proposal_version:${actor.userId}:${draft.destinationInstitutionId}`;
+      const lockKey = `ea.proposal_version:${actor.userId}:${found.destinationInstitutionId}`;
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
 
       // Re-check idempotency after acquiring the lock.
@@ -459,6 +461,21 @@ export async function saveProposalVersion(
         }
         return { ok: false, error: "conflict" };
       }
+
+      // The draft may have been saved or deleted while this waited: freeze only
+      // the row locked here. Like every other write, take the account first,
+      // then the context, which the attribution reads, and the draft last.
+      await tx
+        .select({ id: studentContext.id })
+        .from(studentContext)
+        .where(eq(studentContext.userId, actor.userId))
+        .for("share");
+      const [draft] = await tx
+        .select()
+        .from(proposalDraft)
+        .where(eq(proposalDraft.id, canonicalDraftId))
+        .for("share");
+      if (!draft) return { ok: false, error: "forbidden" };
 
       if (expectedRevision !== draft.revision) {
         return {

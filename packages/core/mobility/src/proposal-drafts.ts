@@ -332,11 +332,14 @@ export async function saveProposalDraft(
           .select({ revision: proposalDraft.revision })
           .from(proposalDraft)
           .where(eq(proposalDraft.id, row.id));
-        return {
-          ok: false,
-          error: "conflict",
-          currentRevision: latest?.revision ?? row.revision,
-        };
+        // Deleted meanwhile: the same answer as an unknown id.
+        return latest
+          ? {
+              ok: false,
+              error: "conflict",
+              currentRevision: latest.revision,
+            }
+          : { ok: false, error: "forbidden" };
       }
 
       await recordAuditEvent(
