@@ -459,19 +459,21 @@ export function StudentContextForm({
   }
 
   async function handleDelete() {
-    if (deleting || submitting) return;
+    if (deleting || submitting || !saved) return;
     setDeleting(true);
     setDeleteErrors(null);
     setStatusMessage(null);
 
     try {
-      const response = await fetch("/api/estudiante/contexto", {
+      // The profile on screen and no other.
+      const response = await fetch(`/api/estudiante/contexto/${saved.id}`, {
         method: "DELETE",
       });
       if (!response.ok) {
-        setDeleteErrors(
-          reportSessionEnded(response) ? null : { summary: t("deleteError") },
-        );
+        const ended = reportSessionEnded(response);
+        // Asked again after signing in.
+        if (ended) setConfirmDelete(false);
+        setDeleteErrors(ended ? null : { summary: t("deleteError") });
         setDeleting(false);
         return;
       }
