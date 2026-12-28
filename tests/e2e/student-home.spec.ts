@@ -1272,7 +1272,9 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     // The home also offers its actions: the draft of the destination in focus.
     await page.keyboard.press("ControlOrMeta+k");
     await input.fill("borrador");
-    await expect(palette.getByRole("option")).toHaveCount(0);
+    await expect(palette.getByRole("option")).toHaveText([
+      "Preguntar a Erasmo: «borrador»",
+    ]);
     await input.fill("bolonia");
     await page.keyboard.press("Enter");
     await expect(
