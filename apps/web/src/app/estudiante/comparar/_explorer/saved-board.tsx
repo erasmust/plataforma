@@ -37,8 +37,11 @@ const FOCUS =
 const LINK = `inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-[3px] hover:text-foreground disabled:opacity-60 md:min-h-6 ${FOCUS}`;
 
 type Notice = { text: string; undo?: () => Promise<void>; error?: boolean };
+/** Where a change is: on its way, or answered and not on screen yet. */
+type Step = "sending" | "drawing";
 type Board = {
-  busy: boolean;
+  /** Whether this destination has a change on its way; the others wait for none. */
+  busy: (id: string) => boolean;
   dragged: SavedItem | null;
   drag: (item: SavedItem | null) => void;
   setFinalist: (item: SavedItem, finalist: boolean) => Promise<void>;
@@ -103,8 +106,10 @@ export function SavedBoard({
   const t = useTranslations("StudentSaved");
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
-  const [sending, setSending] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [steps, setSteps] = useState<ReadonlyMap<string, Step>>(new Map());
+  const [notices, setNotices] = useState<
+    readonly (Notice & { id: string; name: string })[]
+  >([]);
   const [dragged, drag] = useState<SavedItem | null>(null);
   const notes = useRef(new Map<string, string>());
   const root = useRef<HTMLDivElement>(null);
@@ -112,7 +117,28 @@ export function SavedBoard({
   const follow = useRef<string | null>(null);
   /** The sheet open over the page: outside it, nothing can be pressed. */
   const [sheet, setSheet] = useState<HTMLDialogElement | null>(null);
-  const busy = sending || refreshing;
+  // «Deshacer» is of an earlier render: it asks for the steps of now.
+  const latest = useRef(steps);
+  latest.current = steps;
+  const busy = (id: string) => latest.current.has(id);
+  const mark = (id: string, step: Step | null) =>
+    setSteps((now) => {
+      const next = new Map(now);
+      if (step) next.set(id, step);
+      else next.delete(id);
+      return next;
+    });
+
+  // Until the page is drawn again the buttons of a destination still act on
+  // what it was, so they wait. Refreshes finish together, the last one with all.
+  useEffect(() => {
+    if (!refreshing)
+      setSteps((now) =>
+        [...now.values()].includes("drawing")
+          ? new Map([...now].filter(([, step]) => step !== "drawing"))
+          : now,
+      );
+  }, [refreshing]);
 
   useEffect(() => {
     if (!sheet) return;
@@ -147,11 +173,26 @@ export function SavedBoard({
     /** The notice to go back to if this, which undoes it, does not work. */
     undoing?: Notice,
   ) {
-    if (busy) return;
-    setSending(true);
-    setNotice(null);
+    if (busy(item.id)) return;
+    // What another destination has just been told is not wiped by this one.
+    const together = latest.current.size > 0;
+    const setNotice = (notice: Notice | null) =>
+      setNotices((now) => [
+        ...now.filter((other) => other.id !== item.id),
+        ...(notice ? [{ ...notice, id: item.id, name: item.name }] : []),
+      ]);
+    if (together) setNotice(null);
+    // Nor is a removal that could not be undone yet.
+    else
+      setNotices((now) =>
+        now.filter((n) => n.id !== item.id && n.error && n.undo),
+      );
+    mark(item.id, "sending");
     const answer = await request();
-    setSending(false);
+    // Another tab may have filled the places.
+    const redraw = answer.ok || answer.error === "limit";
+    mark(item.id, redraw ? "drawing" : null);
+    if (redraw) startTransition(() => router.refresh());
     setSheet(
       root.current?.querySelector<HTMLDialogElement>("dialog[open]") ?? null,
     );
@@ -161,13 +202,10 @@ export function SavedBoard({
         error: true,
         text: t(answer.error === "limit" ? "errorLimit" : "error"),
       });
-      // Another tab may have filled the places.
-      if (answer.error === "limit") startTransition(() => router.refresh());
       return;
     }
     follow.current = item.id;
     setNotice(typeof done === "function" ? done(answer.interest) : done);
-    startTransition(() => router.refresh());
   }
 
   const add = (item: SavedItem, more: object) =>
@@ -276,15 +314,22 @@ export function SavedBoard({
   const status = (
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-4 bottom-20 z-40 flex justify-center lg:bottom-6 lg:left-[252px]"
+      className="pointer-events-none fixed inset-x-4 bottom-20 z-40 flex max-h-[60dvh] flex-col items-center gap-2 overflow-y-auto lg:bottom-6 lg:left-[252px]"
     >
-      {notice ? (
-        <div className="pointer-events-auto flex min-h-12 max-w-full items-center gap-3 rounded-[9px] bg-foreground py-1 pr-1.5 pl-4 text-sm text-background shadow-[0_16px_44px_rgb(20_24_28/0.28)]">
-          <span className="min-w-0 text-pretty">{notice.text}</span>
+      {notices.map((notice) => (
+        <div
+          key={notice.id}
+          className="pointer-events-auto flex min-h-12 max-w-full items-center gap-3 rounded-[9px] bg-foreground py-1 pr-1.5 pl-4 text-sm text-background shadow-[0_16px_44px_rgb(20_24_28/0.28)]"
+        >
+          <span className="min-w-0 text-pretty">
+            {notice.error && notices.length > 1
+              ? `${notice.name}: ${notice.text}`
+              : notice.text}
+          </span>
           {notice.undo ? (
             <button
               type="button"
-              disabled={busy}
+              disabled={busy(notice.id)}
               onClick={() => void notice.undo?.()}
               className="min-h-11 shrink-0 rounded-md px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:min-h-9"
             >
@@ -294,7 +339,7 @@ export function SavedBoard({
           <button
             type="button"
             onClick={() => {
-              setNotice(null);
+              setNotices((now) => now.filter((n) => n !== notice));
               (sheet ?? root.current)
                 ?.querySelector<HTMLElement>(
                   "h1, [role=heading][aria-level='1']",
@@ -307,7 +352,7 @@ export function SavedBoard({
             <span className="sr-only">{t("dismiss")}</span>
           </button>
         </div>
-      ) : null}
+      ))}
     </div>
   );
 
@@ -409,7 +454,7 @@ export function FinalistButton({
       type="button"
       data-saved-move=""
       aria-label={`${text}: ${item.name}`}
-      disabled={busy}
+      disabled={busy(item.id)}
       onClick={() => void setFinalist(item, !finalist)}
       className={LINK}
     >
@@ -426,7 +471,7 @@ export function SavedBookmark({ item }: { item: SavedItem }) {
   return (
     <button
       type="button"
-      disabled={busy}
+      disabled={busy(item.id)}
       aria-pressed={saved}
       aria-label={t(saved ? "removeInterestNamed" : "addInterestNamed", {
         destination: item.name,

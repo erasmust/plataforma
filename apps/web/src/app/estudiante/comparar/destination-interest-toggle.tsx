@@ -40,7 +40,7 @@ export function DestinationInterestToggle({
         <button
           type="button"
           onClick={handleClick}
-          disabled={board.busy}
+          disabled={board.busy(item.id)}
           data-interest=""
           aria-pressed={interestId !== null}
           aria-label={t(
@@ -69,7 +69,7 @@ export function DestinationInterestToggle({
         variant="outline"
         className="min-h-11 bg-surface px-3.5 md:min-h-9"
         onClick={handleClick}
-        disabled={board.busy}
+        disabled={board.busy(item.id)}
       >
         {label}
       </Button>
