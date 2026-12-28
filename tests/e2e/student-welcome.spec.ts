@@ -664,3 +664,52 @@ test("the courses of the welcome need a student and coherent studies", async ({
   );
   expect((await page.request.get(query(valid))).status()).toBe(403);
 });
+
+test("a second click on «Continuar» does not answer the next screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1100 });
+  await signUpAndVerify(page, newEmail());
+  const saves: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "PUT") saves.push(request.url());
+  });
+  // Two separate clicks: `dblclick()` is too quick to reach the next screen.
+  const clickTwice = async (wait: number) => {
+    const target = button(page, "Continuar");
+    await target.click({ trial: true });
+    const box = await target.boundingBox();
+    if (!box) throw new Error("«Continuar» is not on screen");
+    const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    await page.mouse.click(...at);
+    await page.waitForTimeout(wait);
+    await page.mouse.click(...at);
+    // Long enough for a wrong answer to show.
+    await page.waitForTimeout(1000);
+  };
+  for (const wait of [60, 200, 450]) {
+    await page.goto("/estudiante");
+    await page.waitForLoadState("networkidle");
+    await chooseNeighbour(page);
+    await clickTwice(wait);
+    await expect(title(page, "¿Es este tu grado?")).toBeVisible();
+  }
+  await button(page, "Sí, es el mío").click();
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  for (const wait of [60, 200, 450]) {
+    await clickTwice(wait);
+    await expect(title(page, "¿Qué quieres cursar fuera?")).toBeVisible();
+    expect(saves).toEqual([]);
+    await button(page, "Atrás").click();
+  }
+  expect(await storedProfile(page)).toBeNull();
+
+  // The keyboard never waits, and neither does a click a moment later.
+  await button(page, "Continuar").focus();
+  await page.keyboard.press("Enter");
+  await expect(title(page, "¿Qué quieres cursar fuera?")).toBeFocused();
+  await button(page, "Lo haré luego").focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/perfil=guardado$/);
+  expect(saves).toHaveLength(1);
+});
