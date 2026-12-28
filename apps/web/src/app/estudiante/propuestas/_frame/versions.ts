@@ -98,3 +98,13 @@ export function versionChanges(
     removed: [...before].filter(([k]) => !now.has(k)).map(([, b]) => nameOf(b)),
   };
 }
+
+const list = new Intl.ListFormat("es", { type: "conjunction" });
+
+/** «a», «b» y otras más: the words to change, and whether there are more. */
+export function quotedWords(
+  words: readonly string[],
+  more: string | null,
+): string {
+  return list.format([...words.map((w) => `«${w}»`), ...(more ? [more] : [])]);
+}

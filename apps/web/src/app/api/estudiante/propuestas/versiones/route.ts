@@ -112,7 +112,7 @@ export const POST = pageWrite(async (request, actor) => {
     return jsonError(
       result.error,
       statusForError(result.error),
-      result.words ? { words: result.words } : {},
+      result.words ? { words: result.words, moreWords: result.moreWords } : {},
     );
   }
   return Response.json(

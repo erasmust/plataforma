@@ -1,5 +1,7 @@
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
-import { versionChanges, versionList } from "./versions";
+import messages from "../../../../../messages/es.json";
+import { quotedWords, versionChanges, versionList } from "./versions";
 
 const item = (courseId: string, title: string) => ({
   editionId: `e-${courseId}`,
@@ -109,4 +111,18 @@ describe("proposal versions (M6-11, block 4)", () => {
       removed: [],
     });
   });
+});
+
+it("says that there are more words to change than the named ones", () => {
+  const t = createTranslator({
+    locale: "es",
+    messages,
+    namespace: "StudentProposalFrame",
+  });
+  expect(quotedWords(["a", "b"], null)).toBe("«a» y «b»");
+  const more = quotedWords(["a", "b"], t("saveForbiddenMore"));
+  expect(more).toBe("«a», «b» y otras más");
+  expect(t("saveForbiddenWording", { count: 2, words: more })).toContain(
+    "aparecen «a», «b» y otras más, que se pueden leer",
+  );
 });

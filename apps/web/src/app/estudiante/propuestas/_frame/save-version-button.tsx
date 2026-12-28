@@ -11,8 +11,7 @@ import { STUDENT_DOCUMENTS_PATH } from "../../shell/navigation";
 import { ProposalExportButton } from "../proposal-export-button";
 import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
-
-const wordList = new Intl.ListFormat("es", { type: "conjunction" });
+import { quotedWords } from "./versions";
 
 type Attempt = { revision: number; idempotencyKey: string } & (
   | {
@@ -25,7 +24,7 @@ type Attempt = { revision: number; idempotencyKey: string } & (
         | "too_large";
     }
   /** `words`: the ones of the draft that have to change. */
-  | { kind: "forbidden_wording"; words: string[] }
+  | { kind: "forbidden_wording"; words: string[]; moreWords: boolean }
   | { kind: "saved"; number: number }
 );
 
@@ -99,6 +98,7 @@ export function SaveVersionButton({
         currentRevision?: number;
         error?: string;
         words?: string[];
+        moreWords?: boolean;
       } | null;
       if (reportSessionEnded(response)) {
         // Keep the key: an earlier attempt may have saved it without an answer.
@@ -118,8 +118,8 @@ export function SaveVersionButton({
         return;
       }
       if (result?.error === "forbidden_wording") {
-        const { words = [] } = result;
-        setAttempt({ ...request, kind: "forbidden_wording", words });
+        const { words = [], moreWords = false } = result;
+        setAttempt({ ...request, kind: "forbidden_wording", words, moreWords });
         return;
       }
       const number = result?.version?.versionNumber;
@@ -221,8 +221,11 @@ export function SaveVersionButton({
                         : current?.kind === "forbidden_wording"
                           ? t("saveForbiddenWording", {
                               count: current.words.length,
-                              words: wordList.format(
-                                current.words.map((word) => `«${word}»`),
+                              words: quotedWords(
+                                current.words,
+                                current.moreWords
+                                  ? t("saveForbiddenMore")
+                                  : null,
                               ),
                             })
                           : null}

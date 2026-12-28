@@ -1191,7 +1191,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     [
       "a hidden academic status",
       { title: "Propuesta a\u200bprobada" },
-      { error: "forbidden_wording", words: ["aprobada"] },
+      { error: "forbidden_wording", words: ["aprobada"], moreWords: false },
     ],
   ])(
     "does not save a version with %s",

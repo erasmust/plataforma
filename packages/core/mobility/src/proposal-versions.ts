@@ -68,6 +68,8 @@ export type SaveProposalVersionResult =
       currentRevision?: number;
       /** Only with `forbidden_wording`: what the student wrote. */
       words?: string[];
+      /** There are more than those. */
+      moreWords?: boolean;
     };
 
 function toSnapshotInstitution(row: {
@@ -534,7 +536,7 @@ export async function saveProposalVersion(
         return {
           ok: false,
           error: "forbidden_wording",
-          words: forbiddenAcademicStatusWords(written),
+          ...forbiddenAcademicStatusWords(written),
         };
       }
 

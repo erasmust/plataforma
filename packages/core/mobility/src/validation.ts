@@ -219,22 +219,36 @@ export function containsForbiddenAcademicStatusTerm(text: string): boolean {
 
 const MAX_FORBIDDEN_WORDS = 5;
 
-/** The first words with one of those terms, once each, as they are written. */
-export function forbiddenAcademicStatusWords(
-  texts: readonly string[],
-): string[] {
+/** Splits words as the check above reads them: a sign that it takes as a letter
+ * («ⓐ») or does not see («`») is still part of its word. */
+const separate = (sign: string) =>
+  /[\p{L}\p{Diacritic}]/u.test(sign.normalize("NFKD")) ? sign : " ";
+
+/** The first words with one of those terms, once each, as they are written,
+ * and whether there are more. */
+export function forbiddenAcademicStatusWords(texts: readonly string[]): {
+  words: string[];
+  moreWords: boolean;
+} {
   const found = new Map<string, string>();
   for (const text of texts)
-    for (const word of text
+    for (const part of text
       .replace(/\p{Default_Ignorable_Code_Point}/gu, "")
-      .split(/[\s\p{P}\p{S}]+/u)) {
+      .replace(/[\p{P}\p{S}]/gu, separate)
+      .split(/\s+/u)) {
+      // «`Redes`» is quoted, not written with those signs.
+      const word = part.replace(
+        /^(?:(?=\p{Diacritic})[\p{P}\p{S}])+|(?:(?=\p{Diacritic})[\p{P}\p{S}])+$/gu,
+        "",
+      );
       const key = word.toLocaleLowerCase("es");
       if (found.has(key) || !containsForbiddenAcademicStatusTerm(word))
         continue;
+      if (found.size === MAX_FORBIDDEN_WORDS)
+        return { words: [...found.values()], moreWords: true };
       found.set(key, word);
-      if (found.size === MAX_FORBIDDEN_WORDS) return [...found.values()];
     }
-  return [...found.values()];
+  return { words: [...found.values()], moreWords: false };
 }
 
 function safeProposalText(maxLength: number) {
