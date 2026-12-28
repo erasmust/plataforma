@@ -3375,6 +3375,28 @@ describe("analyses that nobody will finish", () => {
     expect((await rowOf(queued.analysis.id)).status).toBe("completed");
   }, 120_000);
 
+  it("queues again, instead of closing, a recent analysis without a job", async () => {
+    await drain(handlers);
+    const { student, input } = await seedStudent("stranded-pass");
+    const lost = async (ago: string) => {
+      const requested = await requestDestinationAnalysis(student, input, {
+        enqueueJob: false,
+      });
+      if (!requested.ok) throw new Error(requested.error);
+      await age(requested.analysis.id, ago);
+      return requested.analysis.id;
+    };
+    const repeated = await lost("2 hours");
+    const recent = await lost("1 hour");
+    await workerPass();
+    expect((await rowOf(recent)).status).toBe("completed");
+    // The student asked again after it, so nobody waits for this one.
+    expect(await rowOf(repeated)).toEqual({
+      status: "failed",
+      completed_at: expect.any(Date),
+    });
+  }, 120_000);
+
   it("does not wait for a retry that is due after the deadline", async () => {
     await drain(handlers);
     const { request } = await seedStudent("deadline");

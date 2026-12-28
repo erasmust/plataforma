@@ -135,7 +135,12 @@ async function run(): Promise<void> {
   }
   if (options.mode === "drain") {
     // First of all: the retry of a lost attempt waits some seconds, which the
-    // rest of the run may already cover.
+    // rest of the run may already cover. A recent analysis without a job gets
+    // one before the check, which would otherwise close it as abandoned.
+    await requeueStranded({
+      log,
+      capture: (error) => reporter?.capture(error),
+    });
     await reconcileAnalyses();
     const queued = await enqueue(identityPruneExpired, {});
     log("info", "identity.prune_expired queued", {
@@ -151,11 +156,6 @@ async function run(): Promise<void> {
     );
     log("info", "mobility.value_indicators_report queued", {
       jobId: indicators.enqueued ? indicators.jobId : null,
-    });
-
-    await requeueStranded({
-      log,
-      capture: (error) => reporter?.capture(error),
     });
 
     const syncedSourceTargets: SyncedSourceTarget[] = [];

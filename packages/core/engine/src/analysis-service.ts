@@ -1016,7 +1016,7 @@ export async function requeueStrandedAnalyses(
       if (!(await getStudentContextByIdForOwner(contextId, userId, db))) {
         await db
           .update(analysis)
-          .set({ status: "failed" })
+          .set({ status: "failed", completedAt: new Date(now) })
           .where(and(eq(analysis.id, id), eq(analysis.status, "queued")));
         continue;
       }
