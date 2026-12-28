@@ -993,6 +993,133 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     expect(await noted(page)).toEqual([]);
   });
 
+  test("pressing the bookmark again brings back all that was saved", async ({
+    page,
+  }) => {
+    await open(page);
+    const before = await noted(page);
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    await expect(brno).toBeEnabled();
+    // A failure does not take the way back.
+    await page.route(ALL, (route) =>
+      route.request().method() === "POST" ? route.abort() : route.continue(),
+    );
+    await brno.click();
+    await expect(
+      page.getByRole("status").getByText(/no hemos podido/i),
+    ).toBeVisible();
+    await expect(undo(page)).toHaveCount(1);
+    await page.unroute(ALL);
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    expect(await noted(page)).toEqual(before);
+  });
+
+  test("a note left as it was is not a change of this page", async ({
+    page,
+  }) => {
+    const { id } = await open(page, `${COMPARISON_PATH}/guardados`);
+    const card = page.locator("[data-saved]").filter({ hasText: "Brno" });
+    await card.getByRole("textbox").press("End");
+    await card.getByRole("textbox").pressSequentially(" ");
+    await card.getByRole("textbox").blur();
+    await patch(page, id, { notes: "Cambiada en otra pestaña" });
+    const before = await noted(page);
+    // A finalist has no bookmark: it is taken out after leaving them.
+    await card.getByRole("button", { name: /^Quitar de finalistas/ }).click();
+    await card.getByRole("button", { name: /^Quitar .+ en estudio$/ }).click();
+    await undo(page).click();
+    await expect(page.getByText(/^Brno.+ vuelve a estar en/)).toBeVisible();
+    expect((await noted(page))[0]?.notes).toBe(before[0]?.notes);
+  });
+
+  test("a removal without an answer is not taken for one that failed", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.route(ONE, async (route) => {
+      await route.fetch();
+      await route.abort();
+    });
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(
+      page.getByText(/^No hemos podido confirmar si Brno.+ sigue en/),
+    ).toBeVisible();
+    await expect(undo(page)).toHaveCount(0);
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("without a connection the page and what it can undo stay", async ({
+    page,
+    context,
+  }) => {
+    await open(page);
+    const brno = bookmark(page, "Brno").first();
+    await brno.click();
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    await expect(brno).toBeEnabled();
+    const other = page
+      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .first();
+    await context.setOffline(true);
+    await other.click();
+    await expect(
+      page.getByText(/No hemos podido confirmar si .+ sigue en/),
+    ).toBeVisible();
+    await expect(other).toBeEnabled();
+    await context.setOffline(false);
+    await undo(page).click();
+    await expect(brno).toHaveAttribute("aria-pressed", "true");
+    expect((await noted(page))[0]?.notes).toBe("Me gusta la ciudad");
+  });
+
+  test("two presses at once ask only once", async ({ page }) => {
+    await open(page);
+    let asked = 0;
+    page.on("request", (request) => {
+      if (request.method() === "DELETE") asked += 1;
+    });
+    const brno = bookmark(page, "Brno").first();
+    await brno.evaluate((button: HTMLElement) => {
+      button.click();
+      button.click();
+    });
+    await expect(undo(page)).toHaveCount(1);
+    await expect(brno).toHaveAttribute("aria-pressed", "false");
+    expect(asked).toBe(1);
+  });
+
+  test("the page stays where it is when the mouse is used", async ({
+    page,
+  }) => {
+    await open(page);
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.goto(`${COMPARISON_PATH}/guardados`);
+    const last = page
+      .getByRole("button", { name: /^(Quitar|Añadir) .+ en estudio$/ })
+      .last();
+    const was = await last.getAttribute("aria-pressed");
+    if (was === "false") {
+      await last.click();
+      await expect(page.getByText(/^Has guardado/)).toBeVisible();
+    }
+    const removable = page
+      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .last();
+    await removable.scrollIntoViewIfNeeded();
+    await expect(removable).toBeEnabled();
+    const top = await page.evaluate(() => window.scrollY);
+    expect(top).toBeGreaterThan(100);
+    await removable.click();
+    await expect(undo(page)).toBeEnabled();
+    await page.getByRole("button", { name: /^Cerrar el aviso/ }).click();
+    await expect(undo(page)).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+  });
+
   test("closing a notice gives the focus back to its destination", async ({
     page,
   }) => {
@@ -1048,6 +1175,11 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     // There before it has anything to say, so that it is read out.
     await expect(sheet.getByRole("status")).toBeAttached();
     await expect(sheet.getByRole("status")).toBeEmpty();
+    // Only what is new: with several, not all of them each time.
+    await expect(sheet.getByRole("status")).toHaveAttribute(
+      "aria-atomic",
+      "false",
+    );
     await sheet.getByRole("button", { name: "Quitar de estudio" }).click();
     await expect(undo(page)).toBeVisible();
     await page.keyboard.press("Escape");
