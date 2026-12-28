@@ -17,6 +17,15 @@ const controlClass =
 const periods = ["S1", "S2", "anual", "desconocido"] as const;
 
 /**
+ * Keeps what the form was opened with. A refresh can bring a newer extraction
+ * while the form keeps its answers, and those must not be applied to a guide
+ * that was not read: the server rejects them as outdated.
+ */
+function useReadValue<Value>(value: Value) {
+  return useState(value)[0];
+}
+
+/**
  * Holds a submission until it is confirmed. The form stays mounted, so going
  * back or a failed attempt shows it as it was written.
  */
@@ -51,7 +60,7 @@ export function ReviewNoteForm({
   const t = useTranslations("ReviewQueue");
   const errors = useTranslations("ReviewErrors");
   const { result, pending, submit } = useKeptForm(
-    saveReviewNote.bind(null, captureId, extractionId),
+    saveReviewNote.bind(null, captureId, useReadValue(extractionId)),
     { error: "unreachable" },
   );
   const { draft, trigger, ask, confirm, cancel } = useConfirmation(submit);
@@ -159,7 +168,7 @@ export function PublishReviewForm({
   const t = useTranslations("ReviewQueue");
   const errors = useTranslations("ReviewErrors");
   const { result, pending, submit } = useKeptForm(
-    publishReview.bind(null, captureId, extractionId),
+    publishReview.bind(null, captureId, useReadValue(extractionId)),
     { error: "unreachable" },
   );
   const { draft, trigger, ask, confirm, cancel } = useConfirmation(submit);

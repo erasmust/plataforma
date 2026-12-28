@@ -934,7 +934,7 @@
   },
   "ReviewErrors": {
     "invalid": "Comprueba los datos del formulario. El curso debe tener el formato AAAA-AA y corresponder a dos años consecutivos.",
-    "stale": "La captura o su extracción ha cambiado y no se ha guardado nada. Copia lo que hayas escrito y recarga la página para ver su estado actual.",
+    "stale": "La captura o su extracción ha cambiado desde que abriste la página y este intento no ha guardado nada. Copia lo que hayas escrito y recarga la página para ver su estado actual.",
     "plan": "Alguno de los planes seleccionados no está disponible para esta asignatura.",
     "provenance": "No se ha podido confirmar que la guía corresponde a la edición vigente. Revisa las fuentes antes de vincular los planes.",
     "older": "La captura es anterior a la edición vigente.",
