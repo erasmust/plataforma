@@ -105,6 +105,13 @@ export function DocumentDetail({
           </span>
         </h2>
         <p className="mt-1.5 text-muted-foreground">{item.title}</p>
+        {item.behind ? (
+          <p className="mt-3 text-sm text-pretty text-status-conditional">
+            {item.behind.kind === "newer"
+              ? t("behindNewer", { number: item.behind.number })
+              : t("behindChanged")}
+          </p>
+        ) : null}
         <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-4 border-t pt-5">
           {facts.map(({ label, value }) => (
             <div key={label}>

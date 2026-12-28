@@ -2172,6 +2172,8 @@
     "year": "Curso",
     "period": "Periodo",
     "savedOn": "Guardada",
+    "behindNewer": "Hay una versión más nueva, la v{number}.",
+    "behindChanged": "Has cambiado el borrador después de guardar esta versión. El PDF no lleva esos cambios.",
     "downloadShort": "Descargar PDF",
     "retryShort": "Reintentar descarga"
   },
