@@ -126,6 +126,7 @@ async function CreditRing({
             >
               <span
                 aria-hidden="true"
+                data-swatch=""
                 className="size-2 shrink-0 rounded-full"
                 style={{ background: SEGMENT_COLOR[s.kind] }}
               />

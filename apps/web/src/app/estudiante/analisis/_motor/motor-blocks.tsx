@@ -82,6 +82,7 @@ async function Datum({
     <span className="inline-flex min-h-8 items-center gap-2 text-sm">
       <span
         aria-hidden="true"
+        data-swatch=""
         className={`size-2 shrink-0 rounded-full ${known ? "bg-status-recommended-bar" : "border-[1.5px] border-muted-foreground"}`}
       />
       <span className={known ? "" : "text-muted-foreground"}>{children}</span>
