@@ -856,7 +856,7 @@ test("the partial reading keeps its evidence when the student deletes the select
   await expect(rows.first()).toHaveAttribute("aria-current", "true");
   await expect(rows.nth(1)).toContainText("Sin evaluar");
   await expect(page.locator("section[aria-labelledby=detalle]")).toContainText(
-    "No hubo lectura automática de las guías",
+    "No disponemos de una lectura automática válida de las guías",
   );
   // Without a reading the page says so, and vouches for no quote.
   const main = page.getByRole("main");
@@ -864,7 +864,7 @@ test("the partial reading keeps its evidence when the student deletes the select
     "Sin lectura automática: parecido de temario, sin evaluar",
   );
   await expect(main).toContainText(
-    "No hubo lectura automática de las guías: solo se comparó el parecido de temario.",
+    "No disponemos de una lectura automática válida de las guías: solo se comparó el parecido de temario.",
   );
   await expect(main).not.toContainText("Sus citas están comprobadas");
   // The general doubts are not checked: the engine stores their wording.
@@ -888,7 +888,7 @@ test("the partial reading keeps its evidence when the student deletes the select
   const uncoveredDetail = page.locator("section[aria-labelledby=detalle]");
   await expect(uncoveredDetail).toContainText(scenario.destinationName);
   await expect(uncoveredDetail).toContainText(
-    "El análisis se hizo sin lectura automática de las guías.",
+    "El análisis se hizo sin una lectura automática válida de las guías.",
   );
   await expect(uncoveredDetail).not.toContainText("Sin candidata");
   await checkAxe(page);

@@ -42,7 +42,7 @@ describe("StudentAnalysis copy guard (I2-09, D05, M5)", () => {
       "Lectura automática",
     );
     expect(messages.StudentMotorBlocks.readingOff).toContain(
-      "No hubo lectura automática",
+      "No disponemos de una lectura automática válida",
     );
   });
 

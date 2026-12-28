@@ -100,3 +100,13 @@ describe("headline of an analysis without automatic reading", () => {
     );
   });
 });
+
+// The provider may have answered with something we could not use, so no text
+// may say that there was no reading at all.
+describe("texts of an analysis without a usable automatic reading", () => {
+  it("never say that no reading took place", () => {
+    expect(JSON.stringify(messages)).not.toMatch(
+      /no hubo lectura|se hizo sin lectura/i,
+    );
+  });
+});
