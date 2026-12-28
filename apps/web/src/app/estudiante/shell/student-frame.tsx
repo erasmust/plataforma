@@ -3,6 +3,7 @@ import { getPublicDegree, listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
 import type { ReactNode } from "react";
 import { PublicFrame } from "../../../components/public-frame";
+import { SessionEndedNotice } from "../../../components/session-ended-notice";
 import { CommandPaletteProvider } from "./command-palette";
 import {
   type StudentContextSummary,
@@ -51,6 +52,7 @@ export async function StudentFrame({
         <StudentSidebar context={context} navigation={navigation} live={live} />
         <StudentMain>{children}</StudentMain>
       </div>
+      <SessionEndedNotice />
     </CommandPaletteProvider>
   );
 }
@@ -72,6 +74,9 @@ export function SharedPageFrame({
   return authorize(actor, "student.area.enter", GLOBAL_RESOURCE).allowed ? (
     <StudentFrame actor={actor}>{children}</StudentFrame>
   ) : (
-    <PublicFrame>{children}</PublicFrame>
+    <PublicFrame>
+      {children}
+      <SessionEndedNotice />
+    </PublicFrame>
   );
 }

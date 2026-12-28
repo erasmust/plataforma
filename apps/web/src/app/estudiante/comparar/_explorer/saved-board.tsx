@@ -11,6 +11,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { reportSessionEnded } from "../../../../lib/session-ended";
 import { cn } from "../../../../lib/utils";
 import { Icon } from "../../_home/icons";
 
@@ -53,6 +54,7 @@ function useBoard(): Board {
   return board;
 }
 
+const SIGNED_OUT = "unauthenticated";
 type Answer = { ok: true } | { ok: false; error: string };
 
 async function send(
@@ -73,6 +75,7 @@ async function send(
         : {}),
     });
     if (response.ok) return { ok: true };
+    if (reportSessionEnded(response)) return { ok: false, error: SIGNED_OUT };
     const answer = (await response.json().catch(() => null)) as {
       error?: unknown;
     } | null;
@@ -128,6 +131,8 @@ export function SavedBoard({
     const answer = await request();
     setSending(false);
     if (!answer.ok) {
+      // The notice of the session already says it.
+      if (answer.error === SIGNED_OUT) return;
       setNotice({
         error: true,
         text: t(answer.error === "limit" ? "errorLimit" : "error"),
@@ -413,7 +418,9 @@ export function DestinationNote({
       else sent.current = stored.current;
       // Something typed meanwhile is not saved yet, and it does not say so.
       if (field.current?.value === text)
-        setState(answer.ok ? "saved" : "error");
+        setState(
+          answer.ok ? "saved" : answer.error === SIGNED_OUT ? "quiet" : "error",
+        );
     });
     inFlight.current = { done, stop: () => control.abort() };
     await done;

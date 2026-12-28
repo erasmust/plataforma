@@ -16,6 +16,7 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { reportSessionEnded } from "../../../lib/session-ended";
 import { PERIOD_OPTIONS, SELECT_CLASS, TEXT_ACTION } from "./proposal-ui";
 
 export type ProposalDestinationOption = {
@@ -127,6 +128,10 @@ export function ProposalCreateForm({
         error?: string;
       } | null;
 
+      if (reportSessionEnded(response)) {
+        setSubmitting(false);
+        return;
+      }
       if (!response.ok || !payload?.draft?.id) {
         switch (payload?.error) {
           case "context_required":

@@ -17,6 +17,7 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
+import { reportSessionEnded } from "../../../lib/session-ended";
 import { formatAcademicYear } from "../_home/hero";
 import { STUDENT_HOME_PATH, STUDENT_HOME_REQUEST } from "../shell/navigation";
 import {
@@ -450,7 +451,7 @@ export function OriginCoursesSelector({
             setErrorKind("conflict");
           } else if (data?.error === "reference") {
             setErrorKind("reference");
-          } else {
+          } else if (!reportSessionEnded(response)) {
             setErrorKind("generic");
           }
           setSaving(false);

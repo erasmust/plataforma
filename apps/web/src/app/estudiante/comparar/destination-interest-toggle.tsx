@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { reportSessionEnded } from "../../../lib/session-ended";
 import { Icon } from "../_home/icons";
 
 export function DestinationInterestToggle({
@@ -42,6 +43,7 @@ export function DestinationInterestToggle({
               ...(offerId ? { offerId } : {}),
             }),
           });
+      if (reportSessionEnded(response)) return;
       if (!response.ok) {
         setError(t("toggleError"));
         return;

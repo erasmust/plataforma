@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { isNetworkError } from "../lib/network-error";
+import { reportSessionEnded } from "../lib/session-ended";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { SettingsSection } from "./settings-section";
@@ -39,6 +40,7 @@ export function DeleteAccountSection() {
       return;
     }
 
+    if (reportSessionEnded(error)) return;
     if (isNetworkError(error)) {
       setErrors({ summary: t("Common.networkError") });
     } else if (error.status === 429) {

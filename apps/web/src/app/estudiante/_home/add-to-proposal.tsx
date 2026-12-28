@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { reportSessionEnded } from "../../../lib/session-ended";
 import { Icon } from "./icons";
 import { ProposalMark } from "./status-icon";
 import { BUTTON } from "./ui";
@@ -91,7 +92,7 @@ export function AddToProposal({
       ) {
         setState({ kind: payload.error });
       } else {
-        setState({ kind: "error" });
+        setState({ kind: reportSessionEnded(response) ? "idle" : "error" });
         return;
       }
       // The draft (or the analysis) is not what this page showed: ask the

@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "../../../../components/ui/button";
+import { reportSessionEnded } from "../../../../lib/session-ended";
 import { STUDENT_DOCUMENTS_PATH } from "../../shell/navigation";
 import { ProposalExportButton } from "../proposal-export-button";
 import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
 
 type Attempt = { revision: number; idempotencyKey: string } & (
-  | { kind: "pending" | "error" }
+  | { kind: "pending" | "error" | "signedOut" }
   | { kind: "saved"; number: number }
 );
 
@@ -70,6 +71,11 @@ export function SaveVersionButton({
           idempotencyKey?: string;
         };
       } | null;
+      if (reportSessionEnded(response)) {
+        // Keep the key: an earlier attempt may have saved it without an answer.
+        setAttempt({ ...request, kind: "signedOut" });
+        return;
+      }
       const number = result?.version?.versionNumber;
       if (
         !response.ok ||

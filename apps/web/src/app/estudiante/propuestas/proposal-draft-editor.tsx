@@ -22,6 +22,7 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { reportSessionEnded } from "../../../lib/session-ended";
 import { BlockCard } from "./_frame/block-card";
 import { Chevron } from "./_frame/chevron";
 import { setDraftDirty, useDraftLocked } from "./_frame/draft-dirty";
@@ -339,6 +340,7 @@ export function ProposalDraftEditor({
         setConflictRevision(result.currentRevision ?? revision + 1);
         return;
       }
+      if (reportSessionEnded(response)) return;
       if (!response.ok || typeof result?.draft?.revision !== "number") {
         setErrors(errorFor(result?.error));
         setDetailsOpen(true);
@@ -370,7 +372,7 @@ export function ProposalDraftEditor({
         { method: "DELETE" },
       );
       if (!response.ok) {
-        setDeleteError(t("deleteError"));
+        setDeleteError(reportSessionEnded(response) ? null : t("deleteError"));
         setDeleting(false);
         return;
       }

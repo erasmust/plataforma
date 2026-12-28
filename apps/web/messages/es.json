@@ -624,6 +624,13 @@
     "title": "Back-office del equipo",
     "body": "Esta zona es solo para el equipo."
   },
+  "SessionEnded": {
+    "title": "Tu sesión ha terminado",
+    "body": "No hemos podido completar lo que has pedido. Lo que ves en esta página sigue aquí: entra en otra pestaña, cierra este aviso y repítelo. Si entras en esta, perderás lo que no hayas guardado.",
+    "otherTab": "Entrar en otra pestaña",
+    "here": "Entrar aquí y volver a esta página",
+    "close": "Cerrar"
+  },
   "SignOut": {
     "button": "Cerrar sesión",
     "error": "No hemos podido confirmar que la sesión se haya cerrado. Comprueba tu conexión a internet e inténtalo de nuevo."

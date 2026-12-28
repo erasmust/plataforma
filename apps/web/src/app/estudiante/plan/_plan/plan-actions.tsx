@@ -18,6 +18,7 @@ import {
   useTransition,
 } from "react";
 import { Button } from "../../../../components/ui/button";
+import { reportSessionEnded } from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
 import { itemKey, joinByHand, planHref } from "./join";
 
@@ -125,6 +126,11 @@ export function PlanActions({
         revision?: number;
         draft?: { revision?: number };
       } | null;
+      if (reportSessionEnded(response)) {
+        // No refresh: without a session it would leave the page.
+        setSending(false);
+        return;
+      }
       if (response.ok) {
         if ("undo" in done)
           next = {

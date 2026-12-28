@@ -9,6 +9,7 @@ import {
 } from "../../../components/form-error";
 import { Button } from "../../../components/ui/button";
 import { Label } from "../../../components/ui/label";
+import { reportSessionEnded } from "../../../lib/session-ended";
 
 export type DestinationOption = {
   id: string;
@@ -43,6 +44,10 @@ export function AnalysisRequestForm({
         error?: string;
       } | null;
 
+      if (reportSessionEnded(response)) {
+        setSubmitting(false);
+        return;
+      }
       if (!response.ok || !payload?.analysis?.id) {
         switch (payload?.error) {
           case "analysis_capacity_exceeded":

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "../../../../components/ui/button";
+import { reportSessionEnded } from "../../../../lib/session-ended";
 
 /**
  * «Volver a analizar» (M6-09): asks for a new analysis of the same
@@ -49,9 +50,11 @@ export function ReanalyzeButton({
       const id = payload?.analysis?.id;
       if (!response.ok || !id) {
         setState(
-          payload?.error === "analysis_capacity_exceeded"
-            ? "capacity"
-            : "error",
+          reportSessionEnded(response)
+            ? "idle"
+            : payload?.error === "analysis_capacity_exceeded"
+              ? "capacity"
+              : "error",
         );
         return;
       }

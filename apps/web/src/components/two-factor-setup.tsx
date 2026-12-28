@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
 import { isNetworkError } from "../lib/network-error";
+import { reportSessionEnded } from "../lib/session-ended";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { SettingsSection } from "./settings-section";
@@ -48,7 +49,8 @@ export function TwoFactorSetup({
   /** What to say when an action that asks for the password fails. */
   function passwordErrors(
     error: { code?: string | undefined; status: number } | null,
-  ): FormErrors {
+  ): FormErrors | null {
+    if (reportSessionEnded(error)) return null;
     if (isNetworkError(error)) return { summary: t("Common.networkError") };
     if (error?.status === 429)
       return { summary: t("Common.tooManyAttemptsShort") };
@@ -117,6 +119,12 @@ export function TwoFactorSetup({
     setErrors(null);
     const { error } = await authClient.twoFactor.verifyTotp({ code });
     setPendingAction(null);
+    // Here a wrong code is also a 401: this one means that nobody is signed in.
+    if (
+      error?.code === "INVALID_TWO_FACTOR_COOKIE" &&
+      reportSessionEnded(error)
+    )
+      return;
     if (error) {
       setErrors(
         isNetworkError(error)

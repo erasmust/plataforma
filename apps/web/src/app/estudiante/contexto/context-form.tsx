@@ -21,6 +21,7 @@ import {
   AlertTitle,
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
+import { reportSessionEnded } from "../../../lib/session-ended";
 import { Icon } from "../_home/icons";
 import {
   ACADEMIC_YEAR_OTHER,
@@ -415,7 +416,9 @@ export function StudentContextForm({
       const result = await readProfileSaveResponse(response);
       if ("error" in result) {
         setSaveConflict(result.error === "errorConflict");
-        setSaveErrors({ summary: t(result.error) });
+        setSaveErrors(
+          reportSessionEnded(response) ? null : { summary: t(result.error) },
+        );
         if (inPlace && saved) setDraft(draftFromContext(saved, yearPresets));
         setSubmitting(false);
         return;
@@ -466,7 +469,9 @@ export function StudentContextForm({
         method: "DELETE",
       });
       if (!response.ok) {
-        setDeleteErrors({ summary: t("deleteError") });
+        setDeleteErrors(
+          reportSessionEnded(response) ? null : { summary: t("deleteError") },
+        );
         setDeleting(false);
         return;
       }
