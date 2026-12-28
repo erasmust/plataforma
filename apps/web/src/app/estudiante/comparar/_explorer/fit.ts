@@ -25,6 +25,8 @@ export type FitCell = {
   href: string | null;
   /** Courses of the destination in the block. */
   titles: string[];
+  /** Other chosen courses in the same block: one equivalence, not several. */
+  sharedWith: string[];
   /** Questions for coordination, never counted without evaluation. */
   doubts: number;
   /** Those questions, as the analysis words them. */
@@ -95,6 +97,7 @@ export const unknownCell = (courseId: string): FitCell => ({
   status: "sin_analisis",
   href: null,
   titles: [],
+  sharedWith: [],
   doubts: 0,
   questions: [],
   needsReview: false,
@@ -187,6 +190,7 @@ export function courseFit(input: CourseFitInput): CourseFit {
       courseId,
       href: null,
       titles: [],
+      sharedWith: [],
       doubts: 0,
       questions: [],
       needsReview: false,
@@ -223,6 +227,10 @@ export function courseFit(input: CourseFitInput): CourseFit {
           titles: block.destinationCourseEditionIds.flatMap(
             (id) => editions.get(id)?.title || [],
           ),
+          sharedWith: block.originCourseEditionIds.flatMap((id) => {
+            const other = editions.get(id);
+            return other && other.courseId !== courseId ? other.title : [];
+          }),
           doubts: open.length,
           questions: open.map((d) => d.message),
           needsReview,

@@ -344,6 +344,21 @@ describe("the title of the comparison (M6-25)", () => {
     expect(html).toContain("/estudiante/analisis/a?bloque=b");
   });
 
+  it("says that two courses share one equivalence", async () => {
+    const html = await render(both, {
+      cells: {
+        bo: {
+          ...unknownCell("net"),
+          status: "recomendada",
+          href: "/estudiante/analisis/a?bloque=b",
+          titles: ["Statistical Learning"],
+          sharedWith: ["Inteligencia Artificial"],
+        },
+      },
+    });
+    expect(html).toContain("Una sola equivalencia con Inteligencia Artificial");
+  });
+
   it("asks for the other destination instead of an empty table", async () => {
     const view = explorerView({
       screening: [item("bo", "Bolonia"), item("br", "Brno")],

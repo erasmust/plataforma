@@ -177,6 +177,11 @@ async function CourseCell({
           {found}{" "}
         </span>
       ) : null}
+      {cell.sharedWith.length > 0 ? (
+        <span className="text-[13px] text-muted-foreground">
+          {t("fitShared", { courses: names.format(cell.sharedWith) })}
+        </span>
+      ) : null}
       {measured ? (
         <CreditTicks credits={course.credits} status={cell.status} />
       ) : null}
@@ -434,6 +439,7 @@ export async function ExplorerComparison({
         JSON.stringify([
           c.status,
           c.titles,
+          c.sharedWith,
           c.questions,
           c.needsReview,
           c.previous,

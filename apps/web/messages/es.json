@@ -1377,6 +1377,8 @@
     "columnStay": "Estancia",
     "sortBy": "Ordenar por",
     "placesWord": "{count, plural, one {plaza} other {plazas}}",
+    "fitShared": "Una sola equivalencia con {courses}",
+    "sortHint": "Ordena la tabla por esta columna",
     "figureEstimate": "de {total} {system} con recomendación estimada",
     "closeDetail": "Cerrar la vista rápida",
     "comparePair": "Comparar {first} y {second}",
