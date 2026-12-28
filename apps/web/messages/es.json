@@ -2628,7 +2628,7 @@
     "guidesAll": "Tenemos la guía de todas tus asignaturas.",
     "guidesMissing": "{count, plural, one {Falta la guía de {courses}.} other {Faltan las guías de {courses}.}} Las buscamos nosotros; no tienes que subir nada.",
     "guidesUnknown": "No se puede comprobar si tus asignaturas pertenecen a tu plan actual, así que tampoco qué guías faltan.",
-    "guidesOutside": "{count, plural, one {{courses} no figura en tu plan actual.} other {{courses} no figuran en tu plan actual.}}",
+    "guidesOutside": "{count, plural, one {{courses}: no la tenemos en tu plan actual.} other {{courses}: no las tenemos en tu plan actual.}}",
     "guideOne": "Tenemos la guía de {course}, del curso {year}.",
     "guideOneMissing": "No hemos encontrado publicada la guía de {course}.",
     "guideIsOrigin": "{course} es una asignatura de tu universidad, no de ese destino.",
