@@ -116,7 +116,9 @@ export function analysisList(input: AnalysisListInput): AnalysisListRow[] {
       code: inst?.code || null,
       inStudy: study.includes(id),
       status,
-      completedAt: a?.completedAt?.toISOString() ?? null,
+      // The list reads this date as «Analizado hace…»: a failure has none.
+      completedAt:
+        status === "fallido" ? null : (a?.completedAt?.toISOString() ?? null),
       figure: (() => {
         const total = a && withResult ? input.totals.get(a.id) : null;
         return total

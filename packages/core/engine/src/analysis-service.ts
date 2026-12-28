@@ -807,7 +807,7 @@ export async function requestDestinationAnalysis(
       // despite the error can still start from `failed`.
       await db
         .update(analysis)
-        .set({ status: "failed" })
+        .set({ status: "failed", completedAt: now })
         .where(and(eq(analysis.id, created.id), eq(analysis.status, "queued")))
         // Report the queue error even when the database is down as well.
         .catch(() => undefined);
@@ -860,7 +860,8 @@ export async function runDestinationAnalysis(
 
   await db
     .update(analysis)
-    .set({ status: "running" })
+    // A retry is unfinished again, so it drops the date of the failure.
+    .set({ status: "running", completedAt: null })
     .where(
       and(
         eq(analysis.id, normalizedId),
@@ -888,7 +889,7 @@ export async function runDestinationAnalysis(
     // Never replace a committed result (including one awaiting review).
     const [failed] = await db
       .update(analysis)
-      .set({ status: "failed" })
+      .set({ status: "failed", completedAt: options.now ?? new Date() })
       .where(and(eq(analysis.id, normalizedId), eq(analysis.status, "running")))
       .returning({ id: analysis.id });
     if (!failed) {

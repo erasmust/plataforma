@@ -35,7 +35,7 @@ function input(over: Partial<AnalysisListInput> = {}): AnalysisListInput {
       analysis("a-pz", "pz", { createdAt: at("2026-12-05T10:00:00Z") }),
       analysis("a-tu", "tu", {
         status: "failed",
-        completedAt: null,
+        completedAt: at("2026-12-07T10:05:00Z"),
         createdAt: at("2026-12-07T10:00:00Z"),
       }),
     ],
@@ -103,6 +103,12 @@ describe("analysisList (M6-09, block 5)", () => {
     expect(
       analysisList(input({ totals: new Map([["a-bo", null]]) }))[0]?.figure,
     ).toBeNull();
+  });
+
+  it("does not date a failed analysis as if it had been analysed", () => {
+    expect(
+      analysisList(input()).find((r) => r.destinationId === "tu"),
+    ).toMatchObject({ status: "fallido", completedAt: null });
   });
 
   it("does not repeat a destination listed twice", () => {

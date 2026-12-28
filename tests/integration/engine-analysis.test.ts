@@ -1158,7 +1158,11 @@ describe("engine analysis core end-to-end (I2-06a)", () => {
       await getDestinationAnalysis(studentA, orphan.analysis.id),
     ).toMatchObject({
       ok: true,
-      analysis: { status: "failed", blocks: [] },
+      analysis: {
+        status: "failed",
+        completedAt: expect.any(Date),
+        blocks: [],
+      },
     });
     expect(await memory.getAnalysisMemory(orphan.analysis.id)).toBeNull();
     expect(disabledAdapter.callCount).toBe(0);
@@ -1372,10 +1376,13 @@ it("does not leave an analysis waiting when its job cannot be queued", async () 
     expect(enqueue).toHaveBeenCalledOnce();
   }
   const { rows } = await sql().query(
-    "SELECT id, status FROM engine.analysis WHERE user_id = $1",
+    "SELECT id, status, completed_at FROM engine.analysis WHERE user_id = $1",
     [student.userId],
   );
-  expect(rows).toEqual([{ id: expect.any(String), status: "failed" }]);
+  // The home only tells the student about failures that have a date.
+  expect(rows).toEqual([
+    { id: expect.any(String), status: "failed", completed_at: now },
+  ]);
   // A job that did reach the queue can still finish the same analysis.
   const run = await runDestinationAnalysis(rows[0].id, { now });
   expect(run.analysis.status).toBe("completed");
@@ -1460,7 +1467,7 @@ it("accepts 499 and 500 editions, rejects 501 after authorization and stops a qu
     await getDestinationAnalysis(student, limit.analysis.id, now),
   ).toMatchObject({
     ok: true,
-    analysis: { status: "failed", blocks: [], doubts: [] },
+    analysis: { status: "failed", completedAt: now, blocks: [], doubts: [] },
   });
   expect(await memory.getAnalysisMemory(limit.analysis.id)).toBeNull();
   expect(fingerprint).not.toHaveBeenCalled();
