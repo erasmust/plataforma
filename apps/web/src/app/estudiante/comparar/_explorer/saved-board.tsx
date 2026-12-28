@@ -550,7 +550,12 @@ export function DestinationNote({
   async function flush(closing = false): Promise<void> {
     window.clearTimeout(timer.current);
     const text = field.current?.value ?? "";
-    if (text.trim() === sent.current.trim()) return;
+    if (text.trim() === sent.current.trim()) {
+      // Typed and left as it was: nothing of this page is waiting.
+      if (!inFlight.current && text.trim() === stored.current.trim())
+        noted(item, null);
+      return;
+    }
     if (inFlight.current) {
       // One at a time, so an older text never lands on a newer one. When the
       // tab closes there is no time to wait: the older one is given up.
@@ -573,7 +578,7 @@ export function DestinationNote({
       inFlight.current = null;
       if (answer.ok) {
         stored.current = text;
-        if (field.current?.value === text) noted(item, null);
+        if (field.current?.value.trim() === text.trim()) noted(item, null);
       } else sent.current = stored.current;
       // Something typed meanwhile is not saved yet, and it does not say so.
       if (field.current?.value === text)
