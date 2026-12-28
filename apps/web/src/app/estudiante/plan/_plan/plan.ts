@@ -54,7 +54,10 @@ export type PlanSuggestion = {
 };
 
 export type PlanOrigin = {
+  /** Its card: a second edition of a course has its own. */
   key: string;
+  /** The course itself, which is what an analysis knows. */
+  courseId: string;
   title: string;
   /** Null without a published guide. */
   credits: string | null;
@@ -309,6 +312,7 @@ export function planView(input: PlanInput): PlanView {
   const base = [
     ...input.courses.map((c) => ({
       key: c.courseId,
+      courseId: c.courseId,
       title: c.title,
       credits: c.credits,
       system: c.system,
@@ -319,6 +323,7 @@ export function planView(input: PlanInput): PlanView {
       .filter((c) => !chosen.has(c.key))
       .map(({ key, item, otherEdition }) => ({
         key,
+        courseId: itemKey(item),
         title: item.title,
         credits: item.creditsValue,
         system: item.creditsSystem,
@@ -337,8 +342,8 @@ export function planView(input: PlanInput): PlanView {
     if (course.credits === null) return "sin_guia";
     if (offer) return offer.status;
     if (!analysis) return "sin_analisis";
-    const isCourse = (id: string) => courseOf(id) === course.key;
-    const result = courseResult(analysis, selection, course.key, courseOf);
+    const isCourse = (id: string) => courseOf(id) === course.courseId;
+    const result = courseResult(analysis, selection, course.courseId, courseOf);
     const read = analysis.inputEditionIds ?? [];
     switch (result.kind) {
       case "analizando":

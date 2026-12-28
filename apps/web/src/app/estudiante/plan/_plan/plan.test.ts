@@ -349,6 +349,14 @@ describe("two editions of one course", () => {
     ]);
   });
 
+  it("asks the analysis for the course, not for the card", () => {
+    const view = planView(input({ blocks: twice }));
+    // Block 1 is not what the analysis says: both cards are out of date.
+    const cards = view.origins.filter((o) => o.blockId);
+    expect(cards.map((o) => o.courseId)).toEqual(["a", "a"]);
+    expect(cards.map((o) => o.reason)).toEqual(["ocupada", "ocupada"]);
+  });
+
   it("shows both editions of a course of the destination", () => {
     const view = planView(
       input({

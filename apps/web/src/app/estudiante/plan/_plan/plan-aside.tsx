@@ -31,6 +31,9 @@ const ANSWERED: ReadonlySet<LooseReason> = new Set<LooseReason>([
   "parcial",
 ]);
 
+const analysisHref = (analysisId: string, bloque: string) =>
+  `/estudiante/analisis/${analysisId}?${new URLSearchParams({ bloque })}`;
+
 /** The selected course, explained: what joins it or what could. */
 export async function PlanAside({ plan }: { plan: LoadedPlan }) {
   const t = await getTranslations("StudentPlan");
@@ -44,7 +47,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
       d.suggestedBy.includes(course.suggestion.analysisBlockId),
   );
   const guides = analysis
-    ? `/estudiante/analisis/${analysis.id}?bloque=curso-${course.key}`
+    ? analysisHref(analysis.id, `curso-${course.courseId}`)
     : null;
   const { reason } = course;
   const reanalyze = (
@@ -86,9 +89,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
                 }
           }
           guides={
-            block.analysisId
-              ? `/estudiante/analisis/${block.analysisId}?bloque=curso-${course.key}`
-              : null
+            block.analysisId ? analysisHref(block.analysisId, block.id) : null
           }
         />
       ) : (
