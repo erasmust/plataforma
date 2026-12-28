@@ -111,6 +111,17 @@ describe("courseFit (M6-20)", () => {
     ]);
   });
 
+  it("names the other courses of an equivalence shared by several", () => {
+    const shared = analysis({
+      blocks: [block({ originCourseEditionIds: ["o-net", "o-os"] })],
+    });
+    expect(
+      run({ analyses: [shared] })
+        .byDestination.get("bo")
+        ?.map((cell) => cell.sharedWith),
+    ).toEqual([["Sistemas"], ["Redes I"], []]);
+  });
+
   it("never presents a result of another selection as the current fit", () => {
     const saved = {
       id: "ctx",
