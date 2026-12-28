@@ -14,11 +14,17 @@ import {
 import { setPageAccount } from "../lib/account-fetch";
 import { DEFAULT_NEXT_PATH } from "../lib/safe-redirect";
 import {
+  isSessionEnded,
   reportOtherAccount,
   restoreSession,
   useInterruption,
 } from "../lib/session-ended";
-import { ANSWER_MS, useSessionWatch, whoIsIn } from "../lib/session-watch";
+import {
+  ANSWER_MS,
+  recheckSession,
+  useSessionWatch,
+  whoIsIn,
+} from "../lib/session-watch";
 import { Button } from "./ui/button";
 
 /** Emptied as soon as the session ends, also while they are being shown. */
@@ -87,13 +93,28 @@ export function SessionGuard({
     return () => document.removeEventListener("focusin", remember);
   }, []);
 
+  // A page kept in the history is left hidden, so that it is not seen when it
+  // comes back, before `useSessionWatch` can do anything.
+  const left = useRef<number | null>(null);
+  useEffect(() => {
+    if (!accountId) return;
+    const leave = (event: PageTransitionEvent) => {
+      if (!event.persisted || !content.current || isSessionEnded()) return;
+      left.current = window.scrollY;
+      content.current.hidden = true;
+    };
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, [accountId]);
+
   useLayoutEffect(() => {
     if (!ended) return;
     for (const field of content.current?.querySelectorAll<HTMLInputElement>(
       SECRETS,
     ) ?? [])
       field.value = "";
-    const scroll = window.scrollY;
+    const scroll = left.current ?? window.scrollY;
+    left.current = null;
     // The shortcuts of the page belong to what is hidden. What the browser
     // does with a key (Tab, Enter) is not affected.
     const mute = (event: KeyboardEvent) => event.stopImmediatePropagation();
@@ -124,6 +145,12 @@ export function SessionGuard({
           signIn={`/entrar?siguiente=${encodeURIComponent(interruption.returnTo)}`}
         />
       ) : null}
+      {interruption?.reason === "unchecked" && accountId ? (
+        <SessionUncheckedNotice
+          accountId={accountId}
+          failed={interruption.failed}
+        />
+      ) : null}
     </>
   );
 }
@@ -139,17 +166,11 @@ function SessionEndedNotice({
   signIn: string;
 }) {
   const t = useTranslations("SessionEnded");
-  const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<
     "idle" | "checking" | "signedOut" | "failed" | "drawing" | "drawn"
   >("idle");
   const router = useRouter();
   const [refreshing, refresh] = useTransition();
-
-  // Modal, so that no dialog left open underneath takes the keyboard.
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
 
   async function resume() {
     setState("checking");
@@ -196,52 +217,111 @@ function SessionEndedNotice({
   const waiting = state === "checking" || drawing;
 
   return (
+    <NoticeDialog title={t("title")} body={t("body")}>
+      <Button asChild className={BUTTON}>
+        <a href={signIn} target="_blank" rel="noopener">
+          {t("otherTab")}
+        </a>
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        className={BUTTON}
+        // Disabling it would drop the keyboard focus.
+        aria-disabled={waiting}
+        onClick={() => {
+          if (!waiting) void resume();
+        }}
+      >
+        {t(waiting ? "checking" : "resume")}
+      </Button>
+      <p role="status" className="text-sm text-pretty empty:hidden">
+        {state === "signedOut" || state === "failed" ? t(state) : null}
+      </p>
+      <Button asChild variant="link" className={BUTTON}>
+        <a href={signIn}>{t("here")}</a>
+      </Button>
+    </NoticeDialog>
+  );
+}
+
+/**
+ * Over a page brought back from the history. Without a connection it stays
+ * hidden, since somebody else may be looking, but it says so, tries again on
+ * its own when the connection is back and can always be left.
+ */
+function SessionUncheckedNotice({
+  accountId,
+  failed,
+}: {
+  accountId: string;
+  failed: boolean;
+}) {
+  const t = useTranslations("SessionUnchecked");
+  useEffect(() => {
+    const again = () => void recheckSession(accountId);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [accountId]);
+  return (
+    <NoticeDialog title={t("title")} body={t("body")}>
+      <p role="status" className="text-sm text-pretty">
+        {t(failed ? "failed" : "checking")}
+      </p>
+      <Button
+        type="button"
+        className={BUTTON}
+        // Disabling it would drop the keyboard focus.
+        aria-disabled={!failed}
+        onClick={() => void recheckSession(accountId)}
+      >
+        {t("again")}
+      </Button>
+      <Button asChild variant="link" className={BUTTON}>
+        <a href="/">{t("leave")}</a>
+      </Button>
+    </NoticeDialog>
+  );
+}
+
+/** In place of a page that is hidden: it cannot be closed. */
+function NoticeDialog({
+  title,
+  body,
+  children,
+}: {
+  title: string;
+  body: string;
+  children: ReactNode;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  // Modal, so that no dialog left open underneath takes the keyboard.
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
+  return (
     <dialog
       ref={dialog}
-      aria-labelledby="session-ended-title"
-      aria-describedby="session-ended-body"
+      aria-labelledby="session-notice-title"
+      aria-describedby="session-notice-body"
       className="session-ended-dialog"
       onCancel={(event) => event.preventDefault()}
       // The browser may close it anyway when Escape is pressed again.
       onClose={() => dialog.current?.showModal()}
     >
       <h2
-        id="session-ended-title"
+        id="session-notice-title"
         className="font-display text-2xl font-medium text-foreground"
       >
-        {t("title")}
+        {title}
       </h2>
       <p
-        id="session-ended-body"
+        id="session-notice-body"
         className="mt-3 text-sm leading-relaxed text-muted-foreground"
       >
-        {t("body")}
+        {body}
       </p>
-      <div className="mt-5 flex flex-col gap-3">
-        <Button asChild className={BUTTON}>
-          <a href={signIn} target="_blank" rel="noopener">
-            {t("otherTab")}
-          </a>
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={BUTTON}
-          // Disabling it would drop the keyboard focus.
-          aria-disabled={waiting}
-          onClick={() => {
-            if (!waiting) void resume();
-          }}
-        >
-          {t(waiting ? "checking" : "resume")}
-        </Button>
-        <p role="status" className="text-sm text-pretty empty:hidden">
-          {state === "signedOut" || state === "failed" ? t(state) : null}
-        </p>
-        <Button asChild variant="link" className={BUTTON}>
-          <a href={signIn}>{t("here")}</a>
-        </Button>
-      </div>
+      <div className="mt-5 flex flex-col gap-3">{children}</div>
     </dialog>
   );
 }

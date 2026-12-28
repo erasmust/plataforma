@@ -11,7 +11,10 @@ import { returnPath } from "./return-path";
  */
 export type Interruption =
   /** `returnTo` is the address to come back to. */
-  { reason: "ended"; returnTo: string } | { reason: "otherAccount" };
+  | { reason: "ended"; returnTo: string }
+  | { reason: "otherAccount" }
+  /** Not known yet, for a page that has been away; `failed`, for now. */
+  | { reason: "unchecked"; failed: boolean };
 
 let interruption: Interruption | null = null;
 let pending = new AbortController();
@@ -19,7 +22,7 @@ const listeners = new Set<() => void>();
 
 function set(value: Interruption | null) {
   interruption = value;
-  if (value) {
+  if (value && value.reason !== "unchecked") {
     const dropped = pending;
     pending = new AbortController();
     dropped.abort();
@@ -46,13 +49,24 @@ export function reportSessionEnded(
 }
 
 export function reportSignedOut(): void {
-  if (interruption) return;
+  if (interruption && interruption.reason !== "unchecked") return;
   const { pathname, search } = window.location;
   set({ reason: "ended", returnTo: returnPath(pathname + search) });
 }
 
 export function reportOtherAccount(): void {
   if (interruption?.reason !== "otherAccount") set({ reason: "otherAccount" });
+}
+
+/** Hides the page until it is known who is signed in. */
+export function reportUnchecked(failed = false): void {
+  if (interruption && interruption.reason !== "unchecked") return;
+  set({ reason: "unchecked", failed });
+}
+
+/** The page that was waiting is still of whoever is signed in. */
+export function confirmSession(): void {
+  if (interruption?.reason === "unchecked") set(null);
 }
 
 /** For what is sent without a click: it waits until the session is back. */

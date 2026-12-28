@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { authClient } from "./auth-client";
 import {
+  confirmSession,
   isSessionEnded,
   reportOtherAccount,
   reportSignedOut,
+  reportUnchecked,
 } from "./session-ended";
 
 /**
@@ -44,6 +46,20 @@ export async function whoIsIn(
   return data.user.id === accountId ? "same" : "other";
 }
 
+let rechecking = false;
+/** For a page that has been away: hidden, also while there is no answer. */
+export async function recheckSession(accountId: string): Promise<void> {
+  if (rechecking) return;
+  rechecking = true;
+  reportUnchecked();
+  const who = await whoIsIn(accountId);
+  rechecking = false;
+  if (who === "unknown") reportUnchecked(true);
+  else if (who === "nobody") reportSignedOut();
+  else if (who === "other") reportOtherAccount();
+  else confirmSession();
+}
+
 /** A tab that is seen again asks for the session at most this often. */
 const RECENT_MS = 60_000;
 
@@ -51,6 +67,7 @@ const RECENT_MS = 60_000;
  * Keeps the page of an account up to date with a session that can change
  * somewhere else: in another tab, or while this one was hidden. It only acts
  * on what the server says; an answer that does not arrive changes nothing.
+ * Only a page brought back from the history stays hidden until it arrives.
  * A page that is already hidden waits for the student instead. A public page
  * is not hidden without a session: the server draws it again for a visitor.
  */
@@ -89,9 +106,12 @@ export function useSessionWatch(
       if (document.visibilityState !== "visible" || isSessionEnded()) return;
       if (Date.now() - checkedAt >= RECENT_MS) void check();
     };
-    // Brought back by the browser as it was left, however long ago.
+    // Brought back by the browser as it was left, however long ago and perhaps
+    // by somebody else. A public page has nothing written to keep.
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted && !isSessionEnded()) void check();
+      if (!event.persisted) return;
+      if (isPublic) window.location.reload();
+      else void recheckSession(accountId);
     };
 
     const tabs = channel();

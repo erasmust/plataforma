@@ -637,6 +637,14 @@
     "failed": "No hemos podido comprobar tu sesión. Espera un momento y vuelve a pulsar «Ya he entrado».",
     "here": "Entrar aquí y descartar lo no guardado"
   },
+  "SessionUnchecked": {
+    "title": "Comprobamos tu sesión",
+    "body": "Has vuelto a una página que tenías abierta. La mostraremos cuando sepamos que sigues en tu cuenta.",
+    "checking": "Comprobando…",
+    "failed": "No hemos podido comprobarla. Revisa tu conexión a internet y vuelve a intentarlo. Conservamos lo que estabas escribiendo, salvo contraseñas y códigos.",
+    "again": "Volver a comprobar",
+    "leave": "Salir de esta página y descartar lo no guardado"
+  },
   "SignOut": {
     "button": "Cerrar sesión",
     "error": "No hemos podido confirmar que la sesión se haya cerrado. Comprueba tu conexión a internet e inténtalo de nuevo."
