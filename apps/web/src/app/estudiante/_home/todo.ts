@@ -1,18 +1,27 @@
 import { type AlertView, alertsView } from "./alerts";
-import { matrixView } from "./matrix";
+import { cellHref } from "./matrix";
+import { type PendingCourse, pendingCourses } from "./pending";
 import type { StudentHome } from "./types";
 
 /**
  * «Te toca» (M6-23): what waits for the student besides the next step, which
  * has its own place above. Everything comes from data the home already has, in
- * this order: alerts, unsaved proposal and courses of the destination in focus
- * without a recommended equivalence. Nothing is said twice.
+ * this order: alerts (a near deadline is one, with its date), unsaved proposal
+ * and courses of the destination in focus left to decide. Nothing is said
+ * twice.
  */
 export type TodoItem =
   | { kind: "aviso"; key: string; alert: AlertView }
-  | { kind: "propuesta"; key: string; destination: string; href: string }
   | {
-      kind: "condicional" | "sin_cubrir";
+      kind: "propuesta";
+      key: string;
+      destination: string;
+      /** The last saved one; 0 when there is none. */
+      version: number;
+      href: string;
+    }
+  | {
+      kind: PendingCourse["kind"];
       key: string;
       course: string;
       doubts: number;
@@ -31,10 +40,9 @@ export function todoItems(home: StudentHome): TodoItem[] {
     alert,
   }));
 
-  const column = home.destinations.findIndex(
+  const focus = home.destinations.find(
     (d) => d.institutionId === home.focus.destinationId,
   );
-  const focus = home.destinations[column];
   if (!focus) return alerts;
   const items: TodoItem[] = [];
 
@@ -48,29 +56,29 @@ export function todoItems(home: StudentHome): TodoItem[] {
       kind: "propuesta",
       key: "propuesta",
       destination: focus.name,
+      version: home.proposal.versions.at(-1)?.versionNumber ?? 0,
       href: `/estudiante/propuestas/${home.proposal.draftId}`,
     });
 
-  // Without comparable totals the cells are older than today's selection.
-  if (focus.totals?.comparable)
-    for (const row of matrixView(home).rows) {
-      const cell = row.cells[column];
-      if (!cell || cell.previous || cell.block?.needsReview) continue;
-      if (cell.status !== "condicional" && cell.status !== "sin_cubrir")
-        continue;
-      if (
-        "courseId" in step &&
-        step.courseId === row.courseId &&
-        step.destinationId === focus.institutionId
-      )
-        continue;
-      items.push({
-        kind: cell.status,
-        key: `${cell.status}:${row.courseId}`,
-        course: row.title,
-        doubts: cell.block?.doubts ?? 0,
-        href: `${cell.href}#evidencia`,
-      });
-    }
+  // One equivalence can join several courses: it is one thing to look at.
+  const said = new Set<string>();
+  const pending = pendingCourses(home);
+  const inStep =
+    "courseId" in step && step.destinationId === focus.institutionId
+      ? pending.find((c) => c.courseId === step.courseId)
+      : undefined;
+  if (inStep) said.add(inStep.blockId ?? inStep.courseId);
+  for (const course of pending) {
+    const id = course.blockId ?? course.courseId;
+    if (said.has(id)) continue;
+    said.add(id);
+    items.push({
+      kind: course.kind,
+      key: `${course.kind}:${course.courseId}`,
+      course: course.title,
+      doubts: course.doubts,
+      href: `${cellHref(focus.institutionId, course.courseId)}#evidencia`,
+    });
+  }
   return [...alerts, ...items.slice(0, MAX_SUGGESTIONS)];
 }

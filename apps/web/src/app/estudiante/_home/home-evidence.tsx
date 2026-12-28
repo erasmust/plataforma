@@ -3,8 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { Button } from "../../../components/ui/button";
 import { AddToProposal } from "./add-to-proposal";
 import { AnalyzedAt } from "./analyzed-at";
-import { formatBalanceCredits } from "./destinations";
 import { EvidenceRegion } from "./evidence-region";
+import { formatCredits } from "./hero";
 import { type EvidenceView, evidenceView } from "./matrix";
 import {
   STATUS_BADGE,
@@ -48,8 +48,12 @@ async function BlockEvidence({
   ev: Extract<EvidenceView, { kind: "bloque" }>;
 }) {
   const t = await getTranslations("StudentHomeEvidence");
-  const credits = (value: string | null) =>
-    value ? formatBalanceCredits(value) : "—";
+  const credits = (side: typeof ev.originCredits) =>
+    side.credits
+      ? `${formatCredits(side.credits)} ${side.system}`
+      : side.mixedSystems
+        ? t("creditsMixed")
+        : "—";
   return (
     <div className="flex flex-col gap-4">
       <p className="flex flex-wrap gap-x-3.5 gap-y-1 font-data text-xs text-ink-2 [font-variant-numeric:tabular-nums]">
@@ -58,7 +62,6 @@ async function BlockEvidence({
           {t("credits", {
             origin: credits(ev.originCredits),
             destination: credits(ev.destinationCredits),
-            system: ev.system ?? "",
           })}
         </span>
       </p>
@@ -222,7 +225,12 @@ async function OtherEvidence({
         })
       : ev.kind === "anterior"
         ? t("anterior", { destination: ev.destination, attempt: ev.attempt })
-        : t(ev.kind, { destination: ev.destination });
+        : ev.kind === "sin_evaluar"
+          ? t("sin_evaluar", {
+              destination: ev.destination,
+              unread: String(ev.unread),
+            })
+          : t(ev.kind, { destination: ev.destination });
   const cta =
     ev.kind === "sin_analisis"
       ? t("analyzeCta", { destination: ev.destination })

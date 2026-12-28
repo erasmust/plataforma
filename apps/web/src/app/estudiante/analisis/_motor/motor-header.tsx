@@ -273,6 +273,8 @@ export async function MotorFacts({
   if (header.ai === "apagada") facts.push(t("readingOff"));
   if (s.kind === "completado" || s.kind === "a_revisar")
     facts.push(t("rules", { count: header.rules }));
+  // On phones the list of analyses leaves it out (M6-29).
+  if (header.route.code) facts.push(t("code", { code: header.route.code }));
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
@@ -284,7 +286,9 @@ export async function MotorFacts({
           {t(`status_${s.kind}`, { ago: ago ?? "" }).trim()}
         </span>
         {facts.map((fact) => (
-          <span key={fact}>{fact}</span>
+          <span key={fact} className="min-w-0 wrap-anywhere">
+            {fact}
+          </span>
         ))}
       </p>
       {children ? (

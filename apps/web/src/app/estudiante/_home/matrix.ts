@@ -37,8 +37,10 @@ export type CellView = {
   block: {
     index: number;
     titles: string[];
+    /** Destination credits; null when their systems cannot be added up. */
     credits: Decimal | null;
     system: string | null;
+    mixedSystems: boolean;
     siblingTitles: string[];
     needsReview: boolean;
     doubts: number;
@@ -90,8 +92,20 @@ function statusOf(cell: MatrixCell): CellStatus {
   }
 }
 
-function sumCredits(values: Decimal[]): Decimal | null {
-  return values.length === 0 ? null : sumExactCredits(values);
+/** Credits of some courses in their own system: never a sum across systems. */
+export function courseCredits(
+  courses: readonly { credits: Decimal; creditsSystem: string }[],
+): { credits: Decimal | null; system: string | null; mixedSystems: boolean } {
+  const [system = null, ...others] = new Set(
+    courses.map((c) => c.creditsSystem),
+  );
+  if (!system || others.length > 0)
+    return { credits: null, system: null, mixedSystems: others.length > 0 };
+  return {
+    credits: sumExactCredits(courses.map((c) => c.credits)),
+    system,
+    mixedSystems: false,
+  };
 }
 
 export function matrixView(home: StudentHome): MatrixView {
@@ -146,10 +160,7 @@ export function matrixView(home: StudentHome): MatrixView {
               ? {
                   index: cell.blockIndex + 1,
                   titles: cell.destinationCourses.map((c) => c.title),
-                  credits: sumCredits(
-                    cell.destinationCourses.map((c) => c.credits),
-                  ),
-                  system: cell.destinationCourses[0]?.creditsSystem ?? null,
+                  ...courseCredits(cell.destinationCourses),
                   siblingTitles: cell.siblingCourseIds
                     .map((id) => titleOf.get(id))
                     .filter((t): t is string => t !== undefined),
@@ -190,9 +201,8 @@ export type EvidenceView =
       blockIndex: number;
       originTitles: string[];
       destinationTitles: string[];
-      originCredits: Decimal | null;
-      destinationCredits: Decimal | null;
-      system: string | null;
+      originCredits: ReturnType<typeof courseCredits>;
+      destinationCredits: ReturnType<typeof courseCredits>;
       needsReview: boolean;
       partial: boolean;
       citations: CitationView[];
@@ -219,7 +229,15 @@ export type EvidenceView =
     }
   | {
       /** Without a block, and why. */
-      kind: "sin_cubrir" | "sin_evaluar" | "sin_leer";
+      kind: "sin_cubrir" | "sin_leer";
+      destination: string;
+      course: string;
+      engineHref: string;
+    }
+  | {
+      kind: "sin_evaluar";
+      /** The analysis had no guide of the destination; else, no AI. */
+      unread: boolean;
       destination: string;
       course: string;
       engineHref: string;
@@ -283,6 +301,7 @@ export function evidenceView(home: StudentHome): EvidenceView | null {
     case "sin_evaluar":
       return {
         kind: ev.cell,
+        unread: ev.unread ?? false,
         ...base,
         engineHref: engineHref(`curso-${ev.courseId}`),
       };
@@ -306,9 +325,8 @@ export function evidenceView(home: StudentHome): EvidenceView | null {
         blockIndex: ev.blockIndex + 1,
         originTitles: ev.origin.map((c) => c.title),
         destinationTitles: ev.destination.map((c) => c.title),
-        originCredits: ev.originCredits,
-        destinationCredits: ev.destinationCredits,
-        system: ev.creditsSystem,
+        originCredits: courseCredits(ev.origin),
+        destinationCredits: courseCredits(ev.destination),
         needsReview: ev.needsReview,
         partial: ev.isPartial,
         citations: ev.citations.map((c) => ({

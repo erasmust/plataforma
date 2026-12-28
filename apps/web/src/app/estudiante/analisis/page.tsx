@@ -82,9 +82,19 @@ async function Row({ row, now }: { row: AnalysisListRow; now: Date }) {
           ) : null}
         </span>
         <span className="text-xs wrap-anywhere text-muted-foreground">
-          {[row.code, row.inStudy ? null : t("notInStudy")]
-            .filter(Boolean)
-            .join(" · ")}
+          {row.code ? (
+            // A long code would break the row on phones: there it is read in
+            // the analysis, or cut while there is none to open.
+            <span
+              className={
+                row.href ? "max-md:hidden" : "max-md:block max-md:truncate"
+              }
+            >
+              {row.code}
+              {row.inStudy ? null : " · "}
+            </span>
+          ) : null}
+          {row.inStudy ? null : t("notInStudy")}
         </span>
       </span>
       {figure && row.figure ? (
