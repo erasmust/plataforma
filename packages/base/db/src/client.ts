@@ -25,6 +25,55 @@ function logPoolError(error: unknown): void {
   });
 }
 
+/** How long to wait for the database before giving up, in milliseconds. */
+type DatabaseWaits = {
+  /** To get a connection, including one that the pool has in use. */
+  connect: number;
+  /** For each statement. Without it, a statement may take as long as needed. */
+  statement?: number;
+};
+
+/** Migrations, the worker and the commands: a statement may be a long one. */
+const TASK_WAITS: DatabaseWaits = { connect: 60_000 };
+/** Somebody is looking at the screen: better an error than an endless wait. */
+const REQUEST_WAITS: DatabaseWaits = {
+  connect: 10_000,
+  statement: 20_000,
+};
+/** What the database has to cancel a statement before the socket is cut. */
+const CANCEL_GRACE = 5_000;
+
+/**
+ * PostgreSQL cancels a slow statement by itself. When it does not even answer
+ * (a dead network), only this side can stop waiting: it closes the connection,
+ * which rejects the statement, and frees its place in the pool.
+ */
+function closeSilentConnections(pool: pg.Pool, limit: number): void {
+  const inUse = new Set<pg.PoolClient>();
+  pool.on("acquire", (client) => inUse.add(client));
+  pool.on("release", (_error, client) => inUse.delete(client));
+  pool.on("connect", (client) => {
+    let timer: NodeJS.Timeout | undefined;
+    const send = client.query.bind(client) as (...args: unknown[]) => unknown;
+    client.query = ((...args: unknown[]) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        // With a statement running, `end` cuts the socket without waiting.
+        void (client as unknown as pg.Client).end().catch(() => {});
+      }, limit);
+      return send(...args);
+    }) as typeof client.query;
+    client.on("drain", () => clearTimeout(timer));
+    client.on("end", () => {
+      clearTimeout(timer);
+      if (!inUse.has(client)) return;
+      // A transaction that could not even begin never gives its client back.
+      client.release(true);
+      client.release = () => {};
+    });
+  });
+}
+
 /**
  * A pool that survives the database dropping an idle connection (a restart,
  * a failover): node-postgres emits `error` on the pool and, without a
@@ -32,8 +81,17 @@ function logPoolError(error: unknown): void {
  * discarded the broken client; the next query opens a new one.
  */
 export function createPool(connectionString: string): pg.Pool {
-  const pool = new pg.Pool({ connectionString });
+  // Next.js sets NEXT_RUNTIME in the web server and nobody else does.
+  const { connect, statement } = process.env.NEXT_RUNTIME
+    ? REQUEST_WAITS
+    : TASK_WAITS;
+  const pool = new pg.Pool({
+    connectionString,
+    connectionTimeoutMillis: connect,
+    statement_timeout: statement,
+  });
   pool.on("error", logPoolError);
+  if (statement) closeSilentConnections(pool, statement + CANCEL_GRACE);
   return pool;
 }
 
