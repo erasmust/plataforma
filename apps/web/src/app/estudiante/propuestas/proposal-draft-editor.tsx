@@ -119,6 +119,7 @@ export function ProposalDraftEditor({
   originOptions,
   destinationOptions,
   reviewAnalysisIds = [],
+  outdatedBlockIds = [],
   motorHref,
 }: {
   draft: EditableDraft;
@@ -126,6 +127,8 @@ export function ProposalDraftEditor({
   destinationOptions: readonly ProposalBlockItem[];
   /** Analyses of its blocks that changed since (needs review). */
   reviewAnalysisIds?: readonly string[];
+  /** Blocks whose evaluation no longer holds, as the table shows them. */
+  outdatedBlockIds?: readonly string[];
   /** The Motor of this destination, to add blocks from it. */
   motorHref: string;
 }) {
@@ -544,6 +547,7 @@ export function ProposalDraftEditor({
                   block.analysisId !== null &&
                   reviewAnalysisIds.includes(block.analysisId)
                 }
+                outdated={outdatedBlockIds.includes(block.id)}
                 busy={busy}
                 onNotes={(notes) => updateBlock(block.id, { notes })}
                 onRemove={() => removeBlock(block.id)}

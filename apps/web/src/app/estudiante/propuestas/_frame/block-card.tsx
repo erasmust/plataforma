@@ -109,6 +109,7 @@ export function BlockCard({
   block,
   number,
   review,
+  outdated,
   busy,
   onNotes,
   onRemove,
@@ -117,11 +118,15 @@ export function BlockCard({
   number: number;
   /** Its analysis changed since: the Motor shows what. */
   review: boolean;
+  /** Its evaluation no longer holds: never shown as recommended. */
+  outdated: boolean;
   busy: boolean;
   onNotes: (notes: string) => void;
   onRemove: () => void;
 }) {
   const t = useTranslations("StudentProposals");
+  const tp = useTranslations("StudentProposalPaper");
+  const status = outdated ? "sin_evaluar" : block.status;
   // Open with a saved note; emptying it while typing must not fold it.
   const [noteOpen, setNoteOpen] = useState(Boolean(block.notes));
   const manual = block.analysisId === null;
@@ -142,11 +147,20 @@ export function BlockCard({
           {t("blockTitle", { number })}
         </h3>
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-medium ${STATUS_BADGE[block.status]}`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-sm font-medium ${STATUS_BADGE[status]}`}
         >
-          <StatusIcon status={block.status} />
-          {t("blockStatus", { value: block.status })}
+          <StatusIcon status={status} />
+          {outdated
+            ? tp("outdated")
+            : t("blockStatus", { value: block.status })}
         </span>
+        {outdated ? (
+          <span className="text-sm text-pretty text-muted-foreground">
+            {tp("outdatedNote", {
+              status: t("blockStatus", { value: block.status }),
+            })}
+          </span>
+        ) : null}
         {manual ? (
           <span className="text-sm text-muted-foreground">
             {t("blockManual")}

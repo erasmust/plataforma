@@ -8,6 +8,7 @@ import {
   deleteProposalDraft,
   getStudentContext,
   listProposalDrafts,
+  listProposalVersions,
   type ProposalBlock,
   saveProposalDraft,
   saveStudentContext,
@@ -441,6 +442,28 @@ test.describe("study plan (M6-25)", () => {
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain("Desactualizada");
     expect(copied).not.toMatch(/Recomendada(?!»)/);
+    // The editor and a new version say the same as the table.
+    await page.getByText("Editar la propuesta", { exact: true }).click();
+    const cards = page
+      .getByRole("article")
+      .filter({ has: page.getByRole("heading", { name: /^Bloque \d/ }) });
+    await expect(cards).toHaveCount(2);
+    for (const card of await cards.all()) {
+      await expect(card).toContainText("Desactualizada");
+      await expect(card).toContainText("en un análisis que ya no está al día.");
+    }
+    await page.getByRole("button", { name: "Guardar como versión" }).click();
+    await expect(
+      page.getByText("Guardada la versión 2. Ya no cambiará."),
+    ).toBeVisible();
+    const versions = await listProposalVersions(actor);
+    if (!versions.ok) throw new Error(versions.error);
+    const [second, first] = versions.versions;
+    expect(second?.snapshot.blocks.map((b) => b.status)).toEqual([
+      "sin_evaluar",
+      "sin_evaluar",
+    ]);
+    expect(first?.snapshot.blocks[0]?.status).toBe("recomendada");
   });
 
   test("the proposal is a document that can be copied and go back to a saved version", async ({

@@ -1,6 +1,6 @@
 import { getActor } from "@ea/identity";
 import { listProposalVersions, saveProposalVersion } from "@ea/mobility";
-import { attributeProposal } from "../../../../estudiante/propuestas/honest-status-service";
+import { attributeNewVersion } from "../../../../estudiante/propuestas/honest-status-service";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -98,7 +98,7 @@ export async function POST(request: Request): Promise<Response> {
     draftId,
     rest,
     new Date(),
-    attributeProposal,
+    await attributeNewVersion(actor),
   );
   if (!result.ok) {
     if (result.currentRevision !== undefined) {

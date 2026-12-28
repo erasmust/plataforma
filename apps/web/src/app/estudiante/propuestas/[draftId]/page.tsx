@@ -188,17 +188,18 @@ async function Proposal({
   const destination = institutions.find(
     (i) => i.id === draft.destinationInstitutionId,
   );
+  const outdated = outdatedBlocks(draft.blocks, {
+    analyses,
+    selection: context,
+    inUse: context
+      ? editionsInUse(context, selection?.selected ?? [], destinationEditions)
+      : new Set(),
+  });
   const paper = proposalPaper({
     blocks: draft.blocks,
     academicYear: draft.academicYear,
     editions: snapshots,
-    outdated: outdatedBlocks(draft.blocks, {
-      analyses,
-      selection: context,
-      inUse: context
-        ? editionsInUse(context, selection?.selected ?? [], destinationEditions)
-        : new Set(),
-    }),
+    outdated,
   });
 
   return (
@@ -263,6 +264,7 @@ async function Proposal({
                   itemFromCurrentEdition,
                 )}
                 reviewAnalysisIds={reviewAnalysisIds}
+                outdatedBlockIds={outdated}
                 motorHref={motorHref}
               />
             </EditDisclosure>

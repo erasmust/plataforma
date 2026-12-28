@@ -14,6 +14,7 @@ import {
   PUT as updateDraft,
 } from "../../apps/web/src/app/api/estudiante/propuestas/borradores/[draftId]/route.ts";
 import { PUT as createDraft } from "../../apps/web/src/app/api/estudiante/propuestas/borradores/route.ts";
+import { POST as exportPdf } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/[versionId]/exportar/route.ts";
 import { GET as readVersion } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/[versionId]/route.ts";
 import { POST as createVersion } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/route.ts";
 import { seedPublicCatalog } from "../fixtures/public-catalog.ts";
@@ -99,12 +100,12 @@ async function student() {
     originCourseIds: [data.home.courseId],
   });
   if (!result.ok) throw new Error(result.error);
-  return { context: result.context, headers: cookieHeaders(headers) };
+  return { email, context: result.context, headers: cookieHeaders(headers) };
 }
 
 async function analysedBlock() {
   const { home, host, citation, replacement } = data;
-  const { context, headers } = await student();
+  const { email, context, headers } = await student();
   const analysisId = randomUUID();
   const id = randomUUID();
   await sql().query(
@@ -157,7 +158,7 @@ async function analysedBlock() {
     destinationItems: [item(replacement)],
     citations: [],
   };
-  return { headers, exact, changed };
+  return { email, headers, exact, changed };
 }
 
 function request(
@@ -414,6 +415,90 @@ describe("a saved block whose analysis needs review (M6-25)", () => {
     expect(draft.blocks).toMatchObject([unattributed]);
     expect(await save(draft.id, exact, 1)).toMatchObject([unattributed]);
   });
+});
+
+describe("a new version of a proposal whose evaluation expired (M6-25)", () => {
+  const expiries = {
+    "the selection was saved again": async (email: string) => {
+      const { institutionId, degreeId, studyPlanId } = data.origin;
+      const saved = await saveStudentContext(
+        await loadUserActorByEmail(email),
+        {
+          institutionId,
+          degreeId,
+          studyPlanId,
+          period: "S2",
+          originCourseIds: [data.home.courseId],
+        },
+      );
+      if (!saved.ok) throw new Error(saved.error);
+    },
+    "its analysis needs review": async (_: string, analysisId: string) => {
+      await sql().query(
+        "UPDATE engine.analysis SET status = 'needs_review' WHERE id = $1",
+        [analysisId],
+      );
+    },
+  };
+
+  it.each(Object.entries(expiries))(
+    "does not claim it when %s, and leaves the earlier versions as they were",
+    async (_, expire) => {
+      const { email, headers, exact } = await analysedBlock();
+      const { id: draftId } = await saveNew(headers, exact);
+      const freeze = async () => {
+        const response = await createVersion(
+          request(headers, "versiones", "POST", {
+            draftId,
+            idempotencyKey: randomUUID(),
+            expectedRevision: 1,
+          }),
+        );
+        expect(response.status).toBe(201);
+        return (await response.json()).version;
+      };
+      const pdf = async (versionId: string) => {
+        const response = await exportPdf(
+          request(headers, `versiones/${versionId}/exportar`, "POST"),
+          { params: Promise.resolve({ versionId }) },
+        );
+        expect(response.status).toBe(200);
+        return Buffer.from(await response.arrayBuffer()).toString("latin1");
+      };
+      const before = await freeze();
+      expect(before.snapshot.blocks).toMatchObject([{ status: exact.status }]);
+
+      await expire(email, exact.analysisId ?? "");
+      const after = await freeze();
+      // It still says which analysis it came from, with the existing statuses.
+      expect(after.snapshot).toMatchObject({
+        blocks: [
+          {
+            id: exact.id,
+            status: "sin_evaluar",
+            analysisId: exact.analysisId,
+          },
+        ],
+        analyses: [{ analysisId: exact.analysisId, blockIds: [exact.id] }],
+      });
+      expect(await pdf(after.id)).toContain("Estado: Sin evaluar");
+
+      const read = await readVersion(
+        request(headers, `versiones/${before.id}`),
+        { params: Promise.resolve({ versionId: before.id }) },
+      );
+      expect((await read.json()).version).toEqual(before);
+      expect(await pdf(before.id)).toContain("Estado: Condicional");
+      // The draft keeps what the analysis said: only its claim expired.
+      const draft = await readDraft(request(headers, `borradores/${draftId}`), {
+        params: Promise.resolve({ draftId }),
+      });
+      expect((await draft.json()).draft).toMatchObject({
+        revision: 1,
+        blocks: [exact],
+      });
+    },
+  );
 });
 
 describe("two tabs on the same proposal draft (I2-10)", () => {
