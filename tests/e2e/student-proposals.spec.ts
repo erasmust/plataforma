@@ -523,7 +523,9 @@ test("the editor shows the status the server gave each block when saving (M6-11)
     .filter({ has: page.getByRole("heading", { name: "Bloque 1" }) });
   await expect(block).not.toContainText("Sin evaluar");
   await adminQuery(
-    "UPDATE engine.analysis SET status = 'needs_review' WHERE id = $1",
+    `UPDATE engine.analysis
+     SET is_partial = true, llm_model_version = NULL, prompt_version = NULL
+     WHERE id = $1`,
     [first.snapshot.blocks[0].analysisId],
   );
   await title.fill("Guardada tras cambiar su análisis");

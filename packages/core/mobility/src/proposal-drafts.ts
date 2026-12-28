@@ -33,12 +33,14 @@ type ProposalScope = Pick<
 // The web layer supplies the engine reader. Mobility cannot import the engine,
 // which itself depends on mobility. Run it on the authorized, validated draft
 // in this transaction, never on a request's claimed identity or institution.
+// `stored` is what the draft held before, the only proof of an older origin.
 export type ProposalAttribution = (
   tx: DbTransaction,
   actor: Actor,
   scope: ProposalScope,
   blocks: readonly ProposalBlock[],
   now: Date,
+  stored: readonly ProposalBlock[],
 ) => Promise<ProposalBlock[]>;
 
 export type ProposalTarget = {
@@ -73,6 +75,7 @@ async function prepareDraftBlocks(
   blocks: ProposalBlock[],
   now: Date,
   attribute: ProposalAttribution | undefined,
+  stored: readonly ProposalBlock[],
 ): Promise<ProposalBlock[] | null> {
   const resolved = await resolveAndValidateProposalReferences(
     tx,
@@ -83,7 +86,7 @@ async function prepareDraftBlocks(
   if (!resolved.ok) return null;
   if (!attribute) return blocks;
 
-  const attributed = await attribute(tx, actor, scope, blocks, now);
+  const attributed = await attribute(tx, actor, scope, blocks, now, stored);
   const prepared: ProposalBlock[] = [];
   for (const block of attributed) {
     if (!block.analysisId) {
@@ -300,6 +303,7 @@ export async function saveProposalDraft(
         parsed.data.blocks,
         now,
         options.attribute,
+        row.blocks,
       );
       if (!blocks) {
         return { ok: false, error: "reference" };
@@ -403,6 +407,7 @@ export async function saveProposalDraft(
           parsed.data.blocks,
           now,
           options.attribute,
+          existing.blocks,
         );
         if (!blocks) {
           return { ok: false, error: "reference" };
@@ -494,6 +499,7 @@ export async function saveProposalDraft(
         parsed.data.blocks,
         now,
         options.attribute,
+        [],
       );
       if (!blocks) {
         return { ok: false, error: "reference" };

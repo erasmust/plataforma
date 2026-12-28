@@ -55,7 +55,13 @@ function matchesEditions(
   );
 }
 
-/** Rewrites draft statuses using completed analyses indexed by canonical UUID. */
+/**
+ * Rewrites draft statuses using analyses indexed by canonical UUID. Only a
+ * completed one can give a block its status. One that needs review since still
+ * says where a block comes from, but only if the draft already held that block
+ * with the same analysis and editions: a request alone never proves it. Whether
+ * its status still holds today is a different question (`stillHolds`).
+ */
 export function attributedBlocks(
   blocks: readonly ProposalBlock[],
   analyses: ReadonlyMap<string, Analysis>,
@@ -64,6 +70,7 @@ export function attributedBlocks(
     originInstitutionId: string;
     destinationInstitutionId: string;
   },
+  stored: readonly ProposalBlock[] = [],
 ): ProposalBlock[] {
   return blocks.map((block) => {
     const analysisId = block.analysisId && normalizeUuid(block.analysisId);
@@ -71,7 +78,7 @@ export function attributedBlocks(
     if (
       analysis &&
       normalizeUuid(analysis.id) === analysisId &&
-      analysis.status === "completed" &&
+      (analysis.status === "completed" || analysis.status === "needs_review") &&
       analysis.userId === scope.userId &&
       normalizeUuid(analysis.originInstitutionId) ===
         normalizeUuid(scope.originInstitutionId) &&
@@ -82,14 +89,22 @@ export function attributedBlocks(
       const [source, ...duplicates] = analysis.blocks.filter(
         ({ id }) => normalizeUuid(id) === blockId,
       );
+      const matches = ({ originItems, destinationItems }: ProposalBlock) =>
+        source !== undefined &&
+        matchesEditions(originItems, source.originCourseEditionIds) &&
+        matchesEditions(destinationItems, source.destinationCourseEditionIds);
+      const held = stored.some(
+        (before) =>
+          normalizeUuid(before.id) === blockId &&
+          before.analysisId !== null &&
+          normalizeUuid(before.analysisId) === analysisId &&
+          matches(before),
+      );
       if (
         source &&
         duplicates.length === 0 &&
-        matchesEditions(block.originItems, source.originCourseEditionIds) &&
-        matchesEditions(
-          block.destinationItems,
-          source.destinationCourseEditionIds,
-        )
+        matches(block) &&
+        (analysis.status === "completed" || held)
       ) {
         return {
           ...block,

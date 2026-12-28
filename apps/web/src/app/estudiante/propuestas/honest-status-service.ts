@@ -10,6 +10,7 @@ export const attributeProposal: ProposalAttribution = async (
   scope,
   blocks,
   now,
+  stored,
 ) => {
   const ids = new Set(
     blocks.flatMap(({ analysisId }) =>
@@ -21,5 +22,5 @@ export const attributeProposal: ProposalAttribution = async (
     const result = await getDestinationAnalysis(actor, id, now, tx);
     if (result.ok) analyses.set(result.analysis.id, result.analysis);
   }
-  return attributedBlocks(blocks, analyses, scope);
+  return attributedBlocks(blocks, analyses, scope, stored);
 };

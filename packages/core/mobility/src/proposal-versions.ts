@@ -481,7 +481,7 @@ export async function saveProposalVersion(
       // Old drafts can predate validation. Recheck new snapshots only, after
       // both idempotency checks, without rewriting the draft or saved versions.
       const blocks = attribute
-        ? await attribute(tx, actor, draft, draft.blocks, now)
+        ? await attribute(tx, actor, draft, draft.blocks, now, [])
         : draft.blocks;
       const snapshot = buildProposalSnapshot(
         { ...draft, blocks },

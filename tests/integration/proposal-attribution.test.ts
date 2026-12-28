@@ -370,6 +370,52 @@ describe("proposal attribution over HTTP (I2-10, D21)", () => {
   });
 });
 
+describe("a saved block whose analysis needs review (M6-25)", () => {
+  async function reviewed() {
+    const { headers, exact, changed } = await analysedBlock();
+    const review = () =>
+      sql().query(
+        "UPDATE engine.analysis SET status = 'needs_review' WHERE id = $1",
+        [exact.analysisId],
+      );
+    const save = async (
+      draftId: string,
+      block: ProposalBlock,
+      expectedRevision: number,
+    ) => {
+      const response = await updateDraft(
+        request(headers, `borradores/${draftId}`, "PUT", {
+          ...draftBody(block),
+          expectedRevision,
+        }),
+        { params: Promise.resolve({ draftId }) },
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()).draft.blocks as ProposalBlock[];
+    };
+    return { headers, exact, changed, review, save };
+  }
+
+  it("keeps where it came from while it is untouched, and loses it with its editions", async () => {
+    const { headers, exact, changed, review, save } = await reviewed();
+    const { id } = await saveNew(headers, exact);
+    await review();
+    const noted = { ...exact, notes: "Preguntar el horario" };
+    expect(await save(id, noted, 1)).toEqual([noted]);
+    expect(await save(id, changed, 2)).toMatchObject([unattributed]);
+    // What was lost is not recovered by sending it again.
+    expect(await save(id, exact, 3)).toMatchObject([unattributed]);
+  });
+
+  it("does not take it from a request that brings the block for the first time", async () => {
+    const { headers, exact, review, save } = await reviewed();
+    await review();
+    const draft = await saveNew(headers, exact);
+    expect(draft.blocks).toMatchObject([unattributed]);
+    expect(await save(draft.id, exact, 1)).toMatchObject([unattributed]);
+  });
+});
+
 describe("two tabs on the same proposal draft (I2-10)", () => {
   async function openInTwoTabs() {
     const { headers, exact } = await analysedBlock();

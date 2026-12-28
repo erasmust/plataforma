@@ -102,6 +102,21 @@ function attribute(
   return attributedBlocks([candidate], new Map([[analysis.id, record]]), scope);
 }
 
+/** Saving again a draft that already held `stored`. */
+function attributeAgain(
+  stored: ProposalBlock,
+  candidate: ProposalBlock,
+  changes: Partial<Analysis> = {},
+): ProposalBlock[] {
+  const record: Analysis = { ...analysis, status: "needs_review", ...changes };
+  return attributedBlocks(
+    [candidate],
+    new Map([[analysis.id, record]]),
+    scope,
+    [stored],
+  );
+}
+
 function manual(candidate: ProposalBlock): ProposalBlock {
   return { ...candidate, analysisId: null, status: "sin_evaluar" };
 }
@@ -240,6 +255,47 @@ it.each(["queued", "running", "failed", "needs_review"] as const)(
     expect(attribute(block, { ...analysis, status })).toEqual([manual(block)]);
   },
 );
+
+it("keeps where an untouched block came from when its analysis needs review", () => {
+  // Its status is the one of the analysis, never the one stored or sent.
+  const stored = { ...block, status: "sin_evaluar" } satisfies ProposalBlock;
+  const candidate = {
+    ...block,
+    status: "recomendada",
+    notes: "Otra nota",
+  } satisfies ProposalBlock;
+  expect(attributeAgain(stored, candidate)).toEqual([
+    { ...candidate, status: "condicional" },
+  ]);
+  expect(attributeAgain(stored, candidate, { isPartial: true })).toEqual([
+    { ...candidate, status: "sin_evaluar" },
+  ]);
+});
+
+it.each([
+  ["was not in the draft", { id: uuid("97") }],
+  ["was in the draft without it", { analysisId: null }],
+  ["came from another analysis", { analysisId: uuid("98") }],
+  ["had other editions", { originItems: [item("11"), item("16")] }],
+] satisfies [string, Partial<ProposalBlock>][])(
+  "never accepts an analysis that needs review for a block that %s",
+  (_, before) => {
+    expect(attributeAgain({ ...block, ...before }, block)).toEqual([
+      manual(block),
+    ]);
+  },
+);
+
+it("removes the attribution of a stored block whose editions change or whose analysis is not of this draft", () => {
+  const changed = { ...block, originItems: [item("11"), item("16")] };
+  expect(attributeAgain(block, changed)).toEqual([manual(changed)]);
+  for (const changes of [
+    { userId: "Student-a" },
+    { destinationInstitutionId: uuid("03") },
+    { status: "failed" },
+  ] satisfies Partial<Analysis>[])
+    expect(attributeAgain(block, block, changes)).toEqual([manual(block)]);
+});
 
 it("keeps a valid partial link and removes a partial link with different editions", () => {
   const partial = { ...analysis, isPartial: true };
