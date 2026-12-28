@@ -73,10 +73,16 @@ export function WelcomeTicket({
   draft: ProfileDraft;
   institution?: ContextInstitutionOption;
   degree?: ContextDegreeOption;
-  credits: SelectionCreditsSummary;
+  /** Null while the chosen courses are not checked against the catalogue. */
+  credits: SelectionCreditsSummary | null;
 }) {
   const t = useTranslations("StudentWelcome");
   const tProfile = useTranslations("StudentContext");
+  const unchecked = (
+    <span className="text-sm font-normal tracking-normal">
+      {t("ticketChecking")}
+    </span>
+  );
   const code = institution ? institution.code || institution.name : "";
   const year = resolveAcademicYear(draft);
   const when = [
@@ -142,25 +148,29 @@ export function WelcomeTicket({
         </div>
         <div className="welcome-ticket-stub">
           <dl className="flex gap-6">
-            <StubField label={t("ticketCourses")}>{credits.count}</StubField>
+            <StubField label={t("ticketCourses")}>
+              {credits ? credits.count : unchecked}
+            </StubField>
             <StubField label={t("ticketCredits")}>
-              {credits.breakdown.length > 0
-                ? credits.breakdown.map((entry) => (
-                    <span
-                      key={entry.system}
-                      className={
-                        credits.breakdown.length > 1
-                          ? "block text-sm tracking-normal"
-                          : undefined
-                      }
-                    >
-                      {formatCredits(entry.total)}{" "}
-                      <span className="text-xs font-normal tracking-normal text-muted-foreground">
-                        {entry.system}
+              {!credits
+                ? unchecked
+                : credits.breakdown.length > 0
+                  ? credits.breakdown.map((entry) => (
+                      <span
+                        key={entry.system}
+                        className={
+                          credits.breakdown.length > 1
+                            ? "block text-sm tracking-normal"
+                            : undefined
+                        }
+                      >
+                        {formatCredits(entry.total)}{" "}
+                        <span className="text-xs font-normal tracking-normal text-muted-foreground">
+                          {entry.system}
+                        </span>
                       </span>
-                    </span>
-                  ))
-                : 0}
+                    ))
+                  : 0}
             </StubField>
           </dl>
           <span aria-hidden="true" className="welcome-ticket-bars" />

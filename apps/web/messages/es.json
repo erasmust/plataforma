@@ -1774,6 +1774,7 @@
     "ticketLanguages": "Idiomas",
     "ticketCourses": "Asignaturas",
     "ticketCredits": "Créditos",
+    "ticketChecking": "Por comprobar",
     "ticketPending": "Por elegir"
   },
   "StudentCourses": {

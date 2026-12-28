@@ -71,7 +71,6 @@ const NO_COURSES: readonly SelectableOriginCourse[] = [];
 
 type Catalog = {
   query: string;
-  degreeId: string;
   courses: readonly SelectableOriginCourse[];
 };
 
@@ -111,7 +110,6 @@ export function WelcomeForm({
   const [submitting, setSubmitting] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [failedQuery, setFailedQuery] = useState("");
-  const [removed, setRemoved] = useState(0);
   const [liveMessage, setLiveMessage] = useState("");
 
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -155,7 +153,6 @@ export function WelcomeForm({
   const ready = catalog?.query === query;
   const failed = !ready && failedQuery === query;
   const waiting = screen === "asignaturas" && !ready && !failed;
-  const degreeId = draft.degreeId;
   useEffect(() => {
     if (!waiting) return;
     const controller = new AbortController();
@@ -168,24 +165,16 @@ export function WelcomeForm({
         courses: SelectableOriginCourse[];
       };
       if (controller.signal.aborted) return;
-      setCatalog({ query, degreeId, courses });
+      setCatalog({ query, courses });
     })().catch(() => {
       if (!controller.signal.aborted) setFailedQuery(query);
     });
     return () => controller.abort();
-  }, [waiting, query, degreeId]);
+  }, [waiting, query]);
 
-  // Another plan or year can offer other courses: drop the rest and say so.
-  const [prunedFor, setPrunedFor] = useState<Catalog | null>(null);
-  if (ready && catalog !== prunedFor) {
-    const kept = keepOffered(draft.originCourseIds, catalog.courses);
-    setPrunedFor(catalog);
-    setRemoved(draft.originCourseIds.length - kept.length);
-    setDraft((current) => ({ ...current, originCourseIds: kept }));
-  }
-
-  const known = catalog?.degreeId === draft.degreeId;
-  const courses = known ? catalog.courses : NO_COURSES;
+  // What is shown and saved is what the catalogue offers for these answers.
+  // The rest stays in the draft: it counts again if they change back.
+  const courses = ready ? catalog.courses : NO_COURSES;
   const summarize = useCallback(
     (ids: readonly string[]) =>
       summarizeSelectedCredits(
@@ -201,7 +190,8 @@ export function WelcomeForm({
     [draft.originCourseIds, courses],
   );
   const credits = useMemo(() => summarize(selected), [summarize, selected]);
-  const chosen = ready ? selected : [];
+  const removed = ready ? draft.originCourseIds.length - selected.length : 0;
+  const unchecked = !ready && draft.originCourseIds.length > 0;
 
   const changeDraft = useCallback(
     (change: (current: ProfileDraft) => ProfileDraft) => {
@@ -239,7 +229,12 @@ export function WelcomeForm({
     const next = on
       ? [...selected, courseId]
       : selected.filter((id) => id !== courseId);
-    setDraft((current) => ({ ...current, originCourseIds: next }));
+    setDraft((current) => ({
+      ...current,
+      originCourseIds: on
+        ? [...current.originCourseIds, courseId]
+        : current.originCourseIds.filter((id) => id !== courseId),
+    }));
     const total = summarize(next);
     setLiveMessage(
       total.count > 0
@@ -265,7 +260,10 @@ export function WelcomeForm({
 
   async function save() {
     if (submitting) return;
-    const payload = buildContextPayload({ ...draft, originCourseIds: chosen });
+    const payload = buildContextPayload({
+      ...draft,
+      originCourseIds: selected,
+    });
     if (!payload) {
       setSaveErrors({ summary: tProfile("errorInvalid") });
       return;
@@ -346,7 +344,7 @@ export function WelcomeForm({
   const submitLabel = submitting
     ? tProfile("savingButton")
     : screen === "asignaturas"
-      ? t(chosen.length > 0 ? "finish" : "later")
+      ? t(selected.length > 0 ? "finish" : "later")
       : screen === "titulacion" && single
         ? t("degreeConfirm")
         : tProfile("continueButton");
@@ -514,7 +512,7 @@ export function WelcomeForm({
             draft={draft}
             institution={institution}
             degree={degree}
-            credits={credits}
+            credits={unchecked ? null : credits}
           />
         </div>
       </div>
