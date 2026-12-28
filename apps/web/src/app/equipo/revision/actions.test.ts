@@ -6,6 +6,7 @@ import {
 import { type ActiveMembership, type Actor, getActor } from "@ea/identity";
 import { markCourseEditionSuperseded } from "@ea/memory";
 import { recordCaptureReview } from "@ea/sources";
+import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../../messages/es.json" with { type: "json" };
 import { publishReview, saveReviewNote } from "./actions.ts";
@@ -23,6 +24,7 @@ vi.mock("@ea/sources", async (importOriginal) => ({
   recordCaptureReview: vi.fn(),
 }));
 vi.mock("@ea/memory", () => ({ markCourseEditionSuperseded: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -128,6 +130,7 @@ describe("publishReview", () => {
       ).rejects.toThrow(
         `redirect:/equipo/revision?captura=${captureId}&resultado=${outcome}`,
       );
+      expect(revalidatePath).toHaveBeenCalledWith("/equipo/revision");
       expect(publishReviewedCapture).toHaveBeenCalledExactlyOnceWith(
         {
           captureId,
@@ -308,6 +311,7 @@ describe("saveReviewNote", () => {
       ).rejects.toThrow(
         `redirect:/equipo/revision?captura=${captureId}&resultado=${decision}`,
       );
+      expect(revalidatePath).toHaveBeenCalledWith("/equipo/revision");
       expect(recordCaptureReview).toHaveBeenCalledExactlyOnceWith({
         captureId,
         decision,

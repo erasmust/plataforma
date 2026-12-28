@@ -532,6 +532,28 @@ test("a confirmation never applies to an extraction that arrived later", async (
   expect(await countRows("catalog.course where code", guide.code)).toBe(0);
 });
 
+test("a second note can be written after going back", async ({ page }) => {
+  const { institutionId } = await seedDegree();
+  const guide = await seedGuide(institutionId);
+  await enterAsTeam(page);
+  await page.goto("/equipo/revision");
+  await page.getByRole("link", { name: new RegExp(guide.title) }).click();
+  const note = page.getByLabel("Nota de revisión");
+  const annotate = page.getByRole("button", { name: "Anotar", exact: true });
+  const saved = page.getByText("Nota guardada.", { exact: true });
+  await note.fill("Primera nota ficticia");
+  await annotate.click();
+  await expect(saved).toBeVisible();
+  await page.goBack();
+  await expect(saved).toHaveCount(0);
+  await expect(page.getByText("Primera nota ficticia")).toBeVisible();
+  await note.fill("Segunda nota ficticia");
+  await annotate.click();
+  await expect(saved).toBeVisible();
+  await expect(page.getByText("Segunda nota ficticia")).toBeVisible();
+  await expect(note).toHaveValue("");
+});
+
 test("an address cannot announce a result that did not happen", async ({
   page,
 }) => {

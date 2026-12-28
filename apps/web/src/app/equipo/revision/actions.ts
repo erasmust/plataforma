@@ -14,6 +14,7 @@ import {
   InvalidSourceUrlError,
   recordCaptureReview,
 } from "@ea/sources";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAccess } from "../../../lib/access";
 import { isCaptureId } from "./capture-id";
@@ -84,6 +85,8 @@ export async function saveReviewNote(
     }
     throw error;
   }
+  // Going back must not offer the identifier that this note has used.
+  revalidatePath(path);
   redirect(`${path}?captura=${captureId}&resultado=${action}`);
 }
 
@@ -134,6 +137,8 @@ export async function publishReview(
         },
       },
     );
+    // Going back must not offer a capture that is already closed.
+    revalidatePath(path);
     const published = studyPlanIds.length ? "published" : "unlisted";
     redirect(
       `${path}?captura=${captureId}&resultado=${changed ? published : "unchanged"}`,
