@@ -1,5 +1,5 @@
 import { type Db, type DbTransaction, getDb } from "@ea/db";
-import { eq, lt, or } from "drizzle-orm";
+import { eq, inArray, lt, or, sql } from "drizzle-orm";
 import * as schema from "./schema.ts";
 
 type Executor = Db | DbTransaction;
@@ -61,6 +61,31 @@ export async function pruneExpiredIdentityData(
   });
 }
 
+/** Better Auth counts the attempts of a challenge under its identifier. */
+const ATTEMPTS_PREFIX = "2fa-attempts-";
+
+/**
+ * The user a verification belongs to. All the ones we use store the user id,
+ * except the attempts of a second factor challenge, which depend on it.
+ */
+export async function verificationOwner(
+  verification: { identifier: string; value: string },
+  tx: DbTransaction,
+): Promise<string | undefined> {
+  if (!verification.identifier.startsWith(ATTEMPTS_PREFIX))
+    return verification.value;
+  const [challenge] = await tx
+    .select({ userId: schema.verification.value })
+    .from(schema.verification)
+    .where(
+      eq(
+        schema.verification.identifier,
+        verification.identifier.slice(ATTEMPTS_PREFIX.length),
+      ),
+    );
+  return challenge?.userId;
+}
+
 /**
  * Removes any pending verification rows tied to a user being deleted so no
  * reset/verification tokens outlive the account (S-07).
@@ -71,11 +96,18 @@ export async function deletePendingVerificationsForUser(
   executor: Executor = getDb(),
 ): Promise<number> {
   const normalizedEmail = email.toLowerCase();
+  const attempts = executor
+    .select({
+      identifier: sql<string>`${ATTEMPTS_PREFIX} || ${schema.verification.identifier}`,
+    })
+    .from(schema.verification)
+    .where(eq(schema.verification.value, userId));
   const deleted = await executor
     .delete(schema.verification)
     .where(
       or(
         eq(schema.verification.value, userId),
+        inArray(schema.verification.identifier, attempts),
         eq(schema.verification.identifier, email),
         eq(schema.verification.identifier, normalizedEmail),
       ),

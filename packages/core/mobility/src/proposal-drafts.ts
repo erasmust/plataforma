@@ -1,6 +1,6 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type DbTransaction, getDb } from "@ea/db";
-import { type Actor, authorize } from "@ea/identity";
+import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {
   canManageOwnEmptyProposals,
@@ -17,6 +17,9 @@ import type { ProposalBlock } from "./proposal-types.ts";
 import { proposalDraft, studentContext } from "./schema.ts";
 import {
   draftIdSchema,
+  MAX_PROPOSAL_DRAFT_BYTES,
+  ownerUserIdSchema,
+  type ParsedProposalDraftUpdateInput,
   proposalBlockInput,
   proposalDraftDeleteInput,
   proposalDraftSaveInput,
@@ -49,7 +52,7 @@ export type ProposalTarget = {
 
 export type ListProposalDraftsResult =
   | { ok: true; drafts: ProposalDraftRecord[] }
-  | { ok: false; error: ProposalAuthError };
+  | { ok: false; error: ProposalAuthError | "invalid" };
 
 export type GetProposalDraftResult =
   | { ok: true; draft: ProposalDraftRecord }
@@ -60,13 +63,46 @@ export type SaveProposalDraftResult =
   | { ok: false; error: "conflict"; currentRevision: number }
   | {
       ok: false;
-      error: ProposalAuthError | "invalid" | "context_required" | "reference";
+      error:
+        | ProposalAuthError
+        | "invalid"
+        | "context_required"
+        | "reference"
+        | "too_large";
     };
 
 export type DeleteProposalDraftResult =
   | { ok: true; deleted: true; id: string }
   | { ok: false; error: "conflict"; currentRevision: number }
   | { ok: false; error: ProposalAuthError | "invalid" };
+
+function draftBytes(
+  data: Pick<
+    ProposalDraftRecord,
+    "title" | "academicYear" | "period" | "doubts"
+  >,
+  blocks: ProposalBlock[],
+): number {
+  const { title, academicYear, period, doubts } = data;
+  const draft = { title, academicYear, period, blocks, doubts };
+  return Buffer.byteLength(JSON.stringify(draft));
+}
+
+/**
+ * Measures what is stored, not what arrived: the catalog completes blocks. A
+ * draft from before the limit can still be saved if it gets smaller.
+ */
+function fitsInOneDraft(
+  data: ParsedProposalDraftUpdateInput,
+  blocks: ProposalBlock[],
+  stored?: ProposalDraftRecord,
+): boolean {
+  const bytes = draftBytes(data, blocks);
+  return (
+    bytes <= MAX_PROPOSAL_DRAFT_BYTES ||
+    (stored !== undefined && bytes < draftBytes(stored, stored.blocks))
+  );
+}
 
 async function prepareDraftBlocks(
   tx: DbTransaction,
@@ -116,6 +152,9 @@ export async function listProposalDrafts(
 ): Promise<ListProposalDraftsResult> {
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
+  }
+  if (!ownerUserIdSchema.safeParse(target.ownerUserId).success) {
+    return { ok: false, error: "invalid" };
   }
 
   const db = getDb();
@@ -254,6 +293,8 @@ export async function saveProposalDraft(
     const targetDraftId = parsedDraftId.data;
 
     return getDb().transaction(async (tx) => {
+      if (!(await lockAccountForWrite(tx, actor.userId)))
+        return { ok: false, error: "unauthenticated" };
       const [row] = await tx
         .select()
         .from(proposalDraft)
@@ -308,6 +349,9 @@ export async function saveProposalDraft(
       );
       if (!blocks) {
         return { ok: false, error: "reference" };
+      }
+      if (!fitsInOneDraft(parsed.data, blocks, row)) {
+        return { ok: false, error: "too_large" };
       }
       // The context, which the attribution locks, goes before the draft. A
       // version may freeze the draft while this waits for it, so the change is
@@ -370,6 +414,8 @@ export async function saveProposalDraft(
 
   try {
     return await getDb().transaction(async (tx) => {
+      if (!(await lockAccountForWrite(tx, actor.userId)))
+        return { ok: false, error: "unauthenticated" };
       const [existing] = await tx
         .select()
         .from(proposalDraft)
@@ -449,6 +495,9 @@ export async function saveProposalDraft(
       );
       if (!blocks) {
         return { ok: false, error: "reference" };
+      }
+      if (!fitsInOneDraft(parsed.data, blocks)) {
+        return { ok: false, error: "too_large" };
       }
       const [created] = await tx
         .insert(proposalDraft)
@@ -531,6 +580,8 @@ export async function deleteProposalDraft(
   }
 
   return getDb().transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
     const [row] = await tx
       .select()
       .from(proposalDraft)

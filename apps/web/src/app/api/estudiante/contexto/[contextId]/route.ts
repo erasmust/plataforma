@@ -5,6 +5,7 @@ import {
   saveStudentContext,
   saveStudentOriginCourses,
 } from "@ea/mobility";
+import { readJsonBody } from "../../../../../lib/json-body";
 import { pageWrite } from "../../../../../lib/page-write";
 
 const PRIVATE_HEADERS = {
@@ -61,15 +62,14 @@ export async function GET(
   );
 }
 
-export const PUT = pageWrite(async (request, actor, ctx: RouteContext) => {
-  const { contextId } = await ctx.params;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
+export const PUT = pageWrite(async (request, actor, context: RouteContext) => {
+  if (actor.kind !== "user") {
+    return jsonError("unauthenticated", 401);
   }
-  const result = await saveStudentContext(actor, body, { contextId });
+  const { contextId } = await context.params;
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
+  const result = await saveStudentContext(actor, read.body, { contextId });
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }
@@ -79,23 +79,26 @@ export const PUT = pageWrite(async (request, actor, ctx: RouteContext) => {
   );
 });
 
-export const PATCH = pageWrite(async (request, actor, ctx: RouteContext) => {
-  const { contextId } = await ctx.params;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
-  }
-  const result = await saveStudentOriginCourses(actor, body, { contextId });
-  if (!result.ok) {
-    return jsonError(result.error, statusForError(result.error));
-  }
-  return Response.json(
-    { context: result.context },
-    { status: 200, headers: PRIVATE_HEADERS },
-  );
-});
+export const PATCH = pageWrite(
+  async (request, actor, context: RouteContext) => {
+    if (actor.kind !== "user") {
+      return jsonError("unauthenticated", 401);
+    }
+    const { contextId } = await context.params;
+    const read = await readJsonBody(request);
+    if (!read.ok) return jsonError(read.error, read.status);
+    const result = await saveStudentOriginCourses(actor, read.body, {
+      contextId,
+    });
+    if (!result.ok) {
+      return jsonError(result.error, statusForError(result.error));
+    }
+    return Response.json(
+      { context: result.context },
+      { status: 200, headers: PRIVATE_HEADERS },
+    );
+  },
+);
 
 export const DELETE = pageWrite(async (_request, actor, ctx: RouteContext) => {
   const { contextId } = await ctx.params;

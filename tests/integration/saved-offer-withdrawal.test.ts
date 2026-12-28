@@ -6,7 +6,7 @@ import { afterAll, expect, it, vi } from "vitest";
 import { createSavedOfferTrial } from "../../packages/core/mobility/src/saved-offer.ts";
 import { savedOffer } from "../../packages/core/mobility/src/schema.ts";
 import { capture, offer, review, scope } from "../fixtures/offer-conditions.ts";
-import { closeSql, newEmail, sql } from "./helpers.ts";
+import { closeSql, persistAccount, sql } from "./helpers.ts";
 
 afterAll(closeDb);
 afterAll(closeSql);
@@ -30,11 +30,7 @@ const snapshot = {
 };
 
 async function student() {
-  const userId = randomUUID();
-  await sql().query(
-    'INSERT INTO identity."user" (id, name, email) VALUES ($1, $2, $3)',
-    [userId, "", newEmail()],
-  );
+  const { userId } = await persistAccount({ userId: randomUUID() });
   await sql().query(
     `INSERT INTO mobility.student_context
        (user_id, institution_id, degree_id, academic_year, period)

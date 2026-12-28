@@ -36,7 +36,7 @@ import {
   StudentHomeLoadError,
 } from "../../apps/web/src/app/estudiante/_home/get-student-home.ts";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
-import { closeSql } from "./helpers.ts";
+import { closeSql, persistAccount } from "./helpers.ts";
 
 // Synthetic institutions, courses and students only (M6-03).
 const team = "synthetic-student-home-team";
@@ -346,7 +346,9 @@ describe("student home loader in PostgreSQL (M6-03)", () => {
     }
 
     // The student: context, two destinations in study, one analysis.
-    const owner = student(`synthetic-home-owner-${suffix}`);
+    const owner = await persistAccount(
+      student(`synthetic-home-owner-${suffix}`),
+    );
     const saved = await saveStudentContext(owner, {
       institutionId: origin,
       degreeId: degree,
@@ -492,7 +494,9 @@ describe("student home loader in PostgreSQL (M6-03)", () => {
     }
 
     // --- negative cases: nobody else sees it
-    const stranger = student(`synthetic-home-stranger-${suffix}`);
+    const stranger = await persistAccount(
+      student(`synthetic-home-stranger-${suffix}`),
+    );
     const strangerHome = await getStudentHome(
       stranger,
       { destinationId: destA },
@@ -550,7 +554,9 @@ describe("student home loader in PostgreSQL (M6-03)", () => {
       ),
     );
 
-    const studentWithCatalog = student(`synthetic-home-cat-${suffix}`);
+    const studentWithCatalog = await persistAccount(
+      student(`synthetic-home-cat-${suffix}`),
+    );
     await saveStudentContext(studentWithCatalog, {
       institutionId: origin,
       degreeId: degree,
@@ -562,7 +568,9 @@ describe("student home loader in PostgreSQL (M6-03)", () => {
     expect(homeWithCatalog.state).toBe("sin_asignaturas");
     expect(homeWithCatalog.originCatalogAvailable).toBe(true);
 
-    const studentWithoutCatalog = student(`synthetic-home-nocat-${suffix}`);
+    const studentWithoutCatalog = await persistAccount(
+      student(`synthetic-home-nocat-${suffix}`),
+    );
     await saveStudentContext(studentWithoutCatalog, {
       institutionId: emptyOrigin,
       degreeId: emptyDegree,
@@ -593,8 +601,8 @@ describe("student home loader in PostgreSQL (M6-03)", () => {
         team,
       ),
     );
-    const studentSameUniOtherDegree = student(
-      `synthetic-home-otherdeg-${suffix}`,
+    const studentSameUniOtherDegree = await persistAccount(
+      student(`synthetic-home-otherdeg-${suffix}`),
     );
     await saveStudentContext(studentSameUniOtherDegree, {
       institutionId: origin,

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { listAuditEvents } from "@ea/audit";
 import { closeDb } from "@ea/db";
 import {
@@ -10,13 +11,14 @@ import {
   InvalidValidUntilError,
   loadUserActorByEmail,
   pruneExpiredIdentityData,
+  registerAccountDeletionCleanup,
   repairUsersWithoutMembership,
   revokeTeamRole,
   setAuthBackgroundTaskHandler,
   TeamRoleAlreadyGrantedError,
   UserNotFoundError,
 } from "@ea/identity";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   closeSql,
   cookieHeaders,
@@ -46,6 +48,33 @@ async function signUpVerified() {
     query: { token: verificationTokenFor(created.email) },
   });
   return created;
+}
+
+/** What a browser gets when it signs up. */
+async function answer(email: string, ip: string) {
+  const baseUrl = process.env.BETTER_AUTH_URL ?? "";
+  const response = await getAuth().handler(
+    new Request(new URL("/api/auth/sign-up/email", baseUrl), {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: baseUrl,
+        // One client each: the limit of attempts is not what is compared.
+        "x-envoy-external-address": ip,
+      },
+      body: JSON.stringify({
+        email,
+        password: PASSWORD,
+        name: "Nombre ficticio",
+        image: "https://example.test/imagen.png",
+      }),
+    }),
+  );
+  return {
+    status: response.status,
+    headers: [...response.headers],
+    body: await response.text(),
+  };
 }
 
 async function signIn(email: string) {
@@ -148,6 +177,117 @@ describe("sign-up", () => {
     ).rejects.toThrow();
   });
 
+  it("answers the same whatever the email", async () => {
+    const pending = await signUp();
+    const confirmed = await signUpVerified();
+    const email = newEmail();
+    const created = await answer(email, "198.51.100.61");
+    expect(created).toMatchObject({ status: 200, body: '{"success":true}' });
+    // It did create the account, and the email to confirm it was sent.
+    expect(verificationTokenFor(email)).toBeTruthy();
+    expect(await answer(pending.email, "198.51.100.62")).toEqual(created);
+    expect(await answer(confirmed.email, "198.51.100.63")).toEqual(created);
+  });
+
+  it("answers the same to simultaneous sign-ups, but not to a failure", async () => {
+    const email = newEmail();
+    const failing = newEmail();
+    const barrier = await sql().connect();
+    // Accounts can be read but not created until the barrier ends.
+    const blocked = async (count: number) => {
+      let pids: number[] = [];
+      await expect
+        .poll(
+          async () => {
+            const { rows } = await sql().query<{ pid: number }>(
+              `SELECT pid FROM pg_stat_activity
+               WHERE datname = current_database() AND wait_event_type = 'Lock'
+                 AND query ILIKE 'insert into "identity"."user"%'`,
+            );
+            pids = rows.map(({ pid }) => pid);
+            return pids.length;
+          },
+          { timeout: 10_000 },
+        )
+        .toBe(count);
+      return pids;
+    };
+    try {
+      await barrier.query(
+        'BEGIN; LOCK TABLE identity."user" IN SHARE ROW EXCLUSIVE MODE',
+      );
+      const failed = answer(failing, "198.51.100.64");
+      for (const pid of await blocked(1))
+        await sql().query("SELECT pg_cancel_backend($1)", [pid]);
+      expect((await failed).status).toBe(500);
+
+      const answers = Promise.all([
+        answer(email, "198.51.100.65"),
+        answer(email, "198.51.100.66"),
+      ]);
+      await blocked(2);
+      await barrier.query("COMMIT");
+      const [first, second] = await answers;
+      expect(first).toMatchObject({ status: 200, body: '{"success":true}' });
+      expect(second).toEqual(first);
+    } finally {
+      barrier.release(true);
+    }
+    const { rows } = await sql().query(
+      `SELECT count(*)::int AS n FROM identity.user WHERE email = ANY($1)`,
+      [[email, failing]],
+    );
+    expect(rows).toEqual([{ n: 1 }]);
+    expect(readOutbox().filter((m) => m.to === email)).toHaveLength(1);
+  });
+
+  it("logs what went wrong without what was received", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { logger } = await getAuth().$context;
+      logger.error("Invalid callbackURL: https://received.example.test/x");
+      expect(log.mock.calls).toEqual([["[Better Auth] Invalid callbackURL"]]);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("logs a database failure of each access without personal data", async () => {
+    const { email } = await signUpVerified();
+    const headers = await signIn(email);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = async (
+      permission: string,
+      access: () => Promise<unknown>,
+    ) => {
+      log.mockClear();
+      await sql().query(`REVOKE ${permission} FROM ea_app`);
+      try {
+        await expect(access()).rejects.toMatchObject({ statusCode: 500 });
+      } finally {
+        await sql().query(`GRANT ${permission} TO ea_app`);
+      }
+      const lines = log.mock.calls.map((values) => values.map(String).join());
+      expect(lines).toContain(
+        "[Better Auth] Authentication storage operation failed: DatabaseQueryError 42501",
+      );
+      expect(lines.join()).not.toContain(email);
+    };
+    try {
+      await failing("INSERT ON identity.session", () => signIn(email));
+      await failing("INSERT ON identity.verification", () =>
+        getAuth().api.requestPasswordReset({ body: { email } }),
+      );
+      await failing("SELECT ON identity.session", () => getActor(headers));
+      // What is not a failure of ours stays out of the log.
+      log.mockClear();
+      expect(await getActor(headers)).toMatchObject({ kind: "user" });
+      expect(log).not.toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("sends the verification email through the file outbox, in Spanish", async () => {
     const { email } = await signUp();
     const messages = readOutbox().filter((m) => m.to === email);
@@ -242,6 +382,33 @@ describe("rate limiting behind Container Apps proxy (S-01)", () => {
     await sql().query(
       "DELETE FROM identity.rate_limit WHERE key LIKE '198.51.100.%'",
     );
+  });
+});
+
+describe("profile fields", () => {
+  it("cannot be written: no name and no image are collected", async () => {
+    const { email, userId } = await signUpVerified();
+    const { headers } = await getAuth().api.signInEmail({
+      body: { email, password: PASSWORD },
+      returnHeaders: true,
+    });
+    const baseUrl = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+    const session = cookieHeaders(headers);
+    session.set("content-type", "application/json");
+    session.set("origin", baseUrl);
+    const response = await getAuth().handler(
+      new Request(new URL("/api/auth/update-user", baseUrl), {
+        method: "POST",
+        headers: session,
+        body: JSON.stringify({ name: "Nombre ficticio", image: "synthetic" }),
+      }),
+    );
+    expect(response.status).toBe(404);
+    const { rows } = await sql().query(
+      'SELECT name, image FROM identity."user" WHERE id = $1',
+      [userId],
+    );
+    expect(rows).toEqual([{ name: "", image: null }]);
   });
 });
 
@@ -1649,5 +1816,137 @@ describe("public brand name and legacy 2FA continuity (S-24, MA-05)", () => {
         mfaEnabled: true,
       });
     });
+  });
+});
+
+describe("verifications of a deleted account (S-07)", () => {
+  async function enrolled() {
+    const { email, userId } = await signUpVerified();
+    const headers = await signIn(email);
+    const enabled = await getAuth().api.enableTwoFactor({
+      body: { password: PASSWORD, method: "totp" },
+      headers,
+    });
+    const secret =
+      "totpURI" in enabled &&
+      new URL(enabled.totpURI).searchParams.get("secret");
+    if (!secret) throw new Error("no secret in the TOTP URI");
+    const verified = await getAuth().api.verifyTOTP({
+      body: { code: totp(secret) },
+      headers,
+      returnHeaders: true,
+    });
+    const session = cookieHeaders(verified.headers);
+    return {
+      email,
+      userId,
+      deleteAccount: () =>
+        getAuth().api.deleteUser({
+          body: { password: PASSWORD },
+          headers: session,
+        }),
+    };
+  }
+
+  /** Starts a sign-in that waits for the second factor. */
+  async function challenge(email: string) {
+    const pending = await getAuth().api.signInEmail({
+      body: { email, password: PASSWORD },
+      returnHeaders: true,
+    });
+    expect(pending.response).toMatchObject({ twoFactorRedirect: true });
+    return cookieHeaders(pending.headers);
+  }
+
+  const storeVerification = async (identifier: string, value: string) =>
+    (await getAuth().$context).internalAdapter.createVerificationValue({
+      identifier,
+      value,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+  const verificationIds = async () =>
+    (
+      await sql().query<{ id: string }>(
+        "SELECT id FROM identity.verification ORDER BY id",
+      )
+    ).rows.map(({ id }) => id);
+
+  it("removes the ones created while the account is deleted", async () => {
+    const control = await enrolled();
+    await challenge(control.email);
+    const { email, userId, deleteAccount } = await enrolled();
+    const before = await verificationIds();
+    expect(before.length).toBeGreaterThanOrEqual(2);
+
+    const unregister = registerAccountDeletionCleanup(
+      "synthetic-verifications",
+      async (deletedId) => {
+        if (deletedId !== userId) return;
+        await getAuth().api.requestPasswordReset({ body: { email } });
+        await challenge(email);
+        await storeVerification(`trust-device-${userId}`, userId);
+        // Reset, challenge, its attempts and the trusted device.
+        expect(await verificationIds()).toHaveLength(before.length + 4);
+      },
+    );
+    try {
+      expect((await deleteAccount()).success).toBe(true);
+    } finally {
+      unregister();
+    }
+    expect(await verificationIds()).toEqual(before);
+  });
+
+  it("stores none for an account that is being deleted or is gone", async () => {
+    const { email, userId, deleteAccount } = await enrolled();
+    const identifier = `2fa-${randomUUID()}`;
+    const before = await verificationIds();
+    let storing: ReturnType<typeof storeVerification> | undefined;
+    const unregister = registerAccountDeletionCleanup(
+      "synthetic-verifications",
+      async () => {},
+      // The account is locked and its row is already deleted.
+      async (deletedId) => {
+        if (deletedId !== userId) return;
+        storing = storeVerification(identifier, userId);
+        await Promise.race([
+          storing,
+          expect
+            .poll(
+              async () =>
+                (
+                  await sql().query(
+                    `SELECT 1 FROM pg_stat_activity
+                     WHERE datname = current_database()
+                       AND wait_event_type = 'Lock'
+                       AND query ILIKE 'select%"identity"."user"%for key share%'`,
+                  )
+                ).rowCount,
+              { timeout: 5000 },
+            )
+            .toBe(1),
+        ]);
+      },
+    );
+    try {
+      expect((await deleteAccount()).success).toBe(true);
+    } finally {
+      unregister();
+    }
+    expect(await storing).toBeNull();
+    // Later steps of requests that had already found the account.
+    for (const kind of ["reset-password", "2fa", "trust-device"])
+      expect(await storeVerification(`${kind}-late`, userId)).toBeNull();
+    expect(
+      await storeVerification(`2fa-attempts-${identifier}`, "1"),
+    ).toBeNull();
+    expect(await verificationIds()).toEqual(before);
+    // The answer is still the same as for any other email.
+    expect(
+      await getAuth().api.requestPasswordReset({ body: { email } }),
+    ).toEqual(
+      await getAuth().api.requestPasswordReset({ body: { email: newEmail() } }),
+    );
   });
 });

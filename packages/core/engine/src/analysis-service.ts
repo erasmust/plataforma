@@ -10,7 +10,12 @@ import {
   lockAndFindEditionReplacements,
 } from "@ea/catalog";
 import { type Db, type DbTransaction, getDb } from "@ea/db";
-import { type Actor, authorize, type UserResource } from "@ea/identity";
+import {
+  type Actor,
+  authorize,
+  lockAccountForWrite,
+  type UserResource,
+} from "@ea/identity";
 import {
   getDegreeCentreId,
   listCurrentStudyPlanIdsForDegree,
@@ -726,6 +731,7 @@ export async function requestDestinationAnalysis(
       // Recheck both a direct hit and a copy under the same publication
       // locks. The initial lookup could already be out of date.
       const reused = await db.transaction(async (tx) => {
+        if (!(await lockAccountForWrite(tx, actor.userId))) return null;
         if (
           (await lockAndCheckAnalysisEditions(academic, tx)).length ||
           (
@@ -838,7 +844,8 @@ export async function requestDestinationAnalysis(
     });
   }
 
-  const { detail: created, pending } = await db.transaction(async (tx) => {
+  const requested = await db.transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId))) return null;
     if (queues) {
       // Equal requests at the same time (two tabs) wait for the first one and
       // share its analysis instead of repeating the work.
@@ -909,6 +916,8 @@ export async function requestDestinationAnalysis(
       pending: false,
     };
   });
+  if (!requested) return { ok: false, error: "unauthenticated" };
+  const { detail: created, pending } = requested;
   // A shared analysis still waiting may have lost its job or not have it yet.
   // Queuing it again is safe: the queue keeps one open job per analysis.
   if (pending && created.status !== "queued") {
@@ -1274,6 +1283,8 @@ async function finishAnalysisAttempt(
   }
 
   const finalResult = await db.transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, existing.userId)))
+      throw new AnalysisContextMissingError(existing.contextId);
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${`ea.engine.analysis:${normalizedId}`}))`,
     );

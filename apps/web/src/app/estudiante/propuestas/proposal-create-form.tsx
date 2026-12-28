@@ -38,6 +38,7 @@ type CreateErrorKind =
   | "conflict"
   | "reference"
   | "invalid"
+  | "too_large"
   | "forbidden"
   | "generic";
 
@@ -95,6 +96,7 @@ export function ProposalCreateForm({
       conflict: t("errorDraftExists"),
       reference: t("errorReference"),
       invalid: t("errorInvalid"),
+      too_large: t("errorSeedTooLarge"),
       forbidden: t("errorForbidden"),
       generic: t("errorGeneric"),
     }[kind];
@@ -142,6 +144,7 @@ export function ProposalCreateForm({
           case "conflict":
           case "reference":
           case "invalid":
+          case "too_large":
           case "forbidden":
             fail(payload.error);
             return;

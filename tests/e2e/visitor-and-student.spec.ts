@@ -265,6 +265,12 @@ test("a user can delete their account on request from security settings (S-07)",
   await page.goto("/cuenta/seguridad");
 
   const deleteForm = page.getByRole("form", { name: "Eliminar cuenta" });
+  // S-17: the notice says what stays, before anything is deleted.
+  await expect(
+    page.getByText(/^No se borran tus análisis.*versiones de propuesta/),
+  ).toBeVisible();
+  // It only concerns who has been in the team.
+  await expect(page.getByText(/como parte del equipo/)).toHaveCount(0);
 
   // Submitting without confirmation checkbox or password reports errors accessibly.
   await deleteForm

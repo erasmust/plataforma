@@ -1087,7 +1087,8 @@ describe("atomic 2FA activation under failures and concurrency (S-20 #334 D09)",
   it("sanitizes a failed verification consume and preserves single use on retry", async () => {
     const { internalAdapter } = await getAuth().$context;
     const identifier = `storage-test-${randomUUID()}`;
-    const value = randomUUID();
+    // Only the verifications of an account are stored.
+    const { userId: value } = await signUpVerified();
     await internalAdapter.createVerificationValue({
       identifier,
       value,

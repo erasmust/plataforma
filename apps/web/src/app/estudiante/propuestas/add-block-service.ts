@@ -55,7 +55,10 @@ export type AddBlockResult =
       replaced: string[];
     }
   | { ok: false; error: "unauthenticated" | "forbidden" | "mfa_required" }
-  | { ok: false; error: "invalid" | "not_ready" | "context_required" }
+  | {
+      ok: false;
+      error: "invalid" | "not_ready" | "context_required" | "too_large";
+    }
   | { ok: false; error: "conflict"; currentRevision: number }
   | {
       ok: false;

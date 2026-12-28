@@ -1,5 +1,6 @@
 import { getActor } from "@ea/identity";
 import { listProposalDrafts, saveProposalDraft } from "@ea/mobility";
+import { readJsonBody } from "../../../../../lib/json-body";
 import { pageWrite } from "../../../../../lib/page-write";
 import { studentDraftInput } from "../../../../estudiante/propuestas/honest-status";
 import { attributeProposal } from "../../../../estudiante/propuestas/honest-status-service";
@@ -27,6 +28,7 @@ function statusForError(
     | "invalid"
     | "context_required"
     | "reference"
+    | "too_large"
     | "conflict",
 ): number {
   switch (error) {
@@ -38,6 +40,8 @@ function statusForError(
     case "context_required":
     case "conflict":
       return 409;
+    case "too_large":
+      return 413;
     case "invalid":
     case "reference":
       return 400;
@@ -62,14 +66,10 @@ export const PUT = pageWrite(async (request, actor) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
-  }
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
   // A student never chooses a block's status (M6-11, decision 4).
-  const result = await saveProposalDraft(actor, studentDraftInput(body), {
+  const result = await saveProposalDraft(actor, studentDraftInput(read.body), {
     attribute: attributeProposal,
   });
   if (!result.ok) {

@@ -15,7 +15,7 @@ import {
 } from "@ea/sources";
 import pg from "pg";
 
-const actor = "synthetic-public-catalog-reviewer";
+const REVIEWER = "synthetic-public-catalog-reviewer";
 const registryUrl = "https://example.test/registro";
 const profile: ConnectorExtractionProfile = {
   profileId: "synthetic-public-catalog",
@@ -76,13 +76,14 @@ export async function save(kind: EntryKind, values: object) {
       sourceUrl: registryUrl,
       sourceQuote: "Cita institucional ficticia del catálogo.",
     },
-    actor,
+    REVIEWER,
   );
   if (!result.ok) throw new Error(result.error);
   return result.id;
 }
 
-export async function seedPublicCatalog() {
+/** `actor` is who reviews and publishes the fictitious guides. */
+export async function seedPublicCatalog(actor = REVIEWER) {
   // Unique, so tests sharing a database never find each other's.
   const institutionName = `Institución ficticia del catálogo ${randomUUID()}`;
   const degreeName = "Titulación ficticia del catálogo";

@@ -62,6 +62,7 @@ type Message =
         | "replaced"
         | "notReady"
         | "ambiguous"
+        | "tooLarge"
         | "error";
     };
 
@@ -173,7 +174,9 @@ export function PlanActions({
                 : answer?.error === "forbidden" &&
                     path.startsWith("borradores/")
                   ? "replaced"
-                  : "error",
+                  : answer?.error === "too_large"
+                    ? "tooLarge"
+                    : "error",
         };
       }
     } catch {

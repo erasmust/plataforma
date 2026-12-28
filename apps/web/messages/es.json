@@ -743,8 +743,9 @@
   },
   "DeleteAccount": {
     "title": "Eliminar cuenta",
-    "description": "Esta acción es irreversible. Se eliminarán tu cuenta (correo electrónico, contraseña, sesiones activas, verificación en dos pasos y membresías), tu contexto académico, tus destinos en estudio y tus borradores de propuesta.",
-    "auditNote": "Las versiones inmutables de propuesta que hayas guardado (y sus exportaciones) y los registros técnicos de auditoría opacos no se borran en este paso y siguen las reglas de conservación pendientes de revisión legal; al eliminar la cuenta se borran tu correo y tus credenciales, rompiendo el vínculo directo con tu identidad.",
+    "description": "Esta acción es irreversible. Se borran tu cuenta (correo electrónico, contraseña, sesiones, verificación en dos pasos y permisos), tu contexto académico, tus destinos en estudio, tus ofertas guardadas, tus borradores de propuesta y la fecha de tus últimas visitas.",
+    "auditNote": "No se borran tus análisis, con las asignaturas y los destinos que comparaste. Tampoco las versiones de propuesta que guardaste, con lo que escribiste en ellas, ni sus PDF, ni los registros técnicos de actividad. Todo eso sigue unido a un identificador interno, sin tu correo ni tu contraseña. Qué se hará con esos datos está pendiente de revisión legal.",
+    "teamNote": "Las revisiones de guías y las ediciones que publicaste como parte del equipo también se conservan, unidas a ese identificador.",
     "formLabel": "Eliminar cuenta",
     "passwordLabel": "Contraseña actual para confirmar el borrado",
     "confirmLabel": "Entiendo que esta acción es irreversible y quiero eliminar mi cuenta.",
@@ -758,8 +759,8 @@
   "AccountDeleted": {
     "metaTitle": "Cuenta eliminada",
     "title": "Cuenta eliminada",
-    "description": "Tu cuenta, tus sesiones, tu contexto académico, tus destinos en estudio y tus borradores de propuesta se han borrado de forma permanente.",
-    "body": "Ya no guardamos tu correo electrónico, tus credenciales ni tus datos editables de movilidad. Si quieres volver a usar la plataforma más adelante, podrás crear una cuenta nueva.",
+    "description": "Hemos borrado tu cuenta, tus sesiones, tu contexto académico, tus destinos en estudio, tus ofertas guardadas, tus borradores de propuesta y la fecha de tus últimas visitas.",
+    "body": "Conservamos los análisis que hiciste, las versiones de propuesta que guardaste con sus PDF y los registros técnicos de actividad, sin tu correo ni tu contraseña. Si quieres volver a usar la plataforma, podrás crear una cuenta nueva.",
     "homeLink": "Volver al inicio"
   },
   "Institutions": {
@@ -1576,6 +1577,8 @@
     "errorDraftExists": "Ya tienes un borrador para este destino. Ábrelo para seguir trabajando en él.",
     "errorReference": "Alguna universidad o asignatura indicada ya no está disponible en el catálogo. Revisa los datos e inténtalo de nuevo.",
     "errorInvalid": "Revisa los datos: el título no puede estar vacío, el curso debe tener el formato 2026-27 y los textos no pueden afirmar estados académicos oficiales, porque la plataforma solo recomienda.",
+    "errorSeedTooLarge": "La propuesta ocupa demasiado y no se ha creado. Créala sin las equivalencias del análisis y añade después los que quieras.",
+    "errorTooLarge": "La propuesta ocupa demasiado y no se ha guardado. Tus cambios siguen aquí: quita alguna equivalencia y vuelve a guardar.",
     "errorForbidden": "No tienes permiso para hacer esta operación.",
     "errorGeneric": "No hemos podido completar la operación. Inténtalo de nuevo. Si vuelve a fallar, copia lo que no hayas guardado y recarga la página.",
     "colAction": "Acción",
@@ -2112,6 +2115,7 @@
     "createdDone": "Hemos creado tu propuesta para {destination} con esta equivalencia. Aún no es una versión: guárdala cuando quieras.",
     "conflict": "Tu propuesta ha cambiado desde que abriste esta página. Ya la hemos actualizado: revísala y vuelve a añadir la equivalencia.",
     "not_ready": "Este análisis ya no está al día. Revísalo antes de añadir nada.",
+    "too_large": "Tu propuesta ocupa demasiado y no se ha añadido la equivalencia. Quita antes alguna otra.",
     "error": "No se ha podido añadir. Inténtalo de nuevo."
   },
   "StudentDocuments": {
@@ -2355,6 +2359,7 @@
     "message_alreadyJoined": "Esa unión ya estaba en tu plan.",
     "message_ambiguous": "No las hemos unido: una de las asignaturas está en tu plan con dos ediciones de su guía. Quita la unión que no quieras y repite el cambio.",
     "message_notReady": "Ese análisis ya no está al día y no hemos añadido la unión. Repítelo para ver qué encaja ahora.",
+    "message_tooLarge": "Con este cambio tu propuesta ocuparía demasiado y no se ha guardado. Separa alguna unión que no necesites y repítelo.",
     "message_error": "No se ha podido guardar. Inténtalo de nuevo.",
     "undo": "Deshacer",
     "closeMessage": "Cerrar aviso",

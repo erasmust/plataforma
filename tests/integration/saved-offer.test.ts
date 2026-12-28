@@ -43,6 +43,7 @@ import {
   cookieHeaders,
   newEmail,
   PASSWORD,
+  persistAccount,
   sql,
   verificationTokenFor,
 } from "./helpers.ts";
@@ -73,14 +74,7 @@ function student(
   };
 }
 
-async function persistedStudent() {
-  const actor = student();
-  await sql().query(
-    'INSERT INTO identity."user" (id, name, email) VALUES ($1, $2, $3)',
-    [actor.userId, "", newEmail()],
-  );
-  return actor;
-}
+const persistedStudent = () => persistAccount(student());
 
 async function signedInStudent() {
   const email = newEmail();

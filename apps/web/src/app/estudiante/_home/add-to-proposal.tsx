@@ -35,7 +35,7 @@ type State =
   | { kind: "pending" }
   | { kind: "added"; created: boolean }
   | { kind: "overlap"; overlaps: Overlap[] }
-  | { kind: "conflict" | "not_ready" | "error" };
+  | { kind: "conflict" | "not_ready" | "too_large" | "error" };
 
 const join = (titles: string[]) => titles.join(" + ");
 
@@ -102,7 +102,8 @@ export function AddToProposal({
         return;
       } else if (
         payload?.error === "conflict" ||
-        payload?.error === "not_ready"
+        payload?.error === "not_ready" ||
+        payload?.error === "too_large"
       ) {
         setState({ kind: payload.error });
       } else {
@@ -222,6 +223,7 @@ export function AddToProposal({
           ? t(state.created ? "createdDone" : "addedDone", { destination })
           : state.kind === "conflict" ||
               state.kind === "not_ready" ||
+              state.kind === "too_large" ||
               state.kind === "error"
             ? t(state.kind)
             : state.kind === "overlap" && !overlaps

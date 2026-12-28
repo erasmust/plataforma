@@ -1,5 +1,6 @@
 import { getActor } from "@ea/identity";
 import { listProposalVersions, saveProposalVersion } from "@ea/mobility";
+import { readJsonBody } from "../../../../../lib/json-body";
 import { pageWrite } from "../../../../../lib/page-write";
 import { attributeNewVersion } from "../../../../estudiante/propuestas/honest-status-service";
 
@@ -69,12 +70,9 @@ export const POST = pageWrite(async (request, actor) => {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
-  }
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
+  const { body } = read;
 
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return jsonError("invalid", 400);

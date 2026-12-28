@@ -5,6 +5,7 @@ import {
   saveStudentContext,
   saveStudentOriginCourses,
 } from "@ea/mobility";
+import { readJsonBody } from "../../../../lib/json-body";
 import { pageWrite } from "../../../../lib/page-write";
 
 const PRIVATE_HEADERS = {
@@ -53,13 +54,12 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export const PUT = pageWrite(async (request, actor) => {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
+  if (actor.kind !== "user") {
+    return jsonError("unauthenticated", 401);
   }
-  const result = await saveStudentContext(actor, body);
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
+  const result = await saveStudentContext(actor, read.body);
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }
@@ -70,13 +70,12 @@ export const PUT = pageWrite(async (request, actor) => {
 });
 
 export const PATCH = pageWrite(async (request, actor) => {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
+  if (actor.kind !== "user") {
+    return jsonError("unauthenticated", 401);
   }
-  const result = await saveStudentOriginCourses(actor, body);
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
+  const result = await saveStudentOriginCourses(actor, read.body);
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }

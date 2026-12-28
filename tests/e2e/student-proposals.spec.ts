@@ -26,6 +26,7 @@ import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { readText } from "../../packages/core/mobility/src/proposal-pdf-reader-fixture.ts";
+import { fillDraft } from "../fixtures/large-draft.ts";
 import { captureJourneyEvidence } from "./evidence.ts";
 import {
   attachRandomAuthIp,
@@ -1213,6 +1214,32 @@ test("student creates, edits, saves with conflict handling, versions, exports an
       .locator("#document-detail")
       .getByRole("button", { name: /Descargar PDF/ }),
   );
+});
+
+test("a draft too large to save says so and keeps the changes", async ({
+  page,
+}) => {
+  const { title, first } = await openVersionableDraft(page);
+  const path = `/api/estudiante/propuestas/borradores/${first.draftId}`;
+  const { draft } = await (await page.request.get(path)).json();
+  // The largest draft that is stored: a longer title no longer fits.
+  const filled = await page.request.put(path, {
+    data: {
+      ...fillDraft({ ...draft, title: "Llena" }, 1.5 * 1024 * 1024),
+      expectedRevision: draft.revision,
+    },
+  });
+  expect(filled.status()).toBe(200);
+  await page.reload();
+  await openEditor(page);
+  await page.getByText("Datos de la propuesta", { exact: true }).click();
+  await title.fill("Cambios que se conservan");
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect(
+    page.getByText("La propuesta ocupa demasiado y no se ha guardado."),
+  ).toBeVisible();
+  await expect(title).toHaveValue("Cambios que se conservan");
+  await checkAxe(page);
 });
 
 test("a draft from an analysis keeps each block's literal quote and its source, and the doubts for coordination (M6-21)", async ({

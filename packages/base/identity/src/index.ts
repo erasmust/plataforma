@@ -38,6 +38,7 @@ export {
   type ResourceFor,
   type UserResource,
 } from "./authorization.ts";
+export { hasBeenInTeam } from "./memberships.ts";
 export type { CaseResource, RehearsalActor } from "./rehearsal.ts";
 export {
   DEFAULT_RATE_LIMIT_MAX_AGE_MS,

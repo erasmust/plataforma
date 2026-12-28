@@ -336,6 +336,7 @@ function service(
     if (!z.uuid().safeParse(id).success) return denied;
     let withdrawn: [string, HistoryEntry] | undefined;
     const result = await getDb().transaction(async (tx) => {
+      if (!(await lockAccountForWrite(tx, actor.userId))) return denied;
       const owned = and(
         eq(savedOffer.userId, actor.userId),
         eq(savedOffer.id, id),

@@ -15,11 +15,16 @@ import { twoFactor } from "better-auth/plugins";
 import { and, eq, relations } from "drizzle-orm";
 import {
   finalizeAccountDeletion,
+  lockAccountForWrite,
   runAccountDeletionCleanups,
 } from "./account-deletion.ts";
+import { logAuthEvent, STORAGE_FAILURE } from "./auth-log.ts";
 import { readIdentityEnv } from "./env.ts";
 import { ensureInitialStudentMembership } from "./memberships.ts";
-import { deletePendingVerificationsForUser } from "./retention.ts";
+import {
+  deletePendingVerificationsForUser,
+  verificationOwner,
+} from "./retention.ts";
 import * as schema from "./schema.ts";
 
 const MIN_PASSWORD_LENGTH = 10;
@@ -231,7 +236,7 @@ type PendingFactor = Pick<
 
 function authenticationStorageFailure() {
   return new APIError("INTERNAL_SERVER_ERROR", {
-    message: "Authentication storage operation failed",
+    message: STORAGE_FAILURE,
   });
 }
 
@@ -240,9 +245,16 @@ async function authStorage<T>(operation: () => Promise<T>): Promise<T> {
     return await operation();
   } catch (error) {
     if (isAPIError(error)) throw error;
-    // Drizzle errors include bound values, which can contain live credentials.
+    // The cause stays here: it can contain live credentials.
+    logAuthEvent("error", STORAGE_FAILURE, error);
     throw authenticationStorageFailure();
   }
+}
+
+/** Better Auth answers a 403 here as it does for an email it already had. */
+function isTakenEmail(error: unknown): boolean {
+  const cause = (error as { cause?: Record<string, unknown> } | null)?.cause;
+  return cause?.code === "23505" && cause.constraint === "user_email_unique";
 }
 
 function authTransaction<T>(
@@ -606,7 +618,17 @@ function protectAuthStorage(
   return {
     ...adapter,
     count: (data) => authStorage(() => adapter.count(data)),
-    create: (data) => authStorage(() => adapter.create(data)),
+    create: (data) =>
+      authStorage(async () => {
+        try {
+          return await adapter.create(data);
+        } catch (error) {
+          // Another sign-up with the same email finished first.
+          if (data.model === "user" && isTakenEmail(error))
+            throw new APIError("FORBIDDEN");
+          throw error;
+        }
+      }),
     async findOne<T>(data: Parameters<AuthAdapter["findOne"]>[0]) {
       const row = await authStorage(() => adapter.findOne<T>(data));
       if (row && data.model === "session" && data.join?.user) {
@@ -731,18 +753,36 @@ function createAuth() {
   const deletingAccount = new AsyncLocalStorage<string>();
   const database: typeof baseDatabase = (options) => {
     const adapter = baseDatabase(options);
+    const protectedAdapter = protectAuthStorage(adapter);
     return {
-      ...protectAuthStorage(adapter),
+      ...protectedAdapter,
+      create(data) {
+        if (data.model !== "verification") return protectedAdapter.create(data);
+        // It has no foreign key: lock the account so that none is stored once
+        // it is being deleted. Better Auth handles a missing row.
+        return authTransaction(async (tx) => {
+          const row: Record<string, unknown> = data.data;
+          const owner = await verificationOwner(
+            { identifier: String(row.identifier), value: String(row.value) },
+            tx,
+          );
+          if (!owner || !(await lockAccountForWrite(tx, owner)))
+            return null as never;
+          return makeDatabase(tx)(options).create(data);
+        });
+      },
       transaction: (operation) => {
         const userId = deletingAccount.getStore();
         if (userId !== undefined) {
           return authTransaction(async (tx) => {
             const [account] = await tx
-              .select({ id: schema.user.id })
+              .select({ email: schema.user.email })
               .from(schema.user)
               .where(eq(schema.user.id, userId))
               .for("update");
             if (!account) throw authenticationStorageFailure();
+            // Again, for the ones created since `beforeDelete`.
+            await deletePendingVerificationsForUser(userId, account.email, tx);
             const result = await operation(
               protectAuthStorage(makeDatabase(tx)(options)),
             );
@@ -762,6 +802,9 @@ function createAuth() {
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database,
+    logger: { log: logAuthEvent },
+    // We collect no name and no image, so nothing may write them later.
+    disabledPaths: ["/update-user"],
     emailAndPassword: {
       enabled: true,
       minPasswordLength: MIN_PASSWORD_LENGTH,
@@ -942,6 +985,15 @@ function createAuth() {
         }
       }),
       after: createAuthMiddleware(async (ctx) => {
+        // The answer does not depend on the email, and the form only needs to
+        // know that the request was accepted. Server code gets the user.
+        if (
+          ctx.path === "/sign-up/email" &&
+          ctx.request &&
+          !isAPIError(ctx.context.returned)
+        ) {
+          return ctx.json({ success: true });
+        }
         const userId = ctx.context.session?.user?.id;
         if (
           ctx.path === "/two-factor/generate-backup-codes" &&

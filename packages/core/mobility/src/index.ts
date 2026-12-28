@@ -128,6 +128,7 @@ export {
   draftIdSchema,
   MAX_FINALISTS,
   MAX_ORIGIN_COURSES,
+  MAX_PROPOSAL_DRAFT_BYTES,
   type ParsedDestinationInterestAddInput,
   type ParsedDestinationInterestUpdateInput,
   type ParsedProposalDraftSaveInput,

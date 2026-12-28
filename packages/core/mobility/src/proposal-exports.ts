@@ -1,7 +1,7 @@
 import { recordAuditEvent } from "@ea/audit";
 import { getDb } from "@ea/db";
 import { assertExportKey, type FileStore, getFileStore } from "@ea/files";
-import { type Actor, authorize } from "@ea/identity";
+import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { and, eq } from "drizzle-orm";
 import {
   type ProposalAuthError,
@@ -13,6 +13,9 @@ import { ProposalPdfTooLargeError } from "./proposal-pdf-text.ts";
 import type { ProposalVersionRecord } from "./proposal-versions.ts";
 import { proposalExport, proposalVersion } from "./schema.ts";
 import { versionIdSchema } from "./validation.ts";
+
+/** The SDK would wait and retry with no limit, with the account locked. */
+const UPLOAD_TIMEOUT_MS = 10_000;
 
 export type ProposalExportRecord = typeof proposalExport.$inferSelect;
 
@@ -178,10 +181,17 @@ export async function exportProposalVersion(
       return { ok: false, error: "too_large" };
     throw error;
   }
-  const fileKey = await files.put(pdfBytes, { space: "exports" });
-  assertExportKey(fileKey);
 
   return db.transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
+    // With the account locked: an export cannot be deleted, and its key may
+    // belong to several records, so it is only stored if the account exists.
+    const fileKey = await files.put(pdfBytes, {
+      space: "exports",
+      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
+    });
+    assertExportKey(fileKey);
     const [inserted] = await tx
       .insert(proposalExport)
       .values({

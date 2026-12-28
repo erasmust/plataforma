@@ -6,7 +6,11 @@ import {
 } from "@ea/catalog";
 import { closeDb } from "@ea/db";
 import { getAuth, loadUserActorByEmail } from "@ea/identity";
-import { type ProposalBlock, saveStudentContext } from "@ea/mobility";
+import {
+  MAX_PROPOSAL_DRAFT_BYTES,
+  type ProposalBlock,
+  saveStudentContext,
+} from "@ea/mobility";
 import { listFragmentsByIds } from "@ea/sources";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -19,6 +23,7 @@ import { POST as exportPdf } from "../../apps/web/src/app/api/estudiante/propues
 import { GET as readVersion } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/[versionId]/route.ts";
 import { POST as createVersion } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/route.ts";
 import { readText } from "../../packages/core/mobility/src/proposal-pdf-reader-fixture.ts";
+import { draftFields, fillDraft } from "../fixtures/large-draft.ts";
 import { seedPublicCatalog } from "../fixtures/public-catalog.ts";
 import {
   closeSql,
@@ -877,5 +882,119 @@ describe("two tabs on the same proposal draft (I2-10)", () => {
     expect((await tab.edit("Con fecha ilegible", 1, undated)).status).toBe(200);
     const { draft } = await tab.read();
     expect(draft.blocks[0].originItems[0].sourceDate).toBeNull();
+  });
+});
+
+describe("the size of a draft over HTTP (I2-10)", () => {
+  it("has one limit, for what is stored, and a stored draft can be saved again", async () => {
+    const { headers, exact } = await analysedBlock();
+    const saved = await saveNew(headers, exact);
+    const path = `borradores/${saved.id}`;
+    const params = Promise.resolve({ draftId: saved.id });
+    const read = async () => {
+      const response = await readDraft(request(headers, path), { params });
+      expect(response.status).toBe(200);
+      const { draft } = (await response.json()) as {
+        draft: Parameters<typeof draftFields>[0] & { revision: number };
+      };
+      return draft;
+    };
+    const put = (body: object) =>
+      updateDraft(request(headers, path, "PUT", body), { params });
+    const small = await read();
+
+    // Read and sent again, the largest draft is the same draft.
+    const largest = fillDraft(small, MAX_PROPOSAL_DRAFT_BYTES);
+    expect((await put({ ...largest, expectedRevision: 1 })).status).toBe(200);
+    const stored = await read();
+    expect(draftFields(stored)).toEqual(largest);
+    expect(
+      (await put({ ...draftFields(stored), expectedRevision: 2 })).status,
+    ).toBe(200);
+
+    const over = fillDraft(small, MAX_PROPOSAL_DRAFT_BYTES + 1);
+    // Below the limit as sent, above it with the fields of the catalog.
+    const abbreviated = {
+      ...over,
+      blocks: over.blocks.map((block) =>
+        block.id === exact.id
+          ? {
+              ...exact,
+              destinationItems: exact.destinationItems.map((course) => ({
+                ...course,
+                title: "A",
+                sourceUrl: null,
+              })),
+            }
+          : block,
+      ),
+    };
+    expect(Buffer.byteLength(JSON.stringify(abbreviated))).toBeLessThan(
+      MAX_PROPOSAL_DRAFT_BYTES,
+    );
+    // More than the API reads.
+    const huge = { ...over, title: "x".repeat(2 * 1024 * 1024) };
+    for (const body of [over, abbreviated, huge]) {
+      const response = await put({ ...body, expectedRevision: 3 });
+      expect(response.status).toBe(413);
+      expect(await response.json()).toEqual({ error: "too_large" });
+    }
+    expect(await read()).toMatchObject({ ...largest, revision: 3 });
+
+    // The first save has the same limit and leaves nothing behind.
+    const other = await student();
+    const first = await createDraft(
+      request(other.headers, "borradores", "PUT", {
+        ...fillDraft(small, MAX_PROPOSAL_DRAFT_BYTES + 1000),
+        destinationInstitutionId: data.host.institutionId,
+      }),
+    );
+    expect(first.status).toBe(413);
+    expect(await first.json()).toEqual({ error: "too_large" });
+    const { rows } = await sql().query(
+      "SELECT 1 FROM mobility.proposal_draft WHERE user_id = $1",
+      [other.context.userId],
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("lets a draft stored above the limit get smaller step by step", async () => {
+    const { headers, exact } = await analysedBlock();
+    const saved = await saveNew(headers, exact);
+    const path = `borradores/${saved.id}`;
+    const params = Promise.resolve({ draftId: saved.id });
+    const first = (await (
+      await readDraft(request(headers, path), { params })
+    ).json()) as { draft: Parameters<typeof draftFields>[0] };
+    const old = fillDraft(first.draft, MAX_PROPOSAL_DRAFT_BYTES + 400_000);
+    await sql().query(
+      "UPDATE mobility.proposal_draft SET blocks = $1, doubts = $2 WHERE id = $3",
+      [JSON.stringify(old.blocks), JSON.stringify(old.doubts), saved.id],
+    );
+    const same = { ...old, title: `${old.title.slice(0, -1)}x` };
+    const larger = { ...old, title: `${old.title}x` };
+    const smaller = { ...old, blocks: old.blocks.slice(0, -1) };
+    const byDraft = (body: object) =>
+      updateDraft(request(headers, path, "PUT", body), { params });
+    for (const body of [same, larger]) {
+      const response = await byDraft({ ...body, expectedRevision: 1 });
+      expect(response.status).toBe(413);
+      expect(await response.json()).toEqual({ error: "too_large" });
+    }
+
+    // Still above the limit, but less than before.
+    expect(Buffer.byteLength(JSON.stringify(smaller))).toBeGreaterThan(
+      MAX_PROPOSAL_DRAFT_BYTES,
+    );
+    expect((await byDraft({ ...smaller, expectedRevision: 1 })).status).toBe(
+      200,
+    );
+    const doubts = smaller.doubts.slice(0, -1);
+    expect(
+      (await byDraft({ ...smaller, doubts, expectedRevision: 2 })).status,
+    ).toBe(200);
+    expect((await byDraft({ ...smaller, expectedRevision: 3 })).status).toBe(
+      413,
+    );
   });
 });

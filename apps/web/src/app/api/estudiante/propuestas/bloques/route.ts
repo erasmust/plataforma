@@ -1,3 +1,4 @@
+import { readJsonBody } from "../../../../../lib/json-body";
 import { pageWrite } from "../../../../../lib/page-write";
 import {
   addAnalysisBlockToDraft,
@@ -13,6 +14,7 @@ const STATUS = {
   forbidden: 403,
   mfa_required: 403,
   invalid: 400,
+  too_large: 413,
   not_ready: 409,
   context_required: 409,
   conflict: 409,
@@ -34,13 +36,13 @@ export const POST = pageWrite(async (request, actor) => {
       { error: "unauthenticated" },
       { status: 401, headers: PRIVATE_HEADERS },
     );
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    body = null;
-  }
-  const input = parseAddBlockInput(body);
+  const read = await readJsonBody(request);
+  if (!read.ok)
+    return Response.json(
+      { error: read.error },
+      { status: read.status, headers: PRIVATE_HEADERS },
+    );
+  const input = parseAddBlockInput(read.body);
   if (!input)
     return Response.json(
       { error: "invalid" },

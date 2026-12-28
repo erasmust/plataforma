@@ -5,6 +5,7 @@ import {
   destinationInterestUpdateInput,
   draftIdSchema,
   interestIdSchema,
+  ownerUserIdSchema,
   proposalDraftSaveInput,
   proposalDraftUpdateInput,
   proposalVersionCreateBodyInput,
@@ -762,5 +763,117 @@ describe("proposal draft and version validation (I2-10)", () => {
     ).toBe(false);
     expect(draftIdSchema.safeParse(destInstId).success).toBe(true);
     expect(versionIdSchema.safeParse("bad").success).toBe(false);
+  });
+});
+
+describe("text PostgreSQL cannot store", () => {
+  const withNull = (value: string) => `${value}\0x`;
+  const item = {
+    code: "ALG-1",
+    title: "Álgebra",
+    creditsValue: "6",
+    creditsSystem: "ECTS",
+    period: "S1",
+    sourceUrl: "https://example.test/guide",
+    sourceDate: "2026-09-01",
+  };
+  const citation = {
+    quote: "6 ECTS",
+    sourceUrl: "https://example.test/guide",
+    capturedAt: "2026-09-01",
+    locator: "p. 1",
+  };
+  const block = {
+    id: "b1",
+    status: "sin_evaluar",
+    originItems: [item],
+    destinationItems: [item],
+    citations: [citation],
+    notes: "Nota",
+  };
+  const doubt = {
+    id: "d1",
+    text: "¿Hay plazas?",
+    blockId: "b1",
+    sourceUrl: "https://example.test/faq",
+  };
+  const draft = {
+    destinationInstitutionId: instId,
+    period: "S1",
+    title: "Propuesta",
+    blocks: [block],
+    doubts: [doubt],
+  };
+  const withItem = (key: keyof typeof item) => ({
+    ...draft,
+    blocks: [
+      { ...block, originItems: [{ ...item, [key]: withNull(item[key]) }] },
+    ],
+  });
+  const withCitation = (key: keyof typeof citation) => ({
+    ...draft,
+    blocks: [
+      {
+        ...block,
+        citations: [{ ...citation, [key]: withNull(citation[key]) }],
+      },
+    ],
+  });
+  const withDoubt = (key: keyof typeof doubt) => ({
+    ...draft,
+    doubts: [{ ...doubt, [key]: withNull(doubt[key]) }],
+  });
+
+  it("accepts the same draft without null characters", () => {
+    expect(proposalDraftSaveInput.safeParse(draft).success).toBe(true);
+  });
+
+  it.each([
+    ["title", { ...draft, title: withNull("Propuesta") }],
+    ["block id", { ...draft, blocks: [{ ...block, id: withNull("b1") }] }],
+    ["notes", { ...draft, blocks: [{ ...block, notes: withNull("Nota") }] }],
+    ["item code", withItem("code")],
+    ["item title", withItem("title")],
+    ["item credit system", withItem("creditsSystem")],
+    ["item source", withItem("sourceUrl")],
+    ["item source date", withItem("sourceDate")],
+    ["quote", withCitation("quote")],
+    ["citation source", withCitation("sourceUrl")],
+    ["citation date", withCitation("capturedAt")],
+    ["locator", withCitation("locator")],
+    ["doubt id", withDoubt("id")],
+    ["doubt", withDoubt("text")],
+    ["doubt block", withDoubt("blockId")],
+    ["doubt source", withDoubt("sourceUrl")],
+  ])("rejects a null character in the %s of a draft", (_, input) => {
+    expect(proposalDraftSaveInput.safeParse(input).success).toBe(false);
+  });
+
+  it("rejects it in notes, languages, idempotency keys and owner ids", () => {
+    const destination = { destinationInstitutionId: instId };
+    expect(
+      destinationInterestAddInput.safeParse({
+        ...destination,
+        notes: withNull("Nota"),
+      }).success,
+    ).toBe(false);
+    expect(
+      destinationInterestUpdateInput.safeParse({ notes: withNull("Nota") })
+        .success,
+    ).toBe(false);
+    expect(
+      studentContextInput.safeParse({
+        institutionId: instId,
+        degreeId,
+        period: "S1",
+        languages: [withNull("Inglés")],
+      }).success,
+    ).toBe(false);
+    expect(
+      proposalVersionSaveInput.safeParse({ idempotencyKey: withNull("key") })
+        .success,
+    ).toBe(false);
+    expect(ownerUserIdSchema.safeParse(withNull("user")).success).toBe(false);
+    expect(ownerUserIdSchema.safeParse(undefined).success).toBe(true);
   });
 });

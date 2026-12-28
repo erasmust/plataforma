@@ -90,9 +90,15 @@ export function registerMobilityAccountDeletionCleanup(): () => void {
       await purgeMutableStudentDataForUser(userId);
     },
     async (userId, tx) => {
-      // A context can be recreated between the first purge and account removal.
-      // The account row now excludes further saves, including in-flight actors.
+      // Rows can be written between the first purge and account removal.
+      // The account row now excludes further writes of the student, including
+      // those of in-flight actors.
       await tx.delete(savedOffer).where(eq(savedOffer.userId, userId));
+      await tx
+        .delete(destinationInterest)
+        .where(eq(destinationInterest.userId, userId));
+      await tx.delete(proposalDraft).where(eq(proposalDraft.userId, userId));
+      await tx.delete(homeVisit).where(eq(homeVisit.userId, userId));
       // The first cleanup already removed the context. Never extend the
       // final purge to a replacement written by a concurrent request.
       const [replacement] = await tx

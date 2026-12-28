@@ -1,7 +1,12 @@
 import { recordAuditEvent } from "@ea/audit";
 import { verifyCoursesAccreditedForStudyPlans } from "@ea/catalog";
 import { type Db, type DbTransaction, getDb } from "@ea/db";
-import { type Actor, authorize, type UserResource } from "@ea/identity";
+import {
+  type Actor,
+  authorize,
+  lockAccountForWrite,
+  type UserResource,
+} from "@ea/identity";
 import {
   listCurrentStudyPlanIdsForDegree,
   resolveAcademicSelection,
@@ -235,6 +240,8 @@ export async function saveStudentContext(
   }
 
   return getDb().transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
     // Verify academic references in institutions and catalog.
     const selection = await resolveAcademicSelection(
       {
@@ -409,6 +416,8 @@ export async function saveStudentOriginCourses(
   const expectedTime = new Date(parsed.data.expectedUpdatedAt).getTime();
 
   return getDb().transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
     const [current] = await tx
       .select()
       .from(studentContext)
@@ -511,6 +520,8 @@ export async function deleteStudentContext(
   }
 
   return getDb().transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
     const [row] = await tx
       .select()
       .from(studentContext)

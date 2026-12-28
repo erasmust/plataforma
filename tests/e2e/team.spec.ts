@@ -28,6 +28,10 @@ test("a team member must enable two-factor before entering the back-office", asy
   await expectPath(page, "/cuenta/seguridad");
   await expect(page).toHaveURL(/\?motivo=equipo$/);
   await expect(page.getByText("El back-office del equipo exige")).toBeVisible();
+  // S-07: what stays of their work, before they can delete the account.
+  await expect(
+    page.getByText(/revisiones de guías.*como parte del equipo/),
+  ).toBeVisible();
 
   const enableForm = page.getByRole("form", {
     name: "Activar la verificación en dos pasos",
