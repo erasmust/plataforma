@@ -60,9 +60,11 @@ export function SessionGuard({
   if (!discarded && drawnFor !== accountId) setDrawnFor(accountId);
 
   useLayoutEffect(() => {
+    // What is left of the page before must not go on, nor speak for the other.
+    if (discarded) return reportOtherAccount();
     setPageAccount(accountId);
     return () => setPageAccount(null);
-  }, [accountId]);
+  }, [accountId, discarded]);
   // What was interrupted is this page, not the one that replaces it.
   useLayoutEffect(() => restoreSession, []);
 
@@ -116,7 +118,7 @@ export function SessionGuard({
       <div ref={content} hidden={ended} className="session-guard">
         {discarded ? null : <Fragment key={accountId}>{children}</Fragment>}
       </div>
-      {interruption?.reason === "ended" ? (
+      {interruption?.reason === "ended" && !discarded ? (
         <SessionEndedNotice
           accountId={accountId}
           // `returnTo` has already gone through `returnPath`.
