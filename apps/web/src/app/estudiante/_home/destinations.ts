@@ -1,7 +1,7 @@
 import { parseExactDecimalUnits, sumExactCredits } from "@ea/engine";
 import { MIN_COMPARED } from "../comparar/_explorer/explorer";
 import { FACE_PATH, SAVED_PATH } from "../comparar/_explorer/paths";
-import { formatCredits } from "./hero";
+import { withoutCandidates } from "./hero";
 import { courseCredits } from "./matrix";
 import { missingGuideTitles } from "./missing-guides";
 import type { Decimal, HomeDestination, NoFigure, StudentHome } from "./types";
@@ -20,7 +20,7 @@ export type TabMetric =
   /** Its figures cannot be compared with today's credits (Motor rule). */
   | { kind: "sin_comparar" }
   /** Finished and up to date, without a figure to give. */
-  | { kind: NoFigure; review: boolean }
+  | { kind: NoFigure | "sin_candidatas"; review: boolean }
   /** A chosen course has no published guide: no figure, no new analysis. */
   | { kind: "sin_guias" | "fuera_plan" }
   | { kind: "sin_analisis" };
@@ -115,11 +115,13 @@ function metricOf(
   if (!d.totals.comparable)
     return { kind: missingGuides ? "sin_guias" : "sin_comparar" };
   if (a.isPartial) return { kind: "parcial" };
+  const review = a.status === "needs_review";
+  if (withoutCandidates(d.totals)) return { kind: "sin_candidatas", review };
   return {
     kind: "resultado",
     recommended: d.totals.recomendada,
     total,
-    review: a.status === "needs_review",
+    review,
   };
 }
 
@@ -318,10 +320,4 @@ export function balanceFor(home: StudentHome): Balance | null {
     difference: t.destino === null ? null : exactDifference(t.destino, origin),
     partial: a.isPartial,
   };
-}
-
-/** Figures of the balance keep one decimal, as in the canvas: "30,0", "6,5". */
-export function formatBalanceCredits(value: Decimal): string {
-  const text = formatCredits(value);
-  return text.includes(",") ? text : `${text},0`;
 }

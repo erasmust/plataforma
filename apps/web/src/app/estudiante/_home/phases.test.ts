@@ -203,9 +203,9 @@ describe("phasesOf", () => {
       ]),
     ).toBe("guia");
     // Finished, whether or not it found something.
-    expect(missing({ totals: { ...old, noFigure: "sin_equivalencias" } })).toBe(
-      "propuesta",
-    );
+    expect(
+      missing({ totals: { ...old, noFigure: "sistemas_distintos" } }),
+    ).toBe("propuesta");
   });
 
   it("dates the application only with a sourced application deadline", () => {

@@ -55,8 +55,8 @@ export type HomeDestinationTotals = {
   noFigure?: NoFigure;
 };
 
-/** No course has an equivalence, or the credits cannot be added up (D20). */
-export type NoFigure = "sin_equivalencias" | "sistemas_distintos";
+/** The origin credits are in several systems: they cannot be added up. */
+export type NoFigure = "sistemas_distintos";
 
 export type HomeDestination = {
   institutionId: string;

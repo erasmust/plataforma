@@ -284,18 +284,10 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     );
   };
   /** Known reasons for an up-to-date analysis without a figure. */
-  const noFigureOf = (analysis: Analysis): NoFigure | undefined => {
-    if (!context || isOutdated(analysis, context)) return undefined;
-    if (
-      analysis.blocks.length === 0 &&
-      originCourses.every((c) => {
-        const kind = resultFor(analysis, c.courseId)?.kind;
-        return kind === "sin_candidata" || kind === "sin_evaluar";
-      })
-    )
-      return "sin_equivalencias";
-    return systems.size > 1 ? "sistemas_distintos" : undefined;
-  };
+  const noFigureOf = (analysis: Analysis): NoFigure | undefined =>
+    context && !isOutdated(analysis, context) && systems.size > 1
+      ? "sistemas_distintos"
+      : undefined;
   const creditsOf = (courseId: string) =>
     originByCourse.get(courseId)?.creditsValue ?? null;
 

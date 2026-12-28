@@ -22,7 +22,7 @@ async function Card({ card }: { card: DestinationCard }) {
     getTranslations("StudentHomeDestinations"),
   ]);
   const { fit } = card;
-  const review = card.metric.kind === "resultado" && card.metric.review;
+  const review = "review" in card.metric && card.metric.review;
   const pending = fit
     ? [
         Number(fit.open) > 0
@@ -84,11 +84,18 @@ async function Card({ card }: { card: DestinationCard }) {
             </span>
           </>
         ) : (
-          <span className="text-sm text-muted-foreground">
-            {card.metric.kind === "resultado"
-              ? null
-              : tDest(`metric_${card.metric.kind}`)}
-          </span>
+          <>
+            <span className="text-sm text-muted-foreground">
+              {card.metric.kind === "resultado"
+                ? null
+                : tDest(`metric_${card.metric.kind}`)}
+            </span>
+            {review ? (
+              <span className="text-xs font-medium text-status-needs-review">
+                {t("review")}
+              </span>
+            ) : null}
+          </>
         )}
       </span>
     </Link>

@@ -188,7 +188,6 @@ async function NoBalance({
           href: balance.engineHref,
         };
       case "sin_comparar":
-      case "sin_equivalencias":
       case "sistemas_distintos":
         return {
           text: t(balance.kind, { destination: balance.destination }),

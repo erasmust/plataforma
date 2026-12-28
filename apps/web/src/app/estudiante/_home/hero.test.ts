@@ -125,6 +125,7 @@ describe("headlineFor", () => {
     const headline = headlineFor(home());
     expect(headline).toEqual({
       kind: "resultado",
+      system: "ECTS",
       destination: "Università di Bologna",
       recommended: "18",
       conditional: "6",

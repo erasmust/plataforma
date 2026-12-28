@@ -14,7 +14,7 @@ export type StageStatus = "hecho" | "actual" | "pendiente";
 export type AnalysisStage =
   | "analizado"
   | "a_revisar"
-  | Exclude<TabMetric["kind"], "resultado" | NoFigure>;
+  | Exclude<TabMetric["kind"], "resultado" | "sin_candidatas" | NoFigure>;
 
 export type Stage = { status: StageStatus; href: string } & (
   | {

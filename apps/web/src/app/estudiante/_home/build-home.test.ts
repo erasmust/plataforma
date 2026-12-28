@@ -1,6 +1,7 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import type { ProposalBlock } from "@ea/mobility";
 import { describe, expect, it } from "vitest";
+import { verifiedOriginTotal } from "../analisis/_motor/header";
 import { alertsView } from "./alerts";
 import {
   buildStudentHome,
@@ -8,7 +9,7 @@ import {
   madridDate,
   upcomingDeadlines,
 } from "./build-home";
-import { balanceFor } from "./destinations";
+import { balanceFor, destinationTabs } from "./destinations";
 import { headlineFor, nextStepView } from "./hero";
 import { journeyStages } from "./journey";
 import { evidenceView, matrixView } from "./matrix";
@@ -552,31 +553,59 @@ describe("student home: state and next step", () => {
   });
 
   it("does not repeat an up-to-date analysis that found nothing", () => {
-    const empty = (over: Partial<HomeSources> = {}, partial = false) =>
-      buildStudentHome(
+    const empty = (over: Partial<HomeSources> = {}, partial = false) => {
+      const a = analysis(
+        "a-bo",
+        "bo",
+        "completed",
+        [],
+        "2026-12-02T10:00:00Z",
+        partial,
+      );
+      const { context } = { ...sources(), ...over };
+      if (!context) throw new Error("context");
+      // The same rule as the page: the total comes from the guides it read.
+      const proven = verifiedOriginTotal({
+        analysis: a,
+        editions: originEditions.map((e) => ({
+          ...e,
+          institutionId: "uam",
+          academicYear: "2026-27",
+          status: "published" as const,
+          publishedAt: new Date("2026-10-01T10:00:00Z"),
+        })),
+        originContext: {
+          id: context.id,
+          institutionId: "uam",
+          originCourseIds: [...context.originCourseIds],
+          updatedAt: context.updatedAt,
+        },
+      });
+      return buildStudentHome(
         sources({
           interests: sources().interests.slice(0, 1),
-          provenTotals: new Map([["a-bo", null]]),
-          analyses: [
-            analysis(
-              "a-bo",
-              "bo",
-              "completed",
-              [],
-              "2026-12-02T10:00:00Z",
-              partial,
-            ),
-          ],
+          provenTotals: new Map([["a-bo", proven]]),
+          analyses: [a],
           ...over,
         }),
       );
+    };
     const home = empty();
-    expect(headlineFor(home)).toMatchObject({
-      kind: "sin_equivalencias",
-      partial: false,
+    expect(headlineFor(home)).toEqual({
+      kind: "sin_candidatas",
+      destination: "Università di Bologna",
+      total: "30",
+      needsReview: false,
+    });
+    expect(destinationTabs(home)[0]?.metric).toEqual({
+      kind: "sin_candidatas",
+      review: false,
     });
     expect(home.nextStep.rule).toBe("buscar_alternativa");
-    expect(balanceFor(home)?.kind).toBe("sin_equivalencias");
+    expect(balanceFor(home)).toMatchObject({
+      kind: "resultado",
+      segments: [{ kind: "sin_cubrir", credits: "30" }],
+    });
     expect(
       journeyStages(home)?.find((s) => s.key === "analisis"),
     ).toMatchObject({ status: "hecho", state: "analizado" });
@@ -585,7 +614,12 @@ describe("student home: state and next step", () => {
       todoItems(home).filter((i) => i.kind === "sin_cubrir").length,
     ).toBeGreaterThan(0);
     // Without the AI nothing was evaluated: there is nothing to replace.
-    expect(empty({}, true).nextStep.rule).toBe("crear_borrador");
+    const partial = empty({}, true);
+    expect(partial.nextStep.rule).toBe("crear_borrador");
+    expect(headlineFor(partial)).toMatchObject({
+      kind: "parcial",
+      notEvaluated: "0",
+    });
     // After a change in the selection it does have to be repeated.
     const { context } = sources();
     if (!context) throw new Error("context");

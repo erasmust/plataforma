@@ -62,7 +62,16 @@ async function HeadlineText({ headline }: { headline: Headline }) {
         title: t(headline.kind, { destination: headline.destination }),
         sub: [t(`${headline.kind}Sub`)],
       };
-    case "sin_equivalencias":
+    case "sin_candidatas":
+      return {
+        title: t("sin_candidatas", {
+          destination: headline.destination,
+          total: formatCredits(headline.total),
+        }),
+        sub: [
+          t(headline.needsReview ? "resultadoReviewSub" : "sin_candidatasSub"),
+        ],
+      };
     case "sistemas_distintos":
       return {
         title: t(headline.kind, { destination: headline.destination }),
@@ -80,7 +89,11 @@ async function HeadlineText({ headline }: { headline: Headline }) {
           num,
           dest,
         }),
-        sub: [t("parcialSub")],
+        sub: [
+          t("parcialSub", {
+            candidates: formatCredits(headline.notEvaluated),
+          }),
+        ],
       };
     case "resultado": {
       const details = resultDetails(headline);
@@ -102,17 +115,22 @@ async function HeadlineText({ headline }: { headline: Headline }) {
         sub.push(
           t("uncovered", {
             credits: formatCredits(headline.uncovered),
+            system: headline.system,
             courses: listFormat.format(headline.uncoveredTitles),
           }),
         );
       if (details.conditional)
         sub.push(
-          t("conditional", { credits: formatCredits(headline.conditional) }),
+          t("conditional", {
+            credits: formatCredits(headline.conditional),
+            system: headline.system,
+          }),
         );
       if (details.notEvaluated)
         sub.push(
           t("notEvaluated", {
             credits: formatCredits(headline.notEvaluated),
+            system: headline.system,
           }),
         );
       if (sub.length === 0 && !details.noneRecommended)

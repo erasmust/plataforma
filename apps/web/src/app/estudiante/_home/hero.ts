@@ -1,5 +1,10 @@
 import { formatCourseList, missingGuideTitles } from "./missing-guides";
-import type { NextStep, NoFigure, StudentHome } from "./types";
+import type {
+  HomeDestinationTotals,
+  NextStep,
+  NoFigure,
+  StudentHome,
+} from "./types";
 
 /**
  * View model of the first block of the student home (M6-04, block 1): the
@@ -46,6 +51,13 @@ export type Headline =
       notEvaluated: string;
       total: string;
     }
+  /** Finished, and no chosen course has a candidate. */
+  | {
+      kind: "sin_candidatas";
+      destination: string;
+      total: string;
+      needsReview: boolean;
+    }
   | {
       kind: "resultado";
       destination: string;
@@ -55,10 +67,18 @@ export type Headline =
       uncovered: string;
       uncoveredTitles: string[];
       total: string;
+      system: string;
       needsReview: boolean;
     };
 
 type Coverage = "disponible" | "parcial" | "sin_guias" | "desconocida";
+
+/** The analysis found no candidate for any of the chosen courses. */
+export function withoutCandidates(totals: HomeDestinationTotals): boolean {
+  return [totals.recomendada, totals.condicional, totals.sinEvaluar].every(
+    isZero,
+  );
+}
 
 function isZero(value: string): boolean {
   return /^0+(\.0+)?$/.test(value);
@@ -110,6 +130,10 @@ export function headlineFor(home: StudentHome): Headline {
       total,
     };
 
+  const needsReview = analysis.status === "needs_review";
+  if (withoutCandidates(focus.totals))
+    return { kind: "sin_candidatas", destination, total, needsReview };
+
   const column = home.destinations.indexOf(focus);
   const uncoveredTitles = home.matrix
     .filter((row) => row.cells[column]?.kind === "sin_bloque")
@@ -123,7 +147,8 @@ export function headlineFor(home: StudentHome): Headline {
     uncovered: focus.totals.sinBloque,
     uncoveredTitles,
     total,
-    needsReview: analysis.status === "needs_review",
+    system: home.origin?.creditsSystem ?? "",
+    needsReview,
   };
 }
 
@@ -262,15 +287,14 @@ function stepView(
       };
     case "crear_borrador": {
       const analysisId = analysisOf(step.destinationId);
+      const totals = home.destinations.find(
+        (d) => d.institutionId === step.destinationId,
+      )?.totals;
       return {
         rule: step.rule,
         values: {
           destination: nameOf(step.destinationId),
-          empty: String(
-            home.destinations.find(
-              (d) => d.institutionId === step.destinationId,
-            )?.totals?.noFigure === "sin_equivalencias",
-          ),
+          empty: String(totals ? withoutCandidates(totals) : false),
         },
         href: step.draftId
           ? `/estudiante/propuestas/${step.draftId}`
