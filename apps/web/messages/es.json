@@ -1284,7 +1284,7 @@
     "waiting": "{kind, select, analizando {Estamos analizando este destino. El encaje aparecerá aquí al terminar.} other {El último análisis no se pudo completar. Ábrelo para repetirlo.}}",
     "unanalyzedTitle": "Sin analizar todavía",
     "unanalyzedLabel": "Destinos sin analizar",
-    "unanalyzedShort": "{reason, select, sin_guias {Faltan sus guías docentes.} sin_candidatas_por_norma {Las normas citadas no dejan ninguna asignatura candidata.} sin_oferta {No hay oferta para tu titulación.} other {No consta ningún análisis tuyo.}}",
+    "unanalyzedShort": "{reason, select, sin_guias {Faltan sus guías docentes.} sin_candidatas_por_norma {Una primera comprobación con las normas citadas no deja ninguna asignatura candidata.} sin_oferta {No hay oferta para tu titulación.} other {No consta ningún análisis tuyo.}}",
     "outsideTitle": "{count, plural, one {# destino queda} other {# destinos quedan}} fuera de lo que buscas",
     "outsideCount": "{reason}: {count}",
     "outsideReason": "{reason, select, busqueda {No coincide con el texto} sin_ingles {Sin docencia en inglés en sus guías} ingles_sin_confirmar {Idioma de docencia sin confirmar} guias_incompletas {Guías incompletas} sin_guias {Sin guías publicadas} sin_oferta {Sin oferta publicada} sin_asignatura {Sin candidata para una asignatura imprescindible} other {Sin analizar}}",

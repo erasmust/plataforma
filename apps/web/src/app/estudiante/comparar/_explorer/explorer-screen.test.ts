@@ -254,7 +254,7 @@ describe("destinations chosen to compare (M6-20)", () => {
     const different = await changes("sin_candidatas_por_norma");
     expect(different).toContain("Faltan sus guías docentes.");
     expect(different).toContain(
-      "Las normas citadas no dejan ninguna asignatura candidata.",
+      "Una primera comprobación con las normas citadas no deja ninguna asignatura candidata.",
     );
     expect(await changes("sin_guias")).not.toContain(
       "Faltan sus guías docentes.",
