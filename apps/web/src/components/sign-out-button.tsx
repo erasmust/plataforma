@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
+import { requestExit } from "../app/estudiante/shell/exit-guard";
 import { authClient } from "../lib/auth-client";
 import { Button } from "./ui/button";
 
@@ -16,6 +17,7 @@ export function SignOutButton({
   const t = useTranslations("SignOut");
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** Rejects when the session is still open, so the page stays guarded. */
   async function signOut() {
     setPending(true);
     setFailed(false);
@@ -24,10 +26,14 @@ export function SignOutButton({
       // Leaving now would look signed out with the session still open.
       setPending(false);
       setFailed(true);
-      return;
+      throw error;
     }
     // Full navigation: no page of the signed-in session stays in memory.
     window.location.assign("/entrar");
+  }
+  function onClick() {
+    // The button already says that it failed.
+    if (requestExit(signOut)) signOut().catch(() => {});
   }
   const error = failed ? (
     <p
@@ -43,7 +49,7 @@ export function SignOutButton({
         <button
           type="button"
           disabled={pending}
-          onClick={signOut}
+          onClick={onClick}
           className={className}
         >
           {children}
@@ -58,7 +64,7 @@ export function SignOutButton({
         type="button"
         variant="outline"
         disabled={pending}
-        onClick={signOut}
+        onClick={onClick}
       >
         {t("button")}
       </Button>

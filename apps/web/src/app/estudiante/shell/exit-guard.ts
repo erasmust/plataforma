@@ -14,9 +14,6 @@ export type Leave = () => unknown;
 
 const EXIT_REQUEST = "ea-student-exit-request";
 
-/** Buttons that leave the page mark themselves, or their wrapper, with it. */
-export const EXIT_ACTION = { "data-exit-action": "" };
-
 /**
  * For navigation without a link. False when the page holds the departure: it
  * then calls `leave` itself, if the student confirms.
@@ -86,19 +83,12 @@ export function guardExits({
     "click",
     (event) => {
       if (isSessionEnded() || !(event.target instanceof Element)) return;
-      const source = event.target.closest<HTMLElement>("a[href], button");
-      if (!source) return;
-      let leave: Leave;
-      if (source instanceof HTMLAnchorElement) {
-        if (!leavesPage(event, source, window.location.href)) return;
-        const { href } = source;
-        leave = () => push(href);
-      } else if (source.closest("[data-exit-action]")) {
-        leave = () => source.click();
-      } else return;
+      const link = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!link || !leavesPage(event, link, window.location.href)) return;
+      const { href } = link;
       event.preventDefault();
       event.stopPropagation();
-      ask(leave, source);
+      ask(() => push(href), link);
     },
     { capture: true, signal },
   );
