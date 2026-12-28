@@ -1462,6 +1462,35 @@ describe("analyses that need no job any more, or cannot get one", () => {
       )
     ).rows;
 
+  it("queues only the last of several for the same destination", async () => {
+    const { ids, now } = await seedStranded([0, 5]);
+    expect((await requeueStrandedAnalyses({ now })).errors).toEqual([]);
+    expect(await stateOf(ids)).toEqual([
+      { status: "queued", jobs: 0 },
+      { status: "queued", jobs: 1 },
+    ]);
+  });
+
+  it("queues none when a later one already has a result", async () => {
+    const { ids, now } = await seedStranded([0, 5]);
+    await runDestinationAnalysis(ids[1] as string, { now });
+    await requeueStrandedAnalyses({ now });
+    expect(await stateOf(ids)).toEqual([
+      { status: "queued", jobs: 0 },
+      { status: "completed", jobs: 0 },
+    ]);
+  });
+
+  it("closes as failed, without a job, one whose context is gone", async () => {
+    const { student, ids, now } = await seedStranded([0]);
+    await sql().query(
+      "DELETE FROM mobility.student_context WHERE user_id = $1",
+      [student.userId],
+    );
+    await requeueStrandedAnalyses({ now });
+    expect(await stateOf(ids)).toEqual([{ status: "failed", jobs: 0 }]);
+  });
+
   it("goes on with the next when one cannot be queued, and says so", async () => {
     const first = await seedStranded([0]);
     const second = await seedStranded([1]);

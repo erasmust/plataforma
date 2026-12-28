@@ -36,7 +36,18 @@ import {
   getStudentContextForAction,
 } from "@ea/mobility";
 import { listFragmentsForExtractions } from "@ea/sources";
-import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  lt,
+  notExists,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { analysisFingerprintIds } from "./analysis-capacity.ts";
 import { analysisEvaluationDigest } from "./analysis-evaluation.ts";
 import { engineAnalyzeDestinationJob } from "./analysis-jobs.ts";
@@ -837,28 +848,58 @@ const STRANDED_UNTIL_MS = 48 * 3_600_000;
  * `failed` mark may have been saved, and nobody would ever finish that row.
  * Safe to repeat: a job that is waiting or running is not queued twice.
  *
- * One that cannot be queued does not stop the others: see `errors`.
+ * - One that the student has asked for again since then is left as it is.
+ * - Without its context it can only fail, so it does here, as its job would.
+ * - One that cannot be queued does not stop the others: see `errors`.
  */
 export async function requeueStrandedAnalyses(
   options: { now?: Date } = {},
 ): Promise<{ queued: number; errors: unknown[] }> {
   const now = (options.now ?? new Date()).getTime();
   const db = getDb();
+  const later = alias(analysis, "later");
   const stranded = await db
-    .select({ id: analysis.id })
+    .select({
+      id: analysis.id,
+      userId: analysis.userId,
+      contextId: analysis.contextId,
+    })
     .from(analysis)
     .where(
       and(
         eq(analysis.status, "queued"),
         lt(analysis.createdAt, new Date(now - STRANDED_AFTER_MS)),
         gt(analysis.createdAt, new Date(now - STRANDED_UNTIL_MS)),
+        notExists(
+          db
+            .select({ id: later.id })
+            .from(later)
+            .where(
+              and(
+                eq(later.userId, analysis.userId),
+                eq(later.contextId, analysis.contextId),
+                eq(
+                  later.destinationInstitutionId,
+                  analysis.destinationInstitutionId,
+                ),
+                gt(later.createdAt, analysis.createdAt),
+              ),
+            ),
+        ),
       ),
     )
     .orderBy(asc(analysis.createdAt));
   let queued = 0;
   const errors: unknown[] = [];
-  for (const { id } of stranded) {
+  for (const { id, userId, contextId } of stranded) {
     try {
+      if (!(await getStudentContextByIdForOwner(contextId, userId, db))) {
+        await db
+          .update(analysis)
+          .set({ status: "failed" })
+          .where(and(eq(analysis.id, id), eq(analysis.status, "queued")));
+        continue;
+      }
       const result = await enqueue(engineAnalyzeDestinationJob, {
         analysisId: id,
       });
