@@ -98,7 +98,7 @@ export async function POST(request: Request): Promise<Response> {
     draftId,
     rest,
     new Date(),
-    await attributeNewVersion(actor),
+    attributeNewVersion,
   );
   if (!result.ok) {
     if (result.currentRevision !== undefined) {

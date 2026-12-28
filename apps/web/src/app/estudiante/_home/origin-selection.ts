@@ -9,14 +9,28 @@ import {
 } from "@ea/engine";
 import type { StudentContextRecord } from "@ea/mobility";
 
-/** Only look up missing choices when needed. A retained course may have a
- * published guide at this university without belonging to the current plan. */
-export async function getOriginSelection(context: StudentContextRecord) {
-  const { editions, studyPlanIds } = await listOriginAnalysisEditions(context);
+/** The guides of the selected courses, and the one a new analysis would read
+ * of each. */
+export async function currentOriginEditions(
+  context: StudentContextRecord,
+  executor?: Parameters<typeof listOriginAnalysisEditions>[1],
+) {
+  const { editions, studyPlanIds } = await listOriginAnalysisEditions(
+    context,
+    executor,
+  );
   const selected = selectOneCurrentEditionPerCourse(
     editions,
     context.academicYear,
   );
+  return { editions, studyPlanIds, selected };
+}
+
+/** Only look up missing choices when needed. A retained course may have a
+ * published guide at this university without belonging to the current plan. */
+export async function getOriginSelection(context: StudentContextRecord) {
+  const { editions, studyPlanIds, selected } =
+    await currentOriginEditions(context);
   const available = new Set(selected.map((e) => e.courseId));
   const missing = context.originCourseIds.filter((id) => !available.has(id));
   const outsidePlan = new Set<string>();

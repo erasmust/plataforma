@@ -1,5 +1,6 @@
 import type { AnalysisDetailRecord } from "@ea/engine";
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
+import { outdatedBlocks } from "../plan/_plan/plan";
 
 type Analysis = Pick<
   AnalysisDetailRecord,
@@ -115,4 +116,16 @@ export function attributedBlocks(
 
     return { ...block, status: "sin_evaluar", analysisId: null };
   });
+}
+
+/** What the blocks can say today: one whose evaluation no longer holds, by the
+ * same rule as the table of the proposal, counts as not evaluated. */
+export function blocksToday(
+  blocks: readonly ProposalBlock[],
+  now: Parameters<typeof outdatedBlocks>[1],
+): ProposalBlock[] {
+  const outdated = new Set(outdatedBlocks(blocks, now));
+  return blocks.map((block) =>
+    outdated.has(block.id) ? { ...block, status: "sin_evaluar" } : block,
+  );
 }

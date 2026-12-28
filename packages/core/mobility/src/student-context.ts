@@ -142,6 +142,7 @@ export async function getStudentContextForAction(
   action: StudentContextReadAction,
   target: StudentContextTarget = {},
   now: Date = new Date(),
+  executor: Db | DbTransaction = getDb(),
 ): Promise<GetStudentContextResult> {
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
@@ -165,8 +166,7 @@ export async function getStudentContextForAction(
     };
   }
 
-  const db = getDb();
-  const [row] = await db
+  const [row] = await executor
     .select()
     .from(studentContext)
     .where(eq(studentContext.userId, actor.userId));
