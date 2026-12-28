@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { knownIsoDate } from "./iso-date.ts";
 import { hasUniqueEditionIdsPerSide } from "./proposal-evidence.ts";
 import { proposalBlockStatuses } from "./proposal-types.ts";
 import { mobilityPeriods } from "./schema.ts";
@@ -221,19 +222,11 @@ const exactPositiveCredits = z
     message: "Credits must be strictly positive",
   });
 
-const isoDate = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
-
 /**
- * When a course's source was read. A text that is not a real ISO date says
- * nothing about it, so it is kept as unknown (null). It is not rejected: a
+ * When a course's source was read. An unreadable date is not rejected: a
  * draft that already holds one must still be saved.
  */
-const sourceDate = z
-  .string()
-  .trim()
-  .min(4)
-  .max(64)
-  .transform((value) => (isoDate.safeParse(value).success ? value : null));
+const sourceDate = z.string().trim().min(4).max(64).transform(knownIsoDate);
 
 export const proposalBlockItemInput = z
   .object({

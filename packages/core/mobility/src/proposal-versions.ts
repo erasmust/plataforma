@@ -2,6 +2,7 @@ import { recordAuditEvent } from "@ea/audit";
 import { getDb } from "@ea/db";
 import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { knownIsoDate } from "./iso-date.ts";
 import {
   canManageOwnEmptyProposals,
   type ProposalAuthError,
@@ -118,7 +119,9 @@ function buildProposalSnapshot(
         fragmentId: frag ? frag.id : citation.fragmentId,
         quote: citation.quote,
         sourceUrl: frag?.sourceUrl ?? citation.sourceUrl,
-        capturedAt: frag ? frag.capturedAt.toISOString() : citation.capturedAt,
+        capturedAt: frag
+          ? frag.capturedAt.toISOString()
+          : knownIsoDate(citation.capturedAt),
         locator: citation.locator,
         textFingerprint: frag?.textFingerprint ?? citation.textFingerprint,
       };
