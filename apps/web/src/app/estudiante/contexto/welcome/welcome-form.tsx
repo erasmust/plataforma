@@ -80,12 +80,15 @@ export function WelcomeForm({
   studyPlans,
   planCohorts,
   yearPresets,
+  maxCourses,
 }: {
   institutions: readonly ContextInstitutionOption[];
   degrees: readonly ContextDegreeOption[];
   studyPlans: readonly ContextStudyPlanOption[];
   planCohorts: readonly ContextPlanCohortOption[];
   yearPresets: readonly string[];
+  /** The most courses the server accepts. */
+  maxCourses: number;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -454,6 +457,7 @@ export function WelcomeForm({
                   state={ready ? "ready" : failed ? "failed" : "loading"}
                   courses={courses}
                   selected={selected}
+                  maxCourses={maxCourses}
                   credits={credits}
                   removed={removed}
                   onToggle={toggleCourse}

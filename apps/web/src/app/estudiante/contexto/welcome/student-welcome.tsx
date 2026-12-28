@@ -1,3 +1,4 @@
+import { MAX_ORIGIN_COURSES } from "@ea/mobility";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Button } from "../../../../components/ui/button";
@@ -42,6 +43,7 @@ export async function StudentWelcome() {
           degrees={options.degrees}
           studyPlans={options.studyPlans}
           planCohorts={options.planCohorts}
+          maxCourses={MAX_ORIGIN_COURSES}
           yearPresets={suggestedAcademicYears(currentMadridYear(new Date()))}
         />
       )}

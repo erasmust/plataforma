@@ -1763,6 +1763,7 @@
     "coursesRetry": "Volver a intentarlo",
     "coursesEmptyBody": "Guarda tu perfil ahora y elígelas cuando estén en el catálogo.",
     "coursesRemoved": "{count, plural, one {Hemos quitado # asignatura que no está publicada para los estudios o el curso que has elegido ahora.} other {Hemos quitado # asignaturas que no están publicadas para los estudios o el curso que has elegido ahora.}}",
+    "coursesFull": "Has llegado al máximo de {count} asignaturas. Quita alguna para elegir otra.",
     "later": "Lo haré luego",
     "finish": "Terminar",
     "ticketLabel": "Resumen de tu movilidad",

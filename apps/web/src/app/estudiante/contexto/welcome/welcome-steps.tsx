@@ -509,10 +509,12 @@ function CreditsFigure({ credits }: { credits: SelectionCreditsSummary }) {
 function CourseList({
   courses,
   selected,
+  maxCourses,
   onToggle,
 }: {
   courses: readonly SelectableOriginCourse[];
   selected: readonly string[];
+  maxCourses: number;
   onToggle: (courseId: string, on: boolean) => void;
 }) {
   const t = useTranslations("StudentWelcome");
@@ -524,6 +526,7 @@ function CourseList({
     () => (long ? availableYearFilters(courses) : []),
     [courses, long],
   );
+  const full = selected.length >= maxCourses;
   const visible = useMemo(
     () => filterOriginCourses(courses, { query, year, period: null }),
     [courses, query, year],
@@ -563,6 +566,9 @@ function CourseList({
           {tCourses("courseCount", { count: visible.length })}
         </p>
       ) : null}
+      <p role="status" className={full ? "mb-3 rounded-md bg-accent-soft px-3 py-2 text-sm" : undefined}>
+        {full ? t("coursesFull", { count: maxCourses }) : null}
+      </p>
       {visible.length === 0 ? (
         <p className="border-y py-4 text-muted-foreground">
           {tCourses("noMatchesBody")}
@@ -577,6 +583,7 @@ function CourseList({
               name="originCourseIds"
               value={course.courseId}
               checked={selected.includes(course.courseId)}
+              disabled={full && !selected.includes(course.courseId)}
               onChange={(on) => onToggle(course.courseId, on)}
               detail={[
                 course.code,
@@ -609,6 +616,7 @@ export function CoursesStep({
   state,
   courses,
   selected,
+  maxCourses,
   credits,
   removed,
   onToggle,
@@ -618,6 +626,7 @@ export function CoursesStep({
   state: "loading" | "ready" | "failed";
   courses: readonly SelectableOriginCourse[];
   selected: readonly string[];
+  maxCourses: number;
   credits: SelectionCreditsSummary;
   /** Chosen before, but not offered for the studies chosen now. */
   removed: number;
@@ -671,7 +680,7 @@ export function CoursesStep({
         </div>
       ) : null}
       {listed ? (
-        <CourseList courses={courses} selected={selected} onToggle={onToggle} />
+        <CourseList courses={courses} selected={selected} maxCourses={maxCourses} onToggle={onToggle} />
       ) : null}
     </>
   );

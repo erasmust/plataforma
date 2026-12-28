@@ -126,6 +126,7 @@ export {
   destinationInterestUpdateInput,
   draftIdSchema,
   MAX_FINALISTS,
+  MAX_ORIGIN_COURSES,
   type ParsedDestinationInterestAddInput,
   type ParsedDestinationInterestUpdateInput,
   type ParsedProposalDraftSaveInput,

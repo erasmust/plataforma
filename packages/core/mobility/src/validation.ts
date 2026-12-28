@@ -30,6 +30,9 @@ export const contextIdSchema = uuid;
  * `.strict()` rejects any unexpected property (e.g. `ownerUserId`, `userId`,
  * `transcript`, `grades` or uploaded files).
  */
+/** Courses of origin that a profile can hold. */
+export const MAX_ORIGIN_COURSES = 60;
+
 export const studentContextInput = z
   .object({
     institutionId: uuid,
@@ -56,7 +59,7 @@ export const studentContextInput = z
       }),
     originCourseIds: z
       .array(uuid)
-      .max(60)
+      .max(MAX_ORIGIN_COURSES)
       .default([])
       .transform((items) => [...new Set(items)]),
     /** The version read, or null when the form started without a profile. */
@@ -76,7 +79,7 @@ export const studentOriginCoursesInput = z
   .object({
     originCourseIds: z
       .array(uuid)
-      .max(60)
+      .max(MAX_ORIGIN_COURSES)
       .transform((items) => [...new Set(items)]),
     expectedUpdatedAt: z.iso.datetime({ offset: true }),
   })

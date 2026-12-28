@@ -19,6 +19,7 @@ type ChoiceProps = {
   name: string;
   value: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
   children: ReactNode;
 };
@@ -54,7 +55,7 @@ export function ChoiceRow({
 }: ChoiceProps & { detail?: string | null; end?: ReactNode }) {
   return (
     <label
-      className={`group relative flex min-h-[60px] cursor-pointer items-center gap-4 border-t px-0.5 py-2 last:border-b has-[:focus-visible]:-outline-offset-2 ${FOCUS}`}
+      className={`group relative flex min-h-[60px] cursor-pointer items-center gap-4 border-t has-[:disabled]:cursor-default has-[:disabled]:opacity-60 px-0.5 py-2 last:border-b has-[:focus-visible]:-outline-offset-2 ${FOCUS}`}
     >
       <input {...controlProps(control)} />
       <CheckMark />
