@@ -363,7 +363,7 @@
     "fuera_planSub": "No tenemos algunas de tus asignaturas en tu plan actual, así que todavía no podemos comparar los créditos. Si alguna no es de tu plan, cámbiala.",
     "plan_desconocido": "{destination}: no se puede comprobar tu plan de estudios",
     "plan_desconocidoSub": "No tenemos las asignaturas del plan de estudios de tu titulación, así que no sabemos si las que has elegido pertenecen a él ni si sus guías están publicadas.",
-    "sin_comparar": "{destination}: vuelve a analizar con tus asignaturas de hoy",
+    "sin_comparar": "{destination}: vuelve a analizar con tus datos de hoy",
     "sin_compararSub": "El último análisis no se puede comparar con tus créditos de ahora: repítelo para ver qué asignaturas encajan. Lo que encontró y sus citas siguen en el análisis.",
     "sin_candidatas": "No hemos encontrado candidatas en {destination} para tus {total} créditos",
     "sin_candidatasSub": "El análisis no propone ninguna asignatura para las tuyas. Puedes consultar sus dudas, buscar tú una alternativa o mirar otro destino.",

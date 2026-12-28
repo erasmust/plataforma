@@ -837,7 +837,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       /Recomendada|Condicional|Sin candidata/,
     );
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "vuelve a analizar con tus asignaturas de hoy",
+      "vuelve a analizar con tus datos de hoy",
     );
     await page
       .getByRole("region", { name: /^Tu semestre en Bolonia/ })
