@@ -445,6 +445,40 @@ describe("student writes while the account is deleted (S-07, S-17)", () => {
     await expectNothingLeft(userId);
   });
 
+  it("removes every row written between the cleanup and the deletion", async () => {
+    const student = await signedIn();
+    const control = await signUpVerified();
+    await seedMobility(control.userId);
+    // Runs after the cleanup of mobility and before the account is removed.
+    const unregister = registerAccountDeletionCleanup(
+      "synthetic-late-write",
+      async (userId) => {
+        if (userId !== student.userId) return;
+        await seedMobility(userId);
+        await sql().query(
+          "DELETE FROM mobility.student_context WHERE user_id = $1",
+          [userId],
+        );
+      },
+    );
+    try {
+      expect((await student.deleteAccount()).success).toBe(true);
+    } finally {
+      unregister();
+    }
+    for (const table of MUTABLE_TABLES) {
+      expect(await countRows(table, student.userId), table).toBe(0);
+      expect(await countRows(table, control.userId), table).toBeGreaterThan(0);
+    }
+
+    // A request that resolved its session before the deletion ends up here.
+    expect(await recordHomeVisit(student.actor)).toEqual({
+      ok: false,
+      error: "unauthenticated",
+    });
+    expect(await countRows("mobility.home_visit", student.userId)).toBe(0);
+  });
+
   it("removes a destination that was being added", async () => {
     const { userId, actor, deleteAccount } = await signedIn();
     expect(await saveContext(actor)).toMatchObject({ ok: true });
