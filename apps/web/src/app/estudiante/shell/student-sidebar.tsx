@@ -298,7 +298,9 @@ function SidebarContent({
         title={slim ? t(item.key) : undefined}
         className={cn(
           rowClass(active || (slim && open)),
-          item.parent ? "min-h-11 lg:min-h-[31px]" : "min-h-11 lg:min-h-[34px]",
+          item.parent
+            ? "min-h-11 lg:pointer-fine:min-h-[31px]"
+            : "min-h-11 lg:pointer-fine:min-h-[34px]",
           slim && "relative justify-center px-0",
           !active && open && "font-semibold text-foreground",
         )}
@@ -443,7 +445,9 @@ function SidebarContent({
         <Suspense fallback={null}>
           <ProposalCard live={live} slim={slim} onNavigate={onClose} />
         </Suspense>
-        <Suspense fallback={<div className="min-h-11 lg:min-h-[34px]" />}>
+        <Suspense
+          fallback={<div className="min-h-11 lg:pointer-fine:min-h-[34px]" />}
+        >
           <Notices
             live={live}
             slim={slim}
@@ -666,7 +670,10 @@ export function StudentSidebar(props: SidebarProps) {
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex items-center gap-3 border-b bg-surface px-4 py-[3px] lg:hidden">
+      <div
+        data-student-top=""
+        className="sticky top-0 z-30 flex items-center gap-3 border-b bg-surface px-4 py-[3px] lg:hidden"
+      >
         {title ? (
           <p className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.02em]">
             {title}
