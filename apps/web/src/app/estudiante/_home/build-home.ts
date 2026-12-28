@@ -5,7 +5,7 @@ import {
   type MobilityPeriod,
   type ProposalBlock,
 } from "@ea/mobility";
-import { madridDate } from "../../../lib/madrid-date";
+import { calendarDaysBetween, madridDate } from "../../../lib/madrid-date";
 import {
   type OfferCall,
   offerDeadlines,
@@ -119,13 +119,6 @@ type Block = Analysis["blocks"][number];
 const DEADLINE_ALERT_DAYS = 14;
 const MAX_ALERTS = 3;
 const MAX_DEADLINES = 3;
-const DAY_MS = 86_400_000;
-
-function daysBetween(fromIsoDate: string, toIso: string): number {
-  const from = Date.parse(`${fromIsoDate}T00:00:00Z`);
-  const to = Date.parse(`${toIso.slice(0, 10)}T00:00:00Z`);
-  return Math.round((to - from) / DAY_MS);
-}
 
 /**
  * Doubts the engine derives from a rule verdict (`rule_<type>_not_met`,
@@ -193,7 +186,7 @@ export function upcomingDeadlines(
   const items: SourcedDeadline[] = [];
   for (const deadline of offerDeadlines(calls, "summary")) {
     const daysLeft = deadline.endsAt
-      ? daysBetween(today, deadline.endsAt)
+      ? calendarDaysBetween(today, deadline.endsAt)
       : null;
     if (daysLeft !== null && daysLeft < 0) continue;
     items.push({ ...deadline, daysLeft });
