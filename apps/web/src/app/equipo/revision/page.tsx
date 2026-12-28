@@ -170,11 +170,10 @@ async function SelectedCapture({
       {reviewable && !detail.card && (
         <div className="grid gap-5 border-y py-5">
           <ReviewNoteForm
-            // A saved note leaves an empty form; an error keeps the text.
-            key={detail.reviews[0]?.id}
             captureId={captureId}
             extractionId={detail.extraction?.id ?? null}
             newId={randomUUID()}
+            reviewIds={detail.reviews.map(({ id }) => id)}
             guide={guide}
           />
           {canPublish && !catalogue && !detail.extraction && (

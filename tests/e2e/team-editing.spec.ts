@@ -9,6 +9,7 @@ import {
   AGH_CONNECTOR_ID,
   buildUrjcGuideUrl,
   extractCapture,
+  recordCaptureReview,
   registerSource,
   URJC_CONNECTOR_ID,
 } from "@ea/sources";
@@ -551,6 +552,28 @@ test("a second note can be written after going back", async ({ page }) => {
   await annotate.click();
   await expect(saved).toBeVisible();
   await expect(page.getByText("Segunda nota ficticia")).toBeVisible();
+  await expect(note).toHaveValue("");
+});
+
+test("a note by someone else keeps the one being written", async ({ page }) => {
+  const { institutionId } = await seedDegree();
+  const guide = await seedGuide(institutionId);
+  await enterAsTeam(page);
+  await page.goto(`${guide.path}&resultado=in_review`);
+  const note = page.getByLabel("Nota de revisión");
+  await note.fill("Nota a medio escribir");
+  await recordCaptureReview({
+    captureId: guide.captureId,
+    decision: "in_review",
+    decidedBy: curator,
+    notes: "Nota ficticia de otra persona",
+  });
+  // Opening the same capture from the queue refreshes it around the form.
+  await page.getByRole("link", { name: new RegExp(guide.title) }).click();
+  await expect(page.getByText("Nota ficticia de otra persona")).toBeVisible();
+  await expect(note).toHaveValue("Nota a medio escribir");
+  await page.getByRole("button", { name: "Anotar", exact: true }).click();
+  await expect(page.getByText("Nota guardada.", { exact: true })).toBeVisible();
   await expect(note).toHaveValue("");
 });
 

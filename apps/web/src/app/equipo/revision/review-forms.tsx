@@ -48,25 +48,36 @@ function useConfirmation(submit: (data: FormData) => void) {
   };
 }
 
-export function ReviewNoteForm({
-  captureId,
-  extractionId,
-  newId,
-  guide,
-}: {
+type NoteFormProps = {
   captureId: string;
   extractionId: string | null;
   /** Reserved for the note: a repeated request adds no copy. */
   newId: string;
   guide: string;
-}) {
+};
+
+/**
+ * Starts again, empty, once its own note is stored. A review by someone else
+ * leaves the note that is being written as it is.
+ */
+export function ReviewNoteForm({
+  newId,
+  reviewIds,
+  ...props
+}: NoteFormProps & { reviewIds: string[] }) {
+  const [reservedId, setReservedId] = useState(newId);
+  if (reservedId !== newId && reviewIds.includes(reservedId))
+    setReservedId(newId);
+  return <NoteForm key={reservedId} newId={reservedId} {...props} />;
+}
+
+function NoteForm({ captureId, extractionId, newId, guide }: NoteFormProps) {
   const t = useTranslations("ReviewQueue");
   const errors = useTranslations("ReviewErrors");
   const { result, pending, submit } = useKeptForm(
     saveReviewNote.bind(null, captureId, useReadValue(extractionId)),
     { error: "unreachable" },
   );
-  const reservedId = useReadValue(newId);
   const { draft, trigger, ask, confirm, cancel } = useConfirmation(submit);
   const summary = useMemo(
     () => (result ? { summary: errors(result.error) } : null),
@@ -85,7 +96,7 @@ export function ReviewNoteForm({
       aria-labelledby="review-actions"
       className="space-y-3"
     >
-      <input type="hidden" name="newId" value={reservedId} />
+      <input type="hidden" name="newId" value={newId} />
       <h3 id="review-actions" className="text-lg font-semibold">
         {t("reviewActions")}
       </h3>
