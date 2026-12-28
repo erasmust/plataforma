@@ -169,6 +169,45 @@ describe("phasesOf", () => {
     ).toEqual(["revisar_analisis", "propuesta"]);
   });
 
+  it("never calls missing an analysis that exists", () => {
+    const [bo] = home().destinations;
+    const { analysis, totals } = bo ?? {};
+    if (!bo || !analysis || !totals) throw new Error("destination");
+    const missing = (
+      over: Partial<HomeDestination>,
+      courses = home().origin?.courses ?? [],
+    ) => {
+      const phase = phasesOf(
+        home({
+          destinations: [{ ...bo, ...over }],
+          origin: { courses, creditsTotal: "12", creditsSystem: "ECTS" },
+        }),
+      )?.[0];
+      return phase?.key === "elegir" ? phase.missing[0] : null;
+    };
+    const old = { ...totals, comparable: false };
+    expect(missing({ analysis: { ...analysis, isPartial: true } })).toBe(
+      "evaluacion",
+    );
+    expect(
+      missing({ analysis: { ...analysis, status: "running" }, totals: null }),
+    ).toBe("terminar_analisis");
+    expect(
+      missing({ analysis: { ...analysis, status: "failed" }, totals: null }),
+    ).toBe("repetir_analisis");
+    expect(missing({ totals: old })).toBe("repetir_analisis");
+    expect(
+      missing({ totals: old }, [
+        course("c1", "Redes I"),
+        { ...course("c2", "Bases de Datos"), editionId: null },
+      ]),
+    ).toBe("guia");
+    // Finished, whether or not it found something.
+    expect(missing({ totals: { ...old, noFigure: "sin_equivalencias" } })).toBe(
+      "propuesta",
+    );
+  });
+
   it("dates the application only with a sourced application deadline", () => {
     const until = (deadlines: SourcedDeadline[]) =>
       phasesOf(home({ deadlines }))?.[1];

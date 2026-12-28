@@ -1,15 +1,35 @@
 import type { MobilityPeriod } from "@ea/mobility";
 import { STUDENT_DEADLINES_PATH } from "../shell/navigation";
-import { journeyStages, type Stage } from "./journey";
+import { type AnalysisStage, journeyStages, type Stage } from "./journey";
 import type { StudentHome } from "./types";
 
 /** What a step of the first phase still needs (M6-29). */
 export type MissingStep =
   | "asignaturas"
   | "analisis"
+  | "terminar_analisis"
+  | "repetir_analisis"
   | "revisar_analisis"
+  | "evaluacion"
+  | "guia"
+  | "comparar_creditos"
   | "propuesta"
   | "guardar_propuesta";
+
+/** An analysis that exists is never called missing: each state says why. */
+const MISSING_ANALYSIS: Record<
+  Exclude<AnalysisStage, "analizado">,
+  MissingStep
+> = {
+  sin_analisis: "analisis",
+  analizando: "terminar_analisis",
+  fallido: "repetir_analisis",
+  sin_comparar: "repetir_analisis",
+  a_revisar: "revisar_analisis",
+  parcial: "evaluacion",
+  sin_guias: "guia",
+  fuera_plan: "comparar_creditos",
+};
 
 function missingStep(stage: Stage): MissingStep[] {
   if (stage.status === "hecho") return [];
@@ -19,7 +39,7 @@ function missingStep(stage: Stage): MissingStep[] {
     case "asignaturas":
       return ["asignaturas"];
     case "analisis":
-      return [stage.state === "a_revisar" ? "revisar_analisis" : "analisis"];
+      return stage.state === "analizado" ? [] : [MISSING_ANALYSIS[stage.state]];
     case "propuesta":
       return [
         stage.state === "sin_empezar" ? "propuesta" : "guardar_propuesta",
