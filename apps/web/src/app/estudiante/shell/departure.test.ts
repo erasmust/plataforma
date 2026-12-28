@@ -15,9 +15,9 @@ class FakeElement {
 }
 
 describe("watchDeparture", () => {
-  let win: EventTarget & { location: { href: string } };
+  let win: EventTarget & { location: URL };
   beforeEach(() => {
-    win = Object.assign(new EventTarget(), { location: { href: PAGE } });
+    win = Object.assign(new EventTarget(), { location: new URL(PAGE) });
     vi.stubGlobal("window", win);
     vi.stubGlobal("Element", FakeElement);
   });
@@ -39,6 +39,7 @@ describe("watchDeparture", () => {
     const departure = watchDeparture();
     click(null);
     click(`${PAGE}#tabla`);
+    click(`${PAGE}?detalle=brno`);
     expect(departure.stayed()).toBe(true);
   });
 
@@ -53,6 +54,7 @@ describe("watchDeparture", () => {
     const command = watchDeparture();
     expect(requestExit(vi.fn())).toBe(true);
     expect(command.stayed()).toBe(false);
+    command.stop();
 
     const back = watchDeparture();
     win.location.href = `${ORIGIN}/estudiante`;
