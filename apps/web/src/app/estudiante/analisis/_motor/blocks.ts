@@ -10,7 +10,10 @@ import type { ProposalBlock } from "@ea/mobility";
 import type { FragmentSnapshotRecord } from "@ea/sources";
 import { httpUrl } from "../../_home/alerts";
 import { isOpenQuestion } from "../../_home/build-home";
-import { uncoveredResult } from "../../_home/course-result";
+import {
+  uncoveredResult,
+  withoutDestinationGuides,
+} from "../../_home/course-result";
 import { formatAcademicYear } from "../../_home/hero";
 import type { CellStatus } from "../../_home/matrix";
 import { blockChanges, blockTimeline, type TimelineEntry } from "./changes";
@@ -219,6 +222,8 @@ export type MotorDetail =
       kind: "sin_bloque";
       courseIds: string[];
       result: ReturnType<typeof uncoveredResult>["kind"];
+      /** The analysis had no guide of the destination to compare with. */
+      unread: boolean;
       course: string;
       destination: string;
     };
@@ -377,6 +382,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
             kind: "sin_bloque",
             courseIds: [course.courseId],
             result: resultFor(course.courseId),
+            unread: withoutDestinationGuides(a),
             course: course.title,
             destination: input.destination.name,
           }

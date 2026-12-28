@@ -11,7 +11,11 @@ import {
   offerDeadlines,
   resolveOffer,
 } from "../offer-deadlines";
-import { courseResult, isOutdated } from "./course-result";
+import {
+  courseResult,
+  isOutdated,
+  withoutDestinationGuides,
+} from "./course-result";
 import { type PendingCourse, pendingCourses } from "./pending";
 import type {
   Decimal,
@@ -156,11 +160,6 @@ function latestAnalysis(
     }
   }
   return best;
-}
-
-/** By its own doubts, it had no guide of the destination to compare with. */
-function withoutDestinationGuides(analysis: Analysis): boolean {
-  return analysis.doubts.some((d) => d.code === "missing_destination_guides");
 }
 
 function isReadable(analysis: Analysis | null): analysis is Analysis {
@@ -371,16 +370,12 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
       .filter((id): id is string => id !== undefined);
   const resultFor = (analysis: Analysis, courseId: string) => {
     if (!context) return null;
-    const result = courseResult(
+    return courseResult(
       analysis,
       context,
       courseId,
       (id) => editionById.get(id)?.courseId,
     );
-    // It had nothing to compare the course with: that is not a result.
-    return result.kind === "sin_candidata" && withoutDestinationGuides(analysis)
-      ? ({ kind: "sin_evaluar" } as const)
-      : result;
   };
 
   const destinations: HomeDestination[] = interests.map((interest) => {

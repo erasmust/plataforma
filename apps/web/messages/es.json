@@ -1433,7 +1433,7 @@
     "cannotAdd_sin_evaluar": "Una equivalencia sin evaluar no se puede añadir a la propuesta todavía.",
     "cannotAdd_a_revisar": "Una guía o una norma ha cambiado desde el análisis. Vuelve a analizarlo antes de añadir esta equivalencia.",
     "noBlockTitle": "{course} en {destination}",
-    "noBlockBody": "{result, select, sin_leer {El análisis no leyó ninguna guía de esta asignatura.} sin_evaluar {El análisis se hizo sin lectura automática de las guías.} other {El análisis no propone ninguna asignatura de {destination} para esta.}}",
+    "noBlockBody": "{result, select, sin_leer {El análisis no leyó ninguna guía de esta asignatura.} sin_evaluar {{unread, select, true {El análisis no tenía guías publicadas de {destination}, así que no se puede comprobar si alguna asignatura encaja.} other {El análisis se hizo sin lectura automática de las guías.}}} other {El análisis no propone ninguna asignatura de {destination} para esta.}}",
     "review": "A revisar",
     "guidesLabel": "Las dos guías",
     "elsewhere": "Dónde sí hay una recomendada para {course}",
