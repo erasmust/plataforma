@@ -174,3 +174,18 @@ test("signing out and deleting the account recover from a lost connection", asyn
     .click();
   await expectPath(page, "/cuenta/eliminada");
 });
+
+test("sign-in does not blame the address or the password when the server fails", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.fulfill({ status: 500, body: "" }),
+  );
+  // No account needed: the text cannot depend on whether there is one.
+  const email = newEmail();
+  await signIn(page, email);
+  await expect(alert(page)).toContainText("por un problema nuestro");
+  await expect(alert(page)).not.toContainText(/comprueba|contraseña|correo/i);
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue(email);
+  await expect(page.getByRole("button", { name: "Entrar" })).toBeEnabled();
+});

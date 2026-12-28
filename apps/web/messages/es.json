@@ -261,6 +261,7 @@
   "SignIn": {
     "metaTitle": "Entrar",
     "title": "Entra en tu cuenta",
+    "serverError": "No hemos podido iniciar sesión por un problema nuestro. Espera unos minutos e inténtalo de nuevo.",
     "genericError": "No hemos podido iniciar sesión. Comprueba el correo y la contraseña, y que hayas confirmado tu correo electrónico.",
     "submit": "Entrar",
     "submitting": "Entrando…",

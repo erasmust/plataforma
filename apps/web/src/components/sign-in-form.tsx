@@ -48,9 +48,11 @@ export function SignInForm({ next }: { next: string }) {
           ? t("Common.networkError")
           : error.status === 429
             ? t("Common.tooManyAttempts")
-            : // Same text for every failure: it must not reveal whether an
-              // email exists, is unverified, or has a different password.
-              t("SignIn.genericError"),
+            : error.status >= 500
+              ? t("SignIn.serverError")
+              : // Same text for every rejected sign-in: it must not reveal whether an
+                // email exists, is unverified, or has a different password.
+                t("SignIn.genericError"),
       });
       return;
     }
