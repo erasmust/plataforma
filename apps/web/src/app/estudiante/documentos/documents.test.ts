@@ -67,7 +67,11 @@ describe("M6-15 · immutable proposal index", () => {
     const behind = (hour: number) =>
       Object.fromEntries(
         documentIndex(
-          [of("v1", 1, "d"), of("v2", 2, "d"), of("lost", 1, null)],
+          [
+            of("v1", 1, "d"),
+            of("v2", 2, "d"),
+            { ...of("lost", 1, null), destinationInstitutionId: "west" },
+          ],
           drafts(hour),
         ).documents.map((d) => [d.id, d.behind]),
       );
@@ -77,6 +81,17 @@ describe("M6-15 · immutable proposal index", () => {
       lost: null,
     });
     expect(behind(11).v2).toEqual({ kind: "changed" });
+
+    // Deleted and made again: the version of the first draft is behind too.
+    expect(
+      documentIndex([of("v1", 1, null), of("v0", 2, "gone"), of("v3", 3, "d")])
+        .documents.map((d) => [d.id, d.behind])
+        .sort(),
+    ).toEqual([
+      ["v0", { kind: "newer", number: 3 }],
+      ["v1", { kind: "newer", number: 3 }],
+      ["v3", null],
+    ]);
   });
 
   it("sorts by the saved instant across destinations, with a deterministic tie break", () => {
