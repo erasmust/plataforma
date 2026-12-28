@@ -124,7 +124,7 @@ test("nothing prepared for one account is stored in another", async ({
     "undone removal": [
       "/estudiante/comparar/guardados",
       async () => {
-        await button(/^Quitar(?! de finalistas)/).click();
+        await button(/^Guardar .+ en estudio$/).click();
         const undo = page.getByRole("button", { name: "Deshacer" });
         await expect(undo).toBeEnabled();
         return () => undo.click();
@@ -412,7 +412,7 @@ test("a page that arrives for another account drops what was on its way", async 
   await expect.poll(() => sent).toBe(true);
   await use(page.context(), other.cookies);
   await main(page)
-    .getByRole("button", { name: /^Quitar(?! de finalistas)/ })
+    .getByRole("button", { name: /^Guardar .+ en estudio$/ })
     .first()
     .click();
   await expect.poll(() => leaving).toBe(true);
