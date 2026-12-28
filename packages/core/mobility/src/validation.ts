@@ -309,6 +309,20 @@ const proposalDraftFields = {
 };
 
 /**
+ * Largest draft that is stored, as the JSON the editor sends back. The limits
+ * of each list allow more together. The API reads bodies somewhat larger
+ * (`json-body.ts`), so a stored draft can always be saved again.
+ */
+export const MAX_PROPOSAL_DRAFT_BYTES = 1.5 * 1024 * 1024;
+
+function fitsInOneRequest(draft: unknown): boolean {
+  const { byteLength } = new TextEncoder().encode(JSON.stringify(draft));
+  return byteLength <= MAX_PROPOSAL_DRAFT_BYTES;
+}
+
+const TOO_LARGE = { message: "The draft is too large" };
+
+/**
  * Strict input schema for creating or updating a proposal draft (I2-10).
  * Rejects unexpected fields (files, transcripts, grades, ownerUserId,
  * originInstitutionId, revision, etc.) and forbidden endorsement wording.
@@ -318,14 +332,16 @@ export const proposalDraftSaveInput = z
     destinationInstitutionId: proposalUuid,
     ...proposalDraftFields,
   })
-  .strict();
+  .strict()
+  .refine(fitsInOneRequest, TOO_LARGE);
 
 export const proposalDraftUpdateInput = z
   .object({
     destinationInstitutionId: proposalUuid.optional(),
     ...proposalDraftFields,
   })
-  .strict();
+  .strict()
+  .refine(fitsInOneRequest, TOO_LARGE);
 
 export const proposalIdempotencyKeySchema = text()
   .trim()

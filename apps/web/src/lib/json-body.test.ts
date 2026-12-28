@@ -1,3 +1,4 @@
+import { MAX_PROPOSAL_DRAFT_BYTES } from "@ea/mobility";
 import { describe, expect, it } from "vitest";
 import { MAX_JSON_BODY_BYTES, readJsonBody } from "./json-body.ts";
 
@@ -29,6 +30,10 @@ describe("readJsonBody", () => {
   it("accepts a body at the limit", async () => {
     const text = JSON.stringify("x".repeat(MAX_JSON_BODY_BYTES - 2));
     expect((await readJsonBody(post(text))).ok).toBe(true);
+  });
+
+  it("reads the largest draft the service stores, with room to spare", () => {
+    expect(MAX_PROPOSAL_DRAFT_BYTES).toBeLessThan(MAX_JSON_BODY_BYTES);
   });
 
   it("answers 413 above the limit without reading the rest", async () => {

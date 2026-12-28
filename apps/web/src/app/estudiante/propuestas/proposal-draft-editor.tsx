@@ -302,6 +302,8 @@ export function ProposalDraftEditor({
     switch (code) {
       case "invalid":
         return { summary: t("errorInvalid") };
+      case "too_large":
+        return { summary: t("errorTooLarge") };
       case "reference":
         return { summary: t("errorReference") };
       case "forbidden":

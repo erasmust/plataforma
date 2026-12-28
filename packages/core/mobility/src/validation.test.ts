@@ -467,6 +467,28 @@ describe("proposal draft and version validation (I2-10)", () => {
     ).toBe(false);
   });
 
+  it("rejects a draft too large to be sent back from the editor", () => {
+    const withBlocks = (count: number) => {
+      const [block] = validDraft.blocks;
+      const [citation] = block?.citations ?? [];
+      const blocks = Array.from({ length: count }, (_, index) => ({
+        ...block,
+        id: `block-${index}`,
+        originItems: [{ ...block?.originItems[0], editionId: undefined }],
+        destinationItems: [
+          { ...block?.destinationItems[0], editionId: undefined },
+        ],
+        // Two bytes per letter: the limit counts what is sent.
+        citations: Array(50).fill({ ...citation, quote: "ñ".repeat(2000) }),
+      }));
+      return { ...validDraft, blocks };
+    };
+    for (const schema of [proposalDraftSaveInput, proposalDraftUpdateInput]) {
+      expect(schema.safeParse(withBlocks(5)).success).toBe(true);
+      expect(schema.safeParse(withBlocks(8)).success).toBe(false);
+    }
+  });
+
   it("canonicalizes equivalent UUID casings and rejects duplicate editions per side within or across blocks", () => {
     const editionOrigin2 = "77777777-8888-4999-8aaa-bbbbbbbbbb02";
     const editionDest2 = "88888888-9999-4aaa-8bbb-cccccccccc02";

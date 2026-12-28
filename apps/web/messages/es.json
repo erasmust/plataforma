@@ -1467,6 +1467,7 @@
     "errorDraftExists": "Ya tienes un borrador para este destino. Ábrelo para seguir trabajando en él.",
     "errorReference": "Alguna universidad o asignatura indicada ya no está disponible en el catálogo. Revisa los datos e inténtalo de nuevo.",
     "errorInvalid": "Revisa los datos: el título no puede estar vacío, el curso debe tener el formato 2026-27 y los textos no pueden afirmar estados académicos oficiales, porque la plataforma solo recomienda.",
+    "errorTooLarge": "La propuesta ocupa demasiado y no se ha guardado. Tus cambios siguen aquí: quita algún bloque y vuelve a guardar.",
     "errorForbidden": "No tienes permiso para hacer esta operación.",
     "errorGeneric": "No hemos podido completar la operación. Inténtalo de nuevo.",
     "colAction": "Acción",

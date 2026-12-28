@@ -823,6 +823,27 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   );
 });
 
+test("a draft too large to save says so and keeps the changes", async ({
+  page,
+}) => {
+  const { title } = await openVersionableDraft(page);
+  await title.fill("Cambios que se conservan");
+  await page.route(
+    "**/api/estudiante/propuestas/borradores/*",
+    (route) => {
+      expect(route.request().method()).toBe("PUT");
+      return route.fulfill({ status: 413, json: { error: "too_large" } });
+    },
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  await expect(
+    page.getByText("La propuesta ocupa demasiado y no se ha guardado."),
+  ).toBeVisible();
+  await expect(title).toHaveValue("Cambios que se conservan");
+  await checkAxe(page);
+});
+
 test("a draft from an analysis keeps each block's literal quote and its source, and the doubts for coordination (M6-21)", async ({
   page,
 }) => {

@@ -1,6 +1,6 @@
 /**
- * Largest body our API reads. A draft with all its blocks and quotes is the
- * largest legitimate one and stays in the hundreds of kilobytes.
+ * Largest body our API reads. A proposal draft is the largest legitimate one:
+ * this must stay above `MAX_PROPOSAL_DRAFT_BYTES`.
  */
 export const MAX_JSON_BODY_BYTES = 2 * 1024 * 1024;
 
