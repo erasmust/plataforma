@@ -489,6 +489,7 @@
     "missing_asignaturas_pendientes": "decidir qué hacer con alguna asignatura",
     "missing_guardar_propuesta": "guardar la propuesta",
     "until": "Hasta el {date}",
+    "closed": "Cerró el {date}",
     "noApplicationDate": "Plazo por confirmar",
     "withUniversity": "Con tu universidad",
     "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo por confirmar}}",

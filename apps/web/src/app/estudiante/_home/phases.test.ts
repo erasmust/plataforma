@@ -209,19 +209,14 @@ describe("phasesOf", () => {
     ).toBe("propuesta");
   });
 
-  it("dates the application only with a sourced application deadline", () => {
-    const until = (deadlines: SourcedDeadline[]) =>
-      phasesOf(home({ deadlines }))?.[1];
-    expect(until([deadline({})])).toMatchObject({ until: null });
-    expect(
-      until([
-        deadline({ application: true, endsAt: "2027-03-01" }),
-        deadline({ application: true }),
-        deadline({ application: true, endsAt: null }),
-        // Already over.
-        deadline({ application: true, endsAt: "2026-11-30" }),
-      ]),
-    ).toMatchObject({ until: "2027-02-12" });
+  it("dates the application only with its own date", () => {
+    const solicitar = (over: Partial<StudentHome>) => phasesOf(home(over))?.[1];
+    // Any other deadline does not say when the application closes.
+    expect(solicitar({ deadlines: [deadline({})] })).toMatchObject({
+      date: null,
+    });
+    const application = { endsAt: "2027-02-12", closed: false };
+    expect(solicitar({ application })).toMatchObject({ date: application });
   });
 
   it("has no phases before the first destination", () => {

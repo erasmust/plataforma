@@ -170,8 +170,8 @@ function isReadable(analysis: Analysis | null): analysis is Analysis {
   );
 }
 
-/** Upcoming deadlines of the destinations in study, each with its source. */
-export function upcomingDeadlines(
+/** Every deadline of the destinations in study, past ones included. */
+function callDeadlines(
   screening: HomeSources["screening"],
   interests: HomeSources["interests"],
   today: string,
@@ -194,9 +194,20 @@ export function upcomingDeadlines(
     const daysLeft = deadline.endsAt
       ? calendarDaysBetween(today, deadline.endsAt)
       : null;
-    if (daysLeft !== null && daysLeft < 0) continue;
     items.push({ ...deadline, daysLeft });
   }
+  return items;
+}
+
+/** Upcoming deadlines of the destinations in study, each with its source. */
+export function upcomingDeadlines(
+  screening: HomeSources["screening"],
+  interests: HomeSources["interests"],
+  today: string,
+): SourcedDeadline[] {
+  const items = callDeadlines(screening, interests, today).filter(
+    (d) => d.daysLeft === null || d.daysLeft >= 0,
+  );
   items.sort((a, b) => {
     if (a.daysLeft === null && b.daysLeft === null)
       return a.key.localeCompare(b.key);
@@ -205,6 +216,34 @@ export function upcomingDeadlines(
     return a.daysLeft - b.daysLeft || a.key.localeCompare(b.key);
   });
   return items.slice(0, MAX_DEADLINES);
+}
+
+/**
+ * When the application closes: the nearest open date of the destinations in
+ * study or, if there is none, the one already over of the destination in
+ * focus. It does not depend on how many deadlines the home lists.
+ */
+function applicationDate(
+  screening: HomeSources["screening"],
+  interests: HomeSources["interests"],
+  focus: string | null,
+  today: string,
+): StudentHome["application"] {
+  const dates = (of: HomeSources["interests"]) =>
+    callDeadlines(screening, of, today)
+      .flatMap(({ application, endsAt, daysLeft }) =>
+        application && endsAt && daysLeft !== null
+          ? [{ endsAt, closed: daysLeft < 0 }]
+          : [],
+      )
+      .sort((a, b) => a.endsAt.localeCompare(b.endsAt));
+  const open = dates(interests).find((d) => !d.closed);
+  if (open) return open;
+  return (
+    dates(interests.filter((i) => i.destinationInstitutionId === focus)).at(
+      -1,
+    ) ?? null
+  );
 }
 
 function proposalFor(
@@ -754,6 +793,12 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
         }
       : null,
     deadlines,
+    application: applicationDate(
+      sources.screening,
+      interests,
+      focusDestination,
+      today,
+    ),
     lastVisitSince: sources.lastVisitSince?.toISOString() ?? null,
   };
 }

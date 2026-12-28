@@ -268,6 +268,8 @@ export type StudentHome = {
     createdAt: string;
   }[];
   deadlines: SourcedDeadline[];
+  /** Null without a sourced date, or when its sources disagree. */
+  application?: { endsAt: string; closed: boolean } | null;
   /**
    * End of the student's previous visit to the home (M6-08); null on the
    * first visit. «Desde tu última visita» compares against it.

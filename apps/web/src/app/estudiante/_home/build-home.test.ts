@@ -1358,9 +1358,11 @@ describe("student home: deadlines and alerts", () => {
       );
       return phasesOf(home)?.find((p) => p.key === "solicitar");
     };
-    expect(until("2026-12-12")).toMatchObject({ until: "2026-12-12" });
+    expect(until("2026-12-12")).toMatchObject({
+      date: { endsAt: "2026-12-12", closed: false },
+    });
     // Sources that disagree do not date it.
-    expect(until("2026-12-14")).toMatchObject({ until: null });
+    expect(until("2026-12-14")).toMatchObject({ date: null });
   });
 
   it("limits the summary after merging, excluding past dates and sorting", () => {

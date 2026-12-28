@@ -301,3 +301,49 @@ describe("an analysis without any guide of the destination", () => {
     );
   });
 });
+
+describe("the date of «Solicitar»", () => {
+  const date = (closes: string | null, milestones: string[] = []) => {
+    const phase = phasesOf(
+      home({ screening: screening("disponible", { closes, milestones }) }),
+    )?.[1];
+    return phase?.key === "solicitar" ? phase.date : undefined;
+  };
+
+  it("does not depend on how many deadlines come before", () => {
+    expect(
+      date("2026-12-20", ["2026-12-10", "2026-12-11", "2026-12-12"]),
+    ).toEqual({ endsAt: "2026-12-20", closed: false });
+  });
+
+  it("says it closed instead of leaving it unconfirmed", () => {
+    expect(date("2026-12-01")).toEqual({ endsAt: "2026-12-01", closed: true });
+    // The last day is still open.
+    expect(date("2026-12-04")).toEqual({ endsAt: "2026-12-04", closed: false });
+    expect(date(null, ["2026-12-10"])).toBeNull();
+  });
+
+  it("prefers an open date of another destination, never its closed one", () => {
+    const [bo] = screening("disponible", { closes: null });
+    const other = (closes: string) => {
+      const [item] = screening("disponible", { closes });
+      if (!bo || !item) throw new Error("screening");
+      const offers = item.offers.map((o) => ({ ...o, callId: "other" }));
+      const interest = (id: string, priority: number) => ({
+        destinationInstitutionId: id,
+        offerId: null,
+        priority,
+        createdAt: SAVED_AT,
+      });
+      return home({
+        interests: [interest("bo", 1), interest("br", 2)],
+        screening: [bo, { ...item, destinationInstitutionId: "br", offers }],
+      }).application;
+    };
+    expect(other("2026-12-20")).toEqual({
+      endsAt: "2026-12-20",
+      closed: false,
+    });
+    expect(other("2026-12-01")).toBeNull();
+  });
+});

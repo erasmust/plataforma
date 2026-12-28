@@ -67,7 +67,11 @@ export type Phase =
       steps: number;
       missing: MissingStep[];
     }
-  | { key: "solicitar"; href: string; until: string | null }
+  | {
+      key: "solicitar";
+      href: string;
+      date: { endsAt: string; closed: boolean } | null;
+    }
   | { key: "acordar"; href: string }
   | { key: "vivir"; period: MobilityPeriod }
   | { key: "volver" };
@@ -76,11 +80,6 @@ export function phasesOf(home: StudentHome): Phase[] | null {
   const stages = journeyStages(home);
   if (!stages || !home.context) return null;
   const pending = stages.find((s) => s.status === "actual");
-  const until =
-    home.deadlines
-      .filter((d) => d.application && d.endsAt && d.endsAt >= home.asOf)
-      .map((d) => d.endsAt as string)
-      .sort()[0] ?? null;
   return [
     {
       key: "elegir",
@@ -90,7 +89,11 @@ export function phasesOf(home: StudentHome): Phase[] | null {
       steps: stages.length,
       missing: stages.flatMap(missingStep),
     },
-    { key: "solicitar", href: STUDENT_DEADLINES_PATH, until },
+    {
+      key: "solicitar",
+      href: STUDENT_DEADLINES_PATH,
+      date: home.application ?? null,
+    },
     { key: "acordar", href: "/estudiante/propuestas" },
     { key: "vivir", period: home.context.period },
     { key: "volver" },

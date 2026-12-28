@@ -25,8 +25,10 @@ async function Detail({ phase }: { phase: Phase }) {
       );
     }
     case "solicitar":
-      return phase.until
-        ? t("until", { date: formatShortDate(phase.until) })
+      return phase.date
+        ? t(phase.date.closed ? "closed" : "until", {
+            date: formatShortDate(phase.date.endsAt),
+          })
         : t("noApplicationDate");
     case "vivir":
       return t("period", { value: phase.period });
