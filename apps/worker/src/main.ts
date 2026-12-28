@@ -3,6 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import {
   engineAnalyzeDestinationJob,
   reconcileAbandonedAnalyses,
+  type UnqueuedAnalyses,
 } from "@ea/engine";
 import { createErrorReporter } from "@ea/error-reporting";
 import {
@@ -85,13 +86,15 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
 }
 
 let nextReconcileAt = 0;
+/** Left by the daily run for the next one: without a job, not abandoned. */
+let unqueued: UnqueuedAnalyses = [];
 
 /** Closes the analyses that no job will finish. It never stops the queues. */
 async function reconcileAnalyses(): Promise<void> {
   if (Date.now() < nextReconcileAt) return;
   nextReconcileAt = Date.now() + RECONCILE_INTERVAL_MS;
   try {
-    const { failed } = await reconcileAbandonedAnalyses();
+    const { failed } = await reconcileAbandonedAnalyses({ unqueued });
     if (failed > 0) log("info", "abandoned analyses closed", { failed });
   } catch (error) {
     reporter?.capture(error);
@@ -137,7 +140,7 @@ async function run(): Promise<void> {
     // First of all: the retry of a lost attempt waits some seconds, which the
     // rest of the run may already cover. A recent analysis without a job gets
     // one before the check, which would otherwise close it as abandoned.
-    await requeueStranded({
+    unqueued = await requeueStranded({
       log,
       capture: (error) => reporter?.capture(error),
     });

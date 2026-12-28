@@ -1594,6 +1594,23 @@ describe("analyses that need no job any more, or cannot get one", () => {
       { status: "queued", jobs: 0 },
       { status: "queued", jobs: 1 },
     ]);
+
+    // It waits for the next pass instead of being closed as abandoned.
+    expect(result.unqueued).toEqual(first.ids);
+    const { now } = second;
+    for (const unqueued of [result.unqueued, "unknown"] as const) {
+      await reconcileAbandonedAnalyses({ now, unqueued });
+      expect((await stateOf(first.ids))[0]?.status).toBe("queued");
+    }
+    _enqueue.mockRestore();
+    await requeueStrandedAnalyses({ now });
+    expect(await stateOf(first.ids)).toEqual([{ status: "queued", jobs: 1 }]);
+  });
+
+  it("closes one without a job that nobody left for the next pass", async () => {
+    const { ids, now } = await seedStranded([0]);
+    await reconcileAbandonedAnalyses({ now });
+    expect(await stateOf(ids)).toEqual([{ status: "failed", jobs: 0 }]);
   });
 });
 

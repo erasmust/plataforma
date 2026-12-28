@@ -15,8 +15,8 @@ class SyntheticError extends Error {
 const outage = new SyntheticError("outage of student@example.test");
 
 it("records how many analyses were queued again", async () => {
-  requeue.mockResolvedValue({ queued: 2, errors: [] });
-  await requeueStranded({ log, capture });
+  requeue.mockResolvedValue({ queued: 2, errors: [], unqueued: [] });
+  expect(await requeueStranded({ log, capture })).toEqual([]);
   expect(log.mock.calls).toEqual([
     ["info", "engine.analyze_destination.requeued", { count: 2 }],
   ]);
@@ -24,8 +24,12 @@ it("records how many analyses were queued again", async () => {
 });
 
 it("records as an error the analyses that could not be queued", async () => {
-  requeue.mockResolvedValue({ queued: 1, errors: [outage] });
-  await requeueStranded({ log, capture });
+  requeue.mockResolvedValue({
+    queued: 1,
+    errors: [outage],
+    unqueued: ["left"],
+  });
+  expect(await requeueStranded({ log, capture })).toEqual(["left"]);
   expect(log.mock.calls).toEqual([
     [
       "error",
@@ -38,7 +42,7 @@ it("records as an error the analyses that could not be queued", async () => {
 
 it("lets the daily run go on when the step itself fails", async () => {
   requeue.mockRejectedValue(outage);
-  await expect(requeueStranded({ log, capture })).resolves.toBeUndefined();
+  expect(await requeueStranded({ log, capture })).toBe("unknown");
   expect(log.mock.calls).toEqual([
     [
       "error",
