@@ -4,8 +4,9 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Button } from "../../../components/ui/button";
 import { requireAccess } from "../../../lib/access";
+import { pageAddress } from "../../../lib/return-path";
 import { PAGE } from "../comparar/_explorer/page-class";
-import { loadPlan, PLAN_PATH, planHref } from "./_plan/load-plan";
+import { loadPlan, PLAN_PATH } from "./_plan/load-plan";
 import { PlanScreen } from "./_plan/plan-screen";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,12 +22,9 @@ type PlanPageProps = {
 };
 
 export default async function StudentPlanPage({ searchParams }: PlanPageProps) {
-  const { destino, asignatura } = await searchParams;
   const actor = await requireAccess(
     "student.area.enter",
-    typeof destino === "string"
-      ? planHref(destino, typeof asignatura === "string" ? asignatura : null)
-      : PLAN_PATH,
+    pageAddress(PLAN_PATH, await searchParams),
   );
   const t = await getTranslations("StudentPlan");
   return (

@@ -56,7 +56,7 @@ export default async function StudentProposalDraftPage({
   const { draftId } = await params;
   const actor = await requireAccess(
     "student.area.enter",
-    `/estudiante/propuestas/${encodeURIComponent(draftId)}`,
+    `/estudiante/propuestas/${draftId}`,
   );
 
   // Unknown, foreign and malformed ids all answer 404: no existence leak.

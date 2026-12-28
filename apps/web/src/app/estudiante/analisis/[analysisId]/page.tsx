@@ -13,6 +13,7 @@ import { forbidden, notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
+import { pageAddress } from "../../../../lib/return-path";
 import { HomeNotice } from "../../_home/home-proposal";
 import {
   type ExplorerData,
@@ -59,7 +60,7 @@ export default async function StudentAnalysisDetailPage({
   const { analysisId } = await params;
   const actor = await requireAccess(
     "student.area.enter",
-    `/estudiante/analisis/${encodeURIComponent(analysisId)}`,
+    pageAddress(`/estudiante/analisis/${analysisId}`, await searchParams),
   );
   const result = await getDestinationAnalysis(actor, analysisId);
   if (!result.ok) {
