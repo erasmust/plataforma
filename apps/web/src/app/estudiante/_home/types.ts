@@ -47,7 +47,15 @@ export type HomeDestinationTotals = {
    * are not compared with today's credits: old and current data never mix.
    */
   comparable: boolean;
+  /**
+   * Why an analysis that is up to date has no figure to compare. Repeating
+   * it would say the same; without a reason, only a new analysis can tell.
+   */
+  noFigure?: NoFigure;
 };
+
+/** No course has an equivalence, or the credits cannot be added up (D20). */
+export type NoFigure = "sin_equivalencias" | "sistemas_distintos";
 
 export type HomeDestination = {
   institutionId: string;
@@ -192,7 +200,7 @@ export type NextStep =
   | { rule: "revisar_guia_cambiada"; destinationId: string; analysisId: string }
   | { rule: "analizar_destino"; destinationId: string }
   | { rule: "reintentar_analisis"; destinationId: string; analysisId: string }
-  /** The result in focus does not match today's selection or guides. */
+  /** The result in focus cannot be compared with today's selection. */
   | { rule: "repetir_analisis"; destinationId: string; analysisId: string }
   | { rule: "resolver_condicional"; destinationId: string; courseId: string }
   | { rule: "buscar_alternativa"; destinationId: string; courseId: string }

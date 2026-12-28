@@ -546,6 +546,64 @@ describe("student home: state and next step", () => {
     });
   });
 
+  it("does not repeat an up-to-date analysis that found nothing", () => {
+    const empty = (over: Partial<HomeSources> = {}, partial = false) =>
+      buildStudentHome(
+        sources({
+          interests: sources().interests.slice(0, 1),
+          provenTotals: new Map([["a-bo", null]]),
+          analyses: [
+            analysis(
+              "a-bo",
+              "bo",
+              "completed",
+              [],
+              "2026-12-02T10:00:00Z",
+              partial,
+            ),
+          ],
+          ...over,
+        }),
+      );
+    const home = empty();
+    expect(headlineFor(home)).toMatchObject({
+      kind: "sin_equivalencias",
+      partial: false,
+    });
+    expect(home.nextStep.rule).toBe("buscar_alternativa");
+    expect(balanceFor(home)?.kind).toBe("sin_equivalencias");
+    expect(
+      journeyStages(home)?.find((s) => s.key === "analisis"),
+    ).toMatchObject({ status: "hecho", state: "analizado" });
+    // The other courses without a candidate are listed too.
+    expect(
+      todoItems(home).filter((i) => i.kind === "sin_cubrir").length,
+    ).toBeGreaterThan(0);
+    // Without the AI nothing was evaluated: there is nothing to replace.
+    expect(empty({}, true).nextStep.rule).toBe("crear_borrador");
+    // After a change in the selection it does have to be repeated.
+    const { context } = sources();
+    if (!context) throw new Error("context");
+    const changed = empty({
+      context: { ...context, updatedAt: new Date("2026-12-03T10:00:00Z") },
+    });
+    expect(changed.nextStep.rule).toBe("repetir_analisis");
+    expect(headlineFor(changed).kind).toBe("sin_comparar");
+  });
+
+  it("does not repeat an analysis because credits cannot be added up", () => {
+    const mixed = buildStudentHome(
+      sources({
+        provenTotals: new Map([["a-bo", null]]),
+        originEditions: originEditions.map((e) =>
+          e.courseId === "so" ? { ...e, creditsSystem: "hp" } : e,
+        ),
+      }),
+    );
+    expect(headlineFor(mixed).kind).toBe("sistemas_distintos");
+    expect(mixed.nextStep.rule).toBe("resolver_condicional");
+  });
+
   it("offers a failed analysis again, on the focus or once there is nothing else", () => {
     const failed = sources({
       screening: [],

@@ -3,7 +3,7 @@ import { MIN_COMPARED } from "../comparar/_explorer/explorer";
 import { FACE_PATH, SAVED_PATH } from "../comparar/_explorer/paths";
 import { formatCredits } from "./hero";
 import { missingGuideTitles } from "./missing-guides";
-import type { Decimal, HomeDestination, StudentHome } from "./types";
+import type { Decimal, HomeDestination, NoFigure, StudentHome } from "./types";
 
 /**
  * View model of block 3 of the student home (M6-04): the destination tabs and
@@ -18,6 +18,8 @@ export type TabMetric =
   | { kind: "fallido" }
   /** Its figures cannot be compared with today's credits (Motor rule). */
   | { kind: "sin_comparar" }
+  /** Finished and up to date, without a figure to give. */
+  | { kind: NoFigure; review: boolean }
   /** A chosen course has no published guide: no figure, no new analysis. */
   | { kind: "sin_guias" | "fuera_plan" }
   | { kind: "sin_analisis" };
@@ -76,7 +78,11 @@ export type Balance =
   | { kind: "fallido"; destination: string }
   /** Not compared with today's credits; the Motor still has the analysis. */
   | { kind: "fuera_plan"; destination: string }
-  | { kind: "sin_comparar"; destination: string; engineHref: string }
+  | {
+      kind: "sin_comparar" | NoFigure;
+      destination: string;
+      engineHref: string;
+    }
   | {
       kind: "sin_guias";
       destination: string;
@@ -100,6 +106,10 @@ function metricOf(
     return { kind: "analizando" };
   if (a.status === "failed" || !d.totals) return { kind: "fallido" };
   // Same order as the headline and the balance of the destination.
+  if (d.totals.noFigure)
+    return a.isPartial
+      ? { kind: "parcial" }
+      : { kind: d.totals.noFigure, review: a.status === "needs_review" };
   if (!d.totals.comparable)
     return { kind: missingGuides ? "sin_guias" : "sin_comparar" };
   if (a.isPartial) return { kind: "parcial" };
@@ -282,8 +292,9 @@ export function balanceFor(home: StudentHome): Balance | null {
     return { kind: "fallido", destination };
 
   const t = focus.totals;
+  const engineHref = `/estudiante/analisis/${a.id}`;
+  if (t.noFigure) return { kind: t.noFigure, destination, engineHref };
   if (!t.comparable) {
-    const engineHref = `/estudiante/analisis/${a.id}`;
     const courses = missingGuideTitles(home);
     return courses.length > 0
       ? { kind: "sin_guias", destination, courses, engineHref }

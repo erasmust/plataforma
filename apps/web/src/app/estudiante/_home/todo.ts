@@ -59,8 +59,8 @@ export function todoItems(home: StudentHome): TodoItem[] {
       href: `/estudiante/propuestas/${home.proposal.draftId}`,
     });
 
-  // Without comparable totals the cells are older than today's selection.
-  if (focus.totals?.comparable)
+  // Without them, the cells can be older than today's selection.
+  if (focus.totals?.comparable || focus.totals?.noFigure)
     for (const row of matrixView(home).rows) {
       const cell = row.cells[column];
       if (!cell || cell.previous || cell.block?.needsReview) continue;

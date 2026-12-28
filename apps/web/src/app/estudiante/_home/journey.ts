@@ -1,7 +1,7 @@
 import type { MobilityPeriod } from "@ea/mobility";
 import { destinationTabs, type TabMetric } from "./destinations";
 import { formatAcademicYear } from "./hero";
-import type { Decimal, StudentHome } from "./types";
+import type { Decimal, NoFigure, StudentHome } from "./types";
 
 /**
  * Stages of the route for the destination in focus (M6-19). Only stages the
@@ -12,7 +12,9 @@ import type { Decimal, StudentHome } from "./types";
 export type StageStatus = "hecho" | "actual" | "pendiente";
 
 export type AnalysisStage =
-  "analizado" | "a_revisar" | Exclude<TabMetric["kind"], "resultado">;
+  | "analizado"
+  | "a_revisar"
+  | Exclude<TabMetric["kind"], "resultado" | NoFigure>;
 
 export type Stage = { status: StageStatus; href: string } & (
   | {
@@ -35,7 +37,7 @@ export type Stage = { status: StageStatus; href: string } & (
 );
 
 function analysisStage(metric: TabMetric): AnalysisStage {
-  if (metric.kind !== "resultado") return metric.kind;
+  if (!("review" in metric)) return metric.kind;
   return metric.review ? "a_revisar" : "analizado";
 }
 

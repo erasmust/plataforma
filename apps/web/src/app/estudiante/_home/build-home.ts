@@ -23,6 +23,7 @@ import type {
   MatrixCell,
   MatrixRow,
   NextStep,
+  NoFigure,
   OriginCourse,
   SourcedDeadline,
   StudentHome,
@@ -289,6 +290,19 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
         parseExactDecimalUnits(originTotalNow)
     );
   };
+  /** Known reasons for an up-to-date analysis without a figure. */
+  const noFigureOf = (analysis: Analysis): NoFigure | undefined => {
+    if (!context || isOutdated(analysis, context)) return undefined;
+    if (
+      analysis.blocks.length === 0 &&
+      originCourses.every((c) => {
+        const kind = resultFor(analysis, c.courseId)?.kind;
+        return kind === "sin_candidata" || kind === "sin_evaluar";
+      })
+    )
+      return "sin_equivalencias";
+    return systems.size > 1 ? "sistemas_distintos" : undefined;
+  };
   const creditsOf = (courseId: string) =>
     originByCourse.get(courseId)?.creditsValue ?? null;
 
@@ -344,6 +358,8 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
               : [],
           ),
         );
+      const comparable = comparableWithToday(analysis.id);
+      const noFigure = comparable ? undefined : noFigureOf(analysis);
       totals = {
         recomendada: byStatus("recomendada"),
         condicional: byStatus("condicional"),
@@ -352,7 +368,8 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
         sinBloqueSinEvaluar: without("sin_evaluar"),
         destino: sum(analysis.blocks.map((b) => b.destinationCreditsTotal)),
         system: originSystem ?? analysis.blocks[0]?.creditsSystem ?? "",
-        comparable: comparableWithToday(analysis.id),
+        comparable,
+        ...(noFigure ? { noFigure } : {}),
       };
     }
     return {
@@ -629,6 +646,9 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
   else if (interests.length === 0) state = "sin_destinos";
   else state = "en_marcha";
 
+  const focusTotals = destinations.find(
+    (d) => d.institutionId === focusDestination,
+  )?.totals;
   const nextStep = decideNextStep({
     state,
     interests: interests.map((i) => ({
@@ -639,9 +659,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     focusAnalysis,
     focusOutdated:
       !!context && !!focusAnalysis && isOutdated(focusAnalysis, context),
-    focusComparable:
-      destinations.find((d) => d.institutionId === focusDestination)?.totals
-        ?.comparable ?? false,
+    focusUnproven: !focusTotals?.comparable && !focusTotals?.noFigure,
     originGuidesMissing: originCourses.some((c) => c.editionId === null),
     coursesOutsidePlan: originCourses.some((c) => c.outsidePlan),
     focusCells,
@@ -749,8 +767,8 @@ export function decideNextStep(input: {
   focusAnalysis: Analysis | null;
   /** Older than the saved selection: nothing to build on. */
   focusOutdated: boolean;
-  /** Its credits match today's selection (headline «vuelve a analizar»). */
-  focusComparable: boolean;
+  /** Its credits cannot be compared with today's, for no known reason. */
+  focusUnproven: boolean;
   /** Without them analysing again would not make it comparable. */
   originGuidesMissing: boolean;
   coursesOutsidePlan: boolean;
@@ -779,7 +797,7 @@ export function decideNextStep(input: {
     );
   if (
     input.focusOutdated ||
-    (!input.focusComparable && !input.originGuidesMissing)
+    (input.focusUnproven && !input.originGuidesMissing)
   )
     return {
       rule: "repetir_analisis",

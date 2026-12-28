@@ -62,6 +62,15 @@ async function HeadlineText({ headline }: { headline: Headline }) {
         title: t(headline.kind, { destination: headline.destination }),
         sub: [t(`${headline.kind}Sub`)],
       };
+    case "sin_equivalencias":
+    case "sistemas_distintos":
+      return {
+        title: t(headline.kind, { destination: headline.destination }),
+        sub: [
+          t(`${headline.kind}Sub`, { partial: String(headline.partial) }),
+          ...(headline.needsReview ? [t("resultadoReviewSub")] : []),
+        ],
+      };
     case "parcial":
       return {
         title: t.rich("parcial", {

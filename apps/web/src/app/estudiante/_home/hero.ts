@@ -1,5 +1,5 @@
 import { missingGuideTitles } from "./missing-guides";
-import type { NextStep, StudentHome } from "./types";
+import type { NextStep, NoFigure, StudentHome } from "./types";
 
 /**
  * View model of the first block of the student home (M6-04, block 1): the
@@ -31,6 +31,13 @@ export type Headline =
   | { kind: "fallido"; destination: string }
   /** The analysis cannot be compared with today's credits (Motor rule). */
   | { kind: "sin_comparar" | "fuera_plan"; destination: string }
+  /** Up to date, but with no figure to give; analysing again won't help. */
+  | {
+      kind: NoFigure;
+      destination: string;
+      partial: boolean;
+      needsReview: boolean;
+    }
   /** A chosen course has no published guide: analysing again won't help. */
   | { kind: "sin_guias"; destination: string; courses: string[] }
   | {
@@ -80,6 +87,13 @@ export function headlineFor(home: StudentHome): Headline {
   if (analysis.status === "failed" || !focus.totals)
     return { kind: "fallido", destination };
 
+  if (focus.totals.noFigure)
+    return {
+      kind: focus.totals.noFigure,
+      destination,
+      partial: analysis.isPartial,
+      needsReview: analysis.status === "needs_review",
+    };
   if (!focus.totals.comparable) {
     const courses = missingGuideTitles(home);
     return courses.length > 0
@@ -240,7 +254,14 @@ function stepView(
       const analysisId = analysisOf(step.destinationId);
       return {
         rule: step.rule,
-        values: { destination: nameOf(step.destinationId) },
+        values: {
+          destination: nameOf(step.destinationId),
+          empty: String(
+            home.destinations.find(
+              (d) => d.institutionId === step.destinationId,
+            )?.totals?.noFigure === "sin_equivalencias",
+          ),
+        },
         href: step.draftId
           ? `/estudiante/propuestas/${step.draftId}`
           : analysisId
