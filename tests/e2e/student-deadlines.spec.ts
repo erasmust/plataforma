@@ -401,6 +401,13 @@ test("steps sharing a day are chosen one by one and lead back to that day", asyn
     // The selection ring takes four pixels around the day.
     expect(mark.y).toBeGreaterThanOrEqual(day.y + day.height + 4);
   }
+  // Several months fit side by side: the column is narrower than the target.
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const circle = await today.locator("[data-day-mark]").boundingBox();
+    if (!circle) throw new Error("the day is not drawn");
+    expect(Math.abs(circle.width - circle.height), `${width}`).toBeLessThan(1);
+  }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await calendar.screenshot({ path: info.outputPath("plazos-hoy.png") });
 });
