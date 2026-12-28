@@ -305,6 +305,11 @@ export function WelcomeForm({
 
   async function save() {
     if (submitting || checking) return;
+    // Two sets of answers can add up to more than the list lets choose.
+    if (selected.length > maxCourses) {
+      setSaveErrors({ summary: t("coursesOver", { count: maxCourses }) });
+      return;
+    }
     const payload = buildContextPayload({
       ...draft,
       originCourseIds: selected,

@@ -829,3 +829,69 @@ test("each question is announced once, and an old selection is not", async ({
   await expect(title(page, "¿Cuándo te ves fuera?")).toBeFocused();
   await expect(live).toBeEmpty();
 });
+
+test("more courses than the maximum, added up from two answers, are not sent", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  const offered = Array.from({ length: 62 }, (_, index) => ({
+    courseId: randomUUID(),
+    editionId: randomUUID(),
+    code: `M${index + 1}`,
+    title: `Asignatura sumada ${index + 1}`,
+    yearOfStudy: null,
+    character: null,
+    academicYear: "2026-27",
+    creditsValue: "6",
+    creditsSystem: "ECTS",
+    periodRaw: null,
+    periodNormalized: "desconocido",
+    languages: [],
+    sourceUrl: null,
+    capturedAt: null,
+  }));
+  // The other year only offers the last two.
+  await page.route(`**${COURSES_API}?**`, (route) =>
+    route.fulfill({
+      json: {
+        courses: route.request().url().includes("academicYear=2029-30")
+          ? offered.slice(60)
+          : offered,
+      },
+    }),
+  );
+  const rows = page.locator("main").getByRole("checkbox");
+  await button(page, "Continuar").click();
+  await expect(rows).toHaveCount(6);
+  const more = page.getByRole("button", { name: /^Ver más/ });
+  while (await more.isVisible()) await more.click();
+  for (let index = 0; index < 60; index++) await rows.nth(index).check();
+  await button(page, "Atrás").click();
+  await page.getByRole("radio", { name: "Otro curso" }).check();
+  await page.getByLabel("¿Qué curso académico?").fill("2029-30");
+  await button(page, "Continuar").click();
+  await expect(rows).toHaveCount(2);
+  await rows.nth(0).check();
+  await rows.nth(1).check();
+  await button(page, "Atrás").click();
+  await page.getByRole("radio", { name: "Aún no lo sé" }).check();
+  await button(page, "Continuar").click();
+  await expect(ticket(page)).toContainText("Asignaturas62");
+
+  await button(page, "Terminar").click();
+  await expect(page.locator("main").getByRole("alert")).toContainText(
+    "Puedes elegir 60 asignaturas como máximo",
+  );
+  expect(await storedProfile(page)).toBeNull();
+  await rows.nth(0).uncheck();
+  await rows.nth(1).uncheck();
+  await page.unroute(`**${COURSES_API}?**`);
+  await page.route(`**${PROFILE_API}`, (route) =>
+    route.fulfill({ status: 500, json: { error: "server_error" } }),
+  );
+  const sent = page.waitForRequest((request) => request.method() === "PUT");
+  await button(page, "Terminar").click();
+  expect((await sent).postDataJSON().originCourseIds).toHaveLength(60);
+});
