@@ -80,10 +80,10 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
             !view.outdated.includes(block.id)
               ? null
               : {
-                  note:
+                  answer:
                     reason && ANSWERED.has(reason) && !course.outside
-                      ? "outdatedNotRepeated"
-                      : "outdatedNote",
+                      ? { reason, href: guides }
+                      : null,
                   // It would not read a course that is no longer chosen.
                   action: repeat && !course.outside ? reanalyze : null,
                 }
@@ -211,7 +211,8 @@ async function Joined({
   doubts: { id: string; text: string }[];
   guides: string | null;
   outdated: {
-    note: "outdatedNote" | "outdatedNotRepeated";
+    /** What the last analysis says instead, when it is of today. */
+    answer: { reason: LooseReason; href: string | null } | null;
     action: ReactNode;
   } | null;
 }) {
@@ -233,8 +234,9 @@ async function Joined({
       </Title>
       <p className="mt-2 text-pretty text-muted-foreground">
         {outdated
-          ? t(outdated.note, {
+          ? t(outdated.answer ? "outdatedNotRepeated" : "outdatedNote", {
               status: t("status", { value: block.status }),
+              reason: outdated.answer?.reason ?? "",
             })
           : t(
               block.status === "sin_evaluar" && !block.analysisId
@@ -312,11 +314,18 @@ async function Joined({
           {block.notes}
         </p>
       ) : null}
-      {guides ? (
+      {guides || outdated?.answer?.href ? (
         <div className="mt-3.5 flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link href={guides}>{t("seeGuides")}</Link>
-          </Button>
+          {outdated?.answer?.href ? (
+            <Button asChild variant="outline">
+              <Link href={outdated.answer.href}>{t("seeLastAnalysis")}</Link>
+            </Button>
+          ) : null}
+          {guides ? (
+            <Button asChild variant="outline">
+              <Link href={guides}>{t("seeGuides")}</Link>
+            </Button>
+          ) : null}
         </div>
       ) : null}
       <div className="mt-3">

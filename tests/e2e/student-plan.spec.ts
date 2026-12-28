@@ -318,7 +318,9 @@ test.describe("study plan (M6-25)", () => {
       .first()
       .click();
     await expect(
-      aside(page).getByText(/^El análisis la dejó como «Recomendada»/),
+      aside(page).getByText(
+        /^Un análisis la dejó como «Recomendada», pero ya no está al día/,
+      ),
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
@@ -330,7 +332,7 @@ test.describe("study plan (M6-25)", () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(1)).toContainText("Desactualizada");
     await expect(rows.nth(1)).toContainText(
-      "Era «Recomendada» antes de cambiar tu selección o alguna guía.",
+      "Era «Recomendada» en un análisis que ya no está al día.",
     );
     await expectNoAxeViolations(page);
   });
