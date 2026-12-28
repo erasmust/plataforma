@@ -42,7 +42,7 @@ import {
   recordSyntheticCapture,
   registerSource,
 } from "@ea/sources";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
 import { addDestinationEditions } from "../fixtures/analysis-capacity.ts";
 import { closeSql, sql } from "./helpers.ts";
@@ -1422,6 +1422,66 @@ it("queues again, once, a recent analysis whose job was lost with the database",
   ]);
   await requeueStrandedAnalyses(after(13));
   expect(await jobsOf()).toBe(0);
+});
+
+describe("analyses that need no job any more, or cannot get one", () => {
+  afterEach(async () => {
+    // Later tests run whatever is queued.
+    await sql().query("DELETE FROM jobs.job WHERE name = $1", [
+      engineAnalyzeDestinationJob.name,
+    ]);
+  });
+
+  async function seedStranded(minutes: number[]) {
+    const { suffix, profile, input } = await seedSingleAnalysisPair();
+    const student = makeActor(`synthetic-stranded-${suffix}`, [
+      makeMembership("student"),
+    ]);
+    const start = new Date(`${input.asOf}T12:00:00Z`).getTime();
+    const at = (minute: number) => new Date(start + minute * 60_000);
+    const saved = await saveStudentContext(student, profile, {}, at(0));
+    if (!saved.ok) throw new Error("Missing synthetic context");
+    const ids: string[] = [];
+    for (const minute of minutes) {
+      const lost = await requestDestinationAnalysis(student, input, {
+        now: at(minute),
+        enqueueJob: false,
+      });
+      if (!lost.ok) throw new Error("Missing synthetic analysis");
+      ids.push(lost.analysis.id);
+    }
+    return { student, ids, now: at(60) };
+  }
+  const stateOf = async (ids: string[]) =>
+    (
+      await sql().query<{ status: string; jobs: number }>(
+        `SELECT a.status, (SELECT count(*)::int FROM jobs.job j
+           WHERE j.data->>'analysisId' = a.id::text) AS jobs
+         FROM engine.analysis a WHERE a.id = ANY($1::uuid[]) ORDER BY a.created_at`,
+        [ids],
+      )
+    ).rows;
+
+  it("goes on with the next when one cannot be queued, and says so", async () => {
+    const first = await seedStranded([0]);
+    const second = await seedStranded([1]);
+    const outage = new Error("synthetic queue outage");
+    const real = jobs.enqueue;
+    using _enqueue = vi
+      .spyOn(jobs, "enqueue")
+      .mockImplementation(async (job, payload, options) => {
+        if ("analysisId" in payload && payload.analysisId === first.ids[0])
+          throw outage;
+        return real(job, payload, options);
+      });
+    const result = await requeueStrandedAnalyses({ now: second.now });
+    expect(result.errors).toEqual([outage]);
+    expect(result.queued).toBeGreaterThanOrEqual(1);
+    expect(await stateOf([...first.ids, ...second.ids])).toEqual([
+      { status: "queued", jobs: 0 },
+      { status: "queued", jobs: 1 },
+    ]);
+  });
 });
 
 it("accepts 499 and 500 editions, rejects 501 after authorization and stops a queued run without retry", async () => {

@@ -836,12 +836,15 @@ const STRANDED_UNTIL_MS = 48 * 3_600_000;
  * database stops answering while the web queues one, neither the job nor the
  * `failed` mark may have been saved, and nobody would ever finish that row.
  * Safe to repeat: a job that is waiting or running is not queued twice.
+ *
+ * One that cannot be queued does not stop the others: see `errors`.
  */
 export async function requeueStrandedAnalyses(
   options: { now?: Date } = {},
-): Promise<number> {
+): Promise<{ queued: number; errors: unknown[] }> {
   const now = (options.now ?? new Date()).getTime();
-  const stranded = await getDb()
+  const db = getDb();
+  const stranded = await db
     .select({ id: analysis.id })
     .from(analysis)
     .where(
@@ -853,13 +856,18 @@ export async function requeueStrandedAnalyses(
     )
     .orderBy(asc(analysis.createdAt));
   let queued = 0;
+  const errors: unknown[] = [];
   for (const { id } of stranded) {
-    const result = await enqueue(engineAnalyzeDestinationJob, {
-      analysisId: id,
-    });
-    if (result.enqueued) queued += 1;
+    try {
+      const result = await enqueue(engineAnalyzeDestinationJob, {
+        analysisId: id,
+      });
+      if (result.enqueued) queued += 1;
+    } catch (error) {
+      errors.push(error);
+    }
   }
-  return queued;
+  return { queued, errors };
 }
 
 /**

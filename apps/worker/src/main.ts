@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import { requeueStrandedAnalyses } from "@ea/engine";
 import { createErrorReporter } from "@ea/error-reporting";
 import {
   closeJobs,
@@ -29,6 +28,7 @@ import {
   syncConfiguredSourceTargets,
   verifyConfiguredSourceTargets,
 } from "./source-sync.ts";
+import { requeueStranded } from "./stranded-analyses.ts";
 
 const WATCH_INTERVAL_MS = 5_000;
 
@@ -117,8 +117,10 @@ async function run(): Promise<void> {
       jobId: indicators.enqueued ? indicators.jobId : null,
     });
 
-    const stranded = await requeueStrandedAnalyses();
-    log("info", "engine.analyze_destination queued again", { count: stranded });
+    await requeueStranded({
+      log,
+      capture: (error) => reporter?.capture(error),
+    });
 
     const syncedSourceTargets: SyncedSourceTarget[] = [];
     const rawSyncTargets = process.env.SOURCE_SYNC_TARGETS;
