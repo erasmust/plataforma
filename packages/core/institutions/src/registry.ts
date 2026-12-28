@@ -36,6 +36,8 @@ export type SaveResult =
   | { ok: false; error: "invalid" | "reference" | "conflict" | "missing" };
 
 type SaveEntryOptions = {
+  /** Identifier reserved by a form, so that sending it twice adds one record. */
+  newId?: string;
   /** `entryRevision` of the values that the editor has read. */
   expectedRevision?: string | undefined;
 };
@@ -44,9 +46,9 @@ type SaveEntryOptions = {
 type SaveEntryArguments<Kind extends EntryKind, Id extends string | null> = [
   Id,
 ] extends [null]
-  ? []
+  ? [options?: Pick<SaveEntryOptions, "newId">]
   : [Kind] extends ["studyPlan"]
-    ? []
+    ? [options?: Pick<SaveEntryOptions, "newId">]
     : [Id] extends [string]
       ? [options: { expectedRevision: string }]
       : [options: SaveEntryOptions & { expectedRevision: string | undefined }];
@@ -59,8 +61,12 @@ function insert<T extends TableWithId>(
   tx: DbTransaction,
   table: T,
   values: PgInsertValue<T>,
+  newId?: string,
 ) {
-  return tx.insert(table).values(values).returning({ id: table.id });
+  return tx
+    .insert(table)
+    .values(newId === undefined ? values : { ...values, id: newId })
+    .returning({ id: table.id });
 }
 
 /**
@@ -106,7 +112,7 @@ function mutable<T extends TableWithId, V extends PgInsertValue<T>>(
 ) {
   return registry(table, schema, (tx, id, values, options) =>
     id === null
-      ? insert(tx, table, values)
+      ? insert(tx, table, values, options.newId)
       : update(tx, table, id, changes(values), options.expectedRevision),
   );
 }
@@ -260,8 +266,8 @@ const entries = {
   studyPlan: registry(
     studyPlan,
     entryInput.studyPlan,
-    async (tx, id, values) => {
-      if (id === null) return insert(tx, studyPlan, values);
+    async (tx, id, values, { newId }) => {
+      if (id === null) return insert(tx, studyPlan, values, newId);
       await tx.execute(
         sql`select pg_advisory_xact_lock(${studyPlanVersionLock(id)})`,
       );
@@ -288,7 +294,12 @@ const entries = {
         .from(studyPlan)
         .where(eq(studyPlan.id, values.studyPlanId));
       if (!plan) return [];
-      return insert(tx, planCohort, { ...values, degreeId: plan.degreeId });
+      return insert(
+        tx,
+        planCohort,
+        { ...values, degreeId: plan.degreeId },
+        options.newId,
+      );
     },
   ),
   vocabularyTerm: mutable(
@@ -466,6 +477,8 @@ export async function resolveAcademicSelection(
  * To edit a record, pass the `entryRevision` of the values that were read. An
  * absent or outdated marker returns `conflict` and changes nothing. Study plans
  * do not need it: every edit adds a version and a second successor conflicts.
+ * A form that creates a record can reserve its `newId`: repeating the request
+ * after losing the answer returns `conflict` instead of adding a copy.
  */
 export async function saveEntry<
   Kind extends EntryKind,
@@ -480,7 +493,12 @@ export async function saveEntry<
   const options: SaveEntryOptions = rest[0] ?? {};
   const entry = entries[kind];
   const persist = entry.parse(input);
-  if (!persist || (id !== null && !entryId.safeParse(id).success)) {
+  if (
+    !persist ||
+    [id, options.newId].some(
+      (value) => value != null && !entryId.safeParse(value).success,
+    )
+  ) {
     return { ok: false, error: "invalid" };
   }
 

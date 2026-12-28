@@ -155,6 +155,22 @@ describe("saveInstitutionEntry", () => {
     );
   });
 
+  it("forwards the identifier reserved for a new record", async () => {
+    vi.mocked(saveEntry).mockResolvedValueOnce({ ok: true, id: savedPlanId });
+    const form = studyPlanForm({ institutionId, name: "Centro ficticio" });
+    form.set("newId", savedPlanId);
+    await expect(
+      saveInstitutionEntry("centre", null, null, form),
+    ).rejects.toThrow("redirect:");
+    expect(saveEntry).toHaveBeenCalledExactlyOnceWith(
+      "centre",
+      null,
+      expect.not.objectContaining({ newId: expect.anything() }),
+      curator.userId,
+      { expectedRevision: undefined, newId: savedPlanId },
+    );
+  });
+
   it("submits bounded exact-date studyPlan preserving both dates", async () => {
     vi.mocked(saveEntry).mockResolvedValueOnce({ ok: true, id: savedPlanId });
     const form = studyPlanForm({

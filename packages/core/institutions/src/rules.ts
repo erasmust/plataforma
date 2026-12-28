@@ -142,13 +142,17 @@ export async function saveRule(
   input: unknown,
   actorUserId: string,
   hooks?: SaveRuleHooks,
+  /** Reserved by a form, so that sending it twice adds one rule. */
+  newId?: string,
 ): Promise<SaveResult> {
   const values = ruleInput.safeParse(input);
   const scope = ruleScope.safeParse(input);
   if (
     !values.success ||
     (previousId === null && !scope.success) ||
-    (previousId !== null && !entryId.safeParse(previousId).success)
+    [previousId, newId].some(
+      (value) => value != null && !entryId.safeParse(value).success,
+    )
   ) {
     return { ok: false, error: "invalid" };
   }
@@ -201,6 +205,7 @@ export async function saveRule(
           degreeId,
           studyPlanId,
           previousId,
+          ...(newId !== undefined && { id: newId }),
         })
         .returning({ id: rule.id });
       if (!saved) throw new Error("Rule insert returned no row");

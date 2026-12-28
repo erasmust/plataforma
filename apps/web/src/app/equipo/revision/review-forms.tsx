@@ -51,10 +51,13 @@ function useConfirmation(submit: (data: FormData) => void) {
 export function ReviewNoteForm({
   captureId,
   extractionId,
+  newId,
   guide,
 }: {
   captureId: string;
   extractionId: string | null;
+  /** Reserved for the note: a repeated request adds no copy. */
+  newId: string;
   guide: string;
 }) {
   const t = useTranslations("ReviewQueue");
@@ -63,6 +66,7 @@ export function ReviewNoteForm({
     saveReviewNote.bind(null, captureId, useReadValue(extractionId)),
     { error: "unreachable" },
   );
+  const reservedId = useReadValue(newId);
   const { draft, trigger, ask, confirm, cancel } = useConfirmation(submit);
   const summary = useMemo(
     () => (result ? { summary: errors(result.error) } : null),
@@ -81,6 +85,7 @@ export function ReviewNoteForm({
       aria-labelledby="review-actions"
       className="space-y-3"
     >
+      <input type="hidden" name="newId" value={reservedId} />
       <h3 id="review-actions" className="text-lg font-semibold">
         {t("reviewActions")}
       </h3>

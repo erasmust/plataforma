@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { listEntries, listRules, ruleTypes } from "@ea/institutions";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -132,6 +133,7 @@ export default async function RulesPage({
         <RuleForm
           key={record?.id ?? "create"}
           record={record}
+          newId={randomUUID()}
           choices={choices}
           types={ruleTypes}
         />

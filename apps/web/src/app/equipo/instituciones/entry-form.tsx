@@ -23,12 +23,15 @@ export function EntryForm({
   kind,
   record,
   revision,
+  newId,
   options,
 }: {
   kind: EntryKind;
   record?: EntryRecord;
   /** Marker of the values in `record`; saving fails if they have changed. */
   revision?: string;
+  /** Reserved for the record to create: a repeated request adds no copy. */
+  newId?: string;
   options: EntryOptions;
 }) {
   const t = useTranslations("Institutions");
@@ -39,6 +42,7 @@ export function EntryForm({
   );
   // A refresh may bring a newer marker while the fields keep what was read.
   const [expectedRevision] = useState(revision);
+  const [reservedId] = useState(newId);
   const [validityMode, setValidityMode] = useState<StudyPlanValidityMode>(() =>
     initialStudyPlanValidityMode(
       record
@@ -93,6 +97,7 @@ export function EntryForm({
       {expectedRevision && (
         <input type="hidden" name="expectedRevision" value={expectedRevision} />
       )}
+      {reservedId && <input type="hidden" name="newId" value={reservedId} />}
       <h2 id="entry-heading" className="text-xl font-semibold">
         {record ? t("edit") : t("create")}
       </h2>

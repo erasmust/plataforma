@@ -54,11 +54,13 @@ export async function saveReviewNote(
   const actor = await requireAccess("team.catalog.review", path);
   const action = data.get("decision");
   const notes = data.get("notes");
+  const newId = data.get("newId");
   if (
     !isCaptureId(captureId) ||
     (extractionId !== null && !isCaptureId(extractionId)) ||
     (action !== "in_review" && action !== "rejected") ||
-    typeof notes !== "string"
+    typeof notes !== "string" ||
+    !isCaptureId(newId)
   )
     return { error: "invalid" };
   if (!notes.trim() || notes.length > 2000) return { error: "note" };
@@ -70,6 +72,7 @@ export async function saveReviewNote(
       notes: notes.trim(),
       decidedBy: actor.userId,
       expectedExtractionId: extractionId,
+      newId,
     });
   } catch (error) {
     if (

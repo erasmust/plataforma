@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { closeDb } from "@ea/db";
 import { type EntryKind, listEntries, saveEntry } from "@ea/institutions";
 import pg from "pg";
@@ -30,6 +31,35 @@ afterAll(async () => {
 });
 
 describe("institution curation in PostgreSQL", () => {
+  it("adds one record when a creation is sent twice with its reserved identifier", async () => {
+    const newId = randomUUID();
+    const create = (name: string, id: string = newId) =>
+      saveEntry(
+        "institution",
+        null,
+        {
+          code: `TWICE-${name}`,
+          name,
+          country: "País de prueba",
+          website: "https://example.test",
+          ...source,
+        },
+        actor,
+        { newId: id },
+      );
+    expect(await create("Primera")).toEqual({ ok: true, id: newId });
+    // Not even with other values: the first request is what was saved.
+    expect(await create("Segunda")).toEqual({ ok: false, error: "conflict" });
+    expect(await create("Tercera", "no-es-un-uuid")).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    const { rows } = await sql().query(
+      "SELECT name FROM institutions.institution WHERE code LIKE 'TWICE-%'",
+    );
+    expect(rows).toEqual([{ name: "Primera" }]);
+  });
+
   it("creates and edits every record as ea_app, preserving and auditing plan revisions", async () => {
     const university = {
       code: "TEST",

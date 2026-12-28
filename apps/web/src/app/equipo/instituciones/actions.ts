@@ -25,9 +25,14 @@ export async function saveInstitutionEntry(
   const payload = buildEntryInput(kind, data);
   if (!payload.ok) return payload;
   const path = sectionPath(kind);
-  const revision = data.get("expectedRevision");
+  const text = (name: string) => {
+    const value = data.get(name);
+    return typeof value === "string" ? value : undefined;
+  };
+  const newId = text("newId");
   const result = await saveEntry(kind, id, payload.input, actor.userId, {
-    expectedRevision: typeof revision === "string" ? revision : undefined,
+    expectedRevision: text("expectedRevision"),
+    ...(newId !== undefined && { newId }),
   });
   if (!result.ok) return result;
   // Going back must not offer the form with the values read before saving.

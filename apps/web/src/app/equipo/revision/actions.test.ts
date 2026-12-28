@@ -5,6 +5,7 @@ import {
 } from "@ea/catalog";
 import { type ActiveMembership, type Actor, getActor } from "@ea/identity";
 import { markCourseEditionSuperseded } from "@ea/memory";
+import { recordCaptureReview } from "@ea/sources";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../../messages/es.json" with { type: "json" };
 import { publishReview, saveReviewNote } from "./actions.ts";
@@ -16,6 +17,10 @@ vi.mock("@ea/catalog", async (importOriginal) => ({
 vi.mock("@ea/identity", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@ea/identity")>()),
   getActor: vi.fn(),
+}));
+vi.mock("@ea/sources", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@ea/sources")>()),
+  recordCaptureReview: vi.fn(),
 }));
 vi.mock("@ea/memory", () => ({ markCourseEditionSuperseded: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -55,38 +60,40 @@ function reviewForm(studyPlanIds: string[] = []) {
   return form;
 }
 
+const deniedActors = [
+  [{ kind: "visitor" }, "redirect:/entrar?siguiente=%2Fequipo%2Frevision"],
+  [{ ...reviewer, memberships: [{ ...team, role: "student" }] }, "forbidden"],
+  [{ ...reviewer, memberships: [] }, "forbidden"],
+  [
+    { ...reviewer, memberships: [{ ...team, revokedAt: new Date(1) }] },
+    "forbidden",
+  ],
+  [
+    { ...reviewer, memberships: [{ ...team, validUntil: new Date(1) }] },
+    "forbidden",
+  ],
+  [
+    {
+      ...reviewer,
+      memberships: [
+        { ...team, scopeType: "institution", scopeId: "synthetic-issuer" },
+      ],
+    },
+    "forbidden",
+  ],
+  [
+    { ...reviewer, mfaEnabled: false },
+    "redirect:/cuenta/seguridad?motivo=equipo",
+  ],
+] satisfies [Actor, string][];
+
 describe("publishReview", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(getActor).mockResolvedValue(reviewer);
   });
 
-  it.each([
-    [{ kind: "visitor" }, "redirect:/entrar?siguiente=%2Fequipo%2Frevision"],
-    [{ ...reviewer, memberships: [{ ...team, role: "student" }] }, "forbidden"],
-    [{ ...reviewer, memberships: [] }, "forbidden"],
-    [
-      { ...reviewer, memberships: [{ ...team, revokedAt: new Date(1) }] },
-      "forbidden",
-    ],
-    [
-      { ...reviewer, memberships: [{ ...team, validUntil: new Date(1) }] },
-      "forbidden",
-    ],
-    [
-      {
-        ...reviewer,
-        memberships: [
-          { ...team, scopeType: "institution", scopeId: "synthetic-issuer" },
-        ],
-      },
-      "forbidden",
-    ],
-    [
-      { ...reviewer, mfaEnabled: false },
-      "redirect:/cuenta/seguridad?motivo=equipo",
-    ],
-  ] satisfies [Actor, string][])(
+  it.each(deniedActors)(
     "checks central authorization before publishing (%#)",
     async (actor, error) => {
       vi.mocked(getActor).mockResolvedValue(actor);
@@ -241,18 +248,6 @@ describe("publishReview", () => {
     },
   );
 
-  it.each(["   ", "x".repeat(2001)])(
-    "explains an empty or too long note on its own (%#)",
-    async (notes) => {
-      const form = new FormData();
-      form.set("decision", "in_review");
-      form.set("notes", notes);
-      await expect(
-        saveReviewNote(captureId, extractionId, null, form),
-      ).resolves.toEqual({ error: "note" });
-    },
-  );
-
   it.each([
     ["plan_issuer_mismatch", "plan"],
     ["plan_course_conflict", "plan"],
@@ -272,6 +267,80 @@ describe("publishReview", () => {
         ),
       ).resolves.toEqual({ error });
       expect(markCourseEditionSuperseded).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("saveReviewNote", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(getActor).mockResolvedValue(reviewer);
+  });
+
+  function noteForm(decision: string, notes = "Nota ficticia") {
+    const form = new FormData();
+    form.set("newId", planA);
+    form.set("decision", decision);
+    form.set("notes", notes);
+    return form;
+  }
+
+  it.each(
+    ["in_review", "rejected"].flatMap((decision) =>
+      deniedActors.map(([actor, error]) => ({ decision, actor, error })),
+    ),
+  )(
+    "checks central authorization before saving $decision (%#)",
+    async ({ decision, actor, error }) => {
+      vi.mocked(getActor).mockResolvedValue(actor);
+      await expect(
+        saveReviewNote(captureId, extractionId, null, noteForm(decision)),
+      ).rejects.toThrow(error);
+      expect(recordCaptureReview).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["in_review", "rejected"])(
+    "records %s once with the extraction that was read",
+    async (decision) => {
+      await expect(
+        saveReviewNote(captureId, extractionId, null, noteForm(decision)),
+      ).rejects.toThrow(
+        `redirect:/equipo/revision?captura=${captureId}&resultado=${decision}`,
+      );
+      expect(recordCaptureReview).toHaveBeenCalledExactlyOnceWith({
+        captureId,
+        decision,
+        notes: "Nota ficticia",
+        decidedBy: reviewer.userId,
+        expectedExtractionId: extractionId,
+        newId: planA,
+      });
+    },
+  );
+
+  it.each(["published", "pending", ""])(
+    "never records the decision %j",
+    async (decision) => {
+      await expect(
+        saveReviewNote(captureId, extractionId, null, noteForm(decision)),
+      ).resolves.toEqual({ error: "invalid" });
+      expect(recordCaptureReview).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["   ", "x".repeat(2001)])(
+    "explains an empty or too long note on its own (%#)",
+    async (notes) => {
+      await expect(
+        saveReviewNote(
+          captureId,
+          extractionId,
+          null,
+          noteForm("in_review", notes),
+        ),
+      ).resolves.toEqual({ error: "note" });
+      expect(recordCaptureReview).not.toHaveBeenCalled();
     },
   );
 });

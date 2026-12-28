@@ -21,9 +21,10 @@ export async function saveInstitutionRule(
   } catch {
     return { ok: false, error: "invalid" };
   }
+  const { newId, ...fields } = Object.fromEntries(data);
   const result = await saveRule(
     previousId,
-    { ...Object.fromEntries(data), params },
+    { ...fields, params },
     actor.userId,
     {
       async onRuleVersionPublished(
@@ -38,6 +39,7 @@ export async function saveInstitutionRule(
         );
       },
     },
+    typeof newId === "string" ? newId : undefined,
   );
   if (!result.ok) return result;
   revalidatePath("/equipo/normas");

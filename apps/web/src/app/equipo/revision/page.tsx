@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { authorize, GLOBAL_RESOURCE } from "@ea/identity";
 import { listEntries, listPublicInstitutions } from "@ea/institutions";
 import {
@@ -173,6 +174,7 @@ async function SelectedCapture({
             key={detail.reviews[0]?.id}
             captureId={captureId}
             extractionId={detail.extraction?.id ?? null}
+            newId={randomUUID()}
             guide={guide}
           />
           {canPublish && !catalogue && !detail.extraction && (

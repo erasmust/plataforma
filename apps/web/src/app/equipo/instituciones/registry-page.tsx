@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { type EntryKind, entryRevision, listEntries } from "@ea/institutions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -140,6 +141,7 @@ export async function RegistryPage({
           revision={
             record && kind !== "studyPlan" ? entryRevision(record) : undefined
           }
+          newId={record ? undefined : randomUUID()}
           options={options}
         />
       ) : (

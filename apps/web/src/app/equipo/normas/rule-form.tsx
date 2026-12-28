@@ -31,10 +31,13 @@ const controlClass =
 
 export function RuleForm({
   record,
+  newId,
   choices,
   types,
 }: {
   record?: RuleRecord;
+  /** Reserved for the rule to add: a repeated request adds no copy. */
+  newId: string;
   choices: ScopeChoices;
   types: readonly [RuleType, ...RuleType[]];
 }) {
@@ -57,6 +60,7 @@ export function RuleForm({
     sourceQuote: record?.sourceQuote ?? "",
     params: record ? JSON.stringify(record.params, null, 2) : "",
   });
+  const [reservedId] = useState(newId);
   const { result, pending, submit } = useKeptForm(
     saveInstitutionRule.bind(null, record?.id ?? null),
     { ok: false, error: "unreachable" },
@@ -110,6 +114,7 @@ export function RuleForm({
       aria-labelledby="rule-heading"
       className="space-y-5"
     >
+      <input type="hidden" name="newId" value={reservedId} />
       <h2 id="rule-heading" className="text-xl font-semibold">
         {t(record ? "newVersion" : "create")}
       </h2>
