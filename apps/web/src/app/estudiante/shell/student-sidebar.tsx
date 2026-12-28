@@ -149,7 +149,7 @@ function AccountMenu({
   const t = useTranslations("StudentShell");
   const securityActive = isNavItemActive(pathname, ACCOUNT_SECURITY_PATH);
   const profileActive = isNavItemActive(pathname, STUDENT_CONTEXT_PATH);
-  const row = "min-h-11 lg:min-h-[38px]";
+  const row = "min-h-11 lg:pointer-fine:min-h-[38px]";
   return (
     <MenuPopover
       label={t("account")}
@@ -450,7 +450,7 @@ function SidebarContent({
             onNavigate={onClose}
             rowClass={cn(
               rowClass(false),
-              "min-h-11 lg:min-h-[34px]",
+              "min-h-11 lg:pointer-fine:min-h-[34px]",
               slim && "justify-center px-0",
             )}
           />

@@ -86,7 +86,7 @@ export function ReanalyzeButton({
             ? t("analyze", { destination: destination ?? "" })
             : undefined
         }
-        className={`h-auto min-h-11 whitespace-normal md:min-h-9 ${main ? "" : "bg-surface"}`}
+        className={`h-auto min-h-11 whitespace-normal md:pointer-fine:min-h-9 ${main ? "" : "bg-surface"}`}
       >
         {state === "pending"
           ? t("reanalyzing")

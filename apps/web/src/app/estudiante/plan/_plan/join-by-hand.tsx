@@ -101,7 +101,7 @@ export function JoinByHand({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t("searchCourse")}
-          className="min-h-11 rounded-md border border-border-control bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9 md:text-sm"
+          className="min-h-11 rounded-md border border-border-control bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-9 md:text-sm"
         />
         <p role="status" className="text-xs text-muted-foreground">
           {t("coursesFound", {

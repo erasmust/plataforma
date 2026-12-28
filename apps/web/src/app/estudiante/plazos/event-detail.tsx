@@ -33,7 +33,7 @@ function Citation({
           className={
             main
               ? "mt-5 flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-action px-4 font-semibold text-on-action hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              : `mt-1 inline-flex min-h-11 items-center gap-1.5 pl-4 text-sm sm:min-h-8 ${link}`
+              : `mt-1 inline-flex min-h-11 items-center gap-1.5 pl-4 text-sm sm:pointer-fine:min-h-8 ${link}`
           }
           href={href}
           target="_blank"

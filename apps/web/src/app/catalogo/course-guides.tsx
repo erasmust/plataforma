@@ -67,7 +67,7 @@ function Guide({ edition }: { edition: Edition }) {
           href={edition.sourceUrl}
           rel="noopener noreferrer"
           aria-label={t("originalFor", { code, title })}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-accent-text hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-sm font-semibold text-accent-text hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pointer-fine:min-h-8"
         >
           <span className="underline underline-offset-4">{t("original")}</span>
           <span aria-hidden="true">↗</span>

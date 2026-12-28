@@ -42,7 +42,7 @@ const linkClass =
   "rounded-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** A link on its own line: a full touch target on a phone. */
-const lineLinkClass = `inline-flex min-h-11 items-center text-sm md:min-h-6 ${linkClass}`;
+const lineLinkClass = `inline-flex min-h-11 items-center text-sm md:pointer-fine:min-h-6 ${linkClass}`;
 
 async function ExternalLink({
   href,
@@ -615,7 +615,7 @@ function DataLink({ label }: { label: string }) {
   return (
     <a
       href="#datos"
-      className="inline-flex min-h-11 items-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9"
+      className="inline-flex min-h-11 items-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-9"
     >
       {label}
     </a>

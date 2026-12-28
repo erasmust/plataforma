@@ -33,7 +33,7 @@ export function HomeMonth({
   const { blanks, days } = monthDays(shown);
   const name = monthName.format(Date.UTC(shown.year, shown.month - 1, 1));
   const step =
-    "flex size-11 items-center justify-center rounded-sm text-muted-foreground hover:bg-soft hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-35 md:size-[30px]";
+    "flex size-11 items-center justify-center rounded-sm text-muted-foreground hover:bg-soft hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-35 md:pointer-fine:size-[30px]";
   return (
     <section aria-labelledby="mes">
       <div className="mb-2.5 flex items-center justify-between">

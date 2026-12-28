@@ -562,7 +562,7 @@ export async function ExplorerComparison({
             href={explorerHref(path, q, { onlyChanges: !q.onlyChanges })}
             replace
             scroll={false}
-            className={`flex min-h-11 items-center gap-2.5 rounded-md text-[15px] text-foreground md:min-h-9 ${FOCUS}`}
+            className={`flex min-h-11 items-center gap-2.5 rounded-md text-[15px] text-foreground md:pointer-fine:min-h-9 ${FOCUS}`}
           >
             <span
               aria-hidden="true"

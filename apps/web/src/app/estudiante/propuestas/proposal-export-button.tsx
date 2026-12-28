@@ -64,7 +64,7 @@ export function ProposalExportButton({
           onClick={handleExport}
           disabled={working}
           aria-label={t("exportPdfHomeNamed", { number: versionNumber })}
-          className="min-h-11 gap-2 bg-surface px-3.5 md:min-h-10"
+          className="min-h-11 gap-2 bg-surface px-3.5 md:pointer-fine:min-h-10"
         >
           {working ? (
             t("exportPdfWorking")
@@ -85,7 +85,7 @@ export function ProposalExportButton({
           onClick={handleExport}
           disabled={working}
           aria-label={t("exportPdfNamed", { number: versionNumber })}
-          className={`min-h-11 bg-surface ${appearance === "card" ? "w-full md:min-h-10" : "md:min-h-9"}`}
+          className={`min-h-11 bg-surface ${appearance === "card" ? "w-full md:pointer-fine:min-h-10" : "md:pointer-fine:min-h-9"}`}
         >
           {working
             ? t("exportPdfWorking")

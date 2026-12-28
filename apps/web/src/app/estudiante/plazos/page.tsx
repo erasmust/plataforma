@@ -92,7 +92,7 @@ function Filters({
                 ? `${STUDENT_DEADLINES_PATH}?destino=${encodeURIComponent(d.id)}`
                 : STUDENT_DEADLINES_PATH
             }
-            className={`inline-flex min-h-11 items-center rounded-[7px] border px-3.5 py-1 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 ${active ? "border-accent-text bg-accent-soft font-semibold text-accent-text" : "hover:bg-stone"}`}
+            className={`inline-flex min-h-11 items-center rounded-[7px] border px-3.5 py-1 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pointer-fine:min-h-9 ${active ? "border-accent-text bg-accent-soft font-semibold text-accent-text" : "hover:bg-stone"}`}
           >
             {d.name || t("unknown")}
           </Link>

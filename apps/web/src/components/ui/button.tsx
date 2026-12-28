@@ -19,8 +19,8 @@ const buttonVariants = cva(
         link: "text-foreground underline underline-offset-4 hover:no-underline",
       },
       size: {
-        default: "h-11 px-3.5 py-2 lg:h-9",
-        sm: "h-11 px-3 lg:h-8",
+        default: "h-11 px-3.5 py-2 lg:pointer-fine:h-9",
+        sm: "h-11 px-3 lg:pointer-fine:h-8",
         lg: "h-12 px-8 text-base",
       },
     },

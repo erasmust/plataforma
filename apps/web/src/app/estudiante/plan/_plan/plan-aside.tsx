@@ -276,7 +276,7 @@ async function Joined({
                   href={safeSourceHref(c.sourceUrl) ?? undefined}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-0.5 inline-flex min-h-11 items-center self-start rounded-sm text-xs text-muted-foreground underline underline-offset-4 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6"
+                  className="mt-0.5 inline-flex min-h-11 items-center self-start rounded-sm text-xs text-muted-foreground underline underline-offset-4 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-6"
                 >
                   {c.capturedAt
                     ? t("sourceOf", {

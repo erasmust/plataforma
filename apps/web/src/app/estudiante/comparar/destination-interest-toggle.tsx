@@ -67,7 +67,7 @@ export function DestinationInterestToggle({
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11 bg-surface px-3.5 md:min-h-9"
+        className="min-h-11 bg-surface px-3.5 md:pointer-fine:min-h-9"
         onClick={handleClick}
         disabled={board.busy(item.id)}
       >

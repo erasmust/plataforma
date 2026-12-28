@@ -39,7 +39,7 @@ export type SavedItem = {
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const LINK = `inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-[3px] hover:text-foreground disabled:opacity-60 md:min-h-6 ${FOCUS}`;
+const LINK = `inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-[3px] hover:text-foreground disabled:opacity-60 md:pointer-fine:min-h-6 ${FOCUS}`;
 
 type Notice = {
   text: string;
@@ -436,7 +436,7 @@ export function SavedBoard({
               data-retry={notice.error ? notice.id : undefined}
               disabled={busy(notice.id)}
               onClick={() => void notice.undo?.()}
-              className="min-h-11 shrink-0 rounded-md px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:min-h-9"
+              className="min-h-11 shrink-0 rounded-md px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:pointer-fine:min-h-9"
             >
               {t("undo")}
             </button>
@@ -447,7 +447,7 @@ export function SavedBoard({
               setNotices((now) => now.filter((n) => n !== notice));
               focusOn(sheet ?? root.current, notice.id, still.current);
             }}
-            className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:size-9"
+            className="flex size-11 shrink-0 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:pointer-fine:size-9"
           >
             <Icon name="close" size={16} strokeWidth={1.8} />
             <span className="sr-only">{`${t("dismiss")}: ${notice.name}`}</span>
@@ -579,7 +579,7 @@ export function SavedBookmark({ item }: { item: SavedItem }) {
       })}
       onClick={() => void (saved ? remove(item) : save(item))}
       className={cn(
-        "absolute top-2.5 right-2.5 flex size-11 items-center justify-center rounded-[8px] bg-surface/95 hover:bg-surface disabled:opacity-60 md:size-[34px]",
+        "absolute top-2.5 right-2.5 flex size-11 items-center justify-center rounded-[8px] bg-surface/95 hover:bg-surface disabled:opacity-60 md:pointer-fine:size-[34px]",
         saved ? "text-accent-text" : "text-foreground",
         FOCUS,
       )}

@@ -361,7 +361,7 @@ export function PlanActions({
               type="button"
               onClick={() => setMessage(null)}
               aria-label={t("closeMessage")}
-              className="flex size-11 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-current md:size-8"
+              className="flex size-11 shrink-0 items-center justify-center rounded-sm focus-visible:outline-2 focus-visible:outline-current md:pointer-fine:size-8"
             >
               <Icon name="close" size={16} />
             </button>

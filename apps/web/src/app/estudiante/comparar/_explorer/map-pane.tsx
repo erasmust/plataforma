@@ -53,7 +53,7 @@ const LAND: Record<MapStatus, string> = {
   sin_analizar: "fill-surface",
 };
 const CONTROL =
-  "flex size-11 items-center justify-center text-foreground hover:bg-soft disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:size-[38px]";
+  "flex size-11 items-center justify-center text-foreground hover:bg-soft disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:pointer-fine:size-[38px]";
 
 export function MapPane({
   pins,
@@ -362,7 +362,7 @@ export function MapPane({
                     draggable={false}
                     data-map-pin={pin.code}
                     aria-current={open ? "true" : undefined}
-                    className="group/pin relative flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring md:size-7"
+                    className="group/pin relative flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring md:pointer-fine:size-7"
                   >
                     <span
                       data-map-solid=""

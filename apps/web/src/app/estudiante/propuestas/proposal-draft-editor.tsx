@@ -49,7 +49,7 @@ export type EditableDraft = {
 
 const FORM_ID = "proposal-draft-form";
 const HEADING = "font-display text-lg font-bold text-foreground";
-const OUTLINE = "min-h-11 self-start bg-surface md:min-h-10";
+const OUTLINE = "min-h-11 self-start bg-surface md:pointer-fine:min-h-10";
 
 function CourseSelect({
   id,
@@ -792,7 +792,7 @@ export function ProposalDraftEditor({
               <Button
                 type="button"
                 variant="destructive"
-                className="min-h-11 md:min-h-10"
+                className="min-h-11 md:pointer-fine:min-h-10"
                 onClick={handleDelete}
                 disabled={busy}
               >

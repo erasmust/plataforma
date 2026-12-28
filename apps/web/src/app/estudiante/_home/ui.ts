@@ -9,10 +9,10 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** A link on its own line: a full touch target on phones. */
-export const TEXT_LINK = `inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover md:min-h-6 ${FOCUS}`;
+export const TEXT_LINK = `inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover md:pointer-fine:min-h-6 ${FOCUS}`;
 
 /** The quiet link at the end of a block title. */
-export const HEADER_LINK = `inline-flex min-h-11 shrink-0 items-center rounded-sm text-sm text-muted-foreground underline-offset-[3px] hover:text-foreground hover:underline md:min-h-6 ${FOCUS}`;
+export const HEADER_LINK = `inline-flex min-h-11 shrink-0 items-center rounded-sm text-sm text-muted-foreground underline-offset-[3px] hover:text-foreground hover:underline md:pointer-fine:min-h-6 ${FOCUS}`;
 
 /** Height of every button of the home: 44 px on phones. */
-export const BUTTON = "min-h-11 md:min-h-9";
+export const BUTTON = "min-h-11 md:pointer-fine:min-h-9";
