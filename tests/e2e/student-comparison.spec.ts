@@ -1035,6 +1035,10 @@ test("a saved course outside the current plan cannot contribute credits (#268)",
     page.getByText("Fuera del plan actual", { exact: true }),
   ).toBeVisible();
   await expect(
+    page.getByText(/no figura en tu plan de estudios actual, así que/),
+  ).toBeVisible();
+  await expect(page.getByText(/guía no está disponible/)).toHaveCount(0);
+  await expect(
     page.getByText(/1 sin créditos confirmados/).first(),
   ).toBeVisible();
 
@@ -1059,6 +1063,55 @@ test("a saved course outside the current plan cannot contribute credits (#268)",
     page.getByRole("link", { name: "Revisar mi perfil" }).first(),
   ).toHaveAttribute("href", "/estudiante/contexto");
   await checkAxe(page);
+
+  // Nor that its guide is missing, in the plan, the proposal or the selection.
+  const noGuide = page.getByText(/sin guía publicada|no hay una guía/i);
+  const unsure = page
+    .getByText("No se puede comprobar si es de tu plan de estudios")
+    .filter({ visible: true });
+  await page.goto("/estudiante/plan");
+  await expect(unsure).toHaveCount(2);
+  await expect(
+    page.getByText(/^No se puede comprobar si esta asignatura pertenece/),
+  ).toBeVisible();
+  await expect(noGuide).toHaveCount(0);
+  await checkAxe(page);
+  const drafted = await page.request.put(
+    "/api/estudiante/propuestas/borradores",
+    {
+      data: {
+        destinationInstitutionId: destination?.id,
+        title: "Propuesta ficticia",
+        academicYear: "2026-27",
+        period: "S1",
+        blocks: [],
+        doubts: [],
+      },
+    },
+  );
+  expect(drafted.status()).toBe(201);
+  const { draft } = await drafted.json();
+  await page.goto(`/estudiante/propuestas/${draft.id}`);
+  await expect(unsure).toHaveCount(2);
+  await expect(noGuide).toHaveCount(0);
+  await page.goto("/estudiante/asignaturas");
+  await expect(
+    page.getByRole("heading", {
+      name: "No se puede comprobar tu plan de estudios",
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(/guía no disponible/i)).toHaveCount(0);
+  await checkAxe(page);
+
+  // Outside a known plan, its guide is not what is missing either.
+  await changePlan(scenario.emptyDegreeId, scenario.emptyStudyPlanId);
+  await page.goto("/estudiante/plan");
+  await expect(
+    page
+      .getByText("No figura en tu plan de estudios actual")
+      .filter({ visible: true }),
+  ).toHaveCount(1);
+  await expect(noGuide).toHaveCount(0);
   await changePlan(scenario.degreeId, scenario.studyPlanId);
   await expect(reminder).toContainText("10,5 ECTS");
 });

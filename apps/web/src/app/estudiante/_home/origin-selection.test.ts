@@ -1,6 +1,6 @@
 import type { StudentContextRecord } from "@ea/mobility";
 import { beforeEach, expect, it, vi } from "vitest";
-import { getOriginSelection } from "./origin-selection";
+import { getOriginSelection, noGuideReason } from "./origin-selection";
 
 const mocks = vi.hoisted(() => ({
   editions: vi.fn(),
@@ -43,4 +43,13 @@ it("puts no course outside a plan that is not known", async () => {
     outsidePlan: new Set(),
   });
   expect(selection.titles.get("out")).toBe("Redes");
+});
+
+it("says that a guide is missing only of a course of a known plan", () => {
+  const outsidePlan = new Set(["out"]);
+  const known = { planKnown: true, outsidePlan };
+  expect(noGuideReason(known, "in")).toBe("sin_guia");
+  expect(noGuideReason(known, "out")).toBe("fuera_plan");
+  const unknown = { planKnown: false, outsidePlan: new Set<string>() };
+  expect(noGuideReason(unknown, "in")).toBe("plan_desconocido");
 });

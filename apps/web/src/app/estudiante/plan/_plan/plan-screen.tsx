@@ -143,7 +143,12 @@ export async function PlanScreen({
                   </>
                 ) : (
                   <span className="max-w-[24ch] text-pretty">
-                    {t("creditsUnknown")}
+                    {t("creditsUnknown", {
+                      reason:
+                        view.origins.find(
+                          (o) => o.noGuide && o.noGuide !== "sin_guia",
+                        )?.noGuide ?? "",
+                    })}
                   </span>
                 )}
               </p>

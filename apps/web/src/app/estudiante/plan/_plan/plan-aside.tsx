@@ -135,7 +135,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
               </JoinButton>
             ) : null}
             {repeat ? reanalyze : null}
-            {guides && reason !== "sin_guia" ? (
+            {guides && !course.noGuide ? (
               <Button asChild variant="outline">
                 <Link href={guides}>
                   {t(course.suggestion ? "readGuides" : "seeAnalysis")}

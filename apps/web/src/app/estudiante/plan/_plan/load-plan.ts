@@ -18,6 +18,7 @@ import {
 import {
   editionsInUse,
   getOriginSelection,
+  noGuideReason,
 } from "../../_home/origin-selection";
 import { latestByDestination } from "../../analisis/_motor/list";
 import { PLAN_PATH, planHref, withCourseIds } from "./join";
@@ -112,6 +113,7 @@ export async function loadPlan(
         title: e?.title ?? selection.titles.get(courseId) ?? "",
         credits: e?.creditsValue ?? null,
         system: e?.creditsSystem ?? null,
+        noGuide: e ? null : noGuideReason(selection, courseId),
       };
     }),
     blocks: draft?.blocks ?? [],

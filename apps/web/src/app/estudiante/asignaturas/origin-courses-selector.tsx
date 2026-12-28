@@ -518,6 +518,7 @@ export function OriginCoursesSelector({
             }),
             unavailable: false,
             outsidePlan: false,
+            planUnknown: false,
           };
         }
         const unavailable = unavailableById.get(courseId);
@@ -536,6 +537,7 @@ export function OriginCoursesSelector({
           creditsText,
           unavailable: true,
           outsidePlan: unavailable?.outsidePlan,
+          planUnknown: unavailable?.planUnknown,
         };
       }),
     [draftSelection, availableById, unavailableById, t],
@@ -544,6 +546,8 @@ export function OriginCoursesSelector({
   // What the plan can count on, and what still has no guide or credits.
   const confirmedEntries = chosenEntries.filter((item) => !item.unavailable);
   const pendingEntries = chosenEntries.filter((item) => item.unavailable);
+  const planUnknown = chosenEntries.some((item) => item.planUnknown);
+  const outsideCount = chosenEntries.filter((item) => item.outsidePlan).length;
 
   const chosenItem = (item: (typeof chosenEntries)[number]) => (
     <li
@@ -559,7 +563,13 @@ export function OriginCoursesSelector({
         </span>
         {item.unavailable ? (
           <span className="rounded-sm bg-status-conditional-bg px-1.5 py-0.5 text-xs font-medium text-status-conditional">
-            {t(item.outsidePlan ? "outsidePlanBadge" : "unavailableBadge")}
+            {t(
+              item.planUnknown
+                ? "planUnknownBadge"
+                : item.outsidePlan
+                  ? "outsidePlanBadge"
+                  : "unavailableBadge",
+            )}
           </span>
         ) : null}
       </span>
@@ -706,15 +716,19 @@ export function OriginCoursesSelector({
         <Alert role="note">
           <AlertTitle>
             {t(
-              chosenEntries.some((item) => item.outsidePlan)
-                ? "outsidePlanTitle"
-                : "unavailableBannerTitle",
+              planUnknown
+                ? "planUnknownTitle"
+                : outsideCount > 0
+                  ? "outsidePlanTitle"
+                  : "unavailableBannerTitle",
             )}
           </AlertTitle>
           <AlertDescription>
-            {t("unavailableBannerBody", {
-              count: creditsSummary.unavailableCount,
-            })}
+            {!planUnknown && outsideCount > 0
+              ? t("outsidePlanBody", { count: outsideCount })
+              : t(planUnknown ? "planUnknownBody" : "unavailableBannerBody", {
+                  count: creditsSummary.unavailableCount,
+                })}
           </AlertDescription>
         </Alert>
       ) : null}

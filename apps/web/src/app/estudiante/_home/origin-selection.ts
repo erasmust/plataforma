@@ -8,6 +8,7 @@ import {
   selectOneCurrentEditionPerCourse,
 } from "@ea/engine";
 import type { StudentContextRecord } from "@ea/mobility";
+import type { NoGuide } from "./missing-guides";
 
 /** The guides of the selected courses, and the one a new analysis would read
  * of each. */
@@ -58,6 +59,15 @@ export async function getOriginSelection(context: StudentContextRecord) {
     outsidePlan,
     titles,
   };
+}
+
+/** What can be said of a chosen course for which no guide was found. */
+export function noGuideReason(
+  selection: { planKnown: boolean; outsidePlan: ReadonlySet<string> },
+  courseId: string,
+): NoGuide {
+  if (!selection.planKnown) return "plan_desconocido";
+  return selection.outsidePlan.has(courseId) ? "fuera_plan" : "sin_guia";
 }
 
 /** The guides a new analysis would read today, chosen as the engine does. */

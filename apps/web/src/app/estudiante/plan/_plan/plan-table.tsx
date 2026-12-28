@@ -391,7 +391,7 @@ function originFacts(
 ) {
   return [
     o.credits === null
-      ? t("guideMissing")
+      ? t(`noGuide_${o.noGuide ?? "sin_guia"}`)
       : `${formatCredits(o.credits)} ${o.system}`,
     o.status ? t("status", { value: o.status }).toLocaleLowerCase("es") : null,
     o.copy ? copyFacts(o.copy, t) : null,

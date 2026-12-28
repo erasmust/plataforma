@@ -88,6 +88,7 @@ it("distinguishes an unidentified retained choice from a choice outside the know
       code: null,
       title: null,
       outsidePlan: false,
+      planUnknown: false,
       creditsValue: null,
       creditsSystem: null,
     },
@@ -96,6 +97,7 @@ it("distinguishes an unidentified retained choice from a choice outside the know
       code: "O",
       title: "Ejemplo de otro plan",
       outsidePlan: true,
+      planUnknown: false,
       creditsValue: null,
       creditsSystem: null,
     },
@@ -104,6 +106,7 @@ it("distinguishes an unidentified retained choice from a choice outside the know
       code: "M",
       title: "Ejemplo del plan",
       outsidePlan: false,
+      planUnknown: false,
       creditsValue: null,
       creditsSystem: null,
     },
@@ -124,12 +127,19 @@ for (const creditsValue of ["6", null]) {
       selected: "other",
       outside: true,
     },
-    { name: "unknown scope", plans: [], selected: null, outside: false },
+    {
+      name: "unknown scope",
+      plans: [],
+      selected: null,
+      outside: false,
+      unknown: true,
+    },
     {
       name: "unresolved version",
       plans: [other],
       selected: "unknown",
       outside: false,
+      unknown: true,
     },
     {
       name: "one degree plan covers the choice",
@@ -139,7 +149,7 @@ for (const creditsValue of ["6", null]) {
     },
   ])(
     `retains a choice with institutional credits ${creditsValue} and $name`,
-    async ({ plans, selected, outside }) => {
+    async ({ plans, selected, outside, unknown = false }) => {
       vi.stubGlobal("React", React);
       data.context.mockResolvedValue({
         ok: true,
@@ -182,6 +192,7 @@ for (const creditsValue of ["6", null]) {
           code: "E",
           title: "Ejemplo",
           outsidePlan: outside,
+          planUnknown: unknown,
           creditsValue: null,
           creditsSystem: null,
         },

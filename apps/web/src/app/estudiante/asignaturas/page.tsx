@@ -147,6 +147,7 @@ export default async function StudentOriginCoursesPage() {
         code: found?.code ?? null,
         title: found?.title ?? null,
         outsidePlan: knownScope && found !== undefined && !inPlan.has(id),
+        planUnknown: !knownScope,
         creditsValue: null,
         creditsSystem: null,
       };

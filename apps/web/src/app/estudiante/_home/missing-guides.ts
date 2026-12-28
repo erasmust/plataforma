@@ -7,6 +7,9 @@ import type { OriginCourse, StudentHome } from "./types";
  */
 export type PlanIssue = "fuera_plan" | "plan_desconocido";
 
+/** Why a chosen course has no guide to compare it with. */
+export type NoGuide = "sin_guia" | PlanIssue;
+
 export function planIssue(
   courses: readonly OriginCourse[] | undefined,
 ): PlanIssue | null {
