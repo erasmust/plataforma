@@ -22,6 +22,7 @@ const REPEAT: ReadonlySet<LooseReason> = new Set<LooseReason>([
   "sin_leer",
   "anterior",
   "a_revisar",
+  "fallido",
 ]);
 /** The last analysis is of today and has its own answer for the course. */
 const ANSWERED: ReadonlySet<LooseReason> = new Set<LooseReason>([

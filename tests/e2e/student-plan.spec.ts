@@ -505,6 +505,41 @@ test.describe("study plan (M6-25)", () => {
     expect(copied).not.toMatch(/Recomendada(?!»)/);
   });
 
+  test("an analysis that failed can be asked for again", async ({ page }) => {
+    const email = await openPlan(page);
+    const { actor, draft } = await bolognaDraft(email);
+    if (actor.kind !== "user") throw new Error("actor");
+    const db = new pg.Client({
+      connectionString: process.env.DATABASE_ADMIN_URL,
+    });
+    await db.connect();
+    await db
+      .query(
+        `UPDATE engine.analysis SET status = 'failed'
+         WHERE user_id = $1 AND destination_institution_id = $2`,
+        [actor.userId, draft.destinationInstitutionId],
+      )
+      .finally(() => db.end());
+    await page.reload();
+    const again = aside(page).getByRole("button", {
+      name: "Volver a analizar",
+    });
+    // The loose course, and one whose join needs a new analysis.
+    await expect(
+      aside(page).getByText(/^El último análisis de .+ no terminó\.$/),
+    ).toBeVisible();
+    await expect(again).toBeVisible();
+    await page
+      .getByRole("link", { name: /^Sistemas Operativos/ })
+      .first()
+      .click();
+    await expect(
+      aside(page).getByText(/Hace falta un análisis nuevo/),
+    ).toBeVisible();
+    await expect(again).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
   test("the proposal is a document that can be copied and go back to a saved version", async ({
     page,
     context,

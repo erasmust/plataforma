@@ -259,6 +259,20 @@ describe("planView, what no longer holds", () => {
     expect(reason([...read, "e-n"], same)).toBe("sin_resultado");
   });
 
+  it("tells a running analysis from one that has to be repeated", () => {
+    const reasons = (status: "queued" | "running", selection = later) =>
+      planView(
+        input({
+          selection,
+          analysis: { ...analysis, status, blocks: [] },
+        }),
+      ).origins.map((o) => o.reason);
+    const all = (reason: string) => input().courses.map(() => reason);
+    expect(reasons("queued")).toEqual(all("analizando_anterior"));
+    expect(reasons("running")).toEqual(all("analizando_anterior"));
+    expect(reasons("running", input().selection)).toEqual(all("analizando"));
+  });
+
   it("keeps an old recommendation joined, out of the recommended credits", () => {
     const [a, ...rest] = input().courses;
     if (!a) throw new Error("course");
