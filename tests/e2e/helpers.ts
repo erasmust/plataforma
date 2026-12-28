@@ -103,6 +103,21 @@ export async function signUpAndVerify(
   await expectPath(page, "/estudiante");
 }
 
+/**
+ * Chooses the university in the welcome. The base is shared, so the list can
+ * be long: then it is searched first.
+ */
+export async function chooseWelcomeUniversity(
+  page: Page,
+  name: string,
+): Promise<void> {
+  const radio = page.getByRole("radio", { name: new RegExp(name) });
+  const search = page.getByRole("searchbox", { name: "Buscar universidad" });
+  await expect(radio.or(search).first()).toBeVisible();
+  if (await search.isVisible()) await search.fill(name);
+  await radio.check();
+}
+
 export async function signOut(page: Page): Promise<void> {
   // Students have it in the account menu; other people, in the header.
   const account = page.getByRole("button", { name: /^Tu cuenta/ });

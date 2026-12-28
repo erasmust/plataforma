@@ -12,6 +12,7 @@ import {
 import pg from "pg";
 import {
   attachRandomAuthIp,
+  chooseWelcomeUniversity,
   expectPath,
   newEmail,
   signUpAndVerify,
@@ -273,9 +274,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
       await expect(page.locator("main").getByRole("alert")).toContainText(
         "Elige una opción para continuar.",
       );
-      await page
-        .getByRole("radio", { name: new RegExp(`Universidad Alfa ${suffix}`) })
-        .check();
+      await chooseWelcomeUniversity(page, `Universidad Alfa ${suffix}`);
       // No auto-advance: the question stays until the student continues.
       await expect(where).toBeVisible();
       await page.getByRole("button", { name: "Continuar" }).click();
@@ -715,11 +714,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
     await fitsWidths(page);
 
     // A university with one degree, 0 published courses and 0 plans/cohorts.
-    await page
-      .getByRole("radio", {
-        name: new RegExp(`Universidad Catalogo Vacio ${suffix}`),
-      })
-      .check();
+    await chooseWelcomeUniversity(page, `Universidad Catalogo Vacio ${suffix}`);
     await page.getByRole("button", { name: "Continuar" }).click();
 
     // The only degree is proposed; the student confirms it.

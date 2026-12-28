@@ -12,6 +12,7 @@ import {
   recordCaptureReview,
   registerSource,
 } from "@ea/sources";
+import { expect, type Page } from "@playwright/test";
 import type pg from "pg";
 
 export const REGISTRY_URL = "https://example.test/student-profile";
@@ -121,4 +122,40 @@ export async function seedPublishedCourse(
   );
   await publishCourseEdition(draft.id, ACTOR_TEAM);
   return course;
+}
+
+/** University with one degree, enough for a profile without courses. */
+export async function seedStudies(name: string) {
+  const institutionId = await saveRecord("institution", {
+    code: `ST-${randomUUID().slice(0, 8)}`,
+    name,
+    country: "ES",
+    website: REGISTRY_URL,
+  });
+  const degreeId = await saveRecord("degree", {
+    institutionId,
+    centreId: null,
+    name: `Grado de ${name}`,
+    level: "grado",
+  });
+  return { institutionId, degreeId };
+}
+
+/** Saves the profile of the signed-in student without going through the UI. */
+export async function saveProfile(
+  page: Page,
+  studies: { institutionId: string; degreeId: string },
+) {
+  const response = await page.request.put("/api/estudiante/contexto", {
+    data: {
+      ...studies,
+      studyPlanId: null,
+      planCohortId: null,
+      academicYear: null,
+      period: "S1",
+      languages: [],
+      originCourseIds: [],
+    },
+  });
+  expect(response.status()).toBe(201);
 }

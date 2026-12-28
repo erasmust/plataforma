@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { closeDb } from "@ea/db";
 import { loadUserActorByEmail } from "@ea/identity";
@@ -8,7 +7,7 @@ import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { captureJourneyEvidence } from "./evidence.ts";
 import { expectPath, newEmail, signUpAndVerify, test } from "./helpers.ts";
-import { REGISTRY_URL, saveRecord } from "./student-catalog-seed.ts";
+import { saveProfile, seedStudies } from "./student-catalog-seed.ts";
 
 // Student home (M6-04). After the profile it shows the next step and the
 // route; with the fictitious scenario of seed:demo (M6-03b) it sees
@@ -48,33 +47,9 @@ test.describe("student home, first visit (M6-04, M6-12, M6-26)", () => {
   test("after the profile, one main action and the route to the destinations, in light and dark", async ({
     page,
   }, testInfo) => {
-    const institutionId = await saveRecord("institution", {
-      code: `HF-${randomUUID().slice(0, 8)}`,
-      name: "Universidad Primera Visita",
-      country: "ES",
-      website: REGISTRY_URL,
-    });
-    const degreeId = await saveRecord("degree", {
-      institutionId,
-      centreId: null,
-      name: "Grado Primera Visita",
-      level: "grado",
-    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpAndVerify(page, newEmail());
-    const saved = await page.request.put("/api/estudiante/contexto", {
-      data: {
-        institutionId,
-        degreeId,
-        studyPlanId: null,
-        planCohortId: null,
-        academicYear: null,
-        period: "S1",
-        languages: [],
-        originCourseIds: [],
-      },
-    });
-    expect(saved.status()).toBe(201);
+    await saveProfile(page, await seedStudies("Universidad Primera Visita"));
     await page.goto("/estudiante");
 
     const headline = page.getByRole("heading", {

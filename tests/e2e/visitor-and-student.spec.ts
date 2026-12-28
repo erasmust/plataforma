@@ -1,3 +1,4 @@
+import { closeDb } from "@ea/db";
 import { expect } from "@playwright/test";
 import { captureJourneyEvidence } from "./evidence.ts";
 import {
@@ -12,6 +13,9 @@ import {
   test,
   verificationLinkFor,
 } from "./helpers.ts";
+import { seedStudies } from "./student-catalog-seed.ts";
+
+test.afterAll(closeDb);
 
 test("a visitor is sent to sign-in from the protected areas", async ({
   page,
@@ -25,6 +29,9 @@ test("a visitor is sent to sign-in from the protected areas", async ({
 });
 
 test("sign-up, email link and sign-out", async ({ page }, testInfo) => {
+  // With a single university the welcome would start at its degree.
+  await seedStudies("Universidad de Entrada Uno");
+  await seedStudies("Universidad de Entrada Dos");
   const email = newEmail();
   await signUp(page, email);
   await expect(
