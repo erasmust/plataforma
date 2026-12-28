@@ -667,7 +667,7 @@ export async function ExplorerComparison({
                 >
                   <Link
                     href={row.href}
-                    className={`inline-flex min-h-11 items-center rounded-sm text-[19px] leading-[1.15] font-semibold tracking-[-0.03em] [overflow-wrap:anywhere] text-foreground decoration-border-strong underline-offset-4 hover:underline md:min-h-0 md:text-[24px] ${FOCUS}`}
+                    className={`inline-flex min-h-11 items-center rounded-sm text-[19px] leading-[1.15] font-semibold tracking-[-0.03em] hyphens-auto [overflow-wrap:anywhere] text-foreground decoration-border-strong underline-offset-4 hover:underline md:min-h-0 md:text-[24px] ${FOCUS}`}
                   >
                     {row.name}
                   </Link>

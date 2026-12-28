@@ -205,6 +205,18 @@ test("the table shows how each course fits and compares destinations side by sid
 
   expect(await smallTargets(page, 24)).toEqual([]);
 
+  // With less room, the status words do not push the figure out of sight.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect
+    .poll(() =>
+      table.evaluate((el) => {
+        const box = el.parentElement;
+        return box ? box.scrollWidth - box.clientWidth : -1;
+      }),
+    )
+    .toBe(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   // Left out by the search: its own block, with the reason.
   await page.goto(`${COMPARISON_PATH}?filtro=ingles`);
   const outside = page.locator("details", {
@@ -303,6 +315,9 @@ test("the table shows how each course fits and compares destinations side by sid
     page.getByRole("link", { name: /^Quitar Bolonia.* de la comparación$/ }),
   ).toBeVisible();
   await expect(page.getByText("Marca otro destino")).toBeVisible();
+  // On a phone the status is a word too, not only a bar and its colour.
+  const word = bologna.getByText("Recomendada", { exact: true }).first();
+  expect((await word.boundingBox())?.width).toBeGreaterThan(40);
   await checkAxe(page);
   expect(await smallTargets(page, 44)).toEqual([]);
 });
@@ -736,7 +751,6 @@ test("taking a destination out of the table or its sheet can be undone with its 
     name: /^Guardar Brno.* en estudio$/,
     pressed: false,
   });
-  const add = page.getByRole("button", { name: /^Añadir Brno.* en estudio$/ });
   const undo = page.getByRole("button", { name: "Deshacer" });
   await remove.first().click();
   await expect(
@@ -1278,6 +1292,18 @@ test("the map says in which countries a course fits, with the list beside it (M7
   const map = page.getByRole("region", { name: "Mapa de destinos" });
   const list = page.getByRole("list", { name: "Destinos" });
   await expect(list.getByRole("listitem")).toHaveCount(4);
+  // The keyboard goes as the page reads: the map and then its list.
+  expect(
+    await map.evaluate(
+      (el, other) =>
+        Boolean(
+          other &&
+            el.compareDocumentPosition(other) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      await list.elementHandle(),
+    ),
+  ).toBe(true);
   const italy = map.getByRole("link", { name: /^Italia/ });
   await expect(italy).toHaveAccessibleName(/1 destino, recomendada/);
   await expect(
@@ -1299,18 +1325,6 @@ test("the map says in which countries a course fits, with the list beside it (M7
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
   await expect(italy).toBeFocused();
-  // The keyboard goes as the page reads: the map and then its list.
-  expect(
-    await map.evaluate(
-      (el, other) =>
-        Boolean(
-          other &&
-            el.compareDocumentPosition(other) &
-              Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-      await list.elementHandle(),
-    ),
-  ).toBe(true);
 
   // Another course, another answer; the zoom never leaves its limits.
   await page
