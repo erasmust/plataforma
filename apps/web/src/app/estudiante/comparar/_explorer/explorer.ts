@@ -143,8 +143,6 @@ export type ExplorerRow = {
   period: string | null;
   languageFit: string | null;
   coverage: { status: string; withContents: number; total: number } | null;
-  /** Rules behind the period and language verdicts, with their source. */
-  rules: ExplorerRule[];
   /** Courses of the destination that the screening keeps or excludes. */
   candidates: {
     total: number;
@@ -160,6 +158,12 @@ export type ExplorerRow = {
   missingOffer: boolean;
   href: string;
   selected: boolean;
+};
+
+/** The open destination, which also shows what decides its verdicts. */
+export type ExplorerDetail = ExplorerRow & {
+  /** Rules behind the period and language verdicts, with their source. */
+  rules: ExplorerRule[];
 };
 
 /** Three destinations still fit side by side on a phone. */
@@ -315,7 +319,7 @@ export type ExplorerView = {
   /** Why `rows` is empty, or null when at least one destination matches. */
   emptyKind: ExplorerEmptyKind | null;
   academicYear: string | null;
-  detail: ExplorerRow | null;
+  detail: ExplorerDetail | null;
   query: ExplorerQuery;
 };
 
@@ -571,12 +575,15 @@ const cleanText = (value: string | null | undefined): string =>
 const compareText = (left: string, right: string): number =>
   left < right ? -1 : Number(left > right);
 
+// Built once: `localeCompare` with options sets up the locale on every call.
+const naturalOrder = new Intl.Collator("es", {
+  numeric: true,
+  sensitivity: "base",
+});
+
 const compareOptionalLocale = (left: string, right: string): number => {
   if (Boolean(left) !== Boolean(right)) return left ? -1 : 1;
-  return (
-    left.localeCompare(right, "es", { numeric: true, sensitivity: "base" }) ||
-    compareText(left, right)
-  );
+  return naturalOrder.compare(left, right) || compareText(left, right);
 };
 
 /** Stable deduplication and React key for a course edition under a rule. */
@@ -1031,7 +1038,6 @@ export function explorerView(input: ExplorerInput): ExplorerView {
         withContents: item.coverage.editionsWithContents,
         total: item.coverage.totalCurrentEditions,
       },
-      rules: rulesOf(item),
       candidates: {
         total: item.candidateCount,
         confirmed: item.confirmedCandidateCount,
@@ -1064,7 +1070,6 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       period: null,
       languageFit: null,
       coverage: null,
-      rules: [],
       candidates: null,
       offers: [],
       offerCount: 0,
@@ -1138,11 +1143,16 @@ export function explorerView(input: ExplorerInput): ExplorerView {
       selected: id,
       faceToFace: false,
     });
+  // Only the open destination shows its rules, and ordering them is costly.
+  const selectedItem = input.screening.find(
+    (item) => item.destinationInstitutionId === selectedId,
+  );
   const withLinks = rows.map((r) => ({
     ...r,
     href: detailHref(r.id),
     selected: r.id === selectedId,
   }));
+  const selectedRow = withLinks.find((r) => r.selected);
   // «Solo en estudio» is a view of its own: what was never saved is not
   // something the search left out.
   const universe = query.filters.includes("estudio")
@@ -1184,7 +1194,9 @@ export function explorerView(input: ExplorerInput): ExplorerView {
     studyCount,
     emptyKind,
     academicYear: screeningYear(input.screening),
-    detail: withLinks.find((r) => r.selected) ?? null,
+    detail: selectedRow
+      ? { ...selectedRow, rules: selectedItem ? rulesOf(selectedItem) : [] }
+      : null,
     query: { ...query, selected: selectedId },
   };
 }

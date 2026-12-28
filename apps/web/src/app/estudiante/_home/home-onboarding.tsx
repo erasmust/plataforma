@@ -33,12 +33,10 @@ function ArrowIcon() {
 }
 
 /**
- * First-visit, post-profile and post-courses onboarding on `/estudiante`
- * (M6-12 #220 and M6-13 #221).
+ * Post-profile and post-courses onboarding on `/estudiante` (M6-12 #220 and
+ * M6-13 #221), beside the three-step route («Perfil», «Asignaturas»,
+ * «Destinos»). Without a profile, the page shows the welcome (M6-26).
  *
- * - `sin_contexto`: «Construye tu perfil» with a single primary action
- *   («Completar mi perfil») that opens `/estudiante/contexto`, paired with the
- *   three-step route («Perfil», «Asignaturas», «Destinos»).
  * - `sin_asignaturas`: profile completed, with «Elegir asignaturas» opening
  *   `/estudiante/asignaturas` when accredited published editions exist for the
  *   student's degree/plan, or an honest availability explanation otherwise.
@@ -57,20 +55,15 @@ export async function HomeOnboarding({
   coursesSaved?: boolean;
   coursesCleared?: boolean;
 }) {
-  if (
-    home.state !== "sin_contexto" &&
-    home.state !== "sin_asignaturas" &&
-    home.state !== "sin_destinos"
-  ) {
+  if (home.state !== "sin_asignaturas" && home.state !== "sin_destinos") {
     return null;
   }
 
   const t = await getTranslations("StudentHomeOnboarding");
-  const isProfileStep = home.state === "sin_contexto";
   const isCoursesStep = home.state === "sin_asignaturas";
   const isDestinationsStep = home.state === "sin_destinos";
   const catalogAvailable = home.originCatalogAvailable !== false;
-  const activeStepIndex = isProfileStep ? 0 : isCoursesStep ? 1 : 2;
+  const activeStepIndex = isCoursesStep ? 1 : 2;
 
   const profileSummary = home.context
     ? [
@@ -141,7 +134,7 @@ export async function HomeOnboarding({
 
   return (
     <div className="flex flex-col gap-5">
-      {!isProfileStep && profileSaved ? (
+      {profileSaved ? (
         <Alert role="status">
           <AlertTitle>{t("profileSavedHeading")}</AlertTitle>
           <AlertDescription>{t("profileSavedBody")}</AlertDescription>
@@ -168,34 +161,10 @@ export async function HomeOnboarding({
       >
         <div className="flex min-w-0 flex-col justify-center p-5 sm:p-8 lg:p-10">
           <p className="text-xs font-semibold text-accent-text">
-            {isProfileStep
-              ? t("firstKicker")
-              : isCoursesStep
-                ? t("coursesKicker")
-                : t("destinationsKicker")}
+            {isCoursesStep ? t("coursesKicker") : t("destinationsKicker")}
           </p>
 
-          {isProfileStep ? (
-            <>
-              <h1
-                id="titular"
-                className="mt-2 font-display text-display font-bold text-balance text-foreground"
-              >
-                {t("firstTitle")}
-              </h1>
-              <p className="mt-3 max-w-[46ch] text-base text-pretty text-muted-foreground">
-                {t("firstBody")}
-              </p>
-              <div className="mt-7 flex flex-wrap items-center gap-4">
-                <Button asChild className="min-h-11 px-5">
-                  <Link href="/estudiante/contexto">
-                    <span>{t("firstCta")}</span>
-                    <ArrowIcon />
-                  </Link>
-                </Button>
-              </div>
-            </>
-          ) : isDestinationsStep ? (
+          {isDestinationsStep ? (
             <>
               <h1
                 id="titular"

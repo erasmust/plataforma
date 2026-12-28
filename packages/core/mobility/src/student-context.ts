@@ -142,6 +142,7 @@ export async function getStudentContextForAction(
   action: StudentContextReadAction,
   target: StudentContextTarget = {},
   now: Date = new Date(),
+  executor: Db | DbTransaction = getDb(),
 ): Promise<GetStudentContextResult> {
   if (actor.kind !== "user") {
     return { ok: false, error: "unauthenticated" };
@@ -165,8 +166,7 @@ export async function getStudentContextForAction(
     };
   }
 
-  const db = getDb();
-  const [row] = await db
+  const [row] = await executor
     .select()
     .from(studentContext)
     .where(eq(studentContext.userId, actor.userId));
@@ -285,7 +285,9 @@ export async function saveStudentContext(
       }
     }
 
-    if (parsed.data.expectedUpdatedAt !== undefined) {
+    if (parsed.data.expectedUpdatedAt === null) {
+      if (current) return { ok: false, error: "conflict" };
+    } else if (parsed.data.expectedUpdatedAt !== undefined) {
       const expectedTime = new Date(parsed.data.expectedUpdatedAt).getTime();
       if (!current || current.updatedAt.getTime() !== expectedTime) {
         return { ok: false, error: "conflict" };
@@ -548,6 +550,27 @@ export async function deleteStudentContext(
 
     return { ok: true, deleted: false, id: null };
   });
+}
+
+/**
+ * True while the saved selection is still the one the caller read. It cannot
+ * be saved again until `tx` ends, so what is written there matches it.
+ */
+export async function studentContextHolds(
+  tx: DbTransaction,
+  seen: Pick<StudentContextRecord, "id" | "userId" | "updatedAt">,
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ updatedAt: studentContext.updatedAt })
+    .from(studentContext)
+    .where(
+      and(
+        eq(studentContext.id, seen.id),
+        eq(studentContext.userId, seen.userId),
+      ),
+    )
+    .for("share");
+  return row?.updatedAt.getTime() === seen.updatedAt.getTime();
 }
 
 /**

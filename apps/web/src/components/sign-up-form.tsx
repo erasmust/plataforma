@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { isNetworkError } from "../lib/network-error";
 import { AuthLink } from "./auth/auth-link";
 import { AuthPanel } from "./auth/auth-panel";
 import { PasswordInput } from "./auth/password-input";
@@ -47,7 +48,9 @@ export function SignUpForm() {
       router.push("/registro/revisa-tu-correo");
       return;
     }
-    if (error.code === "PASSWORD_TOO_SHORT") {
+    if (isNetworkError(error)) {
+      setErrors({ summary: t("Common.networkError") });
+    } else if (error.code === "PASSWORD_TOO_SHORT") {
       setErrors({
         summary: t("SignUp.passwordRequirements"),
         fields: { password: t("SignUp.passwordTooShort") },

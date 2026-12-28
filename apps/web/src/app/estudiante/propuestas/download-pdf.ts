@@ -1,9 +1,19 @@
-/** Only call from an explicit download action. POST reuses the saved export. */
-export async function downloadProposalPdf(versionId: string, filename: string) {
-  const response = await fetch(
+import { accountFetch } from "../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../lib/session-ended";
+
+/**
+ * Only call from an explicit download action. POST reuses the saved export.
+ * False when the session has ended: its own notice already says so.
+ */
+export async function downloadProposalPdf(
+  versionId: string,
+  filename: string,
+): Promise<boolean> {
+  const response = await accountFetch(
     `/api/estudiante/propuestas/versiones/${encodeURIComponent(versionId)}/exportar`,
     { method: "POST" },
   );
+  if (reportSessionEnded(response)) return false;
   if (
     !response.ok ||
     response.headers.get("content-type")?.split(";")[0]?.trim() !==
@@ -24,4 +34,5 @@ export async function downloadProposalPdf(versionId: string, filename: string) {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  return true;
 }

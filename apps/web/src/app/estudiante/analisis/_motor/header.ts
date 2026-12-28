@@ -58,19 +58,16 @@ export function verifiedOriginTotal(
   input: OriginCoverageInput,
 ): { credits: string; system: string } | null {
   const coverage = verifiedOriginCoverage(input);
+  if (!coverage?.complete) return null;
+  // An analysis without candidates has no blocks, only uncovered courses.
+  const read = [...coverage.blockEditions, ...coverage.uncoveredEditions];
   if (
-    !coverage?.complete ||
-    !coverage.blockEditions.length ||
-    [...coverage.blockEditions, ...coverage.uncoveredEditions].some(
-      (e) => !e.creditsValue.trim() || !e.creditsSystem.trim(),
-    )
+    !read.length ||
+    read.some((e) => !e.creditsValue.trim() || !e.creditsSystem.trim())
   )
     return null;
 
-  const { total, system, mixedSystems } = sumEditionCredits([
-    ...coverage.blockEditions,
-    ...coverage.uncoveredEditions,
-  ]);
+  const { total, system, mixedSystems } = sumEditionCredits(read);
   return mixedSystems ? null : { credits: total, system };
 }
 

@@ -40,6 +40,7 @@ import {
   cookieHeaders,
   newEmail,
   PASSWORD,
+  pageHeaders,
   sql,
   verificationTokenFor,
 } from "./helpers.ts";
@@ -608,7 +609,7 @@ async function signInHeaders(email: string): Promise<Headers> {
     body: { email, password: PASSWORD },
     returnHeaders: true,
   });
-  return cookieHeaders(headers);
+  return pageHeaders(cookieHeaders(headers));
 }
 
 function makeRequest(

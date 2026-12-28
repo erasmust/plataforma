@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, use } from "react";
 import { cn } from "../../../lib/utils";
 import type { AlertView } from "../_home/alerts";
+import { formatShortDate } from "../_home/dates";
 import { Icon } from "../_home/icons";
 import type { SinceItem } from "../_home/since";
 import { MenuPopover } from "./menu-popover";
@@ -166,7 +167,10 @@ function NowNotice({
       <NoticeText
         mark
         title={t("plazoTitle", { label: alert.label })}
-        detail={t("plazoBody", { days: alert.days })}
+        detail={t("plazoBody", {
+          days: alert.days,
+          date: formatShortDate(alert.date),
+        })}
       />
     ) : alert.kind === "guia_cambiada" ? (
       <NoticeText

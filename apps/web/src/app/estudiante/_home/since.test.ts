@@ -142,6 +142,20 @@ describe("sinceLastVisit (M6-08)", () => {
     ]);
   });
 
+  it("counts calendar days in Madrid since the visit, not periods of 24 hours", () => {
+    const news = (lastVisitSince: string, daysLeft: number) =>
+      sinceLastVisit(
+        home({ lastVisitSince, deadlines: [deadline("nom", daysLeft)] }),
+      )?.items.length ?? 0;
+    // Visit two days ago at 11:00: 13 days left now were 15 then.
+    expect(news("2026-12-06T10:00:00.000Z", 13)).toBe(1);
+    expect(news("2026-12-07T10:00:00.000Z", 14)).toBe(1);
+    expect(news("2026-12-07T10:00:00.000Z", 13)).toBe(0);
+    // 23:30 UTC on the 6th is already the 7th in Madrid.
+    expect(news("2026-12-06T23:30:00.000Z", 13)).toBe(0);
+    expect(news("2026-12-08T07:00:00.000Z", 14)).toBe(0);
+  });
+
   it("puts changed guides first and shows three things at most", () => {
     const view = sinceLastVisit(
       home({

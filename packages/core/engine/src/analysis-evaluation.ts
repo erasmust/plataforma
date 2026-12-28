@@ -9,6 +9,11 @@ import {
 } from "./analysis-types.ts";
 import { evaluateLanguageCompatibility } from "./compatibility.ts";
 
+/** Raise it when the same inputs give other blocks, so that memory does not
+ * bring back the previous outcome. Version 2: a block takes the weakest verdict
+ * of its courses. */
+const BLOCK_POLICY_VERSION = 2;
+
 type EvaluationInput = {
   scope: AnalysisRuleScope;
   asOf: string;
@@ -49,6 +54,7 @@ export function analysisEvaluationDigest(input: EvaluationInput): string {
   const load = input.referenceLoad;
   const { centreId, degreeId, studyPlanId } = input.scope;
   const evaluation = {
+    blockPolicy: BLOCK_POLICY_VERSION,
     scope: [centreId, degreeId, studyPlanId],
     language,
     topK: input.topK ?? DEFAULT_ANALYSIS_TOP_K,

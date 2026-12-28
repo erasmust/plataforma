@@ -3,7 +3,7 @@
 import type { EntryKind, EntryRecord } from "@ea/institutions";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Fragment, useActionState, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { FormErrorSummary } from "../../../components/form-error";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -12,6 +12,7 @@ import {
   initialStudyPlanValidityMode,
   type StudyPlanValidityMode,
 } from "../plan-validity";
+import { readSubmission, useKeptForm } from "../use-kept-form";
 import { saveInstitutionEntry } from "./actions";
 import { type EntryOptions, sectionPath, visibleFormFields } from "./sections";
 
@@ -21,10 +22,16 @@ const controlClass =
 export function EntryForm({
   kind,
   record,
+  revision,
+  newId,
   options,
 }: {
   kind: EntryKind;
   record?: EntryRecord;
+  /** Marker of the values in `record`; saving fails if they have changed. */
+  revision?: string;
+  /** Reserved for the record to create: a repeated request adds no copy. */
+  newId?: string;
   options: EntryOptions;
 }) {
   const t = useTranslations("Institutions");
@@ -33,6 +40,9 @@ export function EntryForm({
   const [values, setValues] = useState<Record<string, string | null>>(
     record ?? {},
   );
+  // A refresh may bring a newer marker while the fields keep what was read.
+  const [expectedRevision] = useState(revision);
+  const [reservedId] = useState(newId);
   const [validityMode, setValidityMode] = useState<StudyPlanValidityMode>(() =>
     initialStudyPlanValidityMode(
       record
@@ -44,9 +54,22 @@ export function EntryForm({
         : undefined,
     ),
   );
-  const [result, action, pending] = useActionState(
+  const { result, pending, submit } = useKeptForm(
     saveInstitutionEntry.bind(null, kind, record?.id ?? null),
-    null,
+    { ok: false, error: "unreachable" },
+  );
+  const errors = useMemo(
+    () =>
+      result && !result.ok
+        ? {
+            summary: errorMessage(
+              kind === "studyPlan" && result.error === "invalid"
+                ? "studyPlanInvalid"
+                : result.error,
+            ),
+          }
+        : null,
+    [result, kind, errorMessage],
   );
   const renderedFields = visibleFormFields(kind, validityMode);
   const quoteHelpKey =
@@ -65,26 +88,23 @@ export function EntryForm({
   }
 
   return (
-    <form action={action} aria-labelledby="entry-heading" className="space-y-5">
+    <form
+      action={submit}
+      onSubmit={(event) => submit(readSubmission(event))}
+      aria-labelledby="entry-heading"
+      className="space-y-5"
+    >
+      {expectedRevision && (
+        <input type="hidden" name="expectedRevision" value={expectedRevision} />
+      )}
+      {reservedId && <input type="hidden" name="newId" value={reservedId} />}
       <h2 id="entry-heading" className="text-xl font-semibold">
         {record ? t("edit") : t("create")}
       </h2>
       {kind === "studyPlan" && record && (
         <p className="text-sm text-muted-foreground">{t("planEditHelp")}</p>
       )}
-      <FormErrorSummary
-        id="institution-form-error"
-        errors={
-          result && !result.ok
-            ? {
-                summary:
-                  kind === "studyPlan" && result.error === "invalid"
-                    ? errorMessage("studyPlanInvalid")
-                    : errorMessage(result.error),
-              }
-            : null
-        }
-      />
+      <FormErrorSummary id="institution-form-error" errors={errors} />
       <div className="grid gap-4 sm:grid-cols-2">
         {renderedFields.map(({ name, type, optional, relation, fixed }) => {
           const value = values[name] ?? "";
@@ -211,6 +231,8 @@ export function EntryForm({
                 {type === "quote" && (
                   <p id="quote-help" className="text-sm text-muted-foreground">
                     {t(quoteHelpKey)}
+                    {kind === "studyPlan" &&
+                      ` ${t("planPublicationQuoteHelp")}`}
                   </p>
                 )}
                 {isPlanAcademicYear && (

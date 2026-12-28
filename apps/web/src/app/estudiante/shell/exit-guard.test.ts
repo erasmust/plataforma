@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { reportSessionEnded, restoreSession } from "../../../lib/session-ended";
 import { guardExits, isSamePage, leavesPage, requestExit } from "./exit-guard";
 
 const ORIGIN = "http://localhost:3100";
@@ -79,7 +80,11 @@ function fakeWindow(navigationApi: boolean) {
     finished: Promise.reject(new Error("gone")),
   }));
   navigation.traverseTo = traverseTo;
-  win.location = { href: PAGE };
+  win.location = {
+    href: PAGE,
+    pathname: "/estudiante/asignaturas",
+    search: "",
+  };
   if (navigationApi) win.navigation = navigation;
   /** False when the page cancels it, as `dispatchEvent`. */
   const traverse = ({
@@ -159,6 +164,19 @@ describe("guardExits", () => {
   ])("does not ask for %s", (_name, traversal) => {
     expect(start().traverse(traversal)).toBe(true);
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("holds without asking while the session is over", () => {
+    const { traverse } = start();
+    const url = `${ORIGIN}/estudiante/plan`;
+    reportSessionEnded({ status: 401 });
+    expect(traverse({ url })).toBe(false);
+    expect(requestExit(vi.fn())).toBe(false);
+    expect(ask).not.toHaveBeenCalled();
+
+    restoreSession();
+    expect(traverse({ url })).toBe(false);
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 
   it("still holds the other exits without the Navigation API", () => {

@@ -17,6 +17,18 @@ async function withAdminClient<T>(
   }
 }
 
+/** Drops the connections of the web and rejects new ones until lifted. */
+async function cutDatabase() {
+  await withAdminClient(async (admin) => {
+    await setConnectionLimit(admin, 0);
+    await admin.query(`
+      SELECT pg_terminate_backend(pid)
+      FROM pg_stat_activity
+      WHERE usename = 'ea_app' AND datname = current_database()
+    `);
+  });
+}
+
 /** Superusers are exempt, so the admin login can always lift the limit. */
 async function setConnectionLimit(admin: pg.Client, limit: 0 | -1) {
   const { rows } = await admin.query("SELECT current_database() AS name");
@@ -31,6 +43,8 @@ test.describe("student error boundary and DB pool recovery", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpAndVerify(page, newEmail());
+    // The welcome of a new account has no menu; the other pages keep it.
+    await page.goto("/estudiante/plazos");
 
     const nav = page.getByRole("navigation", { name: "Principal" });
     await expect(nav).toBeVisible();
@@ -102,5 +116,55 @@ test.describe("student error boundary and DB pool recovery", () => {
         });
       }
     }
+  });
+
+  test("says it in Spanish when the page is opened with the DB down, outside and inside the student area", async ({
+    page,
+  }) => {
+    await signUpAndVerify(page, newEmail());
+    try {
+      await cutDatabase();
+      for (const path of ["/cuenta/seguridad", "/estudiante/documentos"]) {
+        await page.goto(path);
+        // The student layout failed too: one public frame, not its shell.
+        const main = page.getByRole("main");
+        await expect(main).toHaveCount(1);
+        const alert = main.getByRole("alert");
+        await expect(
+          alert.getByRole("heading", {
+            level: 1,
+            name: "No hemos podido cargar esta página",
+          }),
+        ).toBeVisible();
+        await expect(
+          alert.getByRole("link", { name: "Ir a la portada" }),
+        ).toHaveAttribute("href", "/");
+        const text = (await page.locator("body").textContent()) ?? "";
+        expect(text).not.toContain("This page couldn't load");
+        expect(text).not.toContain("too many connections");
+        expect(text).not.toContain("ea_app");
+        const { violations } = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(violations).toEqual([]);
+      }
+      // Retrying with the DB still down: the keyboard stays on the message.
+      await page.getByRole("button", { name: "Reintentar" }).press("Enter");
+      await expect(
+        page.getByRole("heading", {
+          name: "No hemos podido cargar esta página",
+        }),
+      ).toBeFocused();
+    } finally {
+      await withAdminClient((admin) => setConnectionLimit(admin, -1));
+    }
+
+    await page.getByRole("button", { name: "Reintentar" }).click();
+    await expect(
+      page.getByRole("navigation", { name: "Principal" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "No hemos podido cargar esta página" }),
+    ).toHaveCount(0);
   });
 });

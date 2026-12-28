@@ -22,6 +22,9 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
+import { accountFetch } from "../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../lib/session-ended";
+import { useConfirmation } from "../_home/use-confirmation";
 import { BlockCard } from "./_frame/block-card";
 import { Chevron } from "./_frame/chevron";
 import { setDraftDirty, useDraftLocked } from "./_frame/draft-dirty";
@@ -119,6 +122,7 @@ export function ProposalDraftEditor({
   originOptions,
   destinationOptions,
   reviewAnalysisIds = [],
+  outdatedBlockIds = [],
   motorHref,
 }: {
   draft: EditableDraft;
@@ -126,6 +130,8 @@ export function ProposalDraftEditor({
   destinationOptions: readonly ProposalBlockItem[];
   /** Analyses of its blocks that changed since (needs review). */
   reviewAnalysisIds?: readonly string[];
+  /** Blocks whose evaluation no longer holds, as the table shows them. */
+  outdatedBlockIds?: readonly string[];
   /** The Motor of this destination, to add blocks from it. */
   motorHref: string;
 }) {
@@ -152,40 +158,15 @@ export function ProposalDraftEditor({
 
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FormErrors | null>(null);
-  const [conflictRevision, setConflictRevision] = useState<number | null>(null);
+  const [conflict, setConflict] = useState<{
+    revision: number;
+    deleting: boolean;
+  } | null>(null);
   const [statusMessage, setStatusMessage] = useState("");
 
-  // Highest revision this editor knows to be stored. After a conflict the
-  // student asks for a reload: once the refreshed server props carry a newer
-  // revision, the form is reset to them (React "adjust state on prop change").
-  const [knownRevision, setKnownRevision] = useState(draft.revision);
-  const [reloadRequested, setReloadRequested] = useState(false);
-  if (reloadRequested && draft.revision > knownRevision) {
-    setReloadRequested(false);
-    setKnownRevision(draft.revision);
-    setTitle(draft.title);
-    setAcademicYear(draft.academicYear ?? "");
-    setPeriod(draft.period);
-    setBlocks(draft.blocks);
-    setDoubts(draft.doubts);
-    setRevision(draft.revision);
-    setSavedJson(
-      JSON.stringify(
-        toPayload({
-          title: draft.title,
-          academicYear: draft.academicYear ?? "",
-          period: draft.period,
-          blocks: draft.blocks,
-          doubts: draft.doubts,
-        }),
-      ),
-    );
-    setConflictRevision(null);
-    setErrors(null);
-    setStatusMessage("");
-  }
-
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const confirmation = useConfirmation(revision);
+  // The deletion was refused because the draft had changed.
+  const [deleteRefused, setDeleteRefused] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -206,6 +187,46 @@ export function ProposalDraftEditor({
 
   const payload = toPayload({ title, academicYear, period, blocks, doubts });
   const dirty = JSON.stringify(payload) !== savedJson;
+
+  /** Starts again from a draft as the server has it. */
+  function loadDraft(stored: EditableDraft) {
+    const fields = {
+      title: stored.title,
+      academicYear: stored.academicYear ?? "",
+      period: stored.period,
+      blocks: stored.blocks,
+      doubts: stored.doubts,
+    };
+    setTitle(fields.title);
+    setAcademicYear(fields.academicYear);
+    setPeriod(fields.period);
+    setBlocks(fields.blocks);
+    setDoubts(fields.doubts);
+    setSavedJson(JSON.stringify(toPayload(fields)));
+    setRevision(stored.revision);
+    setKnownRevision(stored.revision);
+    setReloadRequested(false);
+    // What was removed belongs to the blocks this replaces.
+    setRemoved(null);
+  }
+
+  // Highest revision this editor knows to be stored. After a conflict the
+  // student asks for a reload: once the refreshed server props carry a newer
+  // revision, the form is reset to them (React "adjust state on prop change").
+  // Without unsaved changes it always follows the page, which a version freezes.
+  const [knownRevision, setKnownRevision] = useState(draft.revision);
+  const [reloadRequested, setReloadRequested] = useState(false);
+  if (
+    draft.revision > knownRevision &&
+    (reloadRequested || (!dirty && !saving && !deleting))
+  ) {
+    loadDraft(draft);
+    setDeleteRefused(conflict?.deleting ?? false);
+    setConflict(null);
+    setErrors(null);
+    setStatusMessage("");
+  }
+
   const locked = useDraftLocked();
   const busy = saving || deleting || locked;
 
@@ -305,7 +326,8 @@ export function ProposalDraftEditor({
       case "reference":
         return { summary: t("errorReference") };
       case "forbidden":
-        return { summary: t("errorForbidden") };
+        // Deleted, or never theirs: the server does not say which.
+        return { summary: t("draftGone") };
       case "context_required":
         return { summary: t("errorContextRequired") };
       default:
@@ -321,7 +343,7 @@ export function ProposalDraftEditor({
     setStatusMessage("");
     const body = { ...payload, expectedRevision: revision };
     try {
-      const response = await fetch(
+      const response = await accountFetch(
         `/api/estudiante/propuestas/borradores/${draft.id}`,
         {
           method: "PUT",
@@ -330,28 +352,29 @@ export function ProposalDraftEditor({
         },
       );
       const result = (await response.json().catch(() => null)) as {
-        draft?: { revision?: number };
+        draft?: EditableDraft;
         error?: string;
         currentRevision?: number;
       } | null;
 
       if (response.status === 409 && result?.error === "conflict") {
-        setConflictRevision(result.currentRevision ?? revision + 1);
+        setConflict({
+          revision: result.currentRevision ?? revision + 1,
+          deleting: false,
+        });
         return;
       }
+      if (reportSessionEnded(response)) return;
       if (!response.ok || typeof result?.draft?.revision !== "number") {
         setErrors(errorFor(result?.error));
         setDetailsOpen(true);
         return;
       }
-      const nextRevision = result.draft.revision;
-      setRevision(nextRevision);
-      setKnownRevision(nextRevision);
-      setSavedJson(JSON.stringify(payload));
-      setConflictRevision(null);
-      setStatusMessage(t("savedStatus", { revision: nextRevision }));
+      // The server may have changed a block: its status is decided there.
+      loadDraft(result.draft);
+      setConflict(null);
+      setStatusMessage(t("savedStatus", { revision: result.draft.revision }));
       // The frame's balance and the checks are computed on the saved draft.
-      setRemoved(null);
       router.refresh();
     } catch {
       setErrors(errorFor(undefined));
@@ -361,16 +384,35 @@ export function ProposalDraftEditor({
   }
 
   async function handleDelete() {
-    if (busy) return;
+    if (busy || !confirmation.asking) return;
     setDeleting(true);
     setDeleteError(null);
     try {
-      const response = await fetch(
-        `/api/estudiante/propuestas/borradores/${draft.id}`,
+      const response = await accountFetch(
+        `/api/estudiante/propuestas/borradores/${draft.id}?expectedRevision=${revision}`,
         { method: "DELETE" },
       );
+      if (response.status === 409) {
+        const result = (await response.json().catch(() => null)) as {
+          currentRevision?: number;
+        } | null;
+        setConflict({
+          revision: result?.currentRevision ?? revision + 1,
+          deleting: true,
+        });
+        confirmation.close();
+        setDeleting(false);
+        return;
+      }
       if (!response.ok) {
-        setDeleteError(t("deleteError"));
+        const gone = response.status === 403;
+        setDeleteError(
+          reportSessionEnded(response)
+            ? null
+            : t(gone ? "draftGone" : "deleteError"),
+        );
+        // Nothing is left to confirm.
+        if (gone) confirmation.close();
         setDeleting(false);
         return;
       }
@@ -386,7 +428,7 @@ export function ProposalDraftEditor({
     blocks.map((block, index) => [block.id, index + 1]),
   );
 
-  const saveError = errors !== null || conflictRevision !== null;
+  const saveError = errors !== null || conflict !== null;
 
   return (
     <div className="flex flex-col gap-9">
@@ -520,6 +562,7 @@ export function ProposalDraftEditor({
                   block.analysisId !== null &&
                   reviewAnalysisIds.includes(block.analysisId)
                 }
+                outdated={outdatedBlockIds.includes(block.id)}
                 busy={busy}
                 onNotes={(notes) => updateBlock(block.id, { notes })}
                 onRemove={() => removeBlock(block.id)}
@@ -692,11 +735,15 @@ export function ProposalDraftEditor({
 
       <div id="guardar-borrador" className="flex scroll-mt-24 flex-col gap-4">
         {/* Beside the button, so a failed save is seen where it was asked. */}
-        {conflictRevision !== null ? (
+        {conflict ? (
           <Alert variant="destructive" role="alert">
             <AlertTitle>{t("conflictTitle")}</AlertTitle>
             <AlertDescription className="space-y-3">
-              <p>{t("conflictBody", { revision: conflictRevision })}</p>
+              <p>
+                {t(conflict.deleting ? "deleteConflictBody" : "conflictBody", {
+                  revision: conflict.revision,
+                })}
+              </p>
               <Button
                 type="button"
                 variant="outline"
@@ -730,8 +777,11 @@ export function ProposalDraftEditor({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 border-t pt-5">
-        {confirmingDelete ? (
+      <div
+        ref={confirmation.areaRef}
+        className="flex flex-col gap-3 border-t pt-5"
+      >
+        {confirmation.asking ? (
           <>
             <p className="font-medium text-pretty">
               {t("deleteConfirmQuestion")}
@@ -750,7 +800,7 @@ export function ProposalDraftEditor({
                 type="button"
                 variant="outline"
                 className={OUTLINE}
-                onClick={() => setConfirmingDelete(false)}
+                onClick={confirmation.close}
                 disabled={deleting}
               >
                 {t("deleteCancel")}
@@ -760,8 +810,12 @@ export function ProposalDraftEditor({
         ) : (
           <div className="flex flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
             <button
+              ref={confirmation.openerRef}
               type="button"
-              onClick={() => setConfirmingDelete(true)}
+              onClick={() => {
+                setDeleteRefused(false);
+                confirmation.ask();
+              }}
               disabled={busy}
               className={`${TEXT_ACTION} text-destructive hover:text-destructive`}
             >
@@ -770,6 +824,9 @@ export function ProposalDraftEditor({
             <p>{t("deleteDescription")}</p>
           </div>
         )}
+        <p role="status" className="text-sm text-pretty empty:sr-only">
+          {confirmation.dropped || deleteRefused ? t("askAgain") : null}
+        </p>
         {deleteError ? (
           <p role="alert" className="text-sm text-destructive">
             {deleteError}

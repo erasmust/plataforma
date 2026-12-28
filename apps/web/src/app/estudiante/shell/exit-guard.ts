@@ -1,3 +1,5 @@
+import { isSessionEnded } from "../../../lib/session-ended";
+
 /**
  * Leaving a page of the student area with unsaved changes (M6-13). While a page
  * holds the guard, every way out asks first: links, commands that navigate on
@@ -11,9 +13,6 @@
 export type Leave = () => unknown;
 
 const EXIT_REQUEST = "ea-student-exit-request";
-
-/** Buttons that leave the page mark themselves, or their wrapper, with it. */
-export const EXIT_ACTION = { "data-exit-action": "" };
 
 /**
  * For navigation without a link. False when the page holds the departure: it
@@ -72,26 +71,24 @@ export function guardExits({
 }): () => void {
   const controller = new AbortController();
   const { signal } = controller;
+  // With the session ended the page is hidden, and so would be its question:
+  // it stays as it is, and only the notice on top offers ways out.
+  const askIfShown: typeof ask = (leave, opener) => {
+    if (!isSessionEnded()) ask(leave, opener);
+  };
 
   // On the way down, before Next's Link sees the click: it ignores a prevented
   // one, so a drawer stays open and the focus can return to the link.
   window.addEventListener(
     "click",
     (event) => {
-      if (!(event.target instanceof Element)) return;
-      const source = event.target.closest<HTMLElement>("a[href], button");
-      if (!source) return;
-      let leave: Leave;
-      if (source instanceof HTMLAnchorElement) {
-        if (!leavesPage(event, source, window.location.href)) return;
-        const { href } = source;
-        leave = () => push(href);
-      } else if (source.closest("[data-exit-action]")) {
-        leave = () => source.click();
-      } else return;
+      if (isSessionEnded() || !(event.target instanceof Element)) return;
+      const link = event.target.closest<HTMLAnchorElement>("a[href]");
+      if (!link || !leavesPage(event, link, window.location.href)) return;
+      const { href } = link;
       event.preventDefault();
       event.stopPropagation();
-      ask(leave, source);
+      ask(() => push(href), link);
     },
     { capture: true, signal },
   );
@@ -99,7 +96,7 @@ export function guardExits({
     EXIT_REQUEST,
     (event) => {
       event.preventDefault();
-      ask((event as CustomEvent<Leave>).detail);
+      askIfShown((event as CustomEvent<Leave>).detail);
     },
     { signal },
   );
@@ -127,7 +124,7 @@ export function guardExits({
         if (!sameDocument || isSamePage(window.location.href, url ?? ""))
           return;
         event.preventDefault();
-        ask(() => {
+        askIfShown(() => {
           const { committed, finished } = navigation.traverseTo(key);
           // The entry may be gone by then.
           finished?.catch(() => {});

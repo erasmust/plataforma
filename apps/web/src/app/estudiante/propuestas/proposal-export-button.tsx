@@ -37,14 +37,15 @@ export function ProposalExportButton({
     setWorking(true);
     setMessage(null);
     try {
-      await downloadProposalPdf(
+      const downloaded = await downloadProposalPdf(
         versionId,
         filename ?? `propuesta-no-oficial-v${versionNumber}.pdf`,
       );
-      setMessage({
-        kind: "done",
-        text: t("exportPdfDone", { number: versionNumber }),
-      });
+      if (downloaded)
+        setMessage({
+          kind: "done",
+          text: t("exportPdfDone", { number: versionNumber }),
+        });
     } catch {
       setMessage({ kind: "error", text: t("exportPdfError") });
     } finally {

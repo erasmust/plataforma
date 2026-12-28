@@ -117,6 +117,7 @@ export {
   type StudentContextTarget,
   saveStudentContext,
   saveStudentOriginCourses,
+  studentContextHolds,
 } from "./student-context.ts";
 export {
   containsForbiddenAcademicStatusTerm,
@@ -126,6 +127,7 @@ export {
   destinationInterestUpdateInput,
   draftIdSchema,
   MAX_FINALISTS,
+  MAX_ORIGIN_COURSES,
   type ParsedDestinationInterestAddInput,
   type ParsedDestinationInterestUpdateInput,
   type ParsedProposalDraftSaveInput,

@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "../../../../components/ui/button";
+import { accountFetch } from "../../../../lib/account-fetch";
+import { reportSessionEnded } from "../../../../lib/session-ended";
 
 /**
  * «Volver a analizar» (M6-09): asks for a new analysis of the same
@@ -31,13 +34,13 @@ export function ReanalyzeButton({
   const ta = useTranslations("StudentAnalysis");
   const router = useRouter();
   const [state, setState] = useState<
-    "idle" | "pending" | "same" | "capacity" | "error"
+    "idle" | "pending" | "same" | "capacity" | "courses" | "error"
   >("idle");
 
   async function request() {
     setState("pending");
     try {
-      const response = await fetch("/api/estudiante/analisis", {
+      const response = await accountFetch("/api/estudiante/analisis", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ destinationInstitutionId: destinationId }),
@@ -49,9 +52,13 @@ export function ReanalyzeButton({
       const id = payload?.analysis?.id;
       if (!response.ok || !id) {
         setState(
-          payload?.error === "analysis_capacity_exceeded"
-            ? "capacity"
-            : "error",
+          reportSessionEnded(response)
+            ? "idle"
+            : payload?.error === "analysis_capacity_exceeded"
+              ? "capacity"
+              : payload?.error === "origin_courses_required"
+                ? "courses"
+                : "error",
         );
         return;
       }
@@ -97,6 +104,17 @@ export function ReanalyzeButton({
             : state === "error"
               ? t("reanalyzeError")
               : null}
+        {state === "courses" ? (
+          <>
+            {ta("errorOriginCoursesRequired")}{" "}
+            <Link
+              href="/estudiante/asignaturas"
+              className="font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {ta("chooseCoursesLink")}
+            </Link>
+          </>
+        ) : null}
       </p>
     </>
   );

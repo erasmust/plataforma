@@ -27,10 +27,10 @@ import type {
   VerifiedClaim,
 } from "./analysis-types.ts";
 import {
-  aggregateDimensionCompatibility,
   evaluateLanguageCompatibility,
   evaluatePeriodCompatibility,
 } from "./compatibility.ts";
+import type { DimensionCompatibility } from "./types.ts";
 
 /**
  * Student-facing words for the rule types and reasons that doubts mention:
@@ -61,6 +61,52 @@ function toAnalysisRuleVerdict(verdict: RuleVerdict): AnalysisRuleVerdict {
     sourceUrl: verdict.sourceUrl,
     sourceQuote: verdict.sourceQuote,
   };
+}
+
+const VERDICT_WEAKNESS = {
+  cumple: 0,
+  no_se_puede_comprobar: 1,
+  no_cumple: 2,
+} as const;
+
+/**
+ * Every course of a block has to be taken, so each rule keeps the weakest
+ * verdict among them. Screening a whole destination is the opposite: there one
+ * compatible course is enough (`aggregateDimensionCompatibility`).
+ */
+function weakestCourseVerdicts(
+  type: "period" | "language",
+  courses: readonly DimensionCompatibility[],
+): AnalysisRuleVerdict[] {
+  const byRule = new Map<string | null, AnalysisRuleVerdict>();
+  for (const course of courses) {
+    const verdicts: AnalysisRuleVerdict[] =
+      course.citations.length > 0
+        ? course.citations
+        : [
+            {
+              ruleId: null,
+              type,
+              verdict: "no_se_puede_comprobar",
+              reason: course.reason ?? "no_applicable_sourced_rule",
+              sourceUrl: null,
+              sourceQuote: null,
+            },
+          ];
+    for (const verdict of verdicts) {
+      const current = byRule.get(verdict.ruleId);
+      if (
+        !current ||
+        VERDICT_WEAKNESS[verdict.verdict] > VERDICT_WEAKNESS[current.verdict]
+      ) {
+        byRule.set(verdict.ruleId, { ...verdict });
+      }
+    }
+  }
+  return [...byRule.values()].sort((left, right) => {
+    const [a, b] = [left.ruleId ?? "", right.ruleId ?? ""];
+    return a < b ? -1 : Number(a > b);
+  });
 }
 
 function hasAcademicContent(edition: AnalysisEditionInput): boolean {
@@ -285,24 +331,31 @@ function selectSideEditionIds(
   editionIds: string[];
   courseKeys: Set<string>;
   droppedDuplicate: boolean;
+  compositionChanged: boolean;
 } {
   const editionIds: string[] = [];
   const courseKeys = new Set<string>();
   let droppedDuplicate = false;
+  let compositionChanged = false;
 
   for (const id of dedupeNormalizedIds(rawIds)) {
     const edition = editionsById.get(id);
-    if (!edition) continue;
+    if (!edition) {
+      compositionChanged = true;
+      continue;
+    }
     const courseKey = editionCourseKey(edition, id);
     if (usedCourses.has(courseKey) || courseKeys.has(courseKey)) {
       droppedDuplicate = true;
+      // Another edition of a course that stays leaves the same courses.
+      if (!courseKeys.has(courseKey)) compositionChanged = true;
       continue;
     }
     courseKeys.add(courseKey);
     editionIds.push(id);
   }
 
-  return { editionIds, courseKeys, droppedDuplicate };
+  return { editionIds, courseKeys, droppedDuplicate, compositionChanged };
 }
 
 // Use the very same surviving editions before caching and when persisting a
@@ -331,6 +384,8 @@ export function* resolveBlockMemberships(
     const destIds = destination.editionIds;
     const droppedDuplicate =
       origin.droppedDuplicate || destination.droppedDuplicate;
+    const compositionChanged =
+      origin.compositionChanged || destination.compositionChanged;
 
     const formsBlock = originIds.length > 0 && destIds.length > 0;
     const invalidCredits =
@@ -350,7 +405,14 @@ export function* resolveBlockMemberships(
         usedDestinationCourses.add(courseKey);
       }
     }
-    yield { proposed, originIds, destIds, droppedDuplicate, invalidCredits };
+    yield {
+      proposed,
+      originIds,
+      destIds,
+      droppedDuplicate,
+      compositionChanged,
+      invalidCredits,
+    };
   }
 }
 
@@ -363,7 +425,9 @@ export function* resolveBlockMemberships(
  *    to the block's editions.
  * 4. Institutional rules (`block_credits`, `period`, `language` at block level;
  *    `minimum_load` at proposal level) evaluated strictly via `@ea/institutions`.
- * 5. Honest block statuses (`recomendada`, `condicional`, `sin_evaluar`) with
+ * 5. A block that loses one of its proposed courses is never credited with the
+ *    judgment the model gave to the whole combination.
+ * 6. Honest block statuses (`recomendada`, `condicional`, `sin_evaluar`) with
  *    mandatory abstention when no verified citation exists or AI is off.
  */
 export function buildDisjointAnalysisBlocks(
@@ -378,6 +442,7 @@ export function buildDisjointAnalysisBlocks(
     originIds,
     destIds,
     droppedDuplicate,
+    compositionChanged,
     invalidCredits,
   } of resolveBlockMemberships(input)) {
     if (invalidCredits) {
@@ -488,7 +553,8 @@ export function buildDisjointAnalysisBlocks(
       ["block_credits"],
     ).map(toAnalysisRuleVerdict);
 
-    const periodCompat = aggregateDimensionCompatibility(
+    const periodVerdicts = weakestCourseVerdicts(
+      "period",
       destEditions.map((ed) =>
         evaluatePeriodCompatibility({
           rules: input.rules,
@@ -499,7 +565,8 @@ export function buildDisjointAnalysisBlocks(
         }),
       ),
     );
-    const languageCompat = aggregateDimensionCompatibility(
+    const languageVerdicts = weakestCourseVerdicts(
+      "language",
       destEditions.map((ed) =>
         evaluateLanguageCompatibility({
           rules: input.rules,
@@ -512,51 +579,25 @@ export function buildDisjointAnalysisBlocks(
       ),
     );
 
-    const dimensionVerdicts: AnalysisRuleVerdict[] = [
-      ...(periodCompat.citations.length > 0
-        ? periodCompat.citations.map((citation) => ({
-            ruleId: citation.ruleId,
-            type: citation.type,
-            verdict: citation.verdict,
-            ...(periodCompat.reason ? { reason: periodCompat.reason } : {}),
-            sourceUrl: citation.sourceUrl,
-            sourceQuote: citation.sourceQuote,
-          }))
-        : [
-            {
-              ruleId: null,
-              type: "period" as const,
-              verdict: "no_se_puede_comprobar" as const,
-              reason: periodCompat.reason ?? "no_applicable_sourced_rule",
-              sourceUrl: null,
-              sourceQuote: null,
-            },
-          ]),
-      ...(languageCompat.citations.length > 0
-        ? languageCompat.citations.map((citation) => ({
-            ruleId: citation.ruleId,
-            type: citation.type,
-            verdict: citation.verdict,
-            ...(languageCompat.reason ? { reason: languageCompat.reason } : {}),
-            sourceUrl: citation.sourceUrl,
-            sourceQuote: citation.sourceQuote,
-          }))
-        : [
-            {
-              ruleId: null,
-              type: "language" as const,
-              verdict: "no_se_puede_comprobar" as const,
-              reason: languageCompat.reason ?? "no_applicable_sourced_rule",
-              sourceUrl: null,
-              sourceQuote: null,
-            },
-          ]),
-    ];
-
     const ruleVerdicts: AnalysisRuleVerdict[] = [
       ...creditVerdicts,
-      ...dimensionVerdicts,
+      ...periodVerdicts,
+      ...languageVerdicts,
     ];
+
+    // The model judged other courses together. Nobody has judged these.
+    const proposedStatus = compositionChanged
+      ? "sin_evaluar"
+      : proposed.proposedStatus;
+    if (compositionChanged) {
+      blockDoubts.push({
+        blockIndex,
+        code: "block_composition_changed",
+        message:
+          "Este bloque se propuso junto con otra asignatura que no se ha podido incluir. La combinación que queda no se ha valorado, así que sigue sin evaluar.",
+        sourceUrl: null,
+      });
+    }
 
     const hasMissingGuides =
       originEditions.some((ed) => !hasAcademicContent(ed)) ||
@@ -575,7 +616,7 @@ export function buildDisjointAnalysisBlocks(
     if (
       !input.isPartial &&
       verifiedClaims.length === 0 &&
-      proposed.proposedStatus !== "sin_evaluar"
+      proposedStatus !== "sin_evaluar"
     ) {
       blockDoubts.push({
         blockIndex,
@@ -625,7 +666,7 @@ export function buildDisjointAnalysisBlocks(
 
     const status = resolveHonestBlockStatus({
       isPartial: input.isPartial,
-      proposedStatus: proposed.proposedStatus,
+      proposedStatus,
       verifiedClaims,
       ruleVerdicts,
       hasMissingGuides,

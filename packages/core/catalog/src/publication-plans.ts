@@ -175,12 +175,12 @@ function checkPlanSource(
     !belongsToInstitution(guideUrl, website) ||
     !belongsToInstitution(source, website)
   )
-    throw new CatalogError("plan_issuer_mismatch");
+    throw new CatalogError("plan_issuer_mismatch", "plan_source");
   // A guide URL cannot evade the connector grammar by changing its path
   // while retaining scope parameters. Never pick the first repeated value.
   const parameters = [...source.searchParams.keys()];
   if (new Set(parameters).size !== parameters.length)
-    throw new CatalogError("plan_course_conflict");
+    throw new CatalogError("plan_course_conflict", "plan_source_scope");
   if (
     (source.hostname === guideUrl.hostname &&
       source.pathname === guideUrl.pathname) ||
@@ -197,7 +197,7 @@ function checkPlanSource(
       facts.academicYear !== guide.academicYear ||
       facts.portalCentreCode !== guide.portalCentreCode
     )
-      throw new CatalogError("plan_course_conflict");
+      throw new CatalogError("plan_course_conflict", "plan_source_scope");
   }
 }
 
@@ -209,13 +209,12 @@ async function selectedPlans(
   const plans = await lockCurrentStudyPlans(studyPlanIds, tx);
   if (
     plans.length !== studyPlanIds.length ||
-    plans.some(
-      (plan, i) =>
-        plan.id !== studyPlanIds[i] || plan.institutionId !== institutionId,
-    )
+    plans.some((plan, i) => plan.id !== studyPlanIds[i])
   ) {
-    throw new CatalogError("plan_issuer_mismatch");
+    throw new CatalogError("plan_issuer_mismatch", "plan_unavailable");
   }
+  if (plans.some((plan) => plan.institutionId !== institutionId))
+    throw new CatalogError("plan_issuer_mismatch", "plan_institution");
   return plans;
 }
 
@@ -232,7 +231,7 @@ function validatePortalCentre(
       (p) => p.centreId !== first.centreId || p.centreName !== first.centreName,
     )
   )
-    throw new CatalogError("plan_course_conflict");
+    throw new CatalogError("plan_course_conflict", "plan_centre");
 }
 
 /** Called only after authorization. Keep the shared version locks until the
@@ -245,7 +244,8 @@ export async function validatePublicationPlans(
 ) {
   const required = requiresOriginPlan(origin.connector);
   if (!studyPlanIds.length) {
-    if (required) throw new CatalogError("plan_course_conflict");
+    if (required)
+      throw new CatalogError("plan_course_conflict", "plan_missing");
     return;
   }
   const plans = await selectedPlans(studyPlanIds, origin.institutionId, tx);
@@ -261,22 +261,22 @@ export async function validatePublicationPlans(
     sourceUrl: origin.sourceUrl,
     extractedCode,
   });
-  if (!guide || guide.academicYear !== academicYear)
-    throw new CatalogError("extraction_invalid");
+  if (!guide) throw new CatalogError("extraction_invalid");
+  if (guide.academicYear !== academicYear)
+    throw new CatalogError("extraction_invalid", "guide_year");
 
   validatePortalCentre(plans, guide);
   const codes = new Set<string>();
   for (const plan of plans) {
     checkPlanSource(plan, guide, guideUrl, origin.connector);
-    if (
-      codes.has(plan.code) ||
-      !coversYear(plan, academicYear) ||
-      !confirmsQuote(plan, guide, origin.sourceUrl)
-    ) {
-      throw new CatalogError("plan_course_conflict");
-    }
+    if (codes.has(plan.code))
+      throw new CatalogError("plan_course_conflict", "plan_repeated");
+    if (!coversYear(plan, academicYear))
+      throw new CatalogError("plan_course_conflict", "plan_validity");
+    if (!confirmsQuote(plan, guide, origin.sourceUrl))
+      throw new CatalogError("plan_course_conflict", "plan_quote");
     codes.add(plan.code);
   }
   if (!codes.has(guide.portalPlanCode))
-    throw new CatalogError("plan_course_conflict");
+    throw new CatalogError("plan_course_conflict", "plan_code");
 }

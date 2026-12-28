@@ -1,4 +1,4 @@
-import { getActor } from "@ea/identity";
+import { pageWrite } from "../../../../../lib/page-write";
 import {
   addAnalysisBlockToDraft,
   parseAddBlockInput,
@@ -22,12 +22,13 @@ const STATUS = {
 /**
  * POST /api/estudiante/propuestas/bloques (M6-05): adds one block of the
  * student's own analysis to their draft for that destination. Body:
- * `{ analysisId, blockId, alsoBlockIds?, expectedRevision?, replaceBlockIds? }`.
+ * `{ analysisId, blockId, alsoBlockIds?, expectedDraftId?, expectedRevision?,
+ * replaceBlockIds? }`. The expected draft and revision always go together;
+ * a revision without the key is an older page and gets `409 conflict`.
  * Several blocks are saved together or not at all. Never creates a saved
  * version.
  */
-export async function POST(request: Request): Promise<Response> {
-  const actor = await getActor(request.headers);
+export const POST = pageWrite(async (request, actor) => {
   if (actor.kind !== "user")
     return Response.json(
       { error: "unauthenticated" },
@@ -45,6 +46,11 @@ export async function POST(request: Request): Promise<Response> {
       { error: "invalid" },
       { status: 400, headers: PRIVATE_HEADERS },
     );
+  if (input === "conflict")
+    return Response.json(
+      { error: "conflict" },
+      { status: 409, headers: PRIVATE_HEADERS },
+    );
   const result = await addAnalysisBlockToDraft(actor, input);
   if (!result.ok) {
     const { ok: _ok, ...error } = result;
@@ -58,4 +64,4 @@ export async function POST(request: Request): Promise<Response> {
     status: result.created ? 201 : 200,
     headers: PRIVATE_HEADERS,
   });
-}
+});

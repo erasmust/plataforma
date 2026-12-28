@@ -14,6 +14,7 @@ import {
   type ExplorerAnalysis,
   type ExplorerAnalysisCoverage,
   type ExplorerContextSummary,
+  type ExplorerDetail,
   type ExplorerOffer,
   type ExplorerRow,
   type ExplorerRule,
@@ -466,7 +467,7 @@ async function Detail({
   closeHref,
   primary,
 }: {
-  row: ExplorerRow;
+  row: ExplorerDetail;
   fit: CourseFit;
   closeHref: string;
   /** False while «Comparar» is the main action of the page. */

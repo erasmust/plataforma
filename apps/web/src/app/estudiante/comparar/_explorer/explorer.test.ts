@@ -560,11 +560,52 @@ describe("explorerView (M6-10)", () => {
       ["idioma", "https://centro.example/r2"],
     ]);
     // A studied destination without offer claims nothing.
-    const pz = explorerView(input()).rows.find((r) => r.id === "pz");
+    const pz = explorerView(
+      input({ query: parseExplorerQuery({ destino: "pz" }) }),
+    ).detail;
     expect(pz).toMatchObject({ rules: [], candidates: null, offers: [] });
   });
 
   describe("course-level rule evidence (M7-01, #415)", () => {
+    it("orders the rules of the open destination only, without setting up the locale per comparison", () => {
+      const closed = screenedCourse("cerrada");
+      Object.defineProperty(closed, "period", {
+        get: () => {
+          throw new Error("the rules of a closed destination were read");
+        },
+      });
+      const open = ["AB10", "ab2", "Á1", "", "ab10"].map((code, i) =>
+        screenedCourse(`x${i}`, {
+          code,
+          period: { status: "compatible", citations: [ruleCitation("r")] },
+        }),
+      );
+      const compare = vi.spyOn(String.prototype, "localeCompare");
+      try {
+        const { detail } = explorerView(
+          input({
+            screening: [
+              item("dr", "Universidad Ficticia Norte", "DE", { courses: open }),
+              item("to", "Universidad Ficticia Sur", "IT", {
+                courses: [closed],
+              }),
+            ],
+            query: parseExplorerQuery({ destino: "dr" }),
+          }),
+        );
+        expect(detail?.rules[0]?.courses.map((c) => c.code)).toEqual([
+          "Á1",
+          "ab2",
+          "AB10",
+          "ab10",
+          "",
+        ]);
+        expect(compare.mock.calls.filter((call) => call[2])).toEqual([]);
+      } finally {
+        compare.mockRestore();
+      }
+    });
+
     it("preserves no_cumple on one course when another course satisfies the same rule, in deterministic order", () => {
       const okCourse = screenedCourse("alg", {
         code: "INF101",

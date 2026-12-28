@@ -12,6 +12,11 @@ import {
   useTransition,
 } from "react";
 import { createPortal } from "react-dom";
+import { accountFetch } from "../../../../lib/account-fetch";
+import {
+  isSessionEnded,
+  reportSessionEnded,
+} from "../../../../lib/session-ended";
 import { cn } from "../../../../lib/utils";
 import { Icon } from "../../_home/icons";
 
@@ -65,6 +70,7 @@ export function useBoard(): Board {
   return board;
 }
 
+const SIGNED_OUT = "unauthenticated";
 /** What was saved of a destination; a deletion answers with it. */
 type Kept = Pick<SavedItem, "offerId" | "priority" | "notes">;
 type Answer = { ok: true; interest?: Kept } | { ok: false; error: string };
@@ -75,8 +81,10 @@ async function send(
   body?: object,
   more: RequestInit = {},
 ): Promise<Answer> {
+  // The notes save themselves: not while nobody is signed in.
+  if (isSessionEnded()) return { ok: false, error: SIGNED_OUT };
   try {
-    const response = await fetch(url, {
+    const response = await accountFetch(url, {
       method,
       ...more,
       ...(body
@@ -93,19 +101,20 @@ async function send(
       } | null;
       return { ok: true, interest: saved?.interest };
     }
+    if (reportSessionEnded(response)) return { ok: false, error: SIGNED_OUT };
     const answer = (await response.json().catch(() => null)) as {
       error?: unknown;
     } | null;
     return { ok: false, error: String(answer?.error ?? response.status) };
   } catch {
-    return { ok: false, error: "network" };
+    return { ok: false, error: isSessionEnded() ? SIGNED_OUT : "network" };
   }
 }
 
 const API = "/api/estudiante/destinos";
 
 const reachable = () =>
-  fetch(API, { cache: "no-store" }).then(
+  accountFetch(API, { cache: "no-store" }).then(
     () => true,
     () => false,
   );
@@ -253,10 +262,18 @@ export function SavedBoard({
       answer.ok ||
       ["limit", "forbidden"].includes(answer.error) ||
       // Without a connection it would leave the page, and what it can undo.
-      (answer.error === "unsure" && (await reachable()));
+      (answer.error === "unsure" &&
+        !isSessionEnded() &&
+        (await reachable()) &&
+        !isSessionEnded());
     mark(item.id, redraw ? "drawing" : null);
     if (redraw) startTransition(() => router.refresh());
     if (!answer.ok) {
+      // The notice of the session already says it.
+      if (answer.error === SIGNED_OUT) {
+        if (undoing) setNotice(undoing);
+        return;
+      }
       setNotice({
         ...undoing,
         error: true,
@@ -628,7 +645,9 @@ export function DestinationNote({
       } else sent.current = stored.current;
       // Something typed meanwhile is not saved yet, and it does not say so.
       if (field.current?.value === text)
-        setState(answer.ok ? "saved" : "error");
+        setState(
+          answer.ok ? "saved" : answer.error === SIGNED_OUT ? "quiet" : "error",
+        );
     });
     inFlight.current = { done, stop: () => control.abort() };
     await done;
