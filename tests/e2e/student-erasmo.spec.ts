@@ -317,7 +317,7 @@ test("shows and says what it has understood, and lets it be changed", async ({
   await page.keyboard.press("Enter");
   await expect(turns).toHaveCount(4);
   await expect(
-    turns.last().getByText("Brno (demostración)", { exact: true }).first(),
+    turns.last().getByText(/^Sobre: Brno \(demostración\)$/),
   ).toBeVisible();
 });
 
