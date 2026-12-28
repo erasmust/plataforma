@@ -67,6 +67,17 @@ export async function resetPasswordLinkFor(email: string): Promise<string> {
   return emailLinkFor(email, "Restablece tu contraseña");
 }
 
+/** The text of the latest verification email sent to `email`. */
+export function verificationTextFor(email: string): string {
+  return (
+    readOutbox()
+      .filter(
+        (m) => m.to === email && m.subject === "Confirma tu correo electrónico",
+      )
+      .at(-1)?.text ?? ""
+  );
+}
+
 async function emailLinkFor(email: string, subject: string): Promise<string> {
   let link = "";
   await expect

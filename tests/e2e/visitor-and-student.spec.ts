@@ -11,6 +11,7 @@ import {
   signUpAndVerify,
   test,
   verificationLinkFor,
+  verificationTextFor,
 } from "./helpers.ts";
 
 test("a visitor is sent to sign-in from the protected areas", async ({
@@ -128,6 +129,10 @@ test("a confirmation link that does not work says how to get another", async ({
     await expectPath(page, "/entrar");
   };
   const link = await verificationLinkFor(email);
+  // A confirmed account signs in instead of getting another link.
+  expect(verificationTextFor(email)).toContain(
+    "Si ya no funciona y tu cuenta sigue sin confirmar, entra",
+  );
   await openBroken(link);
   const notice = page.getByRole("status").filter({
     hasText: "El enlace de confirmación no ha funcionado",
