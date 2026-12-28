@@ -407,7 +407,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(activity).toHaveCount(4);
     await expect(
       activity.getByRole("link", {
-        name: /^Ha cambiado una guía de Brno \(demostración\)/,
+        name: /^El análisis de Brno \(demostración\) está por revisar/,
       }),
     ).toHaveAttribute("href", /^\/estudiante\/analisis\//);
     await expect(
@@ -1028,7 +1028,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     ).toHaveAttribute("target", "_blank");
     await expect(
       notices.getByRole("link", {
-        name: /^Ha cambiado una guía de Brno \(demostración\)/,
+        name: /^Revisa el análisis de Brno \(demostración\)/,
       }),
     ).toHaveAttribute("href", /^\/estudiante\/analisis\//);
     await expect(
