@@ -570,6 +570,11 @@ export function WelcomeForm({
       <ConfirmChangeDialog
         pending={pendingChange}
         courseCount={draft.originCourseIds.length}
+        degreeBody={
+          draft.originCourseIds.length > 0
+            ? t("confirmDegreeBodyWithCourses")
+            : t("confirmDegreeBody")
+        }
         formRef={formRef}
         filterSelector="#institutionId-filter"
         onCancel={() => setPendingChange(null)}

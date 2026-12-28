@@ -1777,6 +1777,8 @@
     "later": "Lo haré luego",
     "finish": "Terminar",
     "saveWithoutCourses": "Guardar sin asignaturas",
+    "confirmDegreeBody": "Al cambiar de titulación se limpiará el plan de estudios o la cohorte seleccionados. El resto de respuestas se conserva.",
+    "confirmDegreeBodyWithCourses": "Al cambiar de titulación se limpiará el plan de estudios o la cohorte seleccionados. Solo se conservarán las asignaturas que también estén en la nueva. El resto de respuestas se conserva.",
     "ticketLabel": "Resumen de tu movilidad",
     "ticketKicker": "Tu movilidad",
     "ticketInstitution": "Tu universidad",

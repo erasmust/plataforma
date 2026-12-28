@@ -445,7 +445,9 @@ test("clearing answers is asked first, and cancelling keeps them", async ({
   const chosen = page.getByRole("radio", { name: /Grado Con Asignaturas/ });
   await chosen.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(degreeDialog).toBeVisible();
+  await expect(degreeDialog).toContainText(
+    "Solo se conservarán las asignaturas que también estén en la nueva.",
+  );
   await page.keyboard.press("Escape");
   await expect(degreeDialog).toBeHidden();
   await expect(chosen).toBeChecked();

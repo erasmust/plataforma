@@ -14,6 +14,7 @@ export type PendingChange = { kind: "university" | "degree"; nextId: string };
 export function ConfirmChangeDialog({
   pending,
   courseCount,
+  degreeBody,
   formRef,
   filterSelector,
   onCancel,
@@ -22,6 +23,8 @@ export function ConfirmChangeDialog({
   pending: PendingChange | null;
   /** Chosen courses that a change of university clears. */
   courseCount: number;
+  /** What a change of degree does here: it differs between the two forms. */
+  degreeBody: string;
   formRef: RefObject<HTMLFormElement | null>;
   filterSelector: string;
   onCancel: () => void;
@@ -69,7 +72,7 @@ export function ConfirmChangeDialog({
       </h2>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
         {degree
-          ? t("confirmDegreeBody")
+          ? degreeBody
           : courseCount > 0
             ? t("confirmUniBodyWithCourses", { count: courseCount })
             : t("confirmUniBody")}

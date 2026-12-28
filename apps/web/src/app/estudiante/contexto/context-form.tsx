@@ -786,6 +786,7 @@ export function StudentContextForm({
       <ConfirmChangeDialog
         pending={pendingChange}
         courseCount={draft.originCourseIds.length}
+        degreeBody={t("confirmDegreeBody")}
         formRef={stageFormRef}
         filterSelector="#institution-filter"
         onCancel={handleCancelPendingChange}
