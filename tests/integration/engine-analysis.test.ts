@@ -1423,6 +1423,41 @@ it("does not leave an analysis waiting when its job cannot be queued", async () 
   expect(run.analysis.status).toBe("completed");
 });
 
+it("keeps an analysis waiting when its job is queued despite the error", async () => {
+  const { suffix, profile, input } = await seedSingleAnalysisPair();
+  const student = makeActor(`synthetic-queued-anyway-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  const now = new Date(`${input.asOf}T12:00:00Z`);
+  const saved = await saveStudentContext(student, profile, {}, now);
+  if (!saved.ok) throw new Error("Missing synthetic context");
+  const queueJob = jobs.enqueue;
+  {
+    using _enqueue = vi
+      .spyOn(jobs, "enqueue")
+      .mockImplementationOnce(async (...args) => {
+        await queueJob(...args);
+        throw new Error("synthetic lost answer");
+      });
+    await expect(
+      requestDestinationAnalysis(student, input, { now }),
+    ).rejects.toThrow("synthetic lost answer");
+  }
+  const row = async () =>
+    (
+      await sql().query(
+        "SELECT status, completed_at FROM engine.analysis WHERE user_id = $1",
+        [student.userId],
+      )
+    ).rows;
+  expect(await row()).toEqual([{ status: "queued", completed_at: null }]);
+  const handlers = createHandlers({ engineAnalysis: { now } }).filter(
+    (handler) => handler.job.name === engineAnalyzeDestinationJob.name,
+  );
+  expect(await drain(handlers)).toMatchObject({ failed: 0 });
+  expect(await row()).toMatchObject([{ status: "completed" }]);
+});
+
 it("accepts 499 and 500 editions, rejects 501 after authorization and stops a queued run without retry", async () => {
   const { suffix, profile, input, destination } =
     await seedSingleAnalysisPair();

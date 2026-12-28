@@ -918,6 +918,11 @@ export async function requestDestinationAnalysis(
     }).catch(async (error: unknown) => {
       // The request that created a shared row may have queued its job.
       if (pending) throw error;
+      // Another request may have shared this row and queued its job meanwhile.
+      const open = await hasOpenJob(engineAnalyzeDestinationJob, {
+        analysisId: created.id,
+      }).catch(() => false);
+      if (open) throw error;
       // Without a job nobody would ever finish this row. A job that did get in
       // despite the error can still start from `failed`.
       await db
