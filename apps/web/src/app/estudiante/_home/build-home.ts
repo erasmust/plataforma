@@ -329,9 +329,11 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     originSystem && originCredits.length === originCourses.length
       ? sum(originCredits)
       : null;
-  const comparableWithToday = (analysisId: string) => {
-    const proven = sources.provenTotals?.get(analysisId);
+  const comparableWithToday = (analysis: Analysis) => {
+    const proven = sources.provenTotals?.get(analysis.id);
     return (
+      // Another selection can add up to the same credits.
+      !(context && isOutdated(analysis, context)) &&
       !!proven &&
       originTotalNow !== null &&
       proven.system === originSystem &&
@@ -414,7 +416,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
               : [],
           ),
         );
-      const comparable = !guidesSince && comparableWithToday(analysis.id);
+      const comparable = !guidesSince && comparableWithToday(analysis);
       const noFigure =
         comparable || guidesSince ? undefined : noFigureOf(analysis);
       totals = {
