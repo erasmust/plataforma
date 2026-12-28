@@ -689,7 +689,7 @@ test("the saved destinations keep notes, up to three finalists and a way back (M
     );
   };
   const before = await saved();
-  await first.getByRole("button", { name: /^Quitar/ }).click();
+  await first.getByRole("button", { name: /^Guardar/ }).click();
   await expect(page.getByRole("status")).toContainText([
     /Has quitado .+ de tus guardados/,
   ]);
