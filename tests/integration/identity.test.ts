@@ -18,7 +18,7 @@ import {
   TeamRoleAlreadyGrantedError,
   UserNotFoundError,
 } from "@ea/identity";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import {
   closeSql,
   cookieHeaders,
@@ -239,6 +239,17 @@ describe("sign-up", () => {
     );
     expect(rows).toEqual([{ n: 1 }]);
     expect(readOutbox().filter((m) => m.to === email)).toHaveLength(1);
+  });
+
+  it("logs what went wrong without what was received", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { logger } = await getAuth().$context;
+      logger.error("Invalid callbackURL: https://received.example.test/x");
+      expect(log.mock.calls).toEqual([["[Better Auth] Invalid callbackURL"]]);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("sends the verification email through the file outbox, in Spanish", async () => {

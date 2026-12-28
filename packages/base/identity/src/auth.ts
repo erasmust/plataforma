@@ -19,6 +19,7 @@ import {
   lockAccountForWrite,
   runAccountDeletionCleanups,
 } from "./account-deletion.ts";
+import { logAuthEvent } from "./auth-log.ts";
 import { readIdentityEnv } from "./env.ts";
 import { ensureInitialStudentMembership } from "./memberships.ts";
 import {
@@ -801,6 +802,7 @@ function createAuth() {
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database,
+    logger: { log: logAuthEvent },
     // We collect no name and no image, so nothing may write them later.
     disabledPaths: ["/update-user"],
     emailAndPassword: {
