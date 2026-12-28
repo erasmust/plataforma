@@ -144,6 +144,8 @@ export function SavedBoard({
     item: SavedItem,
     request: () => Promise<Answer>,
     done: Notice | ((kept?: Kept) => Notice),
+    /** The notice to go back to if this, which undoes it, does not work. */
+    undoing?: Notice,
   ) {
     if (busy) return;
     setSending(true);
@@ -155,6 +157,7 @@ export function SavedBoard({
     );
     if (!answer.ok) {
       setNotice({
+        ...undoing,
         error: true,
         text: t(answer.error === "limit" ? "errorLimit" : "error"),
       });
@@ -241,6 +244,7 @@ export function SavedBoard({
           : answer;
       },
       { text: t("restored", { name: item.name }) },
+      removed(item),
     );
   }
 
