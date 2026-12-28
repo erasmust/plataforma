@@ -35,14 +35,16 @@ const actorUserIdSchema = z
   .optional()
   .default(null);
 
+export const MAX_FINGERPRINT_LIST_SIZE = 500;
+
 const fingerprintBaseShape = {
   originInstitutionId: uuid,
   destinationInstitutionId: uuid,
   academicYear,
   period: z.enum(memoryPeriods),
-  originCourseEditionIds: z.array(uuid).max(500),
-  destinationCourseEditionIds: z.array(uuid).max(500),
-  ruleVersionIds: z.array(uuid).max(500),
+  originCourseEditionIds: z.array(uuid).max(MAX_FINGERPRINT_LIST_SIZE),
+  destinationCourseEditionIds: z.array(uuid).max(MAX_FINGERPRINT_LIST_SIZE),
+  ruleVersionIds: z.array(uuid).max(MAX_FINGERPRINT_LIST_SIZE),
   evaluationDigest: sha256Hex.optional(),
   similarityModelVersion: versionString,
   llmModelVersion: versionString.nullable(),

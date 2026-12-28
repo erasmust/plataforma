@@ -54,7 +54,6 @@ export const STUDENT_DEADLINES_PATH = "/estudiante/plazos";
 export const STUDENT_SOURCES_PATH = "/estudiante/fuentes";
 export const STUDENT_CATALOG_PATH = "/catalogo";
 export const ACCOUNT_SECURITY_PATH = "/cuenta/seguridad";
-export const STUDENT_HOME_REQUEST = "ea-student-home-request";
 export const STUDENT_HOME_PATH = "/estudiante";
 export const STUDENT_CONTEXT_PATH = "/estudiante/contexto";
 export const STUDENT_PLAN_PATH = "/estudiante/plan";

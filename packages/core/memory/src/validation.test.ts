@@ -35,6 +35,32 @@ const validPartial = {
 };
 
 describe("memory validation schemas", () => {
+  it.each([
+    "originCourseEditionIds",
+    "destinationCourseEditionIds",
+    "ruleVersionIds",
+  ])(
+    "enforces the same 500-ID limit for fingerprint and registration on %s",
+    (key) => {
+      const ids = Array.from(
+        { length: 501 },
+        (_, i) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, "0")}`,
+      );
+      for (const count of [499, 500, 501]) {
+        const input = { ...validComplete, [key]: ids.slice(0, count) };
+        expect(analysisFingerprintInput.safeParse(input).success).toBe(
+          count <= 500,
+        );
+        expect(
+          registerAnalysisMemoryInput.safeParse({
+            ...input,
+            analysisId: ANALYSIS_ID,
+          }).success,
+        ).toBe(count <= 500);
+      }
+    },
+  );
+
   it("accepts valid complete and partial fingerprint inputs and normalizes UUIDs", () => {
     const complete = analysisFingerprintInput.parse({
       ...validComplete,

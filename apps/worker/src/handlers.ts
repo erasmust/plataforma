@@ -1,9 +1,11 @@
 import {
+  AnalysisCapacityExceededError,
   engineAnalyzeDestinationJob,
   engineIndexEditionEmbeddingJob,
   type IndexEditionEmbeddingOptions,
   indexEditionEmbedding,
   type RunAnalysisOptions,
+  type RunAnalysisResult,
   runDestinationAnalysis,
 } from "@ea/engine";
 import { getFileStore } from "@ea/files";
@@ -206,11 +208,24 @@ export function createHandlers(
     // Idempotent destination analysis execution with literal citation verification,
     // memory reuse and partial-mode degradation when AI is off (I2-06a).
     handleJob(engineAnalyzeDestinationJob, async (payload, context) => {
-      const result = await runDestinationAnalysis(payload.analysisId, {
-        ...options.engineAnalysis,
-        finalAttempt:
-          context.attempt >= engineAnalyzeDestinationJob.retry.retryLimit,
-      });
+      let result: RunAnalysisResult;
+      try {
+        result = await runDestinationAnalysis(payload.analysisId, {
+          ...options.engineAnalysis,
+          finalAttempt:
+            context.attempt >= engineAnalyzeDestinationJob.retry.retryLimit,
+        });
+      } catch (error) {
+        // The engine has recorded a terminal failure. Acknowledge this delivery
+        // so pg-boss does not retry the same oversized input.
+        if (!(error instanceof AnalysisCapacityExceededError)) throw error;
+        log("error", "engine.analyze_destination capacity exceeded", {
+          jobId: context.jobId,
+          attempt: context.attempt,
+          analysisId: payload.analysisId,
+        });
+        return;
+      }
       log("info", "engine.analyze_destination done", {
         jobId: context.jobId,
         attempt: context.attempt,
