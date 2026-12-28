@@ -634,6 +634,11 @@ export async function requestDestinationAnalysis(
     return { ok: false, error: "same_institution" };
   }
 
+  // Nothing to compare: the result would blame guides nobody asked about.
+  if (context.originCourseIds.length === 0) {
+    return { ok: false, error: "origin_courses_required" };
+  }
+
   const [destInstitution] = await listInstitutionsByIds(
     [parsed.data.destinationInstitutionId],
     db,

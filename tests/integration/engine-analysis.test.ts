@@ -1356,6 +1356,38 @@ async function seedSingleAnalysisPair(suffix = randomSyntheticSuffix()) {
   };
 }
 
+it("rejects a request without chosen origin courses and creates nothing", async () => {
+  const { suffix, profile, input } = await seedSingleAnalysisPair();
+  const student = makeActor(`synthetic-no-courses-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  const saved = await saveStudentContext(
+    student,
+    { ...profile, originCourseIds: [] },
+    {},
+  );
+  if (!saved.ok) throw new Error("Missing synthetic context");
+  expect(await requestDestinationAnalysis(student, input)).toEqual({
+    ok: false,
+    error: "origin_courses_required",
+  });
+  // Someone else's profile is still denied before any reason about it.
+  const stranger = makeActor(`synthetic-stranger-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  expect(
+    await requestDestinationAnalysis(stranger, {
+      ...input,
+      contextId: saved.context.id,
+    }),
+  ).toEqual({ ok: false, error: "forbidden" });
+  const { rows } = await sql().query(
+    "SELECT id FROM engine.analysis WHERE user_id = $1",
+    [student.userId],
+  );
+  expect(rows).toEqual([]);
+});
+
 it("does not leave an analysis waiting when its job cannot be queued", async () => {
   const { suffix, profile, input } = await seedSingleAnalysisPair();
   const student = makeActor(`synthetic-queue-${suffix}`, [
