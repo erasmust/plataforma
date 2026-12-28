@@ -219,18 +219,25 @@ export function courseFit(input: CourseFitInput): CourseFit {
         };
       case "bloque": {
         const { block } = result;
+        const status = a.isPartial ? "sin_evaluar" : block.status;
         const open = a.isPartial ? [] : block.doubts.filter(isOpenQuestion);
         return {
           ...base,
-          status: a.isPartial ? "sin_evaluar" : block.status,
+          status,
           href: motor(block.id),
           titles: block.destinationCourseEditionIds.flatMap(
             (id) => editions.get(id)?.title || [],
           ),
-          sharedWith: block.originCourseEditionIds.flatMap((id) => {
-            const other = editions.get(id);
-            return other && other.courseId !== courseId ? other.title : [];
-          }),
+          // Not evaluated is not an equivalence, of one course or of several.
+          sharedWith:
+            status === "sin_evaluar"
+              ? []
+              : block.originCourseEditionIds.flatMap((id) => {
+                  const other = editions.get(id);
+                  return other && other.courseId !== courseId
+                    ? other.title?.trim() || other.code || []
+                    : [];
+                }),
           doubts: open.length,
           questions: open.map((d) => d.message),
           needsReview,
