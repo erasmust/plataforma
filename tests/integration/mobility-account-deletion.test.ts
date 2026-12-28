@@ -1,15 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { closeDb } from "@ea/db";
 import {
+  type Actor,
   getAuth,
   loadUserActorByEmail,
   registerAccountDeletionCleanup,
   runAccountDeletionCleanups,
 } from "@ea/identity";
+import { saveEntry } from "@ea/institutions";
 import {
+  addDestinationInterest,
   purgeMutableStudentDataForUser,
   recordHomeVisit,
   registerMobilityAccountDeletionCleanup,
+  saveProposalDraft,
+  saveStudentContext,
 } from "@ea/mobility";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -331,45 +336,155 @@ describe("every table with student data (S-07, S-17)", () => {
     expect(await tablesMentioning(userId)).toEqual(KEPT_TABLES);
     expect(await tablesMentioning(email)).toEqual([]);
   });
+});
 
-  it("stays empty when the student writes while the account is deleted", async () => {
-    const student = await signUpVerified();
-    const control = await signUpVerified();
-    await seedMobility(control.userId);
-    const headers = await signInHeaders(student.email);
-    const actor = await loadUserActorByEmail(student.email);
-    // Runs after the cleanup of mobility and before the account is removed.
-    const unregister = registerAccountDeletionCleanup(
-      "synthetic-late-write",
-      async (userId) => {
-        if (userId !== student.userId) return;
-        await seedMobility(userId);
-        await sql().query(
-          "DELETE FROM mobility.student_context WHERE user_id = $1",
-          [userId],
-        );
-      },
+describe("student writes while the account is deleted (S-07, S-17)", () => {
+  const source = {
+    sourceUrl: "https://account-deletion.example.test/fuente",
+    sourceQuote: "Fuente ficticia.",
+  };
+  let institutionId: string;
+  let destinationInstitutionId: string;
+  let degreeId: string;
+
+  beforeAll(async () => {
+    const entry = async (...args: Parameters<typeof saveEntry>) => {
+      const saved = await saveEntry(...args);
+      if (!saved.ok) throw new Error(saved.error);
+      return saved.id;
+    };
+    const institution = (name: string) => {
+      const code = `${name}-${randomUUID().slice(0, 8)}`;
+      return entry(
+        "institution",
+        null,
+        {
+          code,
+          name: `Universidad ficticia ${name}`,
+          country: "España",
+          website: `https://${code.toLowerCase()}.example.test`,
+          ...source,
+        },
+        "synthetic",
+      );
+    };
+    institutionId = await institution("ORIGEN");
+    destinationInstitutionId = await institution("DESTINO");
+    degreeId = await entry(
+      "degree",
+      null,
+      { institutionId, name: "Grado ficticio", level: "Grado", ...source },
+      "synthetic",
     );
-    try {
-      const deleted = await getAuth().api.deleteUser({
-        body: { password: PASSWORD },
-        headers,
-      });
-      expect(deleted.success).toBe(true);
-    } finally {
-      unregister();
-    }
-    for (const table of MUTABLE_TABLES) {
-      expect(await countRows(table, student.userId), table).toBe(0);
-      expect(await countRows(table, control.userId), table).toBeGreaterThan(0);
-    }
+  });
 
-    // A request that resolved its session before the deletion ends up here.
-    expect(await recordHomeVisit(actor)).toEqual({
-      ok: false,
-      error: "unauthenticated",
+  async function signedIn() {
+    const { email, userId } = await signUpVerified();
+    const headers = await signInHeaders(email);
+    return {
+      userId,
+      actor: await loadUserActorByEmail(email),
+      deleteAccount: () =>
+        getAuth().api.deleteUser({ body: { password: PASSWORD }, headers }),
+    };
+  }
+
+  const saveContext = (actor: Actor) =>
+    saveStudentContext(actor, {
+      institutionId,
+      degreeId,
+      period: "S1",
+      languages: ["Inglés"],
+      originCourseIds: [],
     });
-    expect(await countRows("mobility.home_visit", student.userId)).toBe(0);
+  const addDestination = (actor: Actor) =>
+    addDestinationInterest(actor, {
+      destinationInstitutionId,
+      priority: 1,
+      notes: NOTE,
+    });
+  const draft = () => ({
+    destinationInstitutionId,
+    period: "S1",
+    title: TITLE,
+  });
+
+  /** Resolves once a query like this one waits for a lock. */
+  const waitForBlocked = (query: string) =>
+    expect
+      .poll(
+        async () =>
+          (
+            await sql().query(
+              `SELECT 1 FROM pg_stat_activity
+               WHERE datname = current_database() AND wait_event_type = 'Lock'
+                 AND query ILIKE $1`,
+              [query],
+            )
+          ).rowCount,
+        { timeout: 5000 },
+      )
+      .toBe(1);
+  const ACCOUNT_LOCK = 'select%"identity"."user"%for update%';
+
+  async function expectNothingLeft(userId: string) {
+    for (const table of [...MUTABLE_TABLES, 'identity."session"']) {
+      expect(await countRows(table, userId), table).toBe(0);
+    }
+  }
+
+  it("refuses every write of a session read before the deletion", async () => {
+    const { userId, actor, deleteAccount } = await signedIn();
+    expect((await deleteAccount()).success).toBe(true);
+
+    const refused = { ok: false, error: "unauthenticated" };
+    expect(await saveContext(actor)).toEqual(refused);
+    expect(await addDestination(actor)).toEqual(refused);
+    expect(await saveProposalDraft(actor, draft())).toEqual(refused);
+    expect(await recordHomeVisit(actor)).toEqual(refused);
+    await expectNothingLeft(userId);
+  });
+
+  it("removes a destination that was being added", async () => {
+    const { userId, actor, deleteAccount } = await signedIn();
+    expect(await saveContext(actor)).toMatchObject({ ok: true });
+    const barrier = await sql().connect();
+    const key = `ea.mobility.finalists:${userId}`;
+    try {
+      await barrier.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [
+        key,
+      ]);
+      const adding = addDestination(actor);
+      await waitForBlocked("select pg_advisory_xact_lock%");
+      const deleting = deleteAccount();
+      await Promise.race([deleting, waitForBlocked(ACCOUNT_LOCK)]);
+      await barrier.query(
+        "SELECT pg_advisory_unlock(hashtextextended($1, 0))",
+        [key],
+      );
+      expect(await adding).toMatchObject({ ok: true });
+      expect((await deleting).success).toBe(true);
+    } finally {
+      // Ends the session, and with it the lock if the test stopped early.
+      barrier.release(true);
+    }
+    await expectNothingLeft(userId);
+  });
+
+  it("removes a draft that was being saved", async () => {
+    const { userId, actor, deleteAccount } = await signedIn();
+    expect(await saveContext(actor)).toMatchObject({ ok: true });
+    let deleting: ReturnType<typeof deleteAccount> | undefined;
+    const saved = await saveProposalDraft(actor, draft(), {
+      attribute: async (_tx, _actor, _scope, blocks) => {
+        deleting = deleteAccount();
+        await Promise.race([deleting, waitForBlocked(ACCOUNT_LOCK)]);
+        return blocks;
+      },
+    });
+    expect(saved).toMatchObject({ ok: true });
+    expect((await deleting)?.success).toBe(true);
+    await expectNothingLeft(userId);
   });
 });
 
