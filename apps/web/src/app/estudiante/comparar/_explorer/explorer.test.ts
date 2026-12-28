@@ -395,6 +395,47 @@ describe("explorerView (M6-10)", () => {
     });
   });
 
+  it("does not take a language it cannot read for another one", () => {
+    const evidence = (teachingLanguages: string[], without = 0) => ({
+      requestedAcademicYear: null,
+      guideAcademicYears: ["2026-27"],
+      mismatchedEditionIds: null,
+      teachingLanguages,
+      editionsWithoutTeachingLanguage: without,
+    });
+    const run = (over: Partial<DestinationScreeningItem>) => {
+      const view = explorerView(
+        input({
+          screening: [item("a", "Alpha", "Italia", over)],
+          extraInstitutions: [],
+          interests: [],
+          query: parseExplorerQuery({ filtro: "ingles" }),
+        }),
+      );
+      return [
+        view.rows.length,
+        view.hiddenForMissingData.ingles,
+        view.outside.flatMap((o) => o.reasons),
+      ];
+    };
+    const unknown = [0, 1, ["ingles_sin_confirmar"]];
+    for (const text of ["English only", "Not English", "No consta", "SE"]) {
+      expect(run({ guideEvidence: evidence([text]) })).toEqual(unknown);
+      expect(
+        run({ courses: [screenedCourse("x", { languages: [text] })] }),
+      ).toEqual(unknown);
+    }
+    expect(run({ guideEvidence: evidence(["Italiano"], 1) })).toEqual(unknown);
+    expect(run({ guideEvidence: evidence(["Italiano"]) })).toEqual([
+      0,
+      0,
+      ["sin_ingles"],
+    ]);
+    expect(
+      run({ guideEvidence: evidence(["Italiano", "English"], 1) }),
+    ).toEqual([1, 0, []]);
+  });
+
   it("counts unique hidden destinations after search and excludes unrelated filters", () => {
     const unknown = item("a", "Alpha", "Italia", {
       coverage: { ...item("a", "Alpha", "Italia").coverage, status: "parcial" },
@@ -1223,9 +1264,10 @@ describe("explorerView (M6-10)", () => {
         months: null,
         languages: [],
         languageRequirement: null,
-        english: false,
+        // The language of the offer is not that of the guides: not known.
+        english: null,
       });
-      expect(detail([b, a], "A")?.english).toBe(false);
+      expect(detail([b, a], "A")?.english).toBeNull();
       for (const offers of [
         [a, b],
         [b, a],

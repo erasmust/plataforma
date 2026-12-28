@@ -17,12 +17,10 @@ function names(): Map<string, string> {
   known = new Map([
     ["castellano", "es"],
     ["castilian", "es"],
+    ["inglesa", "en"],
   ]);
   const letters = [..."abcdefghijklmnopqrstuvwxyz"];
-  const codes = letters
-    .flatMap((a) => letters.map((b) => a + b))
-    // One code for each language: «ji» is an old one of «yi».
-    .filter((code) => Intl.getCanonicalLocales(code)[0] === code);
+  const codes = letters.flatMap((a) => letters.map((b) => a + b));
   const add = (locale: string, of: readonly string[]) => {
     const display = new Intl.DisplayNames(locale, {
       type: "language",
@@ -30,7 +28,9 @@ function names(): Map<string, string> {
     });
     for (const code of of) {
       const name = plain(display.of(code) ?? "");
-      if (/^\p{L}+$/u.test(name) && !known?.has(name)) known?.set(name, code);
+      // Two letters are read as a code: «Yi» is also a language in German.
+      if (!/^\p{L}+$/u.test(name) || /^[a-z]{2}$/.test(name)) continue;
+      if (!known?.has(name)) known?.set(name, code);
     }
   };
   for (const locale of NAMED_IN) add(locale, codes);
@@ -44,49 +44,49 @@ const FILLER =
   /^(?:[abc][12]|nivel|level|y|e|o|and|or|idiomas?|languages?|lengua|materna|nativ[oa]|native|bilingue|bilingual)$/;
 
 /**
- * Codes that, alone, are read as a language and not as a country: «SE» may be
- * Sweden and not Northern Sami, so the others confirm a match but never deny it.
+ * Codes read as a language when they are alone. The rest are also those of a
+ * country with another one: «SE» is Sweden and Northern Sami.
  */
-const CLEAR_CODES = new Set(
+const CODES = new Set(
   "es en fr de it pt nl pl sv da fi cs hu ro el".split(" "),
 );
 
+/** What may stand between two words; an «?» is not one, so it is not read. */
+const BETWEEN = /[\s,.;:/|()+&-]+/;
+
 /**
- * The languages a text names. With a word that is not understood, which may
- * be a «not», it names none; `complete` is whether it can also deny a match.
+ * The languages a text names, or null when any part of it is not understood:
+ * it may be a «not», a «maybe» or something that is no language at all.
  */
-function read(value: string): { codes: Set<string>; complete: boolean } {
+function read(value: string): Set<string> | null {
   const text = plain(value);
+  if (CODES.has(text)) return new Set([text]);
   const codes = new Set<string>();
-  // A bare code counts only alone: «no» or «es» are also words.
-  if (/^[a-z]{2}$/.test(text) && [...names().values()].includes(text))
-    return { codes: codes.add(text), complete: CLEAR_CODES.has(text) };
-  for (const word of text.split(/[^\p{L}\p{N}]+/u)) {
+  for (const word of text.split(BETWEEN)) {
     if (!word || FILLER.test(word)) continue;
-    const code = /^(?:ingl|engl)/.test(word) ? "en" : names().get(word);
-    if (!code) return { codes: new Set(), complete: false };
+    const code = names().get(word);
+    if (!code) return null;
     codes.add(code);
   }
-  return { codes, complete: codes.size > 0 };
+  return codes.size > 0 ? codes : null;
 }
-
-export const isEnglish = (value: string) => read(value).codes.has("en");
 
 /**
  * Whether one of the languages of a guide is one of the student's; null when
- * there is no match and a name of either side is not understood.
+ * it is not known, which is neither a «yes» nor a «no».
  */
 export function sharesLanguage(
   guide: readonly string[],
   own: readonly string[],
 ): boolean | null {
   const [theirs, mine] = [guide.map(read), own.map(read)];
-  const spoken = new Set(mine.flatMap((l) => [...l.codes]));
-  const same = new Set(own.map(plain));
-  if (
-    guide.some((l) => same.has(plain(l))) ||
-    theirs.some((l) => [...l.codes].some((code) => spoken.has(code)))
-  )
+  const spoken = new Set(mine.flatMap((codes) => [...(codes ?? [])]));
+  if (theirs.some((codes) => [...(codes ?? [])].some((c) => spoken.has(c))))
     return true;
-  return [...theirs, ...mine].every((l) => l.complete) ? false : null;
+  const known = [theirs, mine].every((l) => l.length > 0 && !l.includes(null));
+  return known ? false : null;
 }
+
+/** Whether something is taught in English, or null when it is not known. */
+export const taughtInEnglish = (guide: readonly string[]) =>
+  sharesLanguage(guide, ["en"]);
