@@ -202,6 +202,8 @@ export type NextStep =
   | { rule: "reintentar_analisis"; destinationId: string; analysisId: string }
   /** The result in focus cannot be compared with today's selection. */
   | { rule: "repetir_analisis"; destinationId: string; analysisId: string }
+  /** The same, but a chosen course has no guide: repeating won't solve it. */
+  | { rule: "falta_guia"; destinationId: string }
   | { rule: "resolver_condicional"; destinationId: string; courseId: string }
   | { rule: "buscar_alternativa"; destinationId: string; courseId: string }
   /** No draft, or an empty one (`draftId` set): there is nothing to version yet. */

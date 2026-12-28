@@ -1,4 +1,4 @@
-import { missingGuideTitles } from "./missing-guides";
+import { formatCourseList, missingGuideTitles } from "./missing-guides";
 import type { NextStep, NoFigure, StudentHome } from "./types";
 
 /**
@@ -209,6 +209,15 @@ function stepView(
         href: "/estudiante/asignaturas",
         primaryLabel: step.rule,
       };
+    case "falta_guia": {
+      const courses = missingGuideTitles(home);
+      return {
+        rule: step.rule,
+        values: { courses: formatCourseList(courses), count: courses.length },
+        href: "/estudiante/asignaturas",
+        primaryLabel: step.rule,
+      };
+    }
     case "revisar_guia_cambiada":
     case "repetir_analisis":
       return {

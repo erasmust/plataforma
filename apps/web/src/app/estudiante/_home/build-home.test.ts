@@ -9,7 +9,7 @@ import {
   upcomingDeadlines,
 } from "./build-home";
 import { balanceFor } from "./destinations";
-import { headlineFor } from "./hero";
+import { headlineFor, nextStepView } from "./hero";
 import { journeyStages } from "./journey";
 import { evidenceView, matrixView } from "./matrix";
 import { sinceLastVisit } from "./since";
@@ -589,6 +589,36 @@ describe("student home: state and next step", () => {
     });
     expect(changed.nextStep.rule).toBe("repetir_analisis");
     expect(headlineFor(changed).kind).toBe("sin_comparar");
+  });
+
+  it("names the missing guide before asking to repeat an older analysis", () => {
+    const { context } = sources();
+    if (!context) throw new Error("context");
+    const changed = {
+      context: { ...context, updatedAt: new Date("2026-12-03T10:00:00Z") },
+      provenTotals: new Map([["a-bo", null]]),
+    };
+    const missing = {
+      originEditions: originEditions.filter((e) => e.courseId !== "is"),
+      courseTitles: new Map([["is", "Ingeniería del Software"]]),
+    };
+    const home = buildStudentHome(sources({ ...changed, ...missing }));
+    expect(headlineFor(home).kind).toBe("sin_guias");
+    expect(home.nextStep).toEqual({ rule: "falta_guia", destinationId: "bo" });
+    expect(nextStepView(home)).toMatchObject({
+      values: { courses: "Ingeniería del Software", count: 1 },
+      href: "/estudiante/asignaturas",
+    });
+    // Courses outside the plan are a different problem, and come first.
+    expect(
+      buildStudentHome(
+        sources({ ...changed, ...missing, outsidePlan: new Set(["is"]) }),
+      ).nextStep.rule,
+    ).toBe("revisar_asignaturas");
+    // With every guide there, repeating it is what helps.
+    expect(buildStudentHome(sources(changed)).nextStep.rule).toBe(
+      "repetir_analisis",
+    );
   });
 
   it("does not repeat an analysis because credits cannot be added up", () => {

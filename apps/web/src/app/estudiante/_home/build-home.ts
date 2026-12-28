@@ -795,6 +795,8 @@ export function decideNextStep(input: {
         ...(input.focusOutdated ? { outdated: true } : {}),
       }
     );
+  if (input.focusOutdated && input.originGuidesMissing)
+    return { rule: "falta_guia", destinationId };
   if (
     input.focusOutdated ||
     (input.focusUnproven && !input.originGuidesMissing)
