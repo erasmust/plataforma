@@ -10,7 +10,7 @@ type Course = {
 };
 type Saved = Pick<
   ProposalVersionRecord,
-  "id" | "versionNumber" | "destinationInstitutionId" | "snapshot"
+  "id" | "draftId" | "versionNumber" | "destinationInstitutionId" | "snapshot"
 >;
 
 function course(
@@ -30,9 +30,13 @@ function course(
  * Only this projection crosses the server boundary. The original snapshot
  * includes notes, evidence, analysis references and resolved doubts.
  */
-export function documentIndex(versions: readonly Saved[]) {
+export function documentIndex(
+  versions: readonly Saved[],
+  /** The drafts that still exist: a version outlives its own. */
+  drafts: ReadonlySet<string> = new Set(),
+) {
   const entries = versions.map(
-    ({ id, versionNumber, destinationInstitutionId, snapshot: s }) => {
+    ({ id, draftId, versionNumber, destinationInstitutionId, snapshot: s }) => {
       const { name, code } = s.destinationInstitution;
       const blocks = s.blocks.map((b) => ({
         id: b.id,
@@ -57,6 +61,10 @@ export function documentIndex(versions: readonly Saved[]) {
           snapshot: s,
         }),
         id,
+        proposalHref:
+          draftId && drafts.has(draftId)
+            ? `/estudiante/propuestas/${draftId}`
+            : null,
         number: versionNumber,
         destinationId: destinationInstitutionId,
         name,

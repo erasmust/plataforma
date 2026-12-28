@@ -1,4 +1,4 @@
-import { listProposalVersions } from "@ea/mobility";
+import { listProposalDrafts, listProposalVersions } from "@ea/mobility";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -54,8 +54,9 @@ async function Documents({
   actor: Parameters<typeof listProposalVersions>[0];
   searchParams: Params;
 }) {
-  const [result, t, { version }] = await Promise.all([
+  const [result, drafts, t, { version }] = await Promise.all([
     listProposalVersions(actor),
+    listProposalDrafts(actor),
     getTranslations("StudentDocuments"),
     searchParams,
   ]);
@@ -63,7 +64,10 @@ async function Documents({
   // Resolve direct links only against the signed-in student's authorized rows.
   const unavailable =
     version !== undefined && !result.versions.some((v) => v.id === version);
-  const index = documentIndex(unavailable ? [] : result.versions);
+  const index = documentIndex(
+    unavailable ? [] : result.versions,
+    new Set(drafts.ok ? drafts.drafts.map((d) => d.id) : []),
+  );
   if (index.documents.length)
     return (
       <>

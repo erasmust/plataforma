@@ -1418,6 +1418,7 @@
     "progressTitle": "Analizando destino…",
     "progressBody": "Esta pantalla se actualiza sola al terminar.",
     "progressRefresh": "Comprobar estado",
+    "progressStill": "Sigue en curso.",
     "progressRefreshing": "Comprobando…",
     "disclaimer": "Esto es una recomendación. Decide tu universidad.",
     "proposalFromAnalysisLink": "Preparar una propuesta con este análisis"
@@ -2165,6 +2166,7 @@
     "origin": "Asignaturas de origen",
     "destination": "Asignaturas de destino",
     "noBlocks": "Versión sin equivalencias",
+    "openProposal": "Abrir la propuesta",
     "questions": "{count, plural, one {Duda al guardar} other {Dudas al guardar}}",
     "download": "Descargar PDF · {destination} v{number}",
     "retry": "Reintentar descarga · {destination} v{number}",
