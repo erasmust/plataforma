@@ -104,7 +104,7 @@ describe("welcome model (M6-26)", () => {
       period: "S1",
     });
     const at = (asked: string | null, value: ProfileDraft, confirmed = "") =>
-      resolveScreen(asked, value, confirmed, "universidad");
+      resolveScreen(asked, value, confirmed, "universidad", "asignaturas");
     expect(at("asignaturas", draft())).toBe("universidad");
     // A proposed degree is not an answer until the student confirms it.
     expect(at("asignaturas", answers)).toBe("titulacion");
@@ -112,6 +112,16 @@ describe("welcome model (M6-26)", () => {
     expect(at("asignaturas", answers, "a1")).toBe("asignaturas");
     expect(at("titulacion", answers, "a1")).toBe("titulacion");
     expect(at("otra-cosa", answers, "a1")).toBe("universidad");
+    // Answering does not open the next screen, whatever the address says.
+    expect(
+      resolveScreen(
+        "asignaturas",
+        draft({ institutionId: "b" }),
+        "",
+        "universidad",
+        "universidad",
+      ),
+    ).toBe("universidad");
   });
 
   it("asks for the courses of exactly these studies", () => {

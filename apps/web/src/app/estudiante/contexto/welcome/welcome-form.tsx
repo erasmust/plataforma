@@ -124,12 +124,15 @@ export function WelcomeForm({
   useEffect(profileDeleted.clear, []);
 
   // Each screen has its address, so the browser's Back keeps the answers too.
+  const first = only ? "titulacion" : "universidad";
+  const [reached, setReached] = useState<WelcomeScreen>(first);
   const requested = searchParams.get("paso");
   const screen = resolveScreen(
     requested,
     draft,
     confirmedDegreeId,
-    only ? "titulacion" : "universidad",
+    first,
+    reached,
   );
   const step = stepOfScreen(screen);
 
@@ -146,6 +149,11 @@ export function WelcomeForm({
   const go = useCallback((next: WelcomeScreen) => {
     setError(null);
     setSaveErrors(null);
+    setReached((current) =>
+      WELCOME_SCREENS.indexOf(next) > WELCOME_SCREENS.indexOf(current)
+        ? next
+        : current,
+    );
     window.history.pushState(null, "", `?paso=${next}`);
   }, []);
 
@@ -157,13 +165,13 @@ export function WelcomeForm({
     window.scrollTo(0, 0);
   }, [screen]);
 
-  // An address ahead of the answers becomes the one on screen. Otherwise the
-  // next answer would reach it and move on without «Continuar».
+  // An address ahead of the answers becomes the one on screen. The router does
+  // it: right after a load it does not follow the history of the browser yet.
   useEffect(() => {
     if (requested !== null && requested !== screen) {
-      window.history.replaceState(null, "", `?paso=${screen}`);
+      router.replace(`?paso=${screen}`, { scroll: false });
     }
-  }, [requested, screen]);
+  }, [router, requested, screen]);
 
   const query = coursesQuery(draft);
   const ready = catalog?.query === query;

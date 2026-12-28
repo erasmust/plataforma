@@ -78,12 +78,15 @@ export function validateWhen(draft: ProfileDraft): StepValidationError | null {
 /**
  * The screen to show for `?paso=`. An address never skips an answer: after a
  * reload the answers are gone, so it starts again from the first one missing.
+ * Nor does it move on by itself: `reached` is the last screen opened by the
+ * student, and answering in one does not open the next.
  */
 export function resolveScreen(
   requested: string | null,
   draft: ProfileDraft,
   confirmedDegreeId: string,
   first: WelcomeScreen,
+  reached: WelcomeScreen,
 ): WelcomeScreen {
   const furthest = !draft.institutionId
     ? 0
@@ -94,7 +97,11 @@ export function resolveScreen(
         : 3;
   const asked = WELCOME_SCREENS.indexOf(requested as WelcomeScreen);
   const index = asked < 0 ? WELCOME_SCREENS.indexOf(first) : asked;
-  return WELCOME_SCREENS[Math.min(index, furthest)] ?? first;
+  return (
+    WELCOME_SCREENS[
+      Math.min(index, furthest, WELCOME_SCREENS.indexOf(reached))
+    ] ?? first
+  );
 }
 
 /** Address of the published courses for these answers; also identifies them. */
