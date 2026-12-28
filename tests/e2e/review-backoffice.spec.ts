@@ -285,7 +285,9 @@ test("team with MFA reviews guides, publishes to the public catalog and checks c
 
   await page.goto("/catalogo");
   await page
-    .getByRole("link", { name: fixture.institutionName, exact: true })
+    .getByRole("link", {
+      name: new RegExp(`^${fixture.institutionName} \\d+ titulaci`),
+    })
     .click();
   await page
     .getByRole("link", { name: fixture.degreeName, exact: true })
