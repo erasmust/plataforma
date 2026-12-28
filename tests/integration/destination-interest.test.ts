@@ -761,6 +761,22 @@ describe("finalists among the saved destinations (M6-25)", () => {
     });
     expect((await finalists()).map(([, place]) => place)).toEqual([1, 2, 3]);
 
+    // Nor to one that is already a finalist, also with two requests at once.
+    const [first, second, third] = (await finalists()).map(([id]) => id);
+    await set(String(first), { priority: 2 });
+    expect((await finalists()).map(([, place]) => place)).toEqual([1, 2, 3]);
+    await set(String(third), { finalist: false });
+    const moved = await Promise.all(
+      [first, second].map((id) => set(String(id), { priority: 3 })),
+    );
+    expect(moved.every((r) => r.ok)).toBe(true);
+    const places = (await finalists()).map(([, place]) => place);
+    expect(places).toHaveLength(2);
+    expect(places[1]).toBe(3);
+    expect(places[0]).not.toBe(3);
+    await set(String(third), { finalist: true });
+    expect((await finalists()).map(([, place]) => place)).toEqual([1, 2, 3]);
+
     // Contradictory or malformed input changes nothing.
     for (const input of [
       { finalist: true, priority: 1 },
