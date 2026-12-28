@@ -37,6 +37,7 @@ import {
 } from "@ea/mobility";
 import { listFragmentsForExtractions } from "@ea/sources";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { analysisFingerprintIds } from "./analysis-capacity.ts";
 import { analysisEvaluationDigest } from "./analysis-evaluation.ts";
 import { engineAnalyzeDestinationJob } from "./analysis-jobs.ts";
 import {
@@ -84,6 +85,13 @@ export class AnalysisNotFoundError extends Error {
   override name = "AnalysisNotFoundError";
   constructor(analysisId: string) {
     super(`Analysis "${analysisId}" was not found`);
+  }
+}
+
+export class AnalysisCapacityExceededError extends Error {
+  override name = "AnalysisCapacityExceededError";
+  constructor() {
+    super("Analysis inputs exceed fingerprint capacity");
   }
 }
 
@@ -510,7 +518,11 @@ async function resolveAnalysisAcademicInputs(params: {
     originEditions,
     destinationEditions,
     rules: active,
-    ruleVersionIds: active.map((rule) => rule.id),
+    fingerprintIds: analysisFingerprintIds({
+      originEditions,
+      destinationEditions,
+      rules: active,
+    }),
   };
 }
 
@@ -590,6 +602,10 @@ export async function requestDestinationAnalysis(
     executor: db,
   });
 
+  const { fingerprintIds } = academic;
+  if (!fingerprintIds)
+    return { ok: false, error: "analysis_capacity_exceeded" };
+
   const evaluationDigest = analysisEvaluationDigest({
     scope: academic.scope,
     asOf,
@@ -607,11 +623,7 @@ export async function requestDestinationAnalysis(
     destinationInstitutionId: parsed.data.destinationInstitutionId,
     academicYear: academic.academicYear,
     period: context.period,
-    originCourseEditionIds: academic.originEditions.map((ed) => ed.editionId),
-    destinationCourseEditionIds: academic.destinationEditions.map(
-      (ed) => ed.editionId,
-    ),
-    ruleVersionIds: academic.ruleVersionIds,
+    ...fingerprintIds,
     similarityModelVersion,
     llmModelVersion,
     promptVersion,
@@ -643,7 +655,7 @@ export async function requestDestinationAnalysis(
           (await lockAndCheckAnalysisEditions(academic, tx)).length ||
           (
             await lockAndFindRuleReplacements(
-              academic.ruleVersionIds,
+              fingerprintIds.ruleVersionIds,
               () => ruleReviewDay(asOf, options.now),
               tx,
             )
@@ -700,13 +712,7 @@ export async function requestDestinationAnalysis(
             destinationInstitutionId: parsed.data.destinationInstitutionId,
             academicYear: academic.academicYear,
             period: context.period,
-            originCourseEditionIds: academic.originEditions.map(
-              (ed) => ed.editionId,
-            ),
-            destinationCourseEditionIds: academic.destinationEditions.map(
-              (ed) => ed.editionId,
-            ),
-            ruleVersionIds: academic.ruleVersionIds,
+            ...fingerprintIds,
             similarityModelVersion,
             llmModelVersion,
             promptVersion,
@@ -796,6 +802,16 @@ export async function requestDestinationAnalysis(
   if (options.enqueueJob !== false) {
     const queued = await enqueue(engineAnalyzeDestinationJob, {
       analysisId: created.id,
+    }).catch(async (error: unknown) => {
+      // Without a job nobody would ever finish this row. A job that did get in
+      // despite the error can still start from `failed`.
+      await db
+        .update(analysis)
+        .set({ status: "failed" })
+        .where(and(eq(analysis.id, created.id), eq(analysis.status, "queued")))
+        // Report the queue error even when the database is down as well.
+        .catch(() => undefined);
+      throw error;
     });
     enqueued = queued.enqueued;
     jobId = queued.enqueued ? queued.jobId : null;
@@ -863,7 +879,8 @@ export async function runDestinationAnalysis(
   } catch (error) {
     if (
       !options.finalAttempt &&
-      !(error instanceof AnalysisContextMissingError)
+      !(error instanceof AnalysisContextMissingError) &&
+      !(error instanceof AnalysisCapacityExceededError)
     ) {
       throw error;
     }
@@ -930,6 +947,9 @@ async function finishAnalysisAttempt(
     executor: db,
   });
 
+  const { fingerprintIds } = academic;
+  if (!fingerprintIds) throw new AnalysisCapacityExceededError();
+
   const evaluationDigest = analysisEvaluationDigest({
     scope: academic.scope,
     asOf,
@@ -948,11 +968,7 @@ async function finishAnalysisAttempt(
     destinationInstitutionId: existing.destinationInstitutionId,
     academicYear: academic.academicYear,
     period: context.period,
-    originCourseEditionIds: academic.originEditions.map((ed) => ed.editionId),
-    destinationCourseEditionIds: academic.destinationEditions.map(
-      (ed) => ed.editionId,
-    ),
-    ruleVersionIds: academic.ruleVersionIds,
+    ...fingerprintIds,
     similarityModelVersion,
     llmModelVersion: requestedLlmModelVersion,
     promptVersion: requestedPromptVersion,
@@ -1015,8 +1031,8 @@ async function finishAnalysisAttempt(
 
     const vectorsByEditionId = await loadStoredVectorsForEditions(
       [
-        ...academic.originEditions.map((ed) => ed.editionId),
-        ...academic.destinationEditions.map((ed) => ed.editionId),
+        ...fingerprintIds.originCourseEditionIds,
+        ...fingerprintIds.destinationCourseEditionIds,
       ],
       similarityModelVersion,
       db,
@@ -1073,7 +1089,7 @@ async function finishAnalysisAttempt(
 
     const replacements = await lockAndCheckAnalysisEditions(academic, tx);
     const ruleReplacements = await lockAndFindRuleReplacements(
-      academic.ruleVersionIds,
+      fingerprintIds.ruleVersionIds,
       () => ruleReviewDay(asOf, options.now),
       tx,
     );
@@ -1120,13 +1136,7 @@ async function finishAnalysisAttempt(
           destinationInstitutionId: existing.destinationInstitutionId,
           academicYear: academic.academicYear,
           period: context.period,
-          originCourseEditionIds: academic.originEditions.map(
-            (ed) => ed.editionId,
-          ),
-          destinationCourseEditionIds: academic.destinationEditions.map(
-            (ed) => ed.editionId,
-          ),
-          ruleVersionIds: academic.ruleVersionIds,
+          ...fingerprintIds,
           similarityModelVersion,
           llmModelVersion: outcomeLlmModelVersion,
           promptVersion: outcomePromptVersion,

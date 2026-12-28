@@ -1,6 +1,6 @@
 import {
-  type AnalysisAuthError,
   listDestinationAnalyses,
+  type RequestAnalysisResult,
   requestAnalysisInputSchema,
   requestDestinationAnalysis,
 } from "@ea/engine";
@@ -20,12 +20,10 @@ const studentRequest = requestAnalysisInputSchema
   })
   .strict();
 
-type AnalysisRouteError =
-  | AnalysisAuthError
-  | "invalid"
-  | "context_required"
-  | "same_institution"
-  | "reference";
+type AnalysisRouteError = Extract<
+  RequestAnalysisResult,
+  { ok: false }
+>["error"];
 
 function jsonError(error: AnalysisRouteError, status: number): Response {
   return Response.json({ error }, { status, headers: PRIVATE_HEADERS });
@@ -40,6 +38,8 @@ function statusForError(error: AnalysisRouteError): number {
       return 403;
     case "context_required":
       return 409;
+    case "analysis_capacity_exceeded":
+      return 422;
     case "invalid":
     case "same_institution":
     case "reference":
