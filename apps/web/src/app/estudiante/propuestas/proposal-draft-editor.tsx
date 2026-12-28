@@ -766,7 +766,10 @@ export function ProposalDraftEditor({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 border-t pt-5">
+      <div
+        ref={confirmation.areaRef}
+        className="flex flex-col gap-3 border-t pt-5"
+      >
         {confirmation.asking ? (
           <>
             <p className="font-medium text-pretty">
@@ -796,6 +799,7 @@ export function ProposalDraftEditor({
         ) : (
           <div className="flex flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
             <button
+              ref={confirmation.openerRef}
               type="button"
               onClick={() => {
                 setDeleteRefused(false);

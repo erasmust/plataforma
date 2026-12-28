@@ -514,6 +514,57 @@ test("a confirmation to delete is dropped when the draft changes under it (I2-10
   await expectPath(page, PROPOSALS_PATH);
 });
 
+test("a confirmation gives the focus back to the button that opened it, and never takes it from elsewhere (I2-10)", async ({
+  page,
+}) => {
+  const { save, title, first } = await openVersionableDraft(page);
+  const remove = page.getByRole("button", {
+    name: "Eliminar borrador",
+    exact: true,
+  });
+  const recover = page.getByRole("button", {
+    name: "Recuperar esta versión, la 1",
+  });
+
+  // Closed by the student.
+  for (const opener of [remove, recover]) {
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Cancelar" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(opener).toBeFocused();
+  }
+
+  // Refused, because the draft changed.
+  await recover.click();
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "Otra" }));
+  await page.getByRole("button", { name: "Sí, recuperarla" }).click();
+  await expect(page.getByText(CHANGED)).toBeVisible();
+  await expect(recover).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Otra");
+
+  // Dropped when the page follows the draft, with the focus in the question.
+  let pending = await holdVersionResponse(page, save);
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "Y otra" }));
+  await remove.click();
+  const confirm = page.getByRole("button", { name: "Sí, eliminar borrador" });
+  await confirm.focus();
+  await pending.route.fulfill({ response: pending.response });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Y otra");
+  await expect(confirm).toHaveCount(0);
+  await expect(remove).toBeFocused();
+
+  // With the focus elsewhere, it stays there.
+  pending = await holdVersionResponse(page, save);
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "La última" }));
+  await remove.click();
+  await title.focus();
+  await pending.route.fulfill({ response: pending.response });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("La última");
+  await expect(confirm).toHaveCount(0);
+  await expect(title).toBeFocused();
+});
+
 test("recovering a version never overwrites a draft that changed after asking (I2-10)", async ({
   page,
 }) => {

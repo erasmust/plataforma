@@ -82,7 +82,7 @@ export function RestoreVersion({
 
   if (confirmation.asking || state === "working")
     return (
-      <span className="flex flex-col text-sm">
+      <span ref={confirmation.areaRef} className="flex flex-col text-sm">
         <span className="text-pretty">{t("restoreAsk", { number })}</span>
         <span className="flex flex-wrap gap-x-4">
           <button
@@ -105,8 +105,9 @@ export function RestoreVersion({
       </span>
     );
   return (
-    <span className="flex flex-col text-sm">
+    <span ref={confirmation.areaRef} className="flex flex-col text-sm">
       <button
+        ref={confirmation.openerRef}
         type="button"
         onClick={() => {
           setState("idle");

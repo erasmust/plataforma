@@ -102,6 +102,7 @@ export function AddToProposal({
         setState({ kind: payload.error });
       } else {
         setState({ kind: "error" });
+        confirmation.close();
         return;
       }
       // The draft (or the analysis) is not what this page showed: ask the
@@ -109,6 +110,7 @@ export function AddToProposal({
       router.refresh();
     } catch {
       setState({ kind: "error" });
+      confirmation.close();
     }
   }
 
@@ -121,7 +123,7 @@ export function AddToProposal({
         : t("add");
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div ref={confirmation.areaRef} className="flex flex-col gap-2.5">
       {inProposal && !main ? (
         <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-medium text-accent-text">
           <span className="inline-flex items-center gap-1.5">
@@ -155,6 +157,7 @@ export function AddToProposal({
         ) : null}
         {showAdd ? (
           <Button
+            ref={confirmation.openerRef}
             type="button"
             onClick={() => send()}
             disabled={state.kind === "pending"}
@@ -194,7 +197,10 @@ export function AddToProposal({
             <Button
               type="button"
               variant="outline"
-              onClick={() => setState({ kind: "idle" })}
+              onClick={() => {
+                setState({ kind: "idle" });
+                confirmation.close();
+              }}
               className={BUTTON}
             >
               {t("cancel")}
