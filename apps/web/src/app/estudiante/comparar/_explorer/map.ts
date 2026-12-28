@@ -25,15 +25,16 @@ export const MAP_STATUSES: readonly MapStatus[] = [
   "sin_analizar",
 ];
 
+const HOLLOW = "border border-muted-foreground";
+
 /** Colour of each status, always beside its words. */
 export const STATUS_DOT: Record<MapStatus, string> = {
   encaja: "bg-status-recommended-bar",
   aclarar: "bg-status-conditional-bar",
   sin_candidata: "bg-muted-foreground",
-  sin_evaluar:
-    "border-[1.5px] border-muted-foreground bg-status-not-evaluated-bg",
-  analizando: "border-[1.5px] border-dashed border-muted-foreground bg-surface",
-  sin_analizar: "border-[1.5px] border-muted-foreground bg-surface",
+  sin_evaluar: `${HOLLOW} bg-status-not-evaluated-bg`,
+  analizando: `${HOLLOW} border-dashed bg-surface`,
+  sin_analizar: `${HOLLOW} bg-surface`,
 };
 
 export type MapDestination = {

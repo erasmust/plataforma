@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ExplorerRow } from "./explorer";
 import { type FitCell, unknownCell } from "./fit";
-import { countryCode, countryPoint, mapFrame, mapStatus, mapView } from "./map";
+import {
+  countryCode,
+  countryPoint,
+  mapFrame,
+  mapStatus,
+  mapView,
+  STATUS_DOT,
+} from "./map";
 
 const cell = (over: Partial<FitCell> = {}): FitCell => ({
   ...unknownCell("net"),
@@ -80,6 +87,12 @@ describe("the map of Destinos (M7-05)", () => {
       analizando: 0,
       sin_analizar: 1,
     });
+  });
+
+  it("tells the states apart with the shared styles only", () => {
+    const dots = Object.values(STATUS_DOT);
+    expect(new Set(dots).size).toBe(dots.length);
+    expect(dots.join(" ")).not.toMatch(/[[\]#]/);
   });
 
   it("frames what there is without coming too close", () => {
