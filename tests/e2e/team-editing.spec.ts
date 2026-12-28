@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
+import { associatePlanCourse, resolveCourse } from "@ea/catalog";
 import { closeDb } from "@ea/db";
 import { getFileStore } from "@ea/files";
 import { grantTeamRole } from "@ea/identity";
@@ -36,16 +37,37 @@ async function save(kind: EntryKind, values: object, id: string | null = null) {
   return result.id;
 }
 
-async function asAdmin(work: (admin: pg.Client) => Promise<unknown>) {
+async function asAdmin<T>(work: (admin: pg.Client) => Promise<T>) {
   const admin = new pg.Client({
     connectionString: process.env.DATABASE_ADMIN_URL,
   });
   await admin.connect();
   try {
-    await work(admin);
+    return await work(admin);
   } finally {
     await admin.end();
   }
+}
+
+function countRows(from: string, value: string) {
+  return asAdmin(async (admin) => {
+    const { rows } = await admin.query(
+      `select count(*)::int as total from ${from} = $1`,
+      [value],
+    );
+    return rows[0].total as number;
+  });
+}
+
+/** The server handles the next submission, but its answer never arrives. */
+async function loseNextAnswer(page: Page) {
+  let lost = false;
+  await page.route("**/equipo/**", async (route) => {
+    if (lost || route.request().method() !== "POST") return route.fallback();
+    lost = true;
+    await route.fetch({ maxRedirects: 0 });
+    await route.abort();
+  });
 }
 
 /** Blocks or restores the logins of the app to this isolated database. */
@@ -113,23 +135,32 @@ async function seedGuide(
       [captureId, source.id, source.url, fileKey],
     ),
   );
+  await extract(captureId);
+  return {
+    code,
+    title,
+    captureId,
+    path: `/equipo/revision?captura=${captureId}`,
+  };
+}
+
+async function extract(captureId: string, version = "1") {
   await extractCapture({
     captureId,
-    files,
+    files: getFileStore(),
     profile: {
       profileId: "synthetic-team-editing",
-      version: "1",
+      version,
       format: "html",
       fields: {
         code: [{ labelPattern: /^Code$/ }],
         title: [{ selector: "h1" }],
         credits: [{ labelPattern: /^Credits$/ }],
         period: [{ labelPattern: /^Period$/ }],
-        contents: [{ selector: "#contents" }],
+        contents: [{ selector: version === "1" ? "#contents" : "h1" }],
       },
     },
   });
-  return { code, title, path: `/equipo/revision?captura=${captureId}` };
 }
 
 async function enterAsTeam(page: Page) {
@@ -316,7 +347,7 @@ test("the review says what a guide requires and confirms before publishing", asy
   await page.context().setOffline(false);
   await publish.click();
   await summary.getByRole("button", { name: "Confirmar publicación" }).click();
-  await expect(alert).toContainText("La cita del plan");
+  await expect(alert).toContainText("La cita de algún plan marcado");
   await expect(year).toHaveValue("2026-27");
   await expect(option).toBeChecked();
 });
@@ -324,9 +355,22 @@ test("the review says what a guide requires and confirms before publishing", asy
 test("the review names the missing field and is honest about unlisted editions", async ({
   page,
 }) => {
-  const { institutionId } = await seedDegree();
+  const { institutionId, degreeId } = await seedDegree();
+  const studyPlanId = await save("studyPlan", {
+    degreeId,
+    code: "PLAN-LISTA",
+    validAcademicYear: "2026-27",
+    sourceQuote: "Plan PLAN-LISTA. Curso 2026-27.",
+  });
   const incomplete = await seedGuide(institutionId, { credits: false });
   const unlisted = await seedGuide(institutionId, { period: false });
+  // This course already belongs to a plan before its guide is published.
+  const listed = await seedGuide(institutionId, { period: false });
+  const course = await resolveCourse(
+    { institutionId, code: listed.code, title: listed.title },
+    curator,
+  );
+  await associatePlanCourse({ studyPlanId, courseId: course.id }, curator);
   await enterAsTeam(page);
   await page.goto(incomplete.path);
   await expect(
@@ -336,18 +380,33 @@ test("the review names the missing field and is honest about unlisted editions",
     page.getByRole("button", { name: "Publicar", exact: true }),
   ).toHaveCount(0);
 
-  await page.goto(unlisted.path);
-  await page.getByLabel("Curso académico").fill("2026-27");
-  const period = page.getByLabel("Periodo normalizado");
-  await expect(period.locator("option:not([disabled])")).toHaveText([
-    "No consta",
-  ]);
-  await period.selectOption("desconocido");
-  await page.getByRole("button", { name: "Publicar", exact: true }).click();
-  await page.getByRole("button", { name: "Confirmar publicación" }).click();
-  await expect(page.getByRole("status")).toContainText(
-    "No aparece en el catálogo público",
-  );
+  const catalogue = page.getByRole("main");
+  const heading = ({ code, title }: typeof listed) =>
+    catalogue.getByRole("heading", { name: `${code} · ${title}`, exact: true });
+  for (const guide of [unlisted, listed]) {
+    await page.goto(guide.path);
+    await page.getByLabel("Curso académico").fill("2026-27");
+    const period = page.getByLabel("Periodo normalizado");
+    await expect(period.locator("option:not([disabled])")).toHaveText([
+      "No consta",
+    ]);
+    await expect(
+      page.getByText("No se puede comprobar el periodo con esta extracción."),
+    ).toBeVisible();
+    await period.selectOption("desconocido");
+    await page.getByRole("button", { name: "Publicar", exact: true }).click();
+    await page.getByRole("button", { name: "Confirmar publicación" }).click();
+    await expect(page.getByRole("status")).toContainText(
+      "No aparece en el catálogo público, que se ordena por planes, salvo que la asignatura ya estuviera asociada a uno.",
+    );
+    await page.goto(`/catalogo/${institutionId}/${degreeId}`);
+    if (guide === unlisted)
+      await expect(
+        page.getByText("Todavía no hay asignaturas publicadas."),
+      ).toBeVisible();
+    else await expect(heading(listed)).toBeVisible();
+    await expect(heading(unlisted)).toHaveCount(0);
+  }
 });
 
 test("notes survive errors and rejecting asks for confirmation", async ({
@@ -388,6 +447,110 @@ test("notes survive errors and rejecting asks for confirmation", async ({
   await annotate.click();
   await expect(alert).toContainText("ha cambiado");
   await expect(note).toHaveValue("Nota escrita mientras otra persona cierra");
+});
+
+test("a repeated submission after losing the answer adds no copy", async ({
+  page,
+}) => {
+  const { institutionId, institutionName } = await seedDegree();
+  const guide = await seedGuide(institutionId);
+  await enterAsTeam(page);
+  const saveButton = page.getByRole("button", { name: "Guardar" });
+
+  await page.goto(`${registry}/titulaciones?crear=1`);
+  const name = `Grado repetido ${randomUUID()}`;
+  await page
+    .getByLabel("Institución", { exact: true })
+    .selectOption({ label: institutionName });
+  await page.getByLabel("Nombre", { exact: true }).fill(name);
+  await page.getByLabel("Nivel académico").fill("Grado");
+  await page.getByLabel("URL de la fuente").fill(sourceUrl);
+  await page.getByLabel("Cita literal").fill("Cita ficticia.");
+  const entryAlert = page.locator("#institution-form-error");
+  await loseNextAnswer(page);
+  await saveButton.click();
+  await expect(entryAlert).toContainText("No sabemos si se ha guardado");
+  await saveButton.click();
+  await expect(entryAlert).toContainText("Ya existe un registro");
+  expect(await countRows("institutions.degree where name", name)).toBe(1);
+
+  await page.goto("/equipo/normas?crear=1");
+  const quote = `Cita ficticia ${randomUUID()}`;
+  await page
+    .getByLabel("Institución", { exact: true })
+    .selectOption(institutionId);
+  await page.getByLabel("Vigente desde").fill("2030-09-01");
+  await page.getByLabel("URL de la fuente").fill(sourceUrl);
+  await page.getByLabel("Cita literal").fill(quote);
+  await page
+    .getByLabel("Parámetros (JSON)")
+    .fill('{"system":"ECTS","tolerance":"0"}');
+  const ruleAlert = page.locator("#rule-form-error");
+  await loseNextAnswer(page);
+  await saveButton.click();
+  await expect(ruleAlert).toContainText("No sabemos si se ha guardado");
+  await saveButton.click();
+  await expect(ruleAlert).toContainText("Ya existe un registro");
+  expect(await countRows("institutions.rule where source_quote", quote)).toBe(
+    1,
+  );
+
+  await page.goto(guide.path);
+  const text = `Nota ficticia ${randomUUID()}`;
+  await page.getByLabel("Nota de revisión").fill(text);
+  const annotate = page.getByRole("button", { name: "Anotar", exact: true });
+  const noteAlert = page.locator("#review-note-error");
+  await loseNextAnswer(page);
+  await annotate.click();
+  await expect(noteAlert).toContainText("No sabemos si se ha guardado");
+  await annotate.click();
+  await expect(noteAlert).toContainText("este intento no ha guardado nada");
+  expect(await countRows("sources.capture_review where notes", text)).toBe(1);
+});
+
+test("a confirmation never applies to an extraction that arrived later", async ({
+  page,
+}) => {
+  const { institutionId } = await seedDegree();
+  const guide = await seedGuide(institutionId);
+  await enterAsTeam(page);
+  await page.goto(`${guide.path}&resultado=in_review`);
+  await page.getByLabel("Curso académico").fill("2026-27");
+  await page.getByLabel("Periodo normalizado").selectOption("S1");
+  await page.getByRole("button", { name: "Publicar", exact: true }).click();
+  const confirm = page.getByRole("button", { name: "Confirmar publicación" });
+  await expect(confirm).toBeVisible();
+
+  await extract(guide.captureId, "2");
+  // Opening the same capture from the queue refreshes it around the form.
+  await page.getByRole("link", { name: new RegExp(guide.title) }).click();
+  await expect(page.getByText("Temario ficticio")).toHaveCount(0);
+  await confirm.click();
+  await expect(page.locator("#review-publication-error")).toContainText(
+    "este intento no ha guardado nada",
+  );
+  expect(await countRows("catalog.course where code", guide.code)).toBe(0);
+});
+
+test("an address cannot announce a result that did not happen", async ({
+  page,
+}) => {
+  const { institutionId } = await seedDegree();
+  const guide = await seedGuide(institutionId);
+  await enterAsTeam(page);
+  for (const result of [
+    "in_review",
+    "rejected",
+    "published",
+    "unlisted",
+    "unchanged",
+  ]) {
+    await page.goto(`${guide.path}&resultado=${result}`);
+    await expect(
+      page.getByText("Todavía no hay decisiones de revisión."),
+    ).toBeVisible();
+    await expect(page.getByRole("main").getByRole("status")).toHaveCount(0);
+  }
 });
 
 test("team lists fit a phone and keep links easy to press", async ({

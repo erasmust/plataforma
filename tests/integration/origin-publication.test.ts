@@ -207,7 +207,7 @@ async function rejectBatch(
     ).rejects.toMatchObject({
       name: "CatalogError",
       reason,
-      ...(detail && { detail }),
+      detail,
     });
     expect(review).not.toHaveBeenCalled();
     expect(await snapshot(f)).toEqual(before);
@@ -267,7 +267,10 @@ it("requires a literal centre for a known school and permits correction before r
   const incomplete = await f.plan("P-A", { degreeId });
   await expect(
     publishReviewedCapture({ ...f.input, studyPlanId: incomplete }, reviewer),
-  ).rejects.toMatchObject({ reason: "plan_course_conflict" });
+  ).rejects.toMatchObject({
+    reason: "plan_course_conflict",
+    detail: "plan_quote",
+  });
   const corrected = await f.plan(
     "P-A",
     {
@@ -357,18 +360,23 @@ it("rejects an invalid additional citation or URL without consuming the review",
     "plan_issuer_mismatch",
     "plan_source",
   );
-  const misleading = await f.plan("P-B", {
-    sourceUrl: sources.buildUrjcGuideUrl({
+  for (const unproven of [
+    sources.buildUrjcGuideUrl({
       academicYear,
       planCode: "P-A",
       subjectCode: f.code,
     }),
-  });
-  await rejectBatch(
-    f,
-    { studyPlanIds: [a, misleading] },
-    "plan_course_conflict",
-  );
+    // A repeated parameter is ambiguous even when both values agree.
+    `${website}/planes/P-B?version=1&version=1`,
+  ]) {
+    const b = await f.plan("P-B", { sourceUrl: unproven });
+    await rejectBatch(
+      f,
+      { studyPlanIds: [a, b] },
+      "plan_course_conflict",
+      "plan_source_scope",
+    );
+  }
 });
 
 it("rejects exclusions disguised as teaching mode without closing the capture", async () => {
@@ -390,6 +398,7 @@ it("rejects exclusions disguised as teaching mode without closing the capture", 
       f,
       { studyPlanIds: [primary, additional] },
       "plan_course_conflict",
+      "plan_quote",
     );
   }
 
@@ -452,7 +461,15 @@ it("distinguishes degree ordinal, expired validity, partial dates and the litera
     { ...dates, sourceQuote: `Plan P-B. Curso 2025/26. Asignatura ${f.code}.` },
   ]) {
     const b = await f.plan("P-B", evidence);
-    await rejectBatch(f, { studyPlanIds: [a, b] }, "plan_course_conflict");
+    await rejectBatch(
+      f,
+      { studyPlanIds: [a, b] },
+      "plan_course_conflict",
+      "sourceQuote" in evidence &&
+        !("validAcademicYear" in evidence && evidence.validAcademicYear)
+        ? "plan_quote"
+        : "plan_validity",
+    );
   }
   const b = await f.plan("P-B", dates);
   await expect(
@@ -474,6 +491,7 @@ it("checks subject and academic year against the unambiguous guide URL", async (
             : "2025-26",
       },
       "extraction_invalid",
+      options.otherSubject || options.duplicateYear ? undefined : "guide_year",
     );
   }
 });
@@ -543,6 +561,7 @@ it("reuses equivalent content and retains the extraction proving each plan", asy
     { ...f, input: second },
     { studyPlanIds: [a, b] },
     "plan_course_conflict",
+    "plan_quote",
   );
   await expect(
     publishReviewedCapture({ ...second, studyPlanId: b }, reviewer),
@@ -669,5 +688,6 @@ it("keeps the additional version locked against real succession until publicatio
     { ...f, input: alias },
     { studyPlanIds: [b] },
     "plan_issuer_mismatch",
+    "plan_unavailable",
   );
 });

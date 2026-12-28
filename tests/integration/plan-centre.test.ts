@@ -254,6 +254,7 @@ it("rejects two registered centres for one portal code and publishes two degrees
       await expect(publishBatch(batch)).rejects.toMatchObject({
         name: "CatalogError",
         reason: "plan_course_conflict",
+        detail: "plan_centre",
       });
       expect(review).not.toHaveBeenCalled();
       expect(await snapshot(institutionId, guide.captureId)).toEqual(open);
