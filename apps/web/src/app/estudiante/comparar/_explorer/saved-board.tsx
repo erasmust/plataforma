@@ -218,14 +218,17 @@ export function SavedBoard({
     const answer = await request();
     // Another tab may have filled the places, or taken this one out.
     const redraw =
-      answer.ok || answer.error === "limit" || answer.error === "forbidden";
+      answer.ok || ["limit", "forbidden", "unsure"].includes(answer.error);
     mark(item.id, redraw ? "drawing" : null);
     if (redraw) startTransition(() => router.refresh());
     if (!answer.ok) {
       setNotice({
         ...undoing,
         error: true,
-        text: t(answer.error === "limit" ? "errorLimit" : "error"),
+        text:
+          answer.error === "unsure"
+            ? t("removedUnsure", { name: item.name })
+            : t(answer.error === "limit" ? "errorLimit" : "error"),
       });
       return;
     }
@@ -269,7 +272,13 @@ export function SavedBoard({
     remove: (item) =>
       run(
         item,
-        () => send(`${API}/${item.interestId}`, "DELETE"),
+        async () => {
+          const answer = await send(`${API}/${item.interestId}`, "DELETE");
+          // The answer got lost, which does not say whether it was done.
+          return !answer.ok && answer.error === "network"
+            ? { ok: false, error: "unsure" }
+            : answer;
+        },
         // What was deleted, never what this page drew: another tab may have
         // changed it since.
         (kept) =>
