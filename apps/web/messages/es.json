@@ -1045,6 +1045,7 @@
     "notFinalist": "{name} ya no es finalista. Sigue guardado.",
     "saved": "Has guardado {name}.",
     "removed": "Has quitado {name} de tus guardados.",
+    "removedForGood": "Has quitado {name} de tus guardados. No hemos podido confirmar qué tenías guardado y no podemos deshacerlo.",
     "restored": "{name} vuelve a estar en tus guardados.",
     "restoredNoOffer": "{name} vuelve a estar en tus guardados, pero sin la oferta que tenía: ya no podemos recuperarla.",
     "restoredNoPlace": "{name} vuelve a estar en tus guardados, pero no entre los finalistas: ya tienes tres.",

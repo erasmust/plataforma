@@ -80,6 +80,7 @@ async function send(
         : {}),
     });
     if (response.ok) {
+      // Without it, whole, there is nothing sure to bring back.
       const saved = (await response.json().catch(() => null)) as {
         interest?: Kept;
       } | null;
@@ -203,8 +204,9 @@ export function SavedBoard({
     follow.current = item.id;
     mark(item.id, "sending");
     const answer = await request();
-    // Another tab may have filled the places.
-    const redraw = answer.ok || answer.error === "limit";
+    // Another tab may have filled the places, or taken this one out.
+    const redraw =
+      answer.ok || answer.error === "limit" || answer.error === "forbidden";
     mark(item.id, redraw ? "drawing" : null);
     if (redraw) startTransition(() => router.refresh());
     if (!answer.ok) {
@@ -253,17 +255,17 @@ export function SavedBoard({
       run(
         item,
         () => send(`${API}/${item.interestId}`, "DELETE"),
-        // What was deleted, not what this page drew: another tab may have
+        // What was deleted, never what this page drew: another tab may have
         // changed it since.
         (kept) =>
-          removed({
-            ...item,
-            ...(kept && {
-              offerId: kept.offerId,
-              priority: kept.priority,
-              notes: kept.notes,
-            }),
-          }),
+          kept
+            ? removed({
+                ...item,
+                offerId: kept.offerId,
+                priority: kept.priority,
+                notes: kept.notes,
+              })
+            : { text: t("removedForGood", { name: item.name }) },
       ),
   };
 
