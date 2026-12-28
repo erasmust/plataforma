@@ -23,6 +23,10 @@ import {
 import { Button } from "../../../components/ui/button";
 import { Icon } from "../_home/icons";
 import {
+  ConfirmChangeDialog,
+  type PendingChange,
+} from "./confirm-change-dialog";
+import {
   ACADEMIC_YEAR_OTHER,
   applyDegreeChange,
   applyUniversityChange,
@@ -68,9 +72,6 @@ export type {
 } from "./profile-model";
 
 type Screen = "step" | "review" | "profile";
-
-type PendingChange =
-  { kind: "university"; nextId: string } | { kind: "degree"; nextId: string };
 
 function CheckIcon() {
   return (
@@ -186,7 +187,6 @@ export function StudentContextForm({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [focusTrigger, setFocusTrigger] = useState(0);
   const stageFormRef = useRef<HTMLFormElement>(null);
-  const confirmDialogRef = useRef<HTMLDialogElement>(null);
   const deleteTriggerRef = useRef<HTMLButtonElement>(null);
   const deleteCancelRef = useRef<HTMLButtonElement>(null);
   const deleteFocusTargetRef = useRef<"cancel" | "trigger" | null>(null);
@@ -208,26 +208,6 @@ export function StudentContextForm({
     // Each stage reads from its top, also when it opens from a row further down.
     window.scrollTo(0, 0);
   }, [focusTrigger]);
-
-  // Open/close the native confirmation dialog when pendingChange toggles, and
-  // restore focus only after dialog.close() clears modal inertness.
-  useEffect(() => {
-    const dialog = confirmDialogRef.current;
-    if (!dialog) return;
-    if (pendingChange && !dialog.open) {
-      dialog.showModal();
-    } else if (!pendingChange && dialog.open) {
-      dialog.close();
-      const target =
-        stageFormRef.current?.querySelector<HTMLInputElement>(
-          'input[type="radio"]:checked',
-        ) ??
-        stageFormRef.current?.querySelector<HTMLInputElement>(
-          "#institution-filter",
-        );
-      target?.focus();
-    }
-  }, [pendingChange]);
 
   // Move focus intentionally when opening or cancelling inline profile
   // deletion, without stealing focus on initial load or after saving.
@@ -802,53 +782,14 @@ export function StudentContextForm({
         </PrivacySection>
       </div>
 
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: backdrop click only; Escape triggers onCancel and Cancel button handles keyboard close. */}
-      <dialog
-        ref={confirmDialogRef}
-        aria-labelledby="confirm-change-title"
-        className="profile-confirm-dialog"
-        onCancel={(event) => {
-          event.preventDefault();
-          handleCancelPendingChange();
-        }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            handleCancelPendingChange();
-          }
-        }}
-      >
-        <h2
-          id="confirm-change-title"
-          className="font-display text-2xl font-medium text-foreground"
-        >
-          {pendingChange?.kind === "degree"
-            ? t("confirmDegreeTitle")
-            : t("confirmUniTitle")}
-        </h2>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          {pendingChange?.kind === "degree"
-            ? t("confirmDegreeBody")
-            : draft.originCourseIds.length > 0
-              ? t("confirmUniBodyWithCourses", {
-                  count: draft.originCourseIds.length,
-                })
-              : t("confirmUniBody")}
-        </p>
-        <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleCancelPendingChange}
-          >
-            {t("confirmCancel")}
-          </Button>
-          <Button type="button" onClick={handleAcceptPendingChange}>
-            {pendingChange?.kind === "degree"
-              ? t("confirmDegreeAccept")
-              : t("confirmUniAccept")}
-          </Button>
-        </div>
-      </dialog>
+      <ConfirmChangeDialog
+        pending={pendingChange}
+        courseCount={draft.originCourseIds.length}
+        formRef={stageFormRef}
+        filterSelector="#institution-filter"
+        onCancel={handleCancelPendingChange}
+        onAccept={handleAcceptPendingChange}
+      />
     </div>
   );
 }
