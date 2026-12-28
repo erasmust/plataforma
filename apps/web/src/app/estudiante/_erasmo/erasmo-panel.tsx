@@ -13,6 +13,7 @@ import {
 import { Isotipo } from "../../../components/brand/isotipo";
 import { Button } from "../../../components/ui/button";
 import { onAccountWrite } from "../../../lib/account-fetch";
+import { useInterruption } from "../../../lib/session-ended";
 import { cn } from "../../../lib/utils";
 import { Icon } from "../_home/icons";
 import { requestEvidenceReveal } from "../_home/reveal";
@@ -412,6 +413,7 @@ export function ErasmoPanel({ accountId }: { accountId: string }) {
   const t = useTranslations("Erasmo");
   const { open } = useErasmo();
   const wide = useWide();
+  const interrupted = useInterruption() !== null;
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const sheet = useRef<HTMLDialogElement>(null);
@@ -419,8 +421,9 @@ export function ErasmoPanel({ accountId }: { accountId: string }) {
   const ready = useRef(false);
 
   useEffect(() => {
-    startErasmo(accountId, window.matchMedia(WIDE).matches);
-  }, [accountId]);
+    // Forgotten when the session ends; it starts again if the same one is back.
+    if (!interrupted) startErasmo(accountId, window.matchMedia(WIDE).matches);
+  }, [accountId, interrupted]);
 
   // Another page or another selection: greeting and steps may have changed.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the address changes

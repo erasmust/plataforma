@@ -11,6 +11,7 @@ import {
   useState,
   useTransition,
 } from "react";
+import { forgetErasmo } from "../app/estudiante/_erasmo/store";
 import { setPageAccount } from "../lib/account-fetch";
 import { DEFAULT_NEXT_PATH } from "../lib/safe-redirect";
 import {
@@ -74,6 +75,14 @@ export function SessionGuard({
   useLayoutEffect(() => restoreSession, []);
 
   useSessionWatch(accountId, isPublic);
+
+  // Wherever it was closed: here, in another tab, on expiring or on deleting
+  // the account. What was asked is not for whoever comes next.
+  const over =
+    !accountId || (ended && interruption.reason !== "unchecked") || discarded;
+  useEffect(() => {
+    if (over) forgetErasmo();
+  }, [over]);
 
   // By now the page is empty: nothing in it asks before leaving, and its
   // address, which may hold a search, is not for the other account.

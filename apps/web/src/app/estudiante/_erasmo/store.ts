@@ -132,7 +132,7 @@ export function startErasmo(accountId: string, wide: boolean): void {
   });
 }
 
-/** On signing out, nothing of the conversation stays in the browser. */
+/** Once the session is over, nothing of the conversation stays in the tab. */
 export function forgetErasmo(): void {
   account = null;
   round++;
@@ -142,6 +142,7 @@ export function forgetErasmo(): void {
   } catch {
     // It was not there.
   }
+  for (const listener of listeners) listener();
 }
 
 export function useErasmo(): ErasmoState {

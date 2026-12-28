@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
+import { forgetErasmo } from "../app/estudiante/_erasmo/store";
 import { authClient } from "../lib/auth-client";
 import { isNetworkError } from "../lib/network-error";
 import { reportSessionEnded } from "../lib/session-ended";
@@ -39,6 +40,7 @@ export function DeleteAccountSection({ team }: { team: boolean }) {
 
     if (!error) {
       tellSignedOut();
+      forgetErasmo();
       window.location.assign("/cuenta/eliminada");
       return;
     }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
+import { forgetErasmo } from "../app/estudiante/_erasmo/store";
 import { authClient } from "../lib/auth-client";
 import { isNetworkError } from "../lib/network-error";
 import { DEFAULT_NEXT_PATH, safeNextPath } from "../lib/safe-redirect";
@@ -26,6 +27,8 @@ export function SignInForm({
   const t = useTranslations();
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [pending, setPending] = useState(false);
+  // A link of a page whose session had expired leads here without a notice.
+  useEffect(forgetErasmo, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -98,3 +98,12 @@ it("keeps what was opened or asked before the page had started", async () => {
   await vi.waitFor(() => expect(saved().turns[0]?.answer).toBeTruthy());
   expect(saved()).toMatchObject({ account: "ana", open: true });
 });
+
+it("starts again when the same account is back", async () => {
+  store.forgetErasmo();
+  store.startErasmo("ana", true);
+  send.mockResolvedValueOnce(answered("dos"));
+  store.askErasmo("plazos");
+  await vi.waitFor(() => expect(saved().turns[0]?.answer).toBeTruthy());
+  expect(saved()).toMatchObject({ account: "ana" });
+});
