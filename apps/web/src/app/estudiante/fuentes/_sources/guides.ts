@@ -209,3 +209,21 @@ export function guidesView(input: GuidesInput): GuidesView {
     },
   };
 }
+
+/**
+ * The student's courses by what happens to their guide. One outside the plan
+ * may have a published guide: it is not waiting for it.
+ */
+export function ownGuidesView<
+  T extends { credits: object | null; outsidePlan: boolean },
+>(courses: readonly T[]) {
+  const have = courses.filter((c) => c.credits !== null);
+  const missing = courses.filter((c) => c.credits === null && !c.outsidePlan);
+  const outside = courses.filter((c) => c.credits === null && c.outsidePlan);
+  const heading: "missing" | "outside" | "all" = missing.length
+    ? "missing"
+    : outside.length
+      ? "outside"
+      : "all";
+  return { have, missing, outside, heading };
+}

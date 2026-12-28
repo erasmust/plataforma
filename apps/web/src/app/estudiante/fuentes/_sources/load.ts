@@ -141,6 +141,8 @@ export async function loadOwnGuides(actor: Actor) {
         year: edition?.academicYear ?? null,
         sourceUrl: snapshot?.sourceUrl ?? null,
         capturedAt: snapshot?.capturedAt ?? null,
+        // Without a known plan nothing can be said to be outside it.
+        outsidePlan: selection.planKnown && selection.outsidePlan.has(courseId),
       };
     }),
   };

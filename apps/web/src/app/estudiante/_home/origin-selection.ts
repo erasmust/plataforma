@@ -30,5 +30,11 @@ export async function getOriginSelection(context: StudentContextRecord) {
     for (const id of missing) if (!inPlan.has(id)) outsidePlan.add(id);
     for (const row of summaries) titles.set(row.courseId, row.title);
   }
-  return { editions, selected, outsidePlan, titles };
+  return {
+    editions,
+    selected,
+    planKnown: studyPlanIds.length > 0,
+    outsidePlan,
+    titles,
+  };
 }
