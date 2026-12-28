@@ -5,6 +5,7 @@ import {
   saveStudentContext,
   saveStudentOriginCourses,
 } from "@ea/mobility";
+import { readJsonBody } from "../../../../lib/json-body";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -53,13 +54,12 @@ export async function GET(request: Request): Promise<Response> {
 
 export async function PUT(request: Request): Promise<Response> {
   const actor = await getActor(request.headers);
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
+  if (actor.kind !== "user") {
+    return jsonError("unauthenticated", 401);
   }
-  const result = await saveStudentContext(actor, body);
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
+  const result = await saveStudentContext(actor, read.body);
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }
@@ -71,13 +71,12 @@ export async function PUT(request: Request): Promise<Response> {
 
 export async function PATCH(request: Request): Promise<Response> {
   const actor = await getActor(request.headers);
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
+  if (actor.kind !== "user") {
+    return jsonError("unauthenticated", 401);
   }
-  const result = await saveStudentOriginCourses(actor, body);
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
+  const result = await saveStudentOriginCourses(actor, read.body);
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }

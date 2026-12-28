@@ -1,4 +1,5 @@
 import { getActor } from "@ea/identity";
+import { readJsonBody } from "../../../../../lib/json-body";
 import {
   addAnalysisBlockToDraft,
   parseAddBlockInput,
@@ -33,13 +34,13 @@ export async function POST(request: Request): Promise<Response> {
       { error: "unauthenticated" },
       { status: 401, headers: PRIVATE_HEADERS },
     );
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    body = null;
-  }
-  const input = parseAddBlockInput(body);
+  const read = await readJsonBody(request);
+  if (!read.ok)
+    return Response.json(
+      { error: read.error },
+      { status: read.status, headers: PRIVATE_HEADERS },
+    );
+  const input = parseAddBlockInput(read.body);
   if (!input)
     return Response.json(
       { error: "invalid" },

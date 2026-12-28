@@ -4,6 +4,7 @@ import {
   clearDestinationInterests,
   listDestinationInterests,
 } from "@ea/mobility";
+import { readJsonBody } from "../../../../lib/json-body";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -59,13 +60,9 @@ export async function POST(request: Request): Promise<Response> {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
-  }
-  const result = await addDestinationInterest(actor, body);
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
+  const result = await addDestinationInterest(actor, read.body);
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }

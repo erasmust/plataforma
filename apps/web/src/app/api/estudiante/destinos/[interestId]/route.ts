@@ -4,6 +4,7 @@ import {
   removeDestinationInterest,
   updateDestinationInterest,
 } from "@ea/mobility";
+import { readJsonBody } from "../../../../../lib/json-body";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -65,13 +66,9 @@ export async function PATCH(
     return jsonError("unauthenticated", 401);
   }
   const { interestId } = await context.params;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
-  }
-  const result = await updateDestinationInterest(actor, interestId, body);
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
+  const result = await updateDestinationInterest(actor, interestId, read.body);
   if (!result.ok) {
     return jsonError(result.error, statusForError(result.error));
   }

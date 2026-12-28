@@ -5,6 +5,7 @@ import {
   requestDestinationAnalysis,
 } from "@ea/engine";
 import { getActor } from "@ea/identity";
+import { readJsonBody } from "../../../../lib/json-body";
 
 const PRIVATE_HEADERS = {
   "cache-control": "private, no-store",
@@ -27,7 +28,10 @@ type AnalysisRouteError =
   | "same_institution"
   | "reference";
 
-function jsonError(error: AnalysisRouteError, status: number): Response {
+function jsonError(
+  error: AnalysisRouteError | "too_large",
+  status: number,
+): Response {
   return Response.json({ error }, { status, headers: PRIVATE_HEADERS });
 }
 
@@ -66,13 +70,9 @@ export async function POST(request: Request): Promise<Response> {
   if (actor.kind !== "user") {
     return jsonError("unauthenticated", 401);
   }
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
-  }
-  const parsedBody = studentRequest.safeParse(body);
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
+  const parsedBody = studentRequest.safeParse(read.body);
   if (!parsedBody.success) {
     return jsonError("invalid", 400);
   }

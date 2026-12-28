@@ -4,6 +4,7 @@ import {
   getProposalDraft,
   saveProposalDraft,
 } from "@ea/mobility";
+import { readJsonBody } from "../../../../../../lib/json-body";
 import { studentDraftInput } from "../../../../../estudiante/propuestas/honest-status";
 import { attributeProposal } from "../../../../../estudiante/propuestas/honest-status-service";
 
@@ -76,14 +77,10 @@ export async function PUT(
     return jsonError("unauthenticated", 401);
   }
   const { draftId } = await context.params;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError("invalid", 400);
-  }
+  const read = await readJsonBody(request);
+  if (!read.ok) return jsonError(read.error, read.status);
   // A student never chooses a block's status (M6-11, decision 4).
-  const result = await saveProposalDraft(actor, studentDraftInput(body), {
+  const result = await saveProposalDraft(actor, studentDraftInput(read.body), {
     draftId,
     attribute: attributeProposal,
   });
