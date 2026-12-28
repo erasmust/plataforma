@@ -40,4 +40,44 @@ describe("touch targets", () => {
       );
     expect(wrong).toEqual([]);
   });
+
+  // Two heights of the same element are not decided by their order in the
+  // text. The one that replaces that of a shared constant ends with `!`.
+  test("a height over a constant that shrinks is marked as important", () => {
+    const texts = readdirSync(SRC, { recursive: true, encoding: "utf8" })
+      .filter((file) => /\.tsx?$/.test(file) && !file.endsWith(".test.ts"))
+      .map((file) => ({ file, text: readFileSync(join(SRC, file), "utf8") }));
+    const constants = texts.flatMap(({ file, text }) =>
+      [...text.matchAll(/(export )?const (\w+) =\s*("[^"]*"|`[^`]*`)/g)].map(
+        ([, exported, name, value = ""]) => ({ file, exported, name, value }),
+      ),
+    );
+    // Its own constant, or the one it imports from another file.
+    const classesOf = (file: string, name: string | undefined) =>
+      (
+        constants.find((c) => c.name === name && c.file === file) ??
+        constants.find((c) => c.name === name && c.exported)
+      )?.value ?? "";
+    const clashes = (file: string, template: string) =>
+      [...template.matchAll(/\$\{(\w+)\}/g)].some(([, name]) =>
+        ["min-h", "h"].some(
+          (property) =>
+            classesOf(file, name).includes(`pointer-fine:${property}-`) &&
+            new RegExp(
+              `(?<![\\w-])${property}-[^\\s\`$]+(?<!!)(?=[\\s\`$])`,
+            ).test(template),
+        ),
+      );
+    // The rule sees the constant of another file.
+    const editor = "app/estudiante/propuestas/proposal-draft-editor.tsx";
+    expect(clashes(editor, `\`\${SUMMARY} md:min-h-14\``)).toBe(true);
+    expect(clashes(editor, `\`\${SUMMARY} min-h-14!\``)).toBe(false);
+    const wrong = texts.flatMap(({ file, text }) =>
+      [...text.matchAll(/`[^`]*`/g)]
+        .map(([template]) => template)
+        .filter((template) => clashes(file, template))
+        .map((template) => `${file}: ${template.slice(0, 120)}`),
+    );
+    expect(wrong).toEqual([]);
+  });
 });
