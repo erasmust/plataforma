@@ -29,6 +29,21 @@ describe("authentication requests without a connection", () => {
     expect(isNetworkError((await signIn()).error)).toBe(true);
   });
 
+  it.each([401, 403, 429, 500])(
+    "keeps a %i whose text did not arrive whole",
+    async (status) => {
+      vi.stubGlobal("fetch", async () => {
+        const body = new ReadableStream({
+          start: (controller) => controller.error(new TypeError("dropped")),
+        });
+        return new Response(body, { status });
+      });
+      const { error } = await signIn();
+      expect(error?.status).toBe(status);
+      expect(isNetworkError(error)).toBe(false);
+    },
+  );
+
   it("leaves what the server answers as it is", async () => {
     vi.stubGlobal("fetch", async () =>
       Response.json({ code: "INVALID_EMAIL_OR_PASSWORD" }, { status: 401 }),

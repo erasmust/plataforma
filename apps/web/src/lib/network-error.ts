@@ -5,18 +5,22 @@ const NETWORK_ERROR = "NETWORK_ERROR";
  * `fetch` for the authentication client. Without a connection `fetch` throws,
  * and the client lets it through, so every form would need its own `try`.
  * Here it becomes one more error answer, which the forms already handle.
- * The body is read here too: the connection can drop halfway through it.
+ * The body is read here too: the connection can drop halfway through it. A
+ * refusal keeps its status even then, because it already says what happened.
  */
 export async function fetchOrNetworkError(
   input: RequestInfo | URL,
   init?: RequestInit,
 ): Promise<Response> {
+  let response: Response | null = null;
   try {
-    const response = await fetch(input, init);
+    response = await fetch(input, init);
     await response.clone().arrayBuffer();
     return response;
   } catch {
-    return Response.json({ code: NETWORK_ERROR }, { status: 503 });
+    return response && response.status >= 400
+      ? new Response(null, { status: response.status })
+      : Response.json({ code: NETWORK_ERROR }, { status: 503 });
   }
 }
 
