@@ -40,6 +40,7 @@ import {
   cookieHeaders,
   newEmail,
   PASSWORD,
+  persistAccount,
   sql,
   verificationTokenFor,
 } from "./helpers.ts";
@@ -62,7 +63,7 @@ function makeActor(
   userId: string,
   memberships: ActiveMembership[],
   mfaEnabled = false,
-): Actor {
+): Extract<Actor, { kind: "user" }> {
   return { kind: "user", userId, mfaEnabled, memberships };
 }
 
@@ -314,7 +315,9 @@ describe("destination interest service in PostgreSQL (I3-03)", () => {
     );
 
     const userId = `synthetic-student-svc-${suffix}`;
-    const actor = makeActor(userId, [globalStudentMembership()]);
+    const actor = await persistAccount(
+      makeActor(userId, [globalStudentMembership()]),
+    );
     const now = new Date("2026-10-01T10:00:00Z");
 
     // 1. Before creating a student context, listing is empty and adding returns `context_required`.
@@ -659,9 +662,9 @@ describe("finalists among the saved destinations (M6-25)", () => {
       ),
     );
     const now = new Date("2026-10-01T10:00:00Z");
-    const actor = makeActor(`synthetic-finalists-${suffix}`, [
-      globalStudentMembership(),
-    ]);
+    const actor = await persistAccount(
+      makeActor(`synthetic-finalists-${suffix}`, [globalStudentMembership()]),
+    );
     const saved = await saveStudentContext(
       actor,
       {
@@ -755,9 +758,11 @@ describe("finalists among the saved destinations (M6-25)", () => {
     ).toEqual({ ok: false, error: "limit" });
 
     // Someone else, a visitor and an unknown id get no way in.
-    const other = makeActor(`synthetic-finalists-other-${suffix}`, [
-      globalStudentMembership(),
-    ]);
+    const other = await persistAccount(
+      makeActor(`synthetic-finalists-other-${suffix}`, [
+        globalStudentMembership(),
+      ]),
+    );
     const before = await finalists();
     expect(await set(b, { finalist: false }, other)).toEqual({
       ok: false,

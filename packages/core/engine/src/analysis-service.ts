@@ -10,7 +10,12 @@ import {
   lockAndFindEditionReplacements,
 } from "@ea/catalog";
 import { type Db, type DbTransaction, getDb } from "@ea/db";
-import { type Actor, authorize, type UserResource } from "@ea/identity";
+import {
+  type Actor,
+  authorize,
+  lockAccountForWrite,
+  type UserResource,
+} from "@ea/identity";
 import {
   getDegreeCentreId,
   listCurrentStudyPlanIdsForDegree,
@@ -651,6 +656,7 @@ export async function requestDestinationAnalysis(
       // Recheck both a direct hit and a copy under the same publication
       // locks. The initial lookup could already be out of date.
       const reused = await db.transaction(async (tx) => {
+        if (!(await lockAccountForWrite(tx, actor.userId))) return null;
         if (
           (await lockAndCheckAnalysisEditions(academic, tx)).length ||
           (
@@ -755,6 +761,7 @@ export async function requestDestinationAnalysis(
   }
 
   const created = await db.transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId))) return null;
     const [inserted] = await tx
       .insert(analysis)
       .values({
@@ -796,6 +803,7 @@ export async function requestDestinationAnalysis(
 
     return hydrateAnalysisDetail(inserted, tx);
   });
+  if (!created) return { ok: false, error: "unauthenticated" };
 
   let enqueued = false;
   let jobId: string | null = null;
@@ -1068,6 +1076,8 @@ async function finishAnalysisAttempt(
   }
 
   const finalResult = await db.transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, existing.userId)))
+      throw new AnalysisContextMissingError(existing.contextId);
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtext(${`ea.engine.analysis:${normalizedId}`}))`,
     );

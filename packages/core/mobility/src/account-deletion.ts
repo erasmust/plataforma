@@ -91,8 +91,8 @@ export function registerMobilityAccountDeletionCleanup(): () => void {
     },
     async (userId, tx) => {
       // Rows can be written between the first purge and account removal.
-      // The account row now excludes further saved offers and home visits,
-      // including those of in-flight actors.
+      // The account row now excludes further writes of the student, including
+      // those of in-flight actors.
       await tx.delete(savedOffer).where(eq(savedOffer.userId, userId));
       await tx
         .delete(destinationInterest)

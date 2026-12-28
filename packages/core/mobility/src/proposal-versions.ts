@@ -1,6 +1,6 @@
 import { recordAuditEvent } from "@ea/audit";
 import { getDb } from "@ea/db";
-import { type Actor, authorize } from "@ea/identity";
+import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {
   canManageOwnEmptyProposals,
@@ -375,6 +375,8 @@ export async function saveProposalVersion(
 
   try {
     return await getDb().transaction(async (tx) => {
+      if (!(await lockAccountForWrite(tx, actor.userId)))
+        return { ok: false, error: "unauthenticated" };
       const [draft] = await tx
         .select()
         .from(proposalDraft)

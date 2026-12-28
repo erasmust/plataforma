@@ -61,6 +61,7 @@ import {
   cookieHeaders,
   newEmail,
   PASSWORD,
+  persistAccount,
   sql,
   verificationTokenFor,
 } from "./helpers.ts";
@@ -125,7 +126,7 @@ function makeActor(
   userId: string,
   memberships: ActiveMembership[],
   mfaEnabled = false,
-): Actor {
+): Extract<Actor, { kind: "user" }> {
   return { kind: "user", userId, mfaEnabled, memberships };
 }
 
@@ -378,7 +379,9 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       );
 
       const userId = `synthetic-proposal-student-${suffix}`;
-      const actor = makeActor(userId, [globalStudentMembership()]);
+      const actor = await persistAccount(
+        makeActor(userId, [globalStudentMembership()]),
+      );
       const now = new Date("2026-10-15T10:00:00.000Z");
 
       // 1. Without context, creating a draft returns context_required.
@@ -929,7 +932,9 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
     }
 
     const userId = `synthetic-proposal-evidence-${suffix}`;
-    const actor = makeActor(userId, [globalStudentMembership()]);
+    const actor = await persistAccount(
+      makeActor(userId, [globalStudentMembership()]),
+    );
     const now = new Date("2026-10-20T10:00:00.000Z");
 
     const ctx = await saveStudentContext(

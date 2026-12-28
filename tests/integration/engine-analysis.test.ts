@@ -44,7 +44,7 @@ import {
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
 import { addDestinationEditions } from "../fixtures/analysis-capacity.ts";
-import { closeSql, sql } from "./helpers.ts";
+import { closeSql, persistAccount, sql } from "./helpers.ts";
 
 const teamActorId = "synthetic-engine-team";
 const sourceMeta = {
@@ -352,9 +352,11 @@ describe("published origin editions from the student selector (I1-17)", () => {
           [sharedGuide.editionId, labGuide.editionId].toSorted(),
         );
 
-        const student = makeActor(`synthetic-i1-17-${randomUUID()}`, [
-          makeMembership("student"),
-        ]);
+        const student = await persistAccount(
+          makeActor(`synthetic-i1-17-${randomUUID()}`, [
+            makeMembership("student"),
+          ]),
+        );
         const context = await saveStudentContext(student, {
           institutionId,
           degreeId,
@@ -753,12 +755,12 @@ describe("engine analysis core end-to-end (I2-06a)", () => {
       ),
     );
 
-    const studentA = makeActor(`student-a-${suffix}`, [
-      makeMembership("student"),
-    ]);
-    const studentB = makeActor(`student-b-${suffix}`, [
-      makeMembership("student"),
-    ]);
+    const studentA = await persistAccount(
+      makeActor(`student-a-${suffix}`, [makeMembership("student")]),
+    );
+    const studentB = await persistAccount(
+      makeActor(`student-b-${suffix}`, [makeMembership("student")]),
+    );
 
     const profileA = {
       institutionId: originInstId,
@@ -1356,9 +1358,9 @@ async function seedSingleAnalysisPair(suffix = randomSyntheticSuffix()) {
 
 it("does not leave an analysis waiting when its job cannot be queued", async () => {
   const { suffix, profile, input } = await seedSingleAnalysisPair();
-  const student = makeActor(`synthetic-queue-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const student = await persistAccount(
+    makeActor(`synthetic-queue-${suffix}`, [makeMembership("student")]),
+  );
   const now = new Date(`${input.asOf}T12:00:00Z`);
   const saved = await saveStudentContext(student, profile, {}, now);
   if (!saved.ok) throw new Error("Missing synthetic context");
@@ -1381,12 +1383,55 @@ it("does not leave an analysis waiting when its job cannot be queued", async () 
   expect(run.analysis.status).toBe("completed");
 });
 
+it("adds no result to an analysis whose account is deleted meanwhile", async () => {
+  const { suffix, profile, input } = await seedSingleAnalysisPair();
+  const student = await persistAccount(
+    makeActor(`synthetic-deleted-${suffix}`, [makeMembership("student")]),
+  );
+  const now = new Date(`${input.asOf}T12:00:00Z`);
+  const saved = await saveStudentContext(student, profile, {}, now);
+  if (!saved.ok) throw new Error("Missing synthetic context");
+  const deleteAccount = () =>
+    sql().query('DELETE FROM identity."user" WHERE id = $1', [student.userId]);
+  const readEditions = catalog.listCurrentAnalysisEditions;
+
+  const requested = await requestDestinationAnalysis(student, input, {
+    now,
+    enqueueJob: false,
+  });
+  if (!requested.ok) throw new Error(requested.error);
+  {
+    // The context has already been read when the editions are.
+    using _editions = vi
+      .spyOn(catalog, "listCurrentAnalysisEditions")
+      .mockImplementationOnce(async (...args) => {
+        await deleteAccount();
+        return readEditions(...args);
+      });
+    await expect(
+      runDestinationAnalysis(requested.analysis.id, { now }),
+    ).rejects.toThrow(AnalysisContextMissingError);
+  }
+  expect(await requestDestinationAnalysis(student, input, { now })).toEqual({
+    ok: false,
+    error: "unauthenticated",
+  });
+
+  const { rows } = await sql().query(
+    `SELECT status, (SELECT count(*)::int FROM engine.analysis_block b
+       WHERE b.analysis_id = a.id) AS blocks
+     FROM engine.analysis a WHERE user_id = $1`,
+    [student.userId],
+  );
+  expect(rows).toEqual([{ status: "failed", blocks: 0 }]);
+});
+
 it("accepts 499 and 500 editions, rejects 501 after authorization and stops a queued run without retry", async () => {
   const { suffix, profile, input, destination } =
     await seedSingleAnalysisPair();
-  const student = makeActor(`synthetic-capacity-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const student = await persistAccount(
+    makeActor(`synthetic-capacity-${suffix}`, [makeMembership("student")]),
+  );
   const now = new Date(`${input.asOf}T12:00:00Z`);
   const saved = await saveStudentContext(student, profile, {}, now);
   if (!saved.ok) throw new Error("Missing synthetic context");
@@ -1474,9 +1519,9 @@ it("maps each hexadecimal fixture digit to a distinct letter", () => {
 
 async function prepareCodeAnalysis(suffix: string) {
   const { input, profile } = await seedSingleAnalysisPair(suffix);
-  const student = makeActor(`synthetic-code-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const student = await persistAccount(
+    makeActor(`synthetic-code-${suffix}`, [makeMembership("student")]),
+  );
   const now = new Date(`${input.asOf}T12:00:00Z`);
   const saved = await saveStudentContext(student, profile, {}, now);
   if (!saved.ok) throw new Error(`Fixture context failed: ${saved.error}`);
@@ -1556,9 +1601,11 @@ it.each(["i2-06a.v3", "i2-06a.v2", "i2-06a.v1"])(
       await seedSingleAnalysisPair();
     const { academicYear, asOf } = input;
     const now = new Date(`${asOf}T12:00:00Z`);
-    const student = makeActor(`synthetic-prompt-upgrade-${suffix}`, [
-      makeMembership("student"),
-    ]);
+    const student = await persistAccount(
+      makeActor(`synthetic-prompt-upgrade-${suffix}`, [
+        makeMembership("student"),
+      ]),
+    );
     const saved = await saveStudentContext(
       student,
       profile,
@@ -1737,9 +1784,9 @@ it("uses the current declared language in request and worker memory reuse", asyn
     ),
   );
 
-  const student = makeActor(`synthetic-memory-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const student = await persistAccount(
+    makeActor(`synthetic-memory-${suffix}`, [makeMembership("student")]),
+  );
   const saved = await saveStudentContext(student, profile, {}, now);
   if (!saved.ok) throw new Error(`Fixture context failed: ${saved.error}`);
 
@@ -1840,9 +1887,9 @@ it("uses the current declared language in request and worker memory reuse", asyn
   ]);
 
   // Another owner must never receive the first student's language verdict.
-  const peer = makeActor(`synthetic-peer-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const peer = await persistAccount(
+    makeActor(`synthetic-peer-${suffix}`, [makeMembership("student")]),
+  );
   const peerContext = await saveStudentContext(
     peer,
     { ...profile, languages: ["Español"] },
@@ -1937,9 +1984,9 @@ it("keeps an in-flight analysis for review when its edition is superseded", asyn
   } = await seedSingleAnalysisPair();
   const { academicYear, asOf } = input;
   const now = new Date(`${asOf}T12:00:00Z`);
-  const student = makeActor(`synthetic-supersession-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const student = await persistAccount(
+    makeActor(`synthetic-supersession-${suffix}`, [makeMembership("student")]),
+  );
   const saved = await saveStudentContext(student, profile, {}, now);
   if (!saved.ok) throw new Error(`Fixture context failed: ${saved.error}`);
 
@@ -2039,9 +2086,11 @@ it("keeps an in-flight analysis for review when its edition is superseded", asyn
     expect(payload).not.toContain(successor.draftId);
     expect(await memory.getAnalysisMemory(overlapId)).toBeNull();
 
-    const peer = makeActor(`synthetic-supersession-peer-${suffix}`, [
-      makeMembership("student"),
-    ]);
+    const peer = await persistAccount(
+      makeActor(`synthetic-supersession-peer-${suffix}`, [
+        makeMembership("student"),
+      ]),
+    );
     expect((await saveStudentContext(peer, profile, {}, now)).ok).toBe(true);
     // Let publication also win after a memory hit but just before the clone.
     const check = catalog.lockAndFindEditionReplacements;
@@ -2132,9 +2181,11 @@ it("keeps an in-flight analysis for review when its rule is superseded", async (
     await seedSingleAnalysisPair();
   const { academicYear, asOf } = input;
   const now = new Date(`${asOf}T12:00:00Z`);
-  const student = makeActor(`synthetic-rule-supersession-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const student = await persistAccount(
+    makeActor(`synthetic-rule-supersession-${suffix}`, [
+      makeMembership("student"),
+    ]),
+  );
   const saved = await saveStudentContext(student, profile, {}, now);
   if (!saved.ok) throw new Error(`Fixture context failed: ${saved.error}`);
 
@@ -2332,12 +2383,12 @@ async function seedRuleTransition() {
   const { suffix, profile, input, destinationFields, destination, origin } =
     await seedSingleAnalysisPair();
   const now = new Date(`${input.asOf}T12:00:00Z`);
-  const student = makeActor(`synthetic-rule-${suffix}`, [
-    makeMembership("student"),
-  ]);
-  const peer = makeActor(`synthetic-peer-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const student = await persistAccount(
+    makeActor(`synthetic-rule-${suffix}`, [makeMembership("student")]),
+  );
+  const peer = await persistAccount(
+    makeActor(`synthetic-peer-${suffix}`, [makeMembership("student")]),
+  );
   for (const owner of [student, peer]) {
     expect(
       (
@@ -2893,9 +2944,9 @@ it("fences the last dependency write and rolls back an unregistered result", asy
   const { suffix, destination, input, profile, destinationFields } =
     await seedSingleAnalysisPair();
   const now = new Date(`${input.asOf}T12:00:00Z`);
-  const student = makeActor(`synthetic-commit-${suffix}`, [
-    makeMembership("student"),
-  ]);
+  const student = await persistAccount(
+    makeActor(`synthetic-commit-${suffix}`, [makeMembership("student")]),
+  );
   expect((await saveStudentContext(student, profile, {}, now)).ok).toBe(true);
   const aiPort = createAiPort({
     adapter: new FakeAiAdapter(),

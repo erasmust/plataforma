@@ -1,7 +1,7 @@
 import { recordAuditEvent } from "@ea/audit";
 import { getDb } from "@ea/db";
 import { assertExportKey, type FileStore, getFileStore } from "@ea/files";
-import { type Actor, authorize } from "@ea/identity";
+import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { and, eq } from "drizzle-orm";
 import {
   type ProposalAuthError,
@@ -168,6 +168,8 @@ export async function exportProposalVersion(
   assertExportKey(fileKey);
 
   return db.transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
     const [inserted] = await tx
       .insert(proposalExport)
       .values({

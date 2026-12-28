@@ -28,6 +28,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@ea/db", () => ({ getDb: mocks.getDb }));
+// The account exists: integration tests cover the lock with PostgreSQL.
+vi.mock("@ea/identity", async (original) => ({
+  ...(await original<typeof import("@ea/identity")>()),
+  lockAccountForWrite: vi.fn().mockResolvedValue(true),
+}));
 vi.mock("@ea/institutions", () => ({
   listInstitutionsByIds: mocks.listInstitutionsByIds,
   listRulesByIds: mocks.listRulesByIds,

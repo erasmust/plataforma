@@ -1,6 +1,6 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type DbTransaction, getDb } from "@ea/db";
-import { type Actor, authorize } from "@ea/identity";
+import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {
   canManageOwnEmptyProposals,
@@ -252,6 +252,8 @@ export async function saveProposalDraft(
     const targetDraftId = parsedDraftId.data;
 
     return getDb().transaction(async (tx) => {
+      if (!(await lockAccountForWrite(tx, actor.userId)))
+        return { ok: false, error: "unauthenticated" };
       const [row] = await tx
         .select()
         .from(proposalDraft)
@@ -363,6 +365,8 @@ export async function saveProposalDraft(
 
   try {
     return await getDb().transaction(async (tx) => {
+      if (!(await lockAccountForWrite(tx, actor.userId)))
+        return { ok: false, error: "unauthenticated" };
       const [existing] = await tx
         .select()
         .from(proposalDraft)
@@ -578,6 +582,8 @@ export async function deleteProposalDraft(
   }
 
   return getDb().transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
     const [row] = await tx
       .select()
       .from(proposalDraft)

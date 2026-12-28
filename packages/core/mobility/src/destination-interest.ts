@@ -1,6 +1,11 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type DbTransaction, getDb } from "@ea/db";
-import { type Actor, authorize, type UserResource } from "@ea/identity";
+import {
+  type Actor,
+  authorize,
+  lockAccountForWrite,
+  type UserResource,
+} from "@ea/identity";
 import { resolveDestinationReference } from "@ea/institutions";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { destinationInterest, studentContext } from "./schema.ts";
@@ -303,6 +308,8 @@ export async function addDestinationInterest(
 
   try {
     return await getDb().transaction(async (tx) => {
+      if (!(await lockAccountForWrite(tx, actor.userId)))
+        return { ok: false, error: "unauthenticated" };
       const [ctx] = await tx
         .select({
           userId: studentContext.userId,
@@ -405,6 +412,8 @@ export async function updateDestinationInterest(
 
   try {
     return await getDb().transaction(async (tx) => {
+      if (!(await lockAccountForWrite(tx, actor.userId)))
+        return { ok: false, error: "unauthenticated" };
       const [row] = await tx
         .select()
         .from(destinationInterest)
@@ -520,6 +529,8 @@ export async function removeDestinationInterest(
   }
 
   return getDb().transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
     const [row] = await tx
       .select()
       .from(destinationInterest)
@@ -573,6 +584,8 @@ export async function clearDestinationInterests(
   }
 
   return getDb().transaction(async (tx) => {
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
     const ownerLookup = target.ownerUserId ?? actor.userId;
     const rows = await tx
       .select()
