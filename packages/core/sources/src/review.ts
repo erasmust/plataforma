@@ -134,6 +134,7 @@ export async function getReviewDetail(captureId: string, cardCode?: string) {
       const [record] = await tx
         .select({
           institutionId: source.institutionId,
+          connector: source.connector,
           url: capture.sourceUrl,
           capturedAt: capture.capturedAt,
         })

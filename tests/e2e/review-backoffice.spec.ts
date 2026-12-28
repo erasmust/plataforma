@@ -159,6 +159,7 @@ test("team with MFA reviews guides, publishes to the public catalog and checks c
 
   await page.getByLabel("Nota de revisión").fill("Motivo ficticio del rechazo");
   await page.getByRole("button", { name: "Rechazar", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar rechazo" }).click();
   await expect(
     page.getByRole("status").filter({ hasText: "Captura rechazada." }),
   ).toBeVisible();
@@ -176,11 +177,14 @@ test("team with MFA reviews guides, publishes to the public catalog and checks c
   });
   const variantName = ({ centreName, validUntil }: typeof variants.north) =>
     `${variants.degreeName} · ${variants.code} · ${centreName} · Vigencia del ${variants.validFrom} al ${validUntil}`;
-  for (const variant of [
-    variants.north,
-    variants.south,
-    variants.northRevision,
-  ]) {
+  // The superseded version cannot be published, so it is not offered.
+  await expect(
+    plans.getByRole("checkbox", {
+      name: variantName(variants.north),
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  for (const variant of [variants.south, variants.northRevision]) {
     const name = variantName(variant);
     const checkbox = plans.getByRole("checkbox", { name, exact: true });
     await expect(checkbox).toHaveValue(variant.id);
@@ -196,7 +200,7 @@ test("team with MFA reviews guides, publishes to the public catalog and checks c
     ).toBeVisible();
   }
   const north = plans.getByRole("checkbox", {
-    name: variantName(variants.north),
+    name: variantName(variants.northRevision),
     exact: true,
   });
   await north.press("Space");
@@ -219,6 +223,12 @@ test("team with MFA reviews guides, publishes to the public catalog and checks c
   await primaryPlan.check();
   await sharedPlan.check();
   await page.getByRole("button", { name: "Publicar", exact: true }).click();
+  const summary = page.getByRole("group", { name: "Revisa antes de publicar" });
+  await expect(summary).toContainText("PLAN-REV");
+  await expect(summary).toContainText("PLAN-COMPARTIDO");
+  await expect(summary).not.toContainText("PLAN-OTRO");
+  await checkAxe(page);
+  await summary.getByRole("button", { name: "Confirmar publicación" }).click();
   await expect(
     page
       .getByRole("status")

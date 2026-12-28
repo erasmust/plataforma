@@ -5,6 +5,7 @@ import {
   getReviewOriginalStatus,
   listClosedPrivateCatalogues,
   listReviewQueue,
+  requiresOriginPlan,
 } from "@ea/sources";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,6 +16,7 @@ import { isCaptureId } from "./capture-id";
 import { CourseCards } from "./course-cards";
 import { ReviewExtraction } from "./extraction";
 import { selectReviewPlans } from "./plan-options";
+import { publicationGaps } from "./publication-gaps";
 import { PublishReviewForm, ReviewNoteForm } from "./review-forms";
 
 const path = "/equipo/revision";
@@ -57,15 +59,21 @@ async function SelectedCapture({
   const decision = detail.reviews[0]?.decision ?? "pending";
   const catalogue = detail.extraction?.qualityReport.privateCourseCatalogue;
   const reviewable = decision === "pending" || decision === "in_review";
-  const [original, plans, t, common, format] = await Promise.all([
+  const [original, plans, t, common, fieldLabel, format] = await Promise.all([
     getReviewOriginalStatus(captureId),
     canPublish && reviewable && detail.extraction && !catalogue && !detail.card
       ? listPlansForReview(detail.institutionId)
       : [],
     getTranslations("ReviewQueue"),
     getTranslations("ReviewCommon"),
+    getTranslations("ReviewFields"),
     getFormatter(),
   ]);
+  const fields = detail.extraction?.extractedFields;
+  const gaps = fields ? publicationGaps(fields) : [];
+  const guide = fields?.title
+    ? [fields.code, fields.title].filter(Boolean).join(" · ")
+    : detail.url;
   const publicUrl = publicSourceLink(detail.url);
   const outcome = Object.entries(outcomeMessages).find(
     ([key]) => key === result,
@@ -73,7 +81,7 @@ async function SelectedCapture({
   return (
     <section
       aria-labelledby="selected-capture"
-      className="space-y-5 border-t pt-5"
+      className="group space-y-5 border-t pt-5"
     >
       <header className="space-y-1">
         <h2 id="selected-capture" className="break-words text-xl font-semibold">
@@ -91,7 +99,11 @@ async function SelectedCapture({
         </p>
       </header>
       {outcome && (
-        <p role="status" className="rounded-md border bg-muted p-3">
+        // The previous outcome must not contradict a new error.
+        <p
+          role="status"
+          className="rounded-md border bg-muted p-3 group-has-[[role=alert]]:hidden"
+        >
           {t(outcome)}
         </p>
       )}
@@ -153,22 +165,51 @@ async function SelectedCapture({
       {reviewable && !detail.card && (
         <div className="grid gap-5 border-y py-5">
           <ReviewNoteForm
+            // A saved note leaves an empty form; an error keeps the text.
+            key={detail.reviews[0]?.id}
             captureId={captureId}
             extractionId={detail.extraction?.id ?? null}
+            guide={guide}
           />
+          {canPublish && !catalogue && !detail.extraction && (
+            <p className="text-sm text-muted-foreground">
+              {t("publicationNeedsExtraction")}
+            </p>
+          )}
+          {canPublish && !catalogue && detail.extraction && gaps.length > 0 && (
+            <section aria-labelledby="publish-heading" className="space-y-2">
+              <h3 id="publish-heading" className="text-lg font-semibold">
+                {t("publication")}
+              </h3>
+              <p>
+                {t("publicationMissing", {
+                  count: gaps.length,
+                  fields: format.list(
+                    gaps.map((field) =>
+                      t("quotedField", { field: fieldLabel(field) }),
+                    ),
+                  ),
+                })}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {t("publicationMissingHelp")}
+              </p>
+            </section>
+          )}
           {canPublish &&
             !catalogue &&
-            (detail.extraction ? (
+            detail.extraction &&
+            gaps.length === 0 && (
               <PublishReviewForm
                 captureId={captureId}
                 extractionId={detail.extraction.id}
                 plans={plans}
+                planRequired={requiresOriginPlan(detail.connector)}
+                guide={guide}
+                credits={detail.extraction.extractedFields.credits?.raw ?? null}
+                period={detail.extraction.extractedFields.period}
               />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t("publicationNeedsExtraction")}
-              </p>
-            ))}
+            )}
         </div>
       )}
       <section aria-labelledby="history-heading" className="space-y-2">
