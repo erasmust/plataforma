@@ -27,6 +27,23 @@ export function tellSignedOut(): void {
   channel()?.postMessage(null satisfies Notice);
 }
 
+/** After this long without an answer, it is taken as lost. */
+export const ANSWER_MS = 10_000;
+
+/** Who is signed in, compared with the account of a page. */
+export async function whoIsIn(
+  accountId: string | null,
+): Promise<"same" | "other" | "nobody" | "unknown"> {
+  const { data, error } = await authClient.getSession({
+    // Looking is not using it: the session does not last longer.
+    query: { disableCookieCache: true, disableRefresh: true },
+    fetchOptions: { timeout: ANSWER_MS },
+  });
+  if (error) return "unknown";
+  if (!data) return "nobody";
+  return data.user.id === accountId ? "same" : "other";
+}
+
 /** A tab that is seen again asks for the session at most this often. */
 const RECENT_MS = 60_000;
 
@@ -55,14 +72,11 @@ export function useSessionWatch(
     async function check() {
       const before = checkedAt;
       checkedAt = Date.now();
-      const { data, error } = await authClient.getSession({
-        // Looking at a tab is not using it: the session does not last longer.
-        query: { disableCookieCache: true, disableRefresh: true },
-      });
+      const who = await whoIsIn(accountId);
       if (!current) return;
-      if (error) checkedAt = before;
-      else if (!data) signedOut();
-      else if (data.user.id !== accountId) reportOtherAccount();
+      if (who === "unknown") checkedAt = before;
+      else if (who === "nobody") signedOut();
+      else if (who === "other") reportOtherAccount();
     }
 
     const onNotice = ({ data }: MessageEvent<Notice>) => {

@@ -12,14 +12,13 @@ import {
   useTransition,
 } from "react";
 import { setPageAccount } from "../lib/account-fetch";
-import { authClient } from "../lib/auth-client";
 import { DEFAULT_NEXT_PATH } from "../lib/safe-redirect";
 import {
   reportOtherAccount,
   restoreSession,
   useInterruption,
 } from "../lib/session-ended";
-import { useSessionWatch } from "../lib/session-watch";
+import { ANSWER_MS, useSessionWatch, whoIsIn } from "../lib/session-watch";
 import { Button } from "./ui/button";
 
 /** Emptied as soon as the session ends, also while they are being shown. */
@@ -142,7 +141,7 @@ function SessionEndedNotice({
   const t = useTranslations("SessionEnded");
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<
-    "idle" | "checking" | "signedOut" | "failed" | "drawn"
+    "idle" | "checking" | "signedOut" | "failed" | "drawing" | "drawn"
   >("idle");
   const router = useRouter();
   const [refreshing, refresh] = useTransition();
@@ -154,24 +153,47 @@ function SessionEndedNotice({
 
   async function resume() {
     setState("checking");
-    const { data, error } = await authClient.getSession({
-      query: { disableCookieCache: true },
-    });
-    if (error) setState("failed");
-    else if (!data) setState("signedOut");
-    else if (data.user.id !== accountId) reportOtherAccount();
+    const who = await whoIsIn(accountId);
+    if (who === "unknown") setState("failed");
+    else if (who === "nobody") setState("signedOut");
+    else if (who === "other") reportOtherAccount();
     // Same account, but perhaps not the same permissions: the server draws the
     // page again, still hidden, and what is no longer allowed goes away.
-    else
+    else {
+      setState("drawing");
       refresh(() => {
         router.refresh();
         setState("drawn");
       });
+    }
   }
   const drawn = state === "drawn" && !refreshing;
   useEffect(() => {
     if (drawn) restoreSession();
   }, [drawn]);
+
+  // The page is not waited for without an end.
+  const drawing = state === "drawing";
+  useEffect(() => {
+    if (!drawing) return;
+    const late = setTimeout(() => setState("failed"), ANSWER_MS);
+    return () => clearTimeout(late);
+  }, [drawing]);
+  // If it fails, however late, Next loads it whole, and what was written would
+  // go with it: the browser asks first.
+  const leaving = drawing || refreshing;
+  useLayoutEffect(() => {
+    if (!leaving) return;
+    const ask = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+      // It only runs if the page stays.
+      setTimeout(() => setState("failed"));
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [leaving]);
+  const waiting = state === "checking" || drawing;
 
   return (
     <dialog
@@ -206,12 +228,12 @@ function SessionEndedNotice({
           variant="outline"
           className={BUTTON}
           // Disabling it would drop the keyboard focus.
-          aria-disabled={state === "checking"}
+          aria-disabled={waiting}
           onClick={() => {
-            if (state !== "checking") void resume();
+            if (!waiting) void resume();
           }}
         >
-          {t(state === "checking" ? "checking" : "resume")}
+          {t(waiting ? "checking" : "resume")}
         </Button>
         <p role="status" className="text-sm text-pretty empty:hidden">
           {state === "signedOut" || state === "failed" ? t(state) : null}
