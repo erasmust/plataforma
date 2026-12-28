@@ -19,6 +19,25 @@ import {
   verificationTokenFor,
 } from "./helpers.ts";
 
+/** Makes the read of the home fail, with the question in its message. */
+const broken = vi.hoisted(() => ({ with: null as string | null }));
+vi.mock(
+  "../../apps/web/src/app/estudiante/_home/get-student-home.ts",
+  async (original) => {
+    const real =
+      await original<
+        typeof import("../../apps/web/src/app/estudiante/_home/get-student-home.ts")
+      >();
+    return {
+      ...real,
+      getStudentHome: (...args: Parameters<typeof real.getStudentHome>) => {
+        if (broken.with) throw new Error(broken.with);
+        return real.getStudentHome(...args);
+      },
+    };
+  },
+);
+
 // Erasmo on the fictitious seed:demo scenario: Bologna has a draft, Brno needs
 // a review, Łódź has no reading of its guides and Dresden no analysis.
 
@@ -53,11 +72,13 @@ function post(headers: Headers | undefined, body: unknown): Promise<Response> {
 }
 
 let headers: Headers;
+let owner: string;
 let destinations: string[];
 
 beforeAll(async () => {
   const student = await account();
   headers = student.headers;
+  owner = student.email;
   destinations = (await seedDemo(student.email, new Date())).destinations;
 }, 120_000);
 
@@ -115,7 +136,22 @@ describe("Erasmo answers with the student's own data", () => {
     const all = await answer("que encaja con estadistica 2");
     expect(all.rows?.map((r) => r.label)).toHaveLength(4);
     const list = await answer("¿Qué puedo cursar en Bolonia?");
-    expect(list.rows).toHaveLength(5);
+    expect(
+      Object.fromEntries(
+        (list.rows ?? []).map((r) => [r.label, [r.status, r.note ?? null]]),
+      ),
+    ).toMatchObject({
+      "Estadística II": [
+        "recomendada",
+        expect.stringMatching(/^Statistical Learning.*Inteligencia Artificial/),
+      ],
+      "Inteligencia Artificial": [
+        "recomendada",
+        expect.stringMatching(/^Statistical Learning.*Estadística II/),
+      ],
+      "Redes I": ["condicional", expect.any(String)],
+      "Ingeniería del Software": ["sin_cubrir", null],
+    });
   });
 
   it("gives the origin credits and only the figures that prove something", async () => {
@@ -204,7 +240,43 @@ describe("Erasmo answers with the student's own data", () => {
 });
 
 describe("whose data they are", () => {
-  it("ignores the ids of somebody else", async () => {
+  it("ignores the ids of somebody else, also for who has their own", async () => {
+    const other = await account();
+    const theirs = (await seedDemo(other.email, new Date())).destinations;
+    expect(theirs).not.toContain(destinations[0]);
+    const mine = await sql().query<{ id: string }>(
+      `SELECT a.id FROM engine.analysis a JOIN identity."user" u ON u.id = a.user_id
+       WHERE u.email = $1 AND a.destination_institution_id = $2`,
+      [owner, destinations[0]],
+    );
+    expect(mine.rowCount).toBeGreaterThan(0);
+
+    const foreign = [...destinations, ...mine.rows.map((r) => r.id)];
+    for (const intent of ["fit", "why", "credits", "questions"] as const) {
+      const own = await answer(
+        {
+          ask: { intent, destinationId: destinations[0] },
+          last: { intent, destinationId: destinations[1] },
+          at: { destinationId: destinations[0] },
+        },
+        other.headers,
+      );
+      for (const id of foreign)
+        expect(JSON.stringify(own), intent).not.toContain(id);
+      const about = own.subject?.destinationId;
+      if (about) expect(theirs).toContain(about);
+    }
+    const hello = await reply(
+      {
+        hello: true,
+        at: { path: `/estudiante/analisis/${mine.rows[0]?.id}` },
+      },
+      other.headers,
+    );
+    expect(hello).toMatchObject({ kind: "hello", hello: { viewing: null } });
+  });
+
+  it("answers nothing of them to who has nothing yet", async () => {
     const other = await account();
     const own = await answer(
       { ask: { intent: "fit", destinationId: destinations[0] } },
@@ -251,7 +323,6 @@ describe("whose data they are", () => {
   });
 
   it("leaves no trace of the question", async () => {
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await answer("una pregunta muy privada");
     const tables = await sql().query<{ name: string }>(
       "SELECT format('%I.%I', schemaname, relname) AS name FROM pg_stat_user_tables",
@@ -263,7 +334,22 @@ describe("whose data they are", () => {
       );
       expect(found.rowCount, name).toBe(0);
     }
-    expect(JSON.stringify(log.mock.calls)).not.toContain("privada");
-    log.mockRestore();
+  });
+
+  it("fails without telling the question to the log nor to the page", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    broken.with = "no pude leer: una pregunta muy privada";
+    try {
+      const response = await post(headers, {
+        text: "una pregunta muy privada",
+      });
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "unavailable" });
+      expect(log).toHaveBeenCalledOnce();
+      expect(JSON.stringify(log.mock.calls)).not.toContain("privada");
+    } finally {
+      broken.with = null;
+      log.mockRestore();
+    }
   });
 });
