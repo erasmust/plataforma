@@ -168,6 +168,8 @@ export type HomeProposal = {
 export type SourcedDeadline = {
   callTitle?: string;
   applicationWindow?: boolean;
+  /** It dates the application, whichever of its sources is shown. */
+  application?: true;
   key: string;
   label: string;
   startsAt: string | null;

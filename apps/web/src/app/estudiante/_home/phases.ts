@@ -73,7 +73,7 @@ export function phasesOf(home: StudentHome): Phase[] | null {
   const pending = stages.find((s) => s.status === "actual");
   const until =
     home.deadlines
-      .filter((d) => d.applicationWindow && d.endsAt && d.endsAt >= home.asOf)
+      .filter((d) => d.application && d.endsAt && d.endsAt >= home.asOf)
       .map((d) => d.endsAt as string)
       .sort()[0] ?? null;
   return [

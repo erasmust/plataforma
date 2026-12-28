@@ -85,7 +85,9 @@ export async function HomePhases({ home }: { home: StudentHome }) {
             key={phase.key}
             aria-current={current ? "step" : undefined}
             className={
-              current ? "bg-accent-soft" : "relative border-l @max-[600px]/home:hidden"
+              current
+                ? "bg-accent-soft"
+                : "relative border-l @max-[600px]/home:hidden"
             }
           >
             {"href" in phase ? (

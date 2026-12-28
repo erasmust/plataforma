@@ -12,6 +12,7 @@ import { balanceFor } from "./destinations";
 import { headlineFor, nextStepView } from "./hero";
 import { journeyStages } from "./journey";
 import { evidenceView, matrixView } from "./matrix";
+import { phasesOf } from "./phases";
 import { sinceLastVisit } from "./since";
 import { todoItems } from "./todo";
 
@@ -1288,6 +1289,44 @@ describe("student home: deadlines and alerts", () => {
         ).map((d) => [d.sourceUrl, d.sourceQuote]),
       ).toEqual([[expected.sourceUrl, expected.sourceQuote]]);
     }
+  });
+
+  it("dates «Solicitar» when a milestone repeats the application window", () => {
+    const { screening } = sources();
+    const dest = screening[0];
+    const a = dest?.offers[0];
+    if (!dest || !a) throw new Error("Missing home fixture");
+    const until = (milestoneEnd: string) => {
+      const home = buildStudentHome(
+        sources({
+          screening: [
+            {
+              ...dest,
+              offers: [
+                {
+                  ...a,
+                  applicationClosesAt: "2026-12-12",
+                  callDeadlines: [
+                    {
+                      key: "solicitud",
+                      label: "Solicitud",
+                      startsAt: null,
+                      endsAt: milestoneEnd,
+                      sourceUrl: "https://example.test/portal",
+                      sourceQuote: "Solicitudes en el portal.",
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      );
+      return phasesOf(home)?.find((p) => p.key === "solicitar");
+    };
+    expect(until("2026-12-12")).toMatchObject({ until: "2026-12-12" });
+    // Sources that disagree do not date it.
+    expect(until("2026-12-14")).toMatchObject({ until: null });
   });
 
   it("limits the summary after merging, excluding past dates and sorting", () => {

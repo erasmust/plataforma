@@ -214,11 +214,11 @@ describe("phasesOf", () => {
     expect(until([deadline({})])).toMatchObject({ until: null });
     expect(
       until([
-        deadline({ applicationWindow: true, endsAt: "2027-03-01" }),
-        deadline({ applicationWindow: true }),
-        deadline({ applicationWindow: true, endsAt: null }),
+        deadline({ application: true, endsAt: "2027-03-01" }),
+        deadline({ application: true }),
+        deadline({ application: true, endsAt: null }),
         // Already over.
-        deadline({ applicationWindow: true, endsAt: "2026-11-30" }),
+        deadline({ application: true, endsAt: "2026-11-30" }),
       ]),
     ).toMatchObject({ until: "2027-02-12" });
   });
