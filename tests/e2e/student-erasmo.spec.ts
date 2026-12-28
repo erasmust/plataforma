@@ -5,6 +5,7 @@ import { expect, type Page } from "@playwright/test";
 import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import {
+  attachRandomAuthIp,
   expectPath,
   newEmail,
   signUpAndVerify,
@@ -144,6 +145,48 @@ test("the search passes a question on, and stays a search for the rest", async (
       .getByRole("listitem")
       .getByText(/^Lo siguiente:/),
   ).toBeVisible();
+});
+
+test("the search finds the same from any page, and only what is one's own", async ({
+  page,
+  browser,
+}) => {
+  await demoStudent(page);
+  const palette = page.getByRole("dialog", { name: "Buscar" });
+  const options = palette.getByRole("option");
+  for (const path of [
+    "/estudiante/fuentes",
+    "/estudiante/plazos",
+    "/estudiante/asignaturas",
+    "/estudiante/documentos",
+    "/catalogo",
+    "/cuenta/seguridad",
+  ]) {
+    await page.goto(path);
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.keyboard.type("redes");
+    await expect(options.first(), path).toContainText("Redes I");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("bolonia");
+    await expect(options.first(), path).toContainText("Bolonia");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("semestre");
+    await expect(options.first(), path).toHaveText("Plan de estudios");
+  }
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("redes bolonia");
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**/estudiante?destino=*&asignatura=*");
+
+  const context = await browser.newContext();
+  await attachRandomAuthIp(context);
+  const other = await context.newPage();
+  await signUpAndVerify(other, newEmail());
+  await other.goto("/estudiante/fuentes");
+  await other.keyboard.press("ControlOrMeta+k");
+  await other.keyboard.type("redes");
+  await expect(other.getByText("Nada coincide con «redes».")).toBeVisible();
+  await context.close();
 });
 
 test("a guide points at the control and ticks what the state says", async ({

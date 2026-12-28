@@ -7,6 +7,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  Suspense,
+  use,
   useCallback,
   useContext,
   useEffect,
@@ -19,7 +21,14 @@ import { cn } from "../../../lib/utils";
 import { looksLikeQuestion } from "../_erasmo/question";
 import { askErasmo } from "../_erasmo/store";
 import { requestEvidenceReveal } from "../_home/reveal";
-import { type Command, type CommandGroup, searchCommands } from "./commands";
+import {
+  type Command,
+  type CommandGroup,
+  cellCommands,
+  type SearchIndex,
+  searchCommands,
+  withCommon,
+} from "./commands";
 import { requestExit } from "./exit-guard";
 import {
   ACCOUNT_SECURITY_PATH,
@@ -32,7 +41,8 @@ import {
  * search button of the top bar. It is a native modal dialog with an input
  * (`combobox`) and a list of results (`listbox`): arrows move, Enter opens,
  * Escape closes and the focus goes back where it was. It searches only what
- * is already on the client: the sections, plus what the page registers.
+ * is already on the client: the sections, the student's own courses and
+ * destinations, and what the page registers.
  */
 
 type Palette = {
@@ -225,6 +235,31 @@ export function runPaletteCommand(
     return "cancelled";
   leave();
   return "pushed";
+}
+
+type Live = Promise<{ search: SearchIndex } | null>;
+
+/** The student's courses and destinations, once the frame has them. */
+function CommonCommands({
+  live,
+  onReady,
+}: {
+  live: Live;
+  onReady: (commands: Command[]) => void;
+}) {
+  const t = useTranslations("StudentCommands");
+  const search = use(live)?.search;
+  useEffect(() => {
+    onReady(
+      search
+        ? [
+            ...search.commands,
+            ...cellCommands(search, (names) => t("cell", names)),
+          ]
+        : [],
+    );
+  }, [search, onReady, t]);
+  return null;
 }
 
 function CommandDialog({
@@ -478,12 +513,17 @@ function CommandDialog({
 export function CommandPaletteProvider({
   children,
   navigation,
+  live,
 }: {
   children: ReactNode;
   navigation: readonly StudentNavItem[];
+  /** What the frame streams for its menu; the search only waits for it. */
+  live: Live;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [extra, setExtra] = useState<Command[]>([]);
+  const [page, setExtra] = useState<Command[]>([]);
+  const [common, setCommon] = useState<Command[]>([]);
+  const extra = useMemo(() => withCommon(page, common), [page, common]);
 
   const open = useCallback(() => {
     const el = dialog.current;
@@ -518,6 +558,9 @@ export function CommandPaletteProvider({
   return (
     <PaletteContext.Provider value={value}>
       {children}
+      <Suspense fallback={null}>
+        <CommonCommands live={live} onReady={setCommon} />
+      </Suspense>
       <CommandDialog dialog={dialog} extra={extra} navigation={navigation} />
     </PaletteContext.Provider>
   );

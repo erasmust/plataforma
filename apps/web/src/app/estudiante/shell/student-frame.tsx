@@ -55,7 +55,7 @@ export async function StudentFrame({
   const navigation = studentNavigation(context?.degreePath);
   return (
     <SessionGuard accountId={accountIdOf(actor)} isPublic={isPublic}>
-      <CommandPaletteProvider navigation={navigation}>
+      <CommandPaletteProvider navigation={navigation} live={live}>
         <div className="group/frame min-h-screen lg:flex">
           {/* The welcome has no menu, only its own way out (M6-26). */}
           <div className="contents group-has-[[data-welcome]]/frame:hidden">

@@ -1,9 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { RegisterCommands } from "../shell/command-palette";
-import type { Command } from "../shell/commands";
-import { destinationTabs } from "./destinations";
-import { formatCredits } from "./hero";
-import { matrixView } from "./matrix";
+import { type Command, cellCommands } from "../shell/commands";
+import { searchIndex } from "../shell/search-index";
 import type { StudentHome } from "./types";
 
 /**
@@ -61,12 +59,9 @@ export async function HomeCommands({ home }: { home: StudentHome }) {
     );
   }
   const status = await getTranslations("StudentHomeEvidence");
-  const view = matrixView(home);
-  const tabs = destinationTabs(home);
   const focus = home.destinations.find(
     (d) => d.institutionId === home.focus.destinationId,
   );
-  const focusColumn = view.columns.findIndex((c) => c.current);
   const commands: Command[] = [];
 
   if (home.proposal && focus)
@@ -85,53 +80,11 @@ export async function HomeCommands({ home }: { home: StudentHome }) {
         href: "/estudiante/analisis",
       });
 
-  for (const tab of tabs) {
-    const d = home.destinations.find((x) => x.institutionId === tab.id);
-    commands.push({
-      id: `destination:${tab.id}`,
-      group: "destinos",
-      label: tab.name,
-      hint:
-        tab.metric.kind === "resultado"
-          ? t("destinationHint", {
-              recommended: formatCredits(tab.metric.recommended),
-              total: formatCredits(tab.metric.total),
-            })
-          : status("status", {
-              value:
-                tab.metric.kind === "parcial" ? "sin_evaluar" : tab.metric.kind,
-            }),
-      href: tab.href,
-      keywords: d ? [d.code, d.country] : [],
-    });
-  }
-
-  for (const row of view.rows) {
-    const cell = row.cells[focusColumn];
-    if (cell && focus)
-      commands.push({
-        id: `course:${row.courseId}`,
-        group: "asignaturas",
-        label: row.title,
-        hint: t("courseHint", { destination: focus.name }),
-        href: cell.href,
-        keywords: [row.code],
-        reveal: true,
-      });
-    row.cells.forEach((c, i) => {
-      const column = view.columns[i];
-      if (!column) return;
-      commands.push({
-        id: `cell:${row.courseId}:${column.id}`,
-        group: "celdas",
-        label: t("cell", { course: row.title, destination: column.name }),
-        hint: status("status", { value: c.status }),
-        href: c.href,
-        keywords: [row.code],
-        reveal: true,
-      });
-    });
-  }
+  const own = searchIndex(home, t, status);
+  commands.push(
+    ...own.commands,
+    ...cellCommands(own, (names) => t("cell", names)),
+  );
 
   return <RegisterCommands commands={commands} />;
 }
