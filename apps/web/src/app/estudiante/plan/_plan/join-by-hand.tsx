@@ -114,9 +114,9 @@ export function JoinByHand({
             <li key={itemKey(course)}>
               <button
                 type="button"
-                disabled={plan.busy}
+                aria-disabled={plan.busy || undefined}
                 onClick={() => plan.joinCourses(originKey, course)}
-                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-sm py-1.5 text-left hover:bg-stone focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-sm py-1.5 text-left hover:bg-stone focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-60"
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="font-medium wrap-break-word">
