@@ -679,8 +679,8 @@
   },
   "DeleteAccount": {
     "title": "Eliminar cuenta",
-    "description": "Esta acción es irreversible. Se eliminarán tu cuenta (correo electrónico, contraseña, sesiones activas, verificación en dos pasos y membresías), tu contexto académico, tus destinos en estudio y tus borradores de propuesta.",
-    "auditNote": "Las versiones inmutables de propuesta que hayas guardado (y sus exportaciones) y los registros técnicos de auditoría opacos no se borran en este paso y siguen las reglas de conservación pendientes de revisión legal; al eliminar la cuenta se borran tu correo y tus credenciales, rompiendo el vínculo directo con tu identidad.",
+    "description": "Esta acción es irreversible. Se borran tu cuenta (correo electrónico, contraseña, sesiones, verificación en dos pasos y permisos), tu contexto académico, tus destinos en estudio, tus ofertas guardadas, tus borradores de propuesta y la fecha de tus últimas visitas.",
+    "auditNote": "No se borran tus análisis, con las asignaturas y los destinos que comparaste. Tampoco las versiones de propuesta que guardaste, con lo que escribiste en ellas, ni sus PDF, ni los registros técnicos de actividad. Todo eso sigue unido a un identificador interno, sin tu correo ni tu contraseña. Qué se hará con esos datos está pendiente de revisión legal.",
     "formLabel": "Eliminar cuenta",
     "passwordLabel": "Contraseña actual para confirmar el borrado",
     "confirmLabel": "Entiendo que esta acción es irreversible y quiero eliminar mi cuenta.",
@@ -694,8 +694,8 @@
   "AccountDeleted": {
     "metaTitle": "Cuenta eliminada",
     "title": "Cuenta eliminada",
-    "description": "Tu cuenta, tus sesiones, tu contexto académico, tus destinos en estudio y tus borradores de propuesta se han borrado de forma permanente.",
-    "body": "Ya no guardamos tu correo electrónico, tus credenciales ni tus datos editables de movilidad. Si quieres volver a usar la plataforma más adelante, podrás crear una cuenta nueva.",
+    "description": "Hemos borrado tu cuenta, tus sesiones, tu contexto académico, tus destinos en estudio, tus ofertas guardadas, tus borradores de propuesta y la fecha de tus últimas visitas.",
+    "body": "Conservamos los análisis que hiciste, las versiones de propuesta que guardaste con sus PDF y los registros técnicos de actividad, sin tu correo ni tu contraseña. Si quieres volver a usar la plataforma, podrás crear una cuenta nueva.",
     "homeLink": "Volver al inicio"
   },
   "Institutions": {
