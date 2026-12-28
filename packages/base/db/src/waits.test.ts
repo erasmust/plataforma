@@ -264,6 +264,32 @@ describe.each([
     await pool.end();
   });
 
+  it("keeps a good connection that arrives after whoever asked for it gave up", async () => {
+    const pool = createPool(url);
+    const connect = runtime ? 10_000 : 60_000;
+    const taken = await Promise.all(
+      Array.from({ length: 10 }, () => pool.connect()),
+    );
+    const late = outcomeOf(pool.connect());
+    await vi.advanceTimersByTimeAsync(connect - 1_000);
+    // A place becomes free, but the new connection takes its time.
+    server.accepts = false;
+    const known = new Set(sockets);
+    taken.pop()?.release(true);
+    await settle();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(late.state).toBe("failed");
+    for (const socket of sockets)
+      if (!known.has(socket))
+        socket.write(
+          Buffer.concat([message("R", Buffer.alloc(4)), ready("I")]),
+        );
+    await settle();
+    expect([pool.totalCount, pool.idleCount]).toEqual([10, 1]);
+    for (const client of taken) client.release();
+    await pool.end();
+  });
+
   it("does not lend a connection given back in the middle of something", async () => {
     const pool = createPool(url);
     const open = await pool.connect();

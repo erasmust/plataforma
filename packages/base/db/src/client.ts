@@ -118,6 +118,9 @@ export function createPool(
     // The system notices a network that died during a long statement.
     keepAlive: true,
     keepAliveInitialDelayMillis: 10_000,
+    // With a hook, even an empty one, the pool lends a new client once it is
+    // ready, not in the middle of connecting: `release` below relies on it.
+    onConnect: async () => {},
   });
   pool.on("error", logPoolError);
   pool.on("connect", (client) => cutWhenSilent(client, waits));
