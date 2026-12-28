@@ -178,7 +178,7 @@ export async function RegistryPage({
                       {fields[kind]
                         .filter(({ name }) => name !== key && item[name])
                         .map(({ name, relation }) => (
-                          <div key={name}>
+                          <div key={name} className="min-w-0">
                             <dt className="text-muted-foreground">
                               {fieldLabel(name)}
                             </dt>

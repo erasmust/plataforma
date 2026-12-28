@@ -246,11 +246,14 @@ export default async function RulesPage({
                     <blockquote className="whitespace-pre-wrap break-words border-s-2 ps-3 text-sm">
                       {rule.sourceQuote}
                     </blockquote>
-                    <a href={rule.sourceUrl} className="text-sm underline">
+                    <a
+                      href={rule.sourceUrl}
+                      className="inline-block py-1 text-sm underline"
+                    >
                       {shared("openSource")}
                     </a>
                     <details className="space-y-2 text-sm">
-                      <summary>{t("parameters")}</summary>
+                      <summary className="py-1">{t("parameters")}</summary>
                       <pre className="whitespace-pre-wrap break-words">
                         {JSON.stringify(rule.params, null, 2)}
                       </pre>
