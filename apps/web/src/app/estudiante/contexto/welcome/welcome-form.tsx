@@ -179,6 +179,7 @@ export function WelcomeForm({
   useEffect(() => {
     if (shown.current === screen) return;
     shown.current = screen;
+    setLiveMessage("");
     headingRef.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [screen]);
@@ -464,7 +465,6 @@ export function WelcomeForm({
           </p>
 
           <fieldset disabled={submitting} className="my-auto min-w-0 py-7">
-            <legend className="sr-only">{titles[screen]}</legend>
             <div key={screen} className="welcome-in">
               {screen === "universidad" ? (
                 <InstitutionStep

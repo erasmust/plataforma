@@ -811,3 +811,21 @@ test("an answer cannot be sent before the page is ready", async ({ page }) => {
   await expect(button(page, "Continuar")).toBeEnabled();
   await expect(page).toHaveURL(/\/estudiante$/);
 });
+
+test("each question is announced once, and an old selection is not", async ({
+  page,
+}) => {
+  await signUpAndVerify(page, newEmail());
+  await expect(
+    page.getByRole("group", { name: "¿Dónde estudias?" }),
+  ).toHaveCount(1);
+  await chooseStudies(page);
+  await page.getByRole("radio", { name: "Primer semestre" }).check();
+  await button(page, "Continuar").click();
+  await course(page, 0).check();
+  const live = page.locator('main form > p[role="status"]');
+  await expect(live).toHaveText("1 asignatura, 6 ECTS");
+  await button(page, "Atrás").click();
+  await expect(title(page, "¿Cuándo te ves fuera?")).toBeFocused();
+  await expect(live).toBeEmpty();
+});
