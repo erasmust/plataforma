@@ -1,6 +1,10 @@
 import { createAuthClient } from "better-auth/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchOrNetworkError, isNetworkError } from "./network-error";
+import {
+  fetchOrNetworkError,
+  isNetworkError,
+  serviceError,
+} from "./network-error";
 
 const client = createAuthClient({
   baseURL: "http://localhost/api/auth",
@@ -56,4 +60,15 @@ describe("authentication requests without a connection", () => {
     expect(isNetworkError(error)).toBe(false);
     expect(isNetworkError(null)).toBe(false);
   });
+});
+
+it("tells a failure of the service from a refusal of what was typed", () => {
+  expect(serviceError({ code: "NETWORK_ERROR", status: 503 })).toBe(
+    "networkError",
+  );
+  expect(serviceError({ status: 500 })).toBe("serverError");
+  expect(serviceError({ status: 429 })).toBe("tooManyAttemptsShort");
+  expect(serviceError({ code: "INVALID_CODE", status: 401 })).toBeNull();
+  expect(serviceError({ code: "INVALID_PASSWORD", status: 400 })).toBeNull();
+  expect(serviceError(null)).toBeNull();
 });

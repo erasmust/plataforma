@@ -29,3 +29,16 @@ export function isNetworkError(
 ): boolean {
   return error?.code === NETWORK_ERROR;
 }
+
+/**
+ * Text of `Common` for a failure that says nothing about what was typed; null
+ * when the server did look at it and refused it.
+ */
+export function serviceError(
+  error: { code?: string | undefined; status: number } | null,
+): "networkError" | "serverError" | "tooManyAttemptsShort" | null {
+  if (isNetworkError(error)) return "networkError";
+  if (!error) return null;
+  if (error.status === 429) return "tooManyAttemptsShort";
+  return error.status >= 500 ? "serverError" : null;
+}

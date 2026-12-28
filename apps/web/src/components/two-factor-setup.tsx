@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
-import { isNetworkError } from "../lib/network-error";
-import { reportSessionEnded } from "../lib/session-ended";
+import { serviceError } from "../lib/network-error";
+import { reportSessionEnded, useSessionEnded } from "../lib/session-ended";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { SettingsSection } from "./settings-section";
@@ -51,17 +52,16 @@ export function TwoFactorSetup({
     error: { code?: string | undefined; status: number } | null,
   ): FormErrors | null {
     if (reportSessionEnded(error)) return null;
-    if (isNetworkError(error)) return { summary: t("Common.networkError") };
-    if (error?.status === 429)
-      return { summary: t("Common.tooManyAttemptsShort") };
+    const service = serviceError(error);
+    if (service) return { summary: t(`Common.${service}`) };
     return {
       summary: t("TwoFactorSetup.cannotContinue"),
       fields: { password: t("TwoFactorSetup.wrongPassword") },
     };
   }
-  const [phase, setPhase] = useState<Phase>(
-    mfaEnabled ? { name: "on" } : { name: "off" },
-  );
+  /** What was done here; until then, what the server said. */
+  const [done, setPhase] = useState<Phase | null>(null);
+  const phase: Phase = done ?? { name: mfaEnabled ? "on" : "off" };
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [regenerateErrors, setRegenerateErrors] = useState<FormErrors | null>(
     null,
@@ -69,6 +69,16 @@ export function TwoFactorSetup({
   const [disableErrors, setDisableErrors] = useState<FormErrors | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction>(null);
   const pending = pendingAction !== null;
+
+  // The key and the backup codes do not outlive the session, which may have
+  // ended because the second factor changed: ask the server how it is now.
+  const router = useRouter();
+  const ended = useSessionEnded() !== null;
+  useEffect(() => {
+    if (!ended) return;
+    setPhase(null);
+    return () => router.refresh();
+  }, [ended, router]);
 
   async function onEnable(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -119,16 +129,13 @@ export function TwoFactorSetup({
     setErrors(null);
     const { error } = await authClient.twoFactor.verifyTotp({ code });
     setPendingAction(null);
-    // Here a wrong code is also a 401: this one means that nobody is signed in.
-    if (
-      error?.code === "INVALID_TWO_FACTOR_COOKIE" &&
-      reportSessionEnded(error)
-    )
-      return;
+    // A wrong code is also a 401; any other one means that nobody is signed in.
+    if (error?.code !== "INVALID_CODE" && reportSessionEnded(error)) return;
     if (error) {
+      const service = serviceError(error);
       setErrors(
-        isNetworkError(error)
-          ? { summary: t("Common.networkError") }
+        service
+          ? { summary: t(`Common.${service}`) }
           : {
               summary: t("TwoFactorSetup.activationFailed"),
               fields: { code: t("TwoFactorSetup.codeWrongTryNext") },
