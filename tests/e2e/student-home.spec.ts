@@ -366,9 +366,11 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(stages).toHaveCount(5);
     await expect(stages.first()).toHaveAttribute("aria-current", "step");
     await expect(stages.first()).toContainText("3 de 4 pasos");
+    // Only the first thing missing, so the cell keeps the height of the row.
     await expect(stages.first()).toContainText(
-      "Falta decidir qué hacer con alguna asignatura y guardar la propuesta",
+      "Falta decidir alguna asignatura",
     );
+    await expect(stages.first()).not.toContainText("guardar la propuesta");
     // The Learning Agreement has its date on this page (M6-29).
     await expect(stages.nth(2)).not.toContainText("Sin fecha");
     await expect(stages.nth(3)).toContainText("Segundo semestre");
@@ -679,9 +681,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await page.setViewportSize({ width: 1024, height: 900 });
     await page.goto("/estudiante");
     const phases = page.getByRole("list", { name: "Fases de tu movilidad" });
-    const detail = phases.getByText(
-      "Falta decidir qué hacer con alguna asignatura y guardar la propuesta",
-    );
+    const detail = phases.getByText("Falta decidir alguna asignatura");
     await expect(detail).toBeVisible();
     // The width where the row has no room for every detail.
     const width = (await phases.boundingBox())?.width ?? 0;

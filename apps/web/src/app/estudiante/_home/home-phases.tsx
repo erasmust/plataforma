@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { formatShortDate } from "./dates";
-import { formatCourseList } from "./missing-guides";
 import { type Phase, phasesOf } from "./phases";
 import type { StudentHome } from "./types";
 
@@ -9,13 +8,14 @@ async function Detail({ phase }: { phase: Phase }) {
   const t = await getTranslations("StudentHomePhases");
   switch (phase.key) {
     case "elegir": {
-      const missing = phase.missing.map((step) => t(`missing_${step}`));
+      // Only the first one: with all of them this cell outgrew the row.
+      const missing = phase.missing[0];
       return (
         <>
           {t("steps", { done: phase.done, steps: phase.steps })}
-          {missing.length > 0 ? (
+          {missing ? (
             <span className="block">
-              {t("missing", { steps: formatCourseList(missing) })}
+              {t("missing", { step: t(`missing_${missing}`) })}
             </span>
           ) : null}
         </>
