@@ -34,6 +34,7 @@ import {
   syncConfiguredSourceTargets,
   verifyConfiguredSourceTargets,
 } from "./source-sync.ts";
+import { requeueStranded } from "./stranded-analyses.ts";
 
 const WATCH_INTERVAL_MS = 5_000;
 const RECONCILE_INTERVAL_MS = 60_000;
@@ -134,7 +135,12 @@ async function run(): Promise<void> {
   }
   if (options.mode === "drain") {
     // First of all: the retry of a lost attempt waits some seconds, which the
-    // rest of the run may already cover.
+    // rest of the run may already cover. A recent analysis without a job gets
+    // one before the check, which would otherwise close it as abandoned.
+    await requeueStranded({
+      log,
+      capture: (error) => reporter?.capture(error),
+    });
     await reconcileAnalyses();
     const queued = await enqueue(identityPruneExpired, {});
     log("info", "identity.prune_expired queued", {

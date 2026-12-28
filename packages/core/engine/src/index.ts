@@ -65,6 +65,7 @@ export {
   type RunAnalysisResult,
   reconcileAbandonedAnalyses,
   requestDestinationAnalysis,
+  requeueStrandedAnalyses,
   runDestinationAnalysis,
   selectOneCurrentEditionPerCourse,
 } from "./analysis-service.ts";

@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 28/12/2026 · I1-01. Si PostgreSQL no contesta, la web deja de esperar a los 25 segundos y recupera la conexión. El worker vuelve a encolar cada día los análisis recientes que se quedaron sin trabajo.
 - 28/12/2026 · I2-10. El PDF de las versiones nuevas incluye las citas de las dos universidades, usa la tipografía de la marca y avisa de lo que no puede mostrar. Una propuesta que no cabe en un PDF se rechaza al guardar la versión, con el motivo.
 - 28/12/2026 · I1-07. En la mesa del equipo, dos personas ya no se sobrescriben al editar, los formularios conservan lo escrito tras un error y solo se publica la extracción que se ha leído.
 - 28/12/2026 · I2-06a (#30). Un análisis interrumpido se cierra o se reintenta sin quedarse «Analizando…», y pedir dos veces el mismo no lo duplica. Un bloque con varias asignaturas toma el peor resultado de sus normas.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · M6-29. Inicio propone un único siguiente paso, dice qué falta en cada fase y usa los mismos textos de borrador y versión que Mis propuestas. En las pantallas del estudiante, «bloque» pasa a «equivalencia» y «Motor» a «Tus análisis».
 - 28/12/2026 · M6-27 (#494). Con muchos datos ficticios, Comparar, Guardados e Inicio tardan menos porque cada norma se evalúa una vez por combinación. Cada zona envía solo sus textos y los errores inesperados muestran una pantalla con «Reintentar».
 - 28/12/2026 · S-28 (#609). La CI reparte las pruebas de navegador en dos trabajos paralelos. `ci` sigue siendo el control obligatorio y solo pasa si terminan bien los demás.
-- 28/12/2026 · M7-07 (#421). En el ensayo de Guardados, una oferta con la misma institución en origen y destino se rechaza aunque cambien las mayúsculas del UUID. Si ya estaba guardada, queda sin analizar y se puede retirar.
