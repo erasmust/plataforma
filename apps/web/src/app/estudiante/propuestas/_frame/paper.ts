@@ -98,7 +98,8 @@ export function proposalPaper(input: {
         unsourced.add(item.title);
         continue;
       }
-      const key = `${side}:${year}`;
+      // A guide without a date never borrows the one of another.
+      const key = `${side}:${year}:${read ? "read" : "undated"}`;
       const source = sources.get(key) ?? {
         side,
         year,
@@ -108,8 +109,10 @@ export function proposalPaper(input: {
       if (!source.guides.some((g) => g.href === href && g.title === item.title))
         source.guides.push({ title: item.title, href });
       if (read) {
-        // ISO dates: their text order is their order in time.
-        const days = [read, ...Object.values(source.read ?? {})].sort();
+        // By instant: each date may be in another time zone.
+        const days = [read, ...Object.values(source.read ?? {})].sort(
+          (a, b) => Date.parse(a) - Date.parse(b),
+        );
         source.read = { from: days[0] ?? read, to: days.at(-1) ?? read };
       }
       sources.set(key, source);

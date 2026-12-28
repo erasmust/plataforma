@@ -172,4 +172,42 @@ describe("proposalPaper", () => {
     for (const date of ["2026-09-01", "2026-09-01T10:00:00.000Z"])
       expect(read(date)).toBe(date);
   });
+
+  const dated = (id: string, sourceDate: string) =>
+    item(id, {
+      academicYear: "2026-27",
+      sourceUrl: `https://example.test/${id}`,
+      sourceDate,
+    });
+  const read = (...items: ProposalBlockItem[]) =>
+    proposalPaper({
+      blocks: [block({ destinationItems: items })],
+      academicYear: null,
+      editions: [],
+      outdated: [],
+    }).sources;
+
+  it("does not lend the date of a guide to another one without it", () => {
+    expect(
+      read(dated("x", "2026-09-01"), dated("y", "s/f."), dated("z", "s/f.")),
+    ).toMatchObject([
+      {
+        read: { from: "2026-09-01", to: "2026-09-01" },
+        guides: [{ title: "Curso x" }],
+      },
+      { read: null, guides: [{ title: "Curso y" }, { title: "Curso z" }] },
+    ]);
+  });
+
+  it("orders the dates by when they happened, whatever their time zone", () => {
+    const early = "2026-09-02T00:30:00+02:00";
+    const late = "2026-09-01T23:30:00Z";
+    for (const order of [
+      [early, late],
+      [late, early],
+    ])
+      expect(
+        read(...order.map((date, i) => dated(`g${i}`, date)))[0]?.read,
+      ).toEqual({ from: early, to: late });
+  });
 });
