@@ -18,6 +18,12 @@
     "body": "Puede que el enlace esté incompleto o que la página ya no exista.",
     "home": "Volver al inicio"
   },
+  "AppError": {
+    "title": "No hemos podido cargar esta página",
+    "body": "Es un problema nuestro. Espera unos segundos y pulsa «Reintentar». Si se repite, vuelve a la portada e inténtalo más tarde.",
+    "retry": "Reintentar",
+    "home": "Ir a la portada"
+  },
   "Layout": {
     "titleTemplate": "%s · Erasmust",
     "description": "Plataforma para estudiantes universitarios que preparan una movilidad internacional saliente.",

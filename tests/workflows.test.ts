@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,8 +13,21 @@ const workflowFiles = readdirSync(workflowsDir)
 
 const pinnedActionPattern = /^[^@\s]+@[0-9a-f]{40}\s+#\s+v\d+/;
 
-type Step = { uses?: string; with?: Record<string, unknown>; run?: string };
-type Job = { name?: string; steps: Step[]; permissions?: unknown };
+type Step = {
+  uses?: string;
+  with?: Record<string, unknown>;
+  run?: string;
+  env?: Record<string, string>;
+};
+type Job = {
+  name?: string;
+  steps: Step[];
+  permissions?: unknown;
+  strategy?: unknown;
+};
+
+/** A GitHub Actions expression, as written in a workflow. */
+const expression = (code: string) => `$\{{ ${code} }}`;
 
 function readWorkflow(file: string) {
   return parse(readFileSync(join(workflowsDir, file), "utf8"), {
@@ -32,7 +46,7 @@ describe("Workflow safeguards (S-25)", () => {
   const grants = {
     "admin-team-role.yml": { "team-role": azure },
     "backup-restore-drill.yml": { drill: azure },
-    "ci.yml": { ci: undefined },
+    "ci.yml": { checks: undefined, ci: undefined, e2e: undefined },
     "deploy.yml": {
       image: { ...readOnly, packages: "write" },
       deploy: azure,
@@ -65,7 +79,7 @@ describe("Workflow safeguards (S-25)", () => {
   it.each(workflowFiles)(
     "%s pins actions and disables credential persistence on each checkout",
     (file) => {
-      for (const job of Object.values(readWorkflow(file).jobs)) {
+      for (const [id, job] of Object.entries(readWorkflow(file).jobs)) {
         const actions = job.steps.flatMap((step) => (step.uses ? [step] : []));
         for (const step of actions) {
           if (!step.uses?.startsWith("./")) {
@@ -75,7 +89,11 @@ describe("Workflow safeguards (S-25)", () => {
         const checkouts = actions.filter((step) =>
           step.uses?.toLowerCase().startsWith("actions/checkout@"),
         );
-        if (file !== "worker-watch.yml") {
+        // The final ci job only reads the results of the others.
+        if (
+          file !== "worker-watch.yml" &&
+          !(file === "ci.yml" && id === "ci")
+        ) {
           expect(checkouts.length).toBeGreaterThan(0);
         }
         for (const step of checkouts) {
@@ -85,46 +103,101 @@ describe("Workflow safeguards (S-25)", () => {
     },
   );
 
-  it.each(["ci", "pr-body"])(
-    "%s always runs on the required events without path filters or skips",
-    (name) => {
-      const flow = readWorkflow(`${name}.yml`);
-      expect(flow.name).toBe(name);
-      expect(flow.on).toStrictEqual(
-        name === "ci"
-          ? { pull_request: null, push: { branches: ["main"] } }
-          : {
-              pull_request: {
-                types: ["opened", "edited", "synchronize", "reopened"],
-              },
-            },
-      );
-      const job = flow.jobs[name];
-      expect(job.name ?? name).toBe(name);
-      expect(job).not.toHaveProperty("if");
-      expect(job).not.toHaveProperty("needs");
-      expect(job).not.toHaveProperty("continue-on-error");
-      const commands = job.steps.flatMap((step) => {
-        if (step.uses?.startsWith("actions/upload-artifact@")) return [];
-        expect(step).not.toHaveProperty("if");
-        expect(step).not.toHaveProperty("continue-on-error");
-        return step.run ? [step.run] : [];
-      });
-      const checks =
-        name === "ci"
-          ? [
-              "pnpm exec biome ci .",
-              "pnpm typecheck",
-              "pnpm check:boundaries",
-              "pnpm test",
-              "pnpm test:integration",
-              "pnpm test:e2e",
-              "pnpm build",
-            ]
-          : ["node scripts/check-pr-body.mjs"];
-      expect(commands).toEqual(expect.arrayContaining(checks));
-    },
-  );
+  /** Commands of a job in which nothing can be skipped or fail unnoticed. */
+  function strictCommands(job: Job) {
+    expect(job).not.toHaveProperty("if");
+    expect(job).not.toHaveProperty("needs");
+    expect(job).not.toHaveProperty("continue-on-error");
+    expect(job).not.toHaveProperty("defaults");
+    return job.steps.flatMap((step) => {
+      if (step.uses?.startsWith("actions/upload-artifact@")) return [];
+      expect(step).not.toHaveProperty("if");
+      expect(step).not.toHaveProperty("continue-on-error");
+      expect(step).not.toHaveProperty("shell");
+      return step.run ? [step.run] : [];
+    });
+  }
+
+  it("ci always runs every check on the required events", () => {
+    const flow = readWorkflow("ci.yml");
+    expect(flow.name).toBe("ci");
+    expect(flow).not.toHaveProperty("defaults");
+    expect(flow.on).toStrictEqual({
+      pull_request: null,
+      push: { branches: ["main"] },
+    });
+    expect(strictCommands(flow.jobs.checks)).toEqual(
+      expect.arrayContaining([
+        "pnpm exec biome ci .",
+        "pnpm typecheck",
+        "pnpm check:boundaries",
+        "pnpm test",
+        "pnpm db:migrate",
+        "pnpm test:integration",
+        "pnpm build",
+      ]),
+    );
+    // The number of shards comes from the matrix, so none can be left out.
+    expect(flow.jobs.e2e.strategy).toStrictEqual({
+      "fail-fast": false,
+      matrix: { shard: [1, 2] },
+    });
+    expect(strictCommands(flow.jobs.e2e)).toContain(
+      `pnpm test:e2e --shard=${expression("matrix.shard")}/${expression("strategy.job-total")}`,
+    );
+  });
+
+  it("the required ci check only passes when every job succeeds", () => {
+    const { ci, ...others } = readWorkflow("ci.yml").jobs;
+    const [step] = ci.steps;
+    // Only one job may carry the name of the required check.
+    expect(Object.values(others).map((job) => job.name)).toEqual([
+      "checks",
+      `e2e (${expression("matrix.shard")})`,
+    ]);
+    // Without always(), a failed job would skip this one, and GitHub accepts
+    // a skipped required check.
+    expect(ci).toStrictEqual({
+      name: "ci",
+      needs: Object.keys(others),
+      if: expression("always()"),
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 5,
+      steps: [
+        {
+          name: "Require every job to succeed",
+          env: Object.fromEntries(
+            Object.keys(others).map((id) => [
+              id.toUpperCase(),
+              expression(`needs.${id}.result`),
+            ]),
+          ),
+          run: expect.any(String),
+        },
+      ],
+    });
+    // GitHub runs the step with `bash -e`.
+    const passes = (CHECKS: string, E2E: string) =>
+      spawnSync("bash", ["-e", "-c", step.run ?? ""], {
+        env: { PATH: process.env.PATH, CHECKS, E2E },
+      }).status === 0;
+    expect(passes("success", "success")).toBe(true);
+    for (const result of ["failure", "cancelled", "skipped", ""]) {
+      expect(passes(result, "success"), `checks ${result}`).toBe(false);
+      expect(passes("success", result), `e2e ${result}`).toBe(false);
+    }
+  });
+
+  it("pr-body always runs on the required events", () => {
+    const flow = readWorkflow("pr-body.yml");
+    expect(flow.name).toBe("pr-body");
+    expect(flow.on).toStrictEqual({
+      pull_request: { types: ["opened", "edited", "synchronize", "reopened"] },
+    });
+    const job = flow.jobs["pr-body"];
+    expect(job.name ?? "pr-body").toBe("pr-body");
+    expect(strictCommands(job)).toContain("node scripts/check-pr-body.mjs");
+  });
 
   it("keeps deployment tied to CI completion on main", () => {
     expect(readWorkflow("deploy.yml").on).toStrictEqual({

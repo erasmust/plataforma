@@ -13,8 +13,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
-    name: ci
+  checks:
+    name: checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -61,6 +61,51 @@ jobs:
         run: pnpm db:migrate
       - name: Integration tests
         run: pnpm test:integration
+      - name: Build
+        run: pnpm build
+
+  # Every spec file runs in exactly one shard. Each shard has its own database
+  # and server, so the tests stay sequential inside it.
+  e2e:
+    name: e2e (${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Throwaway database of the CI service container; not a secret.
+      DATABASE_URL: postgres://ea_app:ea_app_ci_password@localhost:5432/ea
+      DATABASE_ADMIN_URL: postgres://ea:ea_ci_password@localhost:5432/ea
+      BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789
+      BETTER_AUTH_URL: http://localhost:3000
+      EMAIL_TRANSPORT: file
+      EMAIL_OUTBOX_FILE: .tmp/ci-outbox.jsonl
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: ea
+          POSTGRES_PASSWORD: ea_ci_password
+          POSTGRES_DB: ea
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ea -d ea"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Playwright version
         id: playwright
         run: echo "version=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
@@ -72,16 +117,31 @@ jobs:
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
       - name: End-to-end tests
-        run: pnpm test:e2e
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
           retention-days: 7
           if-no-files-found: ignore
-      - name: Build
-        run: pnpm build
+
+  # The check that protects main. It must run even when a job above fails or is
+  # cancelled: GitHub accepts a skipped required check as if it had passed.
+  ci:
+    name: ci
+    needs: [checks, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          echo "checks: $CHECKS, e2e: $E2E"
+          test "$CHECKS" = success && test "$E2E" = success
