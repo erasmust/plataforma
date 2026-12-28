@@ -93,11 +93,14 @@ test("a confirmation link that does not work says how to get another", async ({
   await expect(
     page.getByText("Si el correo no tenía cuenta, te hemos enviado un enlace"),
   ).toBeVisible();
+  const openBroken = async (link: string) => {
+    const broken = new URL(link);
+    broken.searchParams.set("token", `${broken.searchParams.get("token")}x`);
+    await page.goto(broken.toString());
+    await expectPath(page, "/entrar");
+  };
   const link = await verificationLinkFor(email);
-  const broken = new URL(link);
-  broken.searchParams.set("token", `${broken.searchParams.get("token")}x`);
-  await page.goto(broken.toString());
-  await expectPath(page, "/entrar");
+  await openBroken(link);
   const notice = page.getByRole("status").filter({
     hasText: "El enlace de confirmación no ha funcionado",
   });
@@ -112,8 +115,11 @@ test("a confirmation link that does not work says how to get another", async ({
   );
   await expect(notice).toHaveCount(0);
   await expect.poll(() => verificationLinkFor(email)).not.toBe(link);
-  await page.goto(await verificationLinkFor(email));
-  await page.goto("/estudiante");
+  const second = await verificationLinkFor(email);
+  // If that one fails too, the way out is explained again.
+  await openBroken(second);
+  await expect(notice).toBeVisible();
+  await page.goto(second);
   await expectPath(page, "/estudiante");
 });
 
