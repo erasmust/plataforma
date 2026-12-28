@@ -42,16 +42,17 @@ export function documentIndex(
   versions: readonly Saved[],
   drafts: readonly { id: string; updatedAt: Date }[] = [],
 ) {
+  // The numbers go on when a draft is deleted and made again: the newest one
+  // is that of the destination, whatever draft it came from.
   const last = new Map<string, number>();
-  for (const v of versions)
-    if (v.draftId)
-      last.set(v.draftId, Math.max(v.versionNumber, last.get(v.draftId) ?? 0));
+  for (const { destinationInstitutionId: id, versionNumber } of versions)
+    last.set(id, Math.max(versionNumber, last.get(id) ?? 0));
   const edited = new Map(drafts.map((d) => [d.id, d.updatedAt]));
   const behind = (v: Saved): Behind => {
-    if (!v.draftId) return null;
-    const number = last.get(v.draftId) ?? v.versionNumber;
+    const number = last.get(v.destinationInstitutionId) ?? v.versionNumber;
     if (number > v.versionNumber) return { kind: "newer", number };
-    const at = edited.get(v.draftId);
+    // As Inicio and Mis propuestas tell it.
+    const at = v.draftId ? edited.get(v.draftId) : undefined;
     return at && at > v.createdAt ? { kind: "changed" } : null;
   };
   const entries = versions.map((version) => {
