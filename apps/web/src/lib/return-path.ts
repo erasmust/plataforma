@@ -11,12 +11,15 @@ const ID = new RegExp(`^${UUID}$`, "i");
 /** A course of the plan: its id or, without one, its code (`itemKey`). */
 const COURSE = new RegExp(`^(${UUID}|codigo-[\\p{L}\\p{N}._/-]{1,40})$`, "iu");
 
+/** A block of the analysis, or a course outside every block. */
+const BLOCK = new RegExp(`^(curso-)?${UUID}$`, "i");
+
 type Parameters = Readonly<Record<string, RegExp>>;
 
 const PAGES: readonly (readonly [path: string, parameters?: Parameters])[] = [
   ["/estudiante", { destino: ID, asignatura: COURSE }],
   ["/estudiante/analisis"],
-  ["/estudiante/analisis/:id", { bloque: ID }],
+  ["/estudiante/analisis/:id", { bloque: BLOCK }],
   ["/estudiante/asignaturas"],
   ["/estudiante/comparar"],
   ["/estudiante/comparar/frente-a-frente"],

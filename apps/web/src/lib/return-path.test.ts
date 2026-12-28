@@ -11,6 +11,7 @@ describe("returnPath", () => {
     `/estudiante/plan?asignatura=${ID}`,
     "/estudiante/plan?asignatura=codigo-inf-203",
     `/estudiante/analisis/${ID}?bloque=${ID}`,
+    `/estudiante/analisis/${ID}?bloque=curso-${ID}`,
     `/estudiante/propuestas/${ID}`,
     `/estudiante/documentos?version=${ID}`,
     "/equipo/normas",
@@ -29,6 +30,9 @@ describe("returnPath", () => {
       ),
     ).toBe(`/estudiante/plan?asignatura=${ID}`);
     expect(returnPath(`/estudiante/analisis/${ID}?bloque=otra%20cosa`)).toBe(
+      `/estudiante/analisis/${ID}`,
+    );
+    expect(returnPath(`/estudiante/analisis/${ID}?bloque=curso-otra`)).toBe(
       `/estudiante/analisis/${ID}`,
     );
     expect(returnPath(`/estudiante/plan?destino=${ID}&destino=${ID}`)).toBe(
