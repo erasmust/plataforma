@@ -296,6 +296,7 @@ export type RequestAnalysisResult =
         | "invalid"
         | "context_required"
         | "same_institution"
+        | "analysis_capacity_exceeded"
         | "reference";
     };
 

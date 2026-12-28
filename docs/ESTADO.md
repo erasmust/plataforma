@@ -169,6 +169,8 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 27/12/2026 · M6-27 (#494). Inicio lee solo las guías de los destinos que sigue el estudiante. En local, con 308 ofertas y 30.307 ediciones ficticias, preparar sus datos baja de 1.565 a 63 ms con la misma respuesta.
+- 27/12/2026 · I2-06a (#30). Si las guías o las normas superan el límite de un análisis, el estudiante recibe el motivo en vez de un error. Un análisis que no llega a encolarse queda como fallido y no «Analizando…» sin fin. El límite no cambia.
 - 27/12/2026 · M7-01 (#415). En Frente a frente, «Solo lo que cambia» conserva la fila de encaje cuando los motivos de «Sin analizar» son distintos.
 - 27/12/2026 · M7-07 (#421). Al guardar o recuperar una oferta ficticia, las fuentes y capturas con hechos contradictorios dejan la evidencia afectada sin analizar. Se conservan las sedes con respaldo independiente.
 - 27/12/2026 · M7-01 (#415). El lector exacto retiene las citas cuya revisión se atribuyen dos capturas, aunque falte una cabecera. La oferta se retiene si pierde su único anexo. El ensayo sigue desconectado.
@@ -177,5 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 27/12/2026 · M7-05 (#419). En el ensayo en memoria con datos ficticios, reordenar los vínculos de una oferta con dos sedes conserva las muestras vigentes. Retirar un vínculo invalida las muestras que dependían de él y conserva las de sedes independientes. El mapa y la lista siguen sin usar este ensayo.
 - 27/12/2026 · M7-01 (#415). En el ensayo ficticio, cada vínculo de una edición y cada aviso de desfase de curso se contrastan con el catálogo y la revisión editorial. Si la fecha de publicación difiere en un microsegundo, la edición queda sin analizar. Si dos capturas reclaman la misma decisión de revisión, ninguna sirve de prueba, aunque una quede fuera de la selección.
 - 27/12/2026 · I1-11 (#21). Con PDF ficticios, FU-08 1.2.38 impide mezclar créditos entre fichas con códigos distintos o interrumpidos. Contrasta los títulos junto a otros campos, las fechas coordinadas y las menciones de docentes con tratamientos compuestos e iniciales partidas a ambos lados del guion entre filas o páginas.
-- 26/12/2026 · **Interfaz del estudiante completa (M6-23 a M6-25, #541).** Todas las secciones siguen la composición del prototipo con los datos reales. En el plan se puede deshacer cada cambio, salvo que el borrador haya cambiado después en otra pestaña. Fuentes enseña los datos y las citas de cada guía y enlaza la original.
-- 26/12/2026 · M7-07 (#421). Si se completa la retirada de una oferta en el mismo ensayo ficticio, la respuesta tardía del guardado no vuelve a registrar la huella de sus plazos.
