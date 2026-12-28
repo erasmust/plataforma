@@ -15,6 +15,7 @@ import { publicSourceLink } from "../source-link";
 import { isCaptureId } from "./capture-id";
 import { CourseCards } from "./course-cards";
 import { ReviewExtraction } from "./extraction";
+import { confirmedOutcome } from "./outcome";
 import { selectReviewPlans } from "./plan-options";
 import { publicationGaps } from "./publication-gaps";
 import { PublishReviewForm, ReviewNoteForm } from "./review-forms";
@@ -59,25 +60,28 @@ async function SelectedCapture({
   const decision = detail.reviews[0]?.decision ?? "pending";
   const catalogue = detail.extraction?.qualityReport.privateCourseCatalogue;
   const reviewable = decision === "pending" || decision === "in_review";
-  const [original, plans, t, common, fieldLabel, format] = await Promise.all([
-    getReviewOriginalStatus(captureId),
-    canPublish && reviewable && detail.extraction && !catalogue && !detail.card
-      ? listPlansForReview(detail.institutionId)
-      : [],
-    getTranslations("ReviewQueue"),
-    getTranslations("ReviewCommon"),
-    getTranslations("ReviewFields"),
-    getFormatter(),
-  ]);
+  const [original, outcome, plans, t, common, fieldLabel, format] =
+    await Promise.all([
+      getReviewOriginalStatus(captureId),
+      confirmedOutcome(result, detail),
+      canPublish &&
+      reviewable &&
+      detail.extraction &&
+      !catalogue &&
+      !detail.card
+        ? listPlansForReview(detail.institutionId)
+        : [],
+      getTranslations("ReviewQueue"),
+      getTranslations("ReviewCommon"),
+      getTranslations("ReviewFields"),
+      getFormatter(),
+    ]);
   const fields = detail.extraction?.extractedFields;
   const gaps = fields ? publicationGaps(fields) : [];
   const guide = fields?.title
     ? [fields.code, fields.title].filter(Boolean).join(" · ")
     : detail.url;
   const publicUrl = publicSourceLink(detail.url);
-  const outcome = Object.entries(outcomeMessages).find(
-    ([key]) => key === result,
-  )?.[1];
   return (
     <section
       aria-labelledby="selected-capture"
@@ -104,7 +108,7 @@ async function SelectedCapture({
           role="status"
           className="rounded-md border bg-muted p-3 group-has-[[role=alert]]:hidden"
         >
-          {t(outcome)}
+          {t(outcomeMessages[outcome])}
         </p>
       )}
       <div className="grid gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

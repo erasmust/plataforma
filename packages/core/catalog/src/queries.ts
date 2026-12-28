@@ -168,6 +168,39 @@ export async function listPublicEditions(filter: EditionFilter) {
   });
 }
 
+/**
+ * What publishing a reviewed extraction did, read from the stored records.
+ * The caller must know that the extraction was published from its review.
+ */
+export async function getPublicationOutcome(
+  extractionId: string,
+): Promise<"published" | "unlisted" | "unchanged"> {
+  const db = getDb();
+  const [edition] = await db
+    .select({ id: courseEdition.id })
+    .from(courseEdition)
+    .where(
+      and(
+        eq(courseEdition.extractionId, extractionId),
+        eq(courseEdition.status, "published"),
+      ),
+    )
+    .limit(1);
+  // The review confirmed an edition that came from another extraction.
+  if (!edition) return "unchanged";
+  const [link] = await db
+    .select({ studyPlanId: planCourseEdition.studyPlanId })
+    .from(planCourseEdition)
+    .where(
+      and(
+        eq(planCourseEdition.editionId, edition.id),
+        eq(planCourseEdition.extractionId, extractionId),
+      ),
+    )
+    .limit(1);
+  return link ? "published" : "unlisted";
+}
+
 export async function currentEdition(
   courseId: string,
   academicYear: string,

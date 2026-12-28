@@ -42,6 +42,7 @@ export {
   type EditionFilter,
   type EditionRecord,
   type EditionSnapshotRecord,
+  getPublicationOutcome,
   listCourseSummariesByIds,
   listCurrentAnalysisEditions,
   listCurrentEditions,

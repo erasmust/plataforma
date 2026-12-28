@@ -3,6 +3,7 @@ import {
   associatePlanCourse,
   createCourseDraft,
   type FieldFragmentRefs,
+  getPublicationOutcome,
   publishCourseEdition,
   publishReviewedCapture,
   resolveCourse,
@@ -546,6 +547,8 @@ it("reuses equivalent content and retains the extraction proving each plan", asy
   await expect(
     publishReviewedCapture({ ...second, studyPlanId: b }, reviewer),
   ).resolves.toEqual({ changed: false, edition });
+  expect(await getPublicationOutcome(f.input.extractionId)).toBe("published");
+  expect(await getPublicationOutcome(second.extractionId)).toBe("unchanged");
   const state = await snapshot(f);
   expect(state.catalog.editions).toEqual([
     expect.objectContaining({
@@ -621,6 +624,7 @@ it("publishes a destination without a plan using the same extraction profile", a
     memberships: null,
     links: null,
   });
+  expect(await getPublicationOutcome(f.input.extractionId)).toBe("unlisted");
 });
 
 it("keeps the additional version locked against real succession until publication commits", async () => {
