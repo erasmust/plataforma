@@ -36,7 +36,7 @@ import {
   getStudentContextForAction,
 } from "@ea/mobility";
 import { listFragmentsForExtractions } from "@ea/sources";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { analysisFingerprintIds } from "./analysis-capacity.ts";
 import { analysisEvaluationDigest } from "./analysis-evaluation.ts";
 import { engineAnalyzeDestinationJob } from "./analysis-jobs.ts";
@@ -824,6 +824,42 @@ export async function requestDestinationAnalysis(
     enqueued,
     jobId,
   };
+}
+
+/** Longer than a request may take to queue its own job. */
+const STRANDED_AFTER_MS = 10 * 60_000;
+/** The worker runs once a day; nobody is waiting for a much older one. */
+const STRANDED_UNTIL_MS = 48 * 3_600_000;
+
+/**
+ * Queues again the recent analyses that still wait for their job. When the
+ * database stops answering while the web queues one, neither the job nor the
+ * `failed` mark may have been saved, and nobody would ever finish that row.
+ * Safe to repeat: a job that is waiting or running is not queued twice.
+ */
+export async function requeueStrandedAnalyses(
+  options: { now?: Date } = {},
+): Promise<number> {
+  const now = (options.now ?? new Date()).getTime();
+  const stranded = await getDb()
+    .select({ id: analysis.id })
+    .from(analysis)
+    .where(
+      and(
+        eq(analysis.status, "queued"),
+        lt(analysis.createdAt, new Date(now - STRANDED_AFTER_MS)),
+        gt(analysis.createdAt, new Date(now - STRANDED_UNTIL_MS)),
+      ),
+    )
+    .orderBy(asc(analysis.createdAt));
+  let queued = 0;
+  for (const { id } of stranded) {
+    const result = await enqueue(engineAnalyzeDestinationJob, {
+      analysisId: id,
+    });
+    if (result.enqueued) queued += 1;
+  }
+  return queued;
 }
 
 /**

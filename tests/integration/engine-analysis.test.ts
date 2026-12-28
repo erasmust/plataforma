@@ -19,6 +19,7 @@ import {
   getDestinationAnalysis,
   listDestinationAnalyses,
   requestDestinationAnalysis,
+  requeueStrandedAnalyses,
   runDestinationAnalysis,
 } from "@ea/engine";
 import type { ActiveMembership, Actor } from "@ea/identity";
@@ -1379,6 +1380,48 @@ it("does not leave an analysis waiting when its job cannot be queued", async () 
   // A job that did reach the queue can still finish the same analysis.
   const run = await runDestinationAnalysis(rows[0].id, { now });
   expect(run.analysis.status).toBe("completed");
+});
+
+it("queues again, once, a recent analysis whose job was lost with the database", async () => {
+  const { suffix, profile, input } = await seedSingleAnalysisPair();
+  const student = makeActor(`synthetic-stranded-${suffix}`, [
+    makeMembership("student"),
+  ]);
+  const now = new Date(`${input.asOf}T12:00:00Z`);
+  const saved = await saveStudentContext(student, profile, {}, now);
+  if (!saved.ok) throw new Error("Missing synthetic context");
+  // Neither the job nor the `failed` mark got in.
+  const lost = await requestDestinationAnalysis(student, input, {
+    now,
+    enqueueJob: false,
+  });
+  if (!lost.ok) throw new Error("Missing synthetic analysis");
+  const jobsOf = async () =>
+    (
+      await sql().query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM jobs.job WHERE data->>'analysisId' = $1",
+        [lost.analysis.id],
+      )
+    ).rows[0]?.n;
+  const after = (minutes: number) => ({
+    now: new Date(now.getTime() + minutes * 60_000),
+  });
+
+  // The request may still be queueing it, or nobody waits for it any more.
+  await requeueStrandedAnalyses(after(5));
+  await requeueStrandedAnalyses(after(49 * 60));
+  expect(await jobsOf()).toBe(0);
+  await requeueStrandedAnalyses(after(11));
+  expect(await jobsOf()).toBe(1);
+  await requeueStrandedAnalyses(after(12));
+  expect(await jobsOf()).toBe(1);
+
+  await runDestinationAnalysis(lost.analysis.id, { now });
+  await sql().query("DELETE FROM jobs.job WHERE data->>'analysisId' = $1", [
+    lost.analysis.id,
+  ]);
+  await requeueStrandedAnalyses(after(13));
+  expect(await jobsOf()).toBe(0);
 });
 
 it("accepts 499 and 500 editions, rejects 501 after authorization and stops a queued run without retry", async () => {
