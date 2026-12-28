@@ -36,7 +36,12 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const LINK = `inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-[3px] hover:text-foreground disabled:opacity-60 md:min-h-6 ${FOCUS}`;
 
-type Notice = { text: string; undo?: () => Promise<void>; error?: boolean };
+type Notice = {
+  text: string;
+  /** With `finalist`, among the finalists even if it was not one. */
+  undo?: (finalist?: boolean) => Promise<void>;
+  error?: boolean;
+};
 /** Where a change is: on its way, or answered and not on screen yet. */
 type Step = "sending" | "drawing";
 type Board = {
@@ -185,12 +190,16 @@ export function SavedBoard({
     else focusOn(sheet ?? root.current, id);
   }, [steps, sheet]);
 
+  /** What was told of a destination, if it can still be undone. */
+  const undoable = (item: SavedItem) =>
+    notices.find((notice) => notice.id === item.id && notice.undo);
+
   async function run(
     item: SavedItem,
     request: () => Promise<Answer>,
     done: Notice | ((kept?: Kept) => Notice),
     /** The notice to go back to if this, which undoes it, does not work. */
-    undoing?: Notice,
+    undoing: Notice | undefined = undoable(item),
   ) {
     if (busy(item.id)) return;
     // What another destination has just been told is not wiped by this one.
@@ -239,7 +248,9 @@ export function SavedBoard({
       if (text === null) notes.current.delete(id);
       else notes.current.set(id, text);
     },
+    // Saving again one just taken out brings back all it had.
     setFinalist: (item, finalist) =>
+      (!item.interestId && undoable(item)?.undo?.(finalist)) ||
       run(
         item,
         () =>
@@ -253,6 +264,7 @@ export function SavedBoard({
         },
       ),
     save: (item) =>
+      undoable(item)?.undo?.() ??
       run(item, () => add(item, {}), { text: t("saved", { name: item.name }) }),
     remove: (item) =>
       run(
@@ -274,16 +286,22 @@ export function SavedBoard({
 
   const removed = (item: SavedItem): Notice => ({
     text: t("removed", { name: item.name }),
-    undo: () => restore(item),
+    undo: (finalist) => restore(item, finalist),
   });
 
-  async function restore(item: SavedItem) {
+  async function restore(item: SavedItem, finalist = false) {
     const text = (
       notes.current.get(item.interestId ?? "") ??
       item.notes ??
       ""
     ).trim();
-    let { offerId, priority } = item;
+    let { offerId } = item;
+    let place: object | null = item.priority
+      ? { priority: item.priority }
+      : null;
+    if (finalist && !(item.priority && item.priority <= 3))
+      place = { finalist: true };
+    let full = false;
     let found = false;
     await run(
       item,
@@ -293,14 +311,17 @@ export function SavedBoard({
             { ...item, offerId },
             {
               ...(text ? { notes: text } : {}),
-              ...(priority ? { priority } : {}),
+              ...place,
             },
           );
           if (answer.ok) return answer;
           // Its offer may be gone and its place taken by now: it comes back
           // without them, and the notice says so.
           if (answer.error === "reference" && offerId) offerId = null;
-          else if (answer.error === "limit" && priority) priority = null;
+          else if (answer.error === "limit" && place) {
+            place = null;
+            full = true;
+          }
           // Already there: an answer that got lost, or another tab.
           else if (answer.error === "conflict") {
             found = true;
@@ -313,10 +334,10 @@ export function SavedBoard({
           found
             ? "restoredBefore"
             : offerId !== item.offerId
-              ? priority !== item.priority
+              ? full
                 ? "restoredBare"
                 : "restoredNoOffer"
-              : priority !== item.priority
+              : full
                 ? "restoredNoPlace"
                 : "restored",
           { name: item.name },
