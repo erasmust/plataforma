@@ -480,6 +480,108 @@ test("deleting a draft another tab has changed stops, keeps what was typed and s
   await expectPath(page, PROPOSALS_PATH);
 });
 
+const CHANGED =
+  "El borrador ha cambiado desde que lo pediste, así que no hemos hecho nada. Revísalo antes de volver a intentarlo.";
+
+test("a confirmation to delete is dropped when the draft changes under it (I2-10)", async ({
+  page,
+}) => {
+  const { save, first } = await openVersionableDraft(page);
+  const pending = await holdVersionResponse(page, save);
+  await saveFromAnotherTab(page, first.draftId, ({ blocks }) => ({
+    blocks: blocks.map((b, i) => (i ? b : { ...b, notes: "Otra pestaña" })),
+  }));
+  await page.getByRole("button", { name: "Eliminar borrador" }).click();
+  const confirm = page.getByRole("button", { name: "Sí, eliminar borrador" });
+  await expect(confirm).toBeVisible();
+  // The page follows the draft by itself once the version is saved.
+  await pending.route.fulfill({ response: pending.response });
+  await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 4");
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByText(CHANGED)).toBeVisible();
+  // What the other tab wrote is in view, not folded.
+  await expect(
+    page.getByRole("textbox", { name: "Nota del bloque 1" }),
+  ).toHaveValue("Otra pestaña");
+  await expect(
+    page.getByRole("textbox", { name: "Nota del bloque 1" }),
+  ).toBeVisible();
+  await checkAxe(page);
+
+  await page.getByRole("button", { name: "Eliminar borrador" }).click();
+  await expect(page.getByText(CHANGED)).toHaveCount(0);
+  await confirm.click();
+  await expectPath(page, PROPOSALS_PATH);
+});
+
+test("recovering a version never overwrites a draft that changed after asking (I2-10)", async ({
+  page,
+}) => {
+  const { save, first } = await openVersionableDraft(page);
+  const ask = page.getByRole("button", {
+    name: "Recuperar esta versión, la 1",
+  });
+  const confirm = page.getByRole("button", { name: "Sí, recuperarla" });
+  const stored = async () =>
+    (
+      await (
+        await page.request.get(
+          `/api/estudiante/propuestas/borradores/${first.draftId}`,
+        )
+      ).json()
+    ).draft;
+
+  // The page learns of the change while the question is open.
+  const pending = await holdVersionResponse(page, save);
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "Otra" }));
+  await ask.click();
+  await expect(confirm).toBeVisible();
+  await pending.route.fulfill({ response: pending.response });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Otra");
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByText(CHANGED)).toBeVisible();
+
+  // Or only when it is confirmed.
+  await ask.click();
+  await saveFromAnotherTab(page, first.draftId, () => ({ title: "Y otra" }));
+  await confirm.click();
+  await expect(page.getByText(CHANGED)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Y otra");
+  expect(await stored()).toMatchObject({ revision: 5, title: "Y otra" });
+
+  await ask.click();
+  await confirm.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    first.snapshot.title,
+  );
+});
+
+test("a version can be saved again when only an evaluation has expired (I2-10)", async ({
+  page,
+}) => {
+  const { save, first } = await openVersionableDraft(page);
+  await save.click();
+  await expect(page.getByText("Sin cambios desde la v2.")).toBeAttached();
+  await adminQuery(
+    "UPDATE engine.analysis SET status = 'needs_review' WHERE id = $1",
+    [first.snapshot.blocks[0].analysisId],
+  );
+  await page.reload();
+  await expect(
+    page.getByText("Ha cambiado el estado de algún bloque desde la v2."),
+  ).toBeVisible();
+  await save.click();
+  await expect(
+    page.getByText("Guardada la versión 3. Ya no cambiará."),
+  ).toBeVisible();
+  await expect(save).toBeDisabled();
+  const { versions } = await (await page.request.get(VERSIONS_API)).json();
+  expect(versions[0].snapshot.blocks[0].status).toBe("sin_evaluar");
+  expect(versions[1].snapshot.blocks[0].status).toBe(
+    first.snapshot.blocks[0].status,
+  );
+});
+
 test("a version never freezes a revision the student has not seen (I2-10)", async ({
   page,
 }) => {
