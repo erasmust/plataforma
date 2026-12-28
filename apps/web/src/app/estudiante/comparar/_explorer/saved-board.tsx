@@ -158,14 +158,19 @@ export function SavedBoard({
   }, []);
 
   useEffect(() => {
-    if (refreshing || !follow.current) return;
     const id = follow.current;
+    if (!id || steps.has(id)) return;
     follow.current = null;
     // Only what lost its place: a click elsewhere meanwhile is respected.
     if (document.activeElement && document.activeElement !== document.body)
       return;
     const card = `[data-saved="${CSS.escape(id)}"]`;
     const place = sheet ?? root.current;
+    // What could not be undone is tried again from its notice.
+    const retry = document.querySelector<HTMLElement>(
+      `[data-retry="${CSS.escape(id)}"]`,
+    );
+    if (retry) return retry.focus();
     // The table hides some of its buttons when it has no room for them.
     const button = [`${card} [data-saved-move]`, `${card} button`]
       .flatMap((s) => [...(place?.querySelectorAll<HTMLElement>(s) ?? [])])
@@ -174,7 +179,7 @@ export function SavedBoard({
       button ??
       place?.querySelector<HTMLElement>("h1, [role=heading][aria-level='1']")
     )?.focus();
-  }, [refreshing, sheet]);
+  }, [steps, sheet]);
 
   async function run(
     item: SavedItem,
@@ -197,6 +202,7 @@ export function SavedBoard({
       setNotices((now) =>
         now.filter((n) => n.id !== item.id && n.error && n.undo),
       );
+    follow.current = item.id;
     mark(item.id, "sending");
     const answer = await request();
     // Another tab may have filled the places.
@@ -211,7 +217,6 @@ export function SavedBoard({
       });
       return;
     }
-    follow.current = item.id;
     setNotice(typeof done === "function" ? done(answer.interest) : done);
   }
 
@@ -336,6 +341,7 @@ export function SavedBoard({
           {notice.undo ? (
             <button
               type="button"
+              data-retry={notice.error ? notice.id : undefined}
               disabled={busy(notice.id)}
               onClick={() => void notice.undo?.()}
               className="min-h-11 shrink-0 rounded-md px-2 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-background md:min-h-9"
