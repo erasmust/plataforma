@@ -31,6 +31,14 @@ describe("readJsonBody", () => {
     expect((await readJsonBody(post(text))).ok).toBe(true);
   });
 
+  it("accepts a smaller limit", async () => {
+    expect(await readJsonBody(post('"abcdef"'), 8)).toMatchObject({ ok: true });
+    expect(await readJsonBody(post('"abcdefg"'), 8)).toMatchObject({
+      ok: false,
+      status: 413,
+    });
+  });
+
   it("answers 413 above the limit without reading the rest", async () => {
     const tooLarge = { ok: false, error: "too_large", status: 413 };
     const chunk = new Uint8Array(64 * 1024).fill(0x20);

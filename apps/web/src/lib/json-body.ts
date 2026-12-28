@@ -16,9 +16,11 @@ const TOO_LARGE = { ok: false, error: "too_large", status: 413 } as const;
  * only after checking the session. The declared length is a shortcut: what
  * counts is what arrives.
  */
-export async function readJsonBody(request: Request): Promise<JsonBody> {
-  if (Number(request.headers.get("content-length")) > MAX_JSON_BODY_BYTES)
-    return TOO_LARGE;
+export async function readJsonBody(
+  request: Request,
+  limit = MAX_JSON_BODY_BYTES,
+): Promise<JsonBody> {
+  if (Number(request.headers.get("content-length")) > limit) return TOO_LARGE;
   const decoder = new TextDecoder();
   let text = "";
   let size = 0;
@@ -26,7 +28,7 @@ export async function readJsonBody(request: Request): Promise<JsonBody> {
     // Leaving the loop cancels the rest of the stream.
     for await (const chunk of request.body ?? []) {
       size += chunk.byteLength;
-      if (size > MAX_JSON_BODY_BYTES) return TOO_LARGE;
+      if (size > limit) return TOO_LARGE;
       text += decoder.decode(chunk, { stream: true });
     }
     return { ok: true, body: JSON.parse(text + decoder.decode()) };
