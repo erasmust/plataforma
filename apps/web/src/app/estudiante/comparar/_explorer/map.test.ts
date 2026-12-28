@@ -1,4 +1,6 @@
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import messages from "../../../../../messages/es.json";
 import type { ExplorerRow } from "./explorer";
 import { type FitCell, unknownCell } from "./fit";
 import {
@@ -7,7 +9,9 @@ import {
   mapFrame,
   mapStatus,
   mapView,
+  pinLabel,
   STATUS_DOT,
+  statusCounts,
 } from "./map";
 
 const cell = (over: Partial<FitCell> = {}): FitCell => ({
@@ -87,6 +91,31 @@ describe("the map of Destinos (M7-05)", () => {
       analizando: 0,
       sin_analizar: 1,
     });
+  });
+
+  it("names every state of a country and not only its best one", () => {
+    const t = createTranslator({
+      locale: "es",
+      messages,
+      namespace: "StudentMap",
+    });
+    const label = (...statuses: FitCell["status"][]) => {
+      const [country] = mapView(
+        statuses.map((_, i) => row(String(i), "Italia")),
+        (id) => cell({ status: statuses[Number(id)] }),
+      ).countries;
+      return country ? pinLabel(statusCounts(country), t) : "";
+    };
+    expect(label("sin_evaluar", "analizando")).toBe(
+      "2 destinos: 1 sin evaluar, 1 analizando",
+    );
+    expect(
+      label("recomendada", "sin_cubrir", "recomendada", "condicional"),
+    ).toBe(
+      "4 destinos: 2 recomendadas, 1 con algo por aclarar, 1 sin candidata",
+    );
+    expect(label("recomendada")).toBe("1 destino, recomendada");
+    expect(label("sin_evaluar", "sin_evaluar")).toBe("2 destinos, sin evaluar");
   });
 
   it("tells the states apart with the shared styles only", () => {

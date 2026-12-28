@@ -165,6 +165,34 @@ export function mapView(
   return { destinations, countries: [...countries.values()], offMap, counts };
 }
 
+/** How many destinations of a country are in each state, best first. */
+export function statusCounts(country: Pick<MapCountry, "destinations">) {
+  return MAP_STATUSES.map((status) => ({
+    status,
+    count: country.destinations.filter((d) => d.status === status).length,
+  })).filter(({ count }) => count > 0);
+}
+
+/** The dot shows the best state of the country; its words name them all. */
+export function pinLabel(
+  statuses: ReturnType<typeof statusCounts>,
+  t: (
+    key: "pin" | "pinMixed" | "pinStatus",
+    values: { count: number; status: MapStatus; statuses: string },
+  ) => string,
+): string {
+  const count = statuses.reduce((sum, s) => sum + s.count, 0);
+  const status = statuses[0]?.status ?? "sin_analizar";
+  const text = statuses
+    .map((s) => t("pinStatus", { ...s, statuses: "" }))
+    .join(", ");
+  return t(statuses.length > 1 ? "pinMixed" : "pin", {
+    count,
+    status,
+    statuses: text,
+  });
+}
+
 /** What the map frames at first: the countries with something to show. */
 export function mapFrame(points: readonly { x: number; y: number }[]) {
   const box = (values: number[], margin: number) => {

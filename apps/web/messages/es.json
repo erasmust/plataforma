@@ -1004,6 +1004,8 @@
     "mapLabel": "Mapa de destinos",
     "origin": "Sales de aquí",
     "pin": "{count, plural, one {# destino} other {# destinos}}, {status, select, encaja {recomendada} aclarar {algo por aclarar} sin_candidata {sin candidata} sin_evaluar {sin evaluar} analizando {analizando} other {sin analizar}}",
+    "pinMixed": "{count} destinos: {statuses}",
+    "pinStatus": "{status, select, encaja {{count, plural, one {# recomendada} other {# recomendadas}}} aclarar {{count} con algo por aclarar} sin_candidata {{count} sin candidata} sin_evaluar {{count} sin evaluar} analizando {{count} analizando} other {{count} sin analizar}}",
     "zoomIn": "Acercar",
     "zoomOut": "Alejar",
     "zoomReset": "Ver todos los destinos",

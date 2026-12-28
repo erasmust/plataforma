@@ -13,7 +13,13 @@ import {
 } from "react";
 import { cn } from "../../../../lib/utils";
 import { Icon } from "../../_home/icons";
-import { MAP_STATUSES, type MapStatus, STATUS_DOT } from "./map";
+import {
+  MAP_STATUSES,
+  type MapStatus,
+  pinLabel,
+  STATUS_DOT,
+  type statusCounts,
+} from "./map";
 
 /**
  * The map of Destinos (M7-05). The server already draws it framed on the
@@ -26,7 +32,9 @@ export type MapPin = {
   code: string;
   name: string;
   count: number;
+  /** The best of its destinations. */
   status: MapStatus;
+  statuses: ReturnType<typeof statusCounts>;
   x: number;
   y: number;
   href: string;
@@ -378,7 +386,7 @@ export function MapPane({
                         {" "}
                         <span aria-hidden="true">{pin.count}</span>
                         <span className="sr-only">
-                          {t("pin", { count: pin.count, status: pin.status })}
+                          {pinLabel(pin.statuses, t)}
                         </span>
                       </span>
                     </MapLabel>
