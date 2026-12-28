@@ -126,7 +126,7 @@ export type PlanView = {
     condicional: string;
     sin_evaluar: string;
     desactualizada: string;
-    /** Joined with another edition: outside `joined`. */
+    /** Joined with another edition, or with none known: outside `joined`. */
     otherGuide: string;
   } | null;
   /** Destination credits of the whole draft, in a single system. */

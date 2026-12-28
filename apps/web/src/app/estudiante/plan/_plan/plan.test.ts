@@ -1,5 +1,7 @@
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import messages from "../../../../../messages/es.json";
 import { draftChecks } from "../../propuestas/_frame/checks";
 import { joinByHand, withCourseIds } from "./join";
 import { outdatedBlocks, type PlanInput, planView } from "./plan";
@@ -374,6 +376,21 @@ describe("two editions of one course", () => {
       false,
       true,
     ]);
+  });
+
+  it("does not say which guide a joined course has when it is unknown", () => {
+    const view = planView(
+      input({ blocks: [block("1", [item("a", { editionId: null })], [])] }),
+    );
+    expect(view.credits).toMatchObject({ joined: "0", otherGuide: "6" });
+    const t = createTranslator({
+      locale: "es",
+      messages,
+      namespace: "StudentPlan",
+    });
+    expect(t("credits_otherGuide", { credits: "6" })).toBe(
+      "Aparte, 6 sin comprobar con la guía de hoy",
+    );
   });
 
   it("asks the analysis for the course, not for the card", () => {

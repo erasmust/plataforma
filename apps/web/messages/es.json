@@ -2099,7 +2099,7 @@
     "credits_condicional": "{credits} por aclarar",
     "credits_sin_evaluar": "{credits} sin evaluar",
     "credits_desactualizada": "{credits} desactualizados",
-    "credits_otherGuide": "Aparte, {credits} con una guía que no es la de hoy",
+    "credits_otherGuide": "Aparte, {credits} sin comprobar con la guía de hoy",
     "credits_none": "Nada unido todavía",
     "creditsUnknown": "Los créditos no se pueden sumar: falta alguna guía o no usan el mismo sistema.",
     "status": "{value, select, recomendada {Recomendada} condicional {Por aclarar} desactualizada {Desactualizada} other {Sin evaluar}}",
