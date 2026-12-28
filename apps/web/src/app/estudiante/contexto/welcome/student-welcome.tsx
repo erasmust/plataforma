@@ -7,6 +7,7 @@ import { suggestedAcademicYears } from "../profile-model";
 import { currentMadridYear, loadProfileOptions } from "../profile-options";
 import { PrivacySection } from "../profile-sections";
 import { WelcomeForm } from "./welcome-form";
+import { WelcomeHeader } from "./welcome-header";
 import { institutionsWithDegrees } from "./welcome-model";
 
 /**
@@ -26,7 +27,9 @@ export async function StudentWelcome() {
   );
 
   return (
-    <div className="space-y-9">
+    // `data-welcome` hides the menu of the student frame while it is here.
+    <div data-welcome="" className="space-y-9">
+      <WelcomeHeader />
       {institutions.length === 0 ? (
         <header>
           <h1 className="text-display">{t("noInstitutionsTitle")}</h1>

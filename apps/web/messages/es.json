@@ -1730,6 +1730,9 @@
   },
   "StudentWelcome": {
     "progress": "Paso {current} de {total}",
+    "logoLabel": "erasmust, ir a la portada",
+    "accountNav": "Tu cuenta",
+    "accountLink": "Ajustes",
     "exploreCatalog": "Explorar el catálogo",
     "institutionTitle": "¿Dónde estudias?",
     "institutionLead": "{count, plural, one {Esta universidad ya tiene algún grado publicado.} other {Estas universidades ya tienen algún grado publicado.}}",

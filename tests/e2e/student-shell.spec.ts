@@ -10,6 +10,7 @@ import {
   test,
   waitForAnimations,
 } from "./helpers.ts";
+import { saveProfile, seedStudies } from "./student-catalog-seed.ts";
 
 async function expectNoAxeViolations(page: Page) {
   const { violations } = await new AxeBuilder({ page })
@@ -29,9 +30,11 @@ test.describe("student frame (M6-02)", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpAndVerify(page, newEmail());
+    // The welcome of a new account has no menu; the other pages keep it.
+    await page.goto("/estudiante/plazos");
 
     const nav = page.getByRole("navigation", { name: "Principal" });
-    await expect(nav.getByRole("link", { name: "Inicio" })).toHaveAttribute(
+    await expect(nav.getByRole("link", { name: "Calendario" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -159,6 +162,8 @@ test.describe("student frame (M6-02)", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpAndVerify(page, newEmail());
+    // The welcome of a new account has no menu; the other pages keep it.
+    await page.goto("/estudiante/plazos");
     const html = page.locator("html");
     await expect(html).not.toHaveAttribute("data-theme", /.+/);
     // People click the visible label; the radio itself is visually hidden.
@@ -188,6 +193,9 @@ test.describe("student frame (M6-02)", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signUpAndVerify(page, newEmail());
+    // «Inicio» with a profile: without one it is the welcome, with no menu.
+    await saveProfile(page, await seedStudies("Universidad del Menú"));
+    await page.goto("/estudiante");
 
     const menu = page.getByRole("dialog", { name: "Principal" });
     await expect(menu).toBeHidden();
@@ -317,7 +325,7 @@ test.describe("student frame (M6-02)", () => {
       await ready;
       await route.continue();
     });
-    await page.goto("/estudiante", { waitUntil: "commit" });
+    await page.goto("/estudiante/plazos", { waitUntil: "commit" });
     const account = page.getByRole("button", { name: /^Tu cuenta/ });
     await account.click();
     const menu = page.getByRole("dialog", { name: "Tu cuenta" });
@@ -342,6 +350,8 @@ test.describe("student frame (M6-02)", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signUpAndVerify(page, newEmail());
+    // The welcome of a new account has no menu; the other pages keep it.
+    await page.goto("/estudiante/plazos");
     const nav = page.getByRole("navigation", { name: "Principal" });
     for (const [current, next, path] of [
       ["Inicio", "Destinos", "/estudiante/comparar"],
@@ -498,6 +508,9 @@ test.describe("student navigation on a small touch screen", () => {
     page,
   }) => {
     await signUpAndVerify(page, newEmail());
+    // «Inicio» with a profile: without one it is the welcome, with no menu.
+    await saveProfile(page, await seedStudies("Universidad del Menú"));
+    await page.goto("/estudiante");
     const bar = page.getByRole("navigation", { name: "Secciones" });
     await expect(bar.getByRole("link")).toHaveCount(4);
     for (const [name, path] of [
@@ -539,6 +552,9 @@ test.describe("student navigation on a small touch screen", () => {
     page,
   }) => {
     await signUpAndVerify(page, newEmail());
+    // «Inicio» with a profile: without one it is the welcome, with no menu.
+    await saveProfile(page, await seedStudies("Universidad del Menú"));
+    await page.goto("/estudiante");
     const search = page.getByRole("button", { name: "Buscar en tu área" });
     await search.tap();
     const palette = page.getByRole("dialog", { name: "Buscar en tu área" });

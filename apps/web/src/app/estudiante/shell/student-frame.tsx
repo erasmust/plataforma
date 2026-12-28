@@ -47,8 +47,15 @@ export async function StudentFrame({
   const navigation = studentNavigation(context?.degreePath);
   return (
     <CommandPaletteProvider navigation={navigation}>
-      <div className="min-h-screen lg:flex">
-        <StudentSidebar context={context} navigation={navigation} live={live} />
+      <div className="group/frame min-h-screen lg:flex">
+        {/* The welcome has no menu, only its own way out (M6-26). */}
+        <div className="contents group-has-[[data-welcome]]/frame:hidden">
+          <StudentSidebar
+            context={context}
+            navigation={navigation}
+            live={live}
+          />
+        </div>
         <StudentMain>{children}</StudentMain>
       </div>
     </CommandPaletteProvider>

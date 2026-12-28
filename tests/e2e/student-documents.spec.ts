@@ -60,6 +60,7 @@ test("a visitor must sign in and a new student can find the empty index through 
   await expectPath(page, "/entrar");
   expect(new URL(page.url()).searchParams.get("siguiente")).toBe(path);
   await signUpAndVerify(page, newEmail());
+  await page.goto("/estudiante/propuestas");
   await page
     .getByRole("button", { name: /Buscar asignatura, destino o sección/ })
     .click();

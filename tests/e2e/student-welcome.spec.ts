@@ -187,6 +187,22 @@ for (const { name, ...viewport } of VIEWPORTS) {
       await signUpAndVerify(page, newEmail());
       await expect(title(page, "¿Dónde estudias?")).toBeVisible();
       await expect(page.getByText("Paso 1 de 3")).toBeVisible();
+      // Without the menu, but never without a way out.
+      const menu = page.getByRole("navigation", {
+        name: name === "phone" ? "Secciones" : "Principal",
+      });
+      await expect(menu).toHaveCount(0);
+      const main = page.getByRole("main");
+      await expect(
+        main.getByRole("link", { name: "erasmust, ir a la portada" }),
+      ).toHaveAttribute("href", "/");
+      await expect(main.getByRole("link", { name: "Ajustes" })).toHaveAttribute(
+        "href",
+        "/cuenta/seguridad",
+      );
+      await expect(
+        main.getByRole("button", { name: "Cerrar sesión" }),
+      ).toBeVisible();
       await expect(
         page.getByText("Tus datos académicos mínimos"),
       ).toBeVisible();
@@ -285,6 +301,7 @@ for (const { name, ...viewport } of VIEWPORTS) {
       await button(page, "Terminar").click();
       await expect(page).toHaveURL(/\/estudiante\?perfil=guardado$/);
       await expect(title(page, "Explora tus destinos")).toBeVisible();
+      await expect(menu).toBeVisible();
       await expect(
         page.locator('main [role="status"][data-slot="alert"]'),
       ).toContainText("Hemos guardado tu perfil.");
