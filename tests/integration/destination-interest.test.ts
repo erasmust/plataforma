@@ -1444,6 +1444,7 @@ describe("destination interest route handlers and UserResource tampering protect
       deleted: true,
       id: interestA2.id,
       interest: listed.find((i) => i.id === interestA2.id),
+      hasProposal: false,
     });
 
     const getDeleted = await getDestinationByIdRoute(

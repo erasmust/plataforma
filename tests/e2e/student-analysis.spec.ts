@@ -708,7 +708,9 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   const listRow = page
     .getByRole("listitem")
     .filter({ hasText: scenario.destinationName });
-  await expect(listRow).toContainText("Completado");
+  // Another course was chosen since: it is not presented as up to date.
+  await expect(listRow).toContainText("Vuelve a analizar");
+  await expect(listRow).not.toContainText("Completado");
   await expect(listRow).toContainText("Fuera de tus destinos");
   // Long codes would break the row on phones: they are read inside (M6-29).
   const code = page.getByText(/E2E-DEST-/);
