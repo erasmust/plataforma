@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
+import * as catalog from "@ea/catalog";
 import {
   createCourseDraft,
   type FieldFragmentRefs,
@@ -8,11 +9,13 @@ import {
   resolveCourse,
 } from "@ea/catalog";
 import { closeDb } from "@ea/db";
+import * as engine from "@ea/engine";
 import {
   type DestinationScreeningReport,
   screenDestinationsForStudent,
 } from "@ea/engine";
-import { getActor, getAuth, grantTeamRole } from "@ea/identity";
+import { type Actor, getActor, getAuth, grantTeamRole } from "@ea/identity";
+import * as institutions from "@ea/institutions";
 import {
   saveAgreement,
   saveCall,
@@ -202,6 +205,73 @@ async function seedDestinationCourse(params: {
   return { courseId: course.id, editionId: published.edition.id };
 }
 
+/** Exercise Home against the same snapshot as the full API report (M6-27). */
+async function checkHomeScreening(
+  actor: Actor,
+  full: DestinationScreeningReport,
+  now: Date,
+  savedOfferId: string,
+  expired: { destinationInstitutionId: string; offerId: string },
+) {
+  const [alpha, beta] = full.destinations;
+  if (actor.kind !== "user" || !alpha || !beta)
+    throw new Error("Missing fixture");
+  const followed = alpha.destinationInstitutionId;
+  const query = { destinationId: beta.destinationInstitutionId };
+  using offers = vi.spyOn(institutions, "listOffers");
+  using editions = vi.spyOn(catalog, "listCurrentEditionsForInstitutions");
+  using screen = vi.spyOn(engine, "screenDestinationsForStudent");
+
+  expect((await getStudentHome(actor, query, now)).destinations).toEqual([]);
+  expect(screen).not.toHaveBeenCalled();
+  expect(offers).not.toHaveBeenCalled();
+  expect(editions).not.toHaveBeenCalled();
+
+  // An expired preference must not pull in any editions or substitute another offer.
+  await expect(addDestinationInterest(actor, expired)).resolves.toMatchObject({
+    ok: true,
+  });
+  await expect(
+    addDestinationInterest(actor, {
+      destinationInstitutionId: followed,
+      offerId: savedOfferId,
+      priority: 2,
+    }),
+  ).resolves.toMatchObject({ ok: true });
+  const home = await getStudentHome(actor, query, now);
+  expect(editions).toHaveBeenCalledExactlyOnceWith([followed]);
+  expect(await screen.mock.results[0]?.value).toEqual({
+    ok: true,
+    screening: {
+      ...full,
+      destinations: full.destinations.filter(
+        (d) => d.destinationInstitutionId === followed,
+      ),
+    },
+  });
+  expect(home.destinations.map((d) => [d.institutionId, d.coverage])).toEqual([
+    [followed, alpha.coverage.status],
+    [expired.destinationInstitutionId, null],
+  ]);
+  expect(home.deadlines).toEqual([]);
+  screen.mockResolvedValueOnce({ ok: true, screening: full });
+  expect(await getStudentHome(actor, query, now)).toEqual(home);
+
+  // Interest order differs from screening order. Both agreements survive.
+  await expect(
+    addDestinationInterest(actor, {
+      destinationInstitutionId: beta.destinationInstitutionId,
+      priority: 1,
+    }),
+  ).resolves.toMatchObject({ ok: true });
+  screen.mockClear();
+  await getStudentHome(actor, {}, now);
+  expect(await screen.mock.results[0]?.value).toEqual({
+    ok: true,
+    screening: full,
+  });
+}
+
 afterAll(async () => {
   await closeDb();
   await closeSql();
@@ -385,12 +455,30 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
           institutionId: originInst,
           academicYear: "2026-27",
           title: "Convocatoria Bilateral 2026-27",
+          applicationClosesAt: "2099-01-15",
+          deadlines: [
+            {
+              key: "solicitud",
+              label: "Solicitud",
+              endsAt: "2099-01-16",
+              ...source,
+            },
+          ],
           ...source,
         },
         teamActor,
       ),
     );
 
+    const campus = (name: string) =>
+      requireSavedId(
+        saveEntry(
+          "centre",
+          null,
+          { institutionId: destA, name, ...source },
+          teamActor,
+        ),
+      );
     const agrA1 = await requireSavedId(
       saveAgreement(
         null,
@@ -399,6 +487,7 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
           originInstitutionId: originInst,
           originCentreId: originCentre,
           destinationInstitutionId: destA,
+          destinationCentreId: await campus("Campus Norte"),
           code: "AGR-A1",
           validFrom,
           validUntil: validUntilFuture,
@@ -414,6 +503,7 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
           programmeId: prog2,
           originInstitutionId: originInst,
           destinationInstitutionId: destA,
+          destinationCentreId: await campus("Campus Sur"),
           code: "AGR-A2",
           validFrom,
           validUntil: validUntilFuture,
@@ -472,7 +562,7 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
         teamActor,
       ),
     );
-    await requireSavedId(
+    const offerA2 = await requireSavedId(
       saveOffer(
         null,
         {
@@ -507,7 +597,7 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
         teamActor,
       ),
     );
-    await requireSavedId(
+    const expiredOffer = await requireSavedId(
       saveOffer(
         null,
         {
@@ -622,7 +712,7 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
       institutionId: destA,
       code: "ALF-102",
       title: "Data Ethics",
-      academicYear: "2026-27",
+      academicYear: "2025-26",
       credits: "6 ECTS",
       periodLabel: "",
       periodNormalized: "desconocido",
@@ -721,7 +811,11 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
     try {
       vi.setSystemTime(fixedNow);
       screeningRes = await getScreeningRoute(
-        makeRequest("/api/estudiante/cribado", "GET", headersA),
+        makeRequest(
+          `/api/estudiante/cribado?scope=followed&followedDestinationIds=${destA}`,
+          "GET",
+          headersA,
+        ),
       );
     } finally {
       vi.useRealTimers();
@@ -801,6 +895,25 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
     // Product rule guard: zero forbidden academic words anywhere in payload.
     expect(JSON.stringify(screening)).not.toMatch(FORBIDDEN_ACADEMIC_WORDS);
 
+    expect(alpha?.guideEvidence.guideAcademicYears).toEqual([
+      "2025-26",
+      "2026-27",
+    ]);
+    expect(alpha?.offers.map((o) => o.destinationCentreName).sort()).toEqual([
+      "Campus Norte",
+      "Campus Sur",
+    ]);
+    await checkHomeScreening(
+      await getActor(headersA),
+      screening,
+      fixedNow,
+      offerA2,
+      {
+        destinationInstitutionId: destC,
+        offerId: expiredOffer,
+      },
+    );
+
     // 9. Optional callId & programmeId filters + validation.
     const byProg2Res = await getScreeningRoute(
       makeRequest(
@@ -846,6 +959,21 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
     ).toBe(400);
 
     // 10. Negative tests across EVERY actor and tampered identifiers (zero existence leak).
+    {
+      using offers = vi.spyOn(institutions, "listOffers");
+      const ids = new Set([destA]);
+      const visitor = await getActor(new Headers());
+      const other = await getActor(headersB);
+      const target = { ownerUserId: studentA.userId };
+      expect(
+        await screenDestinationsForStudent(visitor, {}, fixedNow, ids),
+      ).toEqual({ ok: false, error: "unauthenticated" });
+      expect(
+        await screenDestinationsForStudent(other, target, fixedNow, ids),
+      ).toEqual({ ok: false, error: "forbidden" });
+      expect(offers).not.toHaveBeenCalled();
+    }
+
     // Visitor -> 401
     const visitorRes = await getScreeningRoute(
       makeRequest("/api/estudiante/cribado", "GET"),
@@ -1014,7 +1142,33 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
        ORDER BY occurred_at`,
       [contextA.id],
     );
-    expect(auditRows.length).toBeGreaterThanOrEqual(3);
+    const metadata = auditRows.map((row) => row.metadata);
+    const common = { asOf: screening.asOf, aiUsed: false };
+    expect(metadata).toHaveLength(5);
+    expect(metadata).toContainEqual({
+      ...common,
+      scope: "full",
+      destinationsCount: 2,
+      offersCount: 3,
+    });
+    expect(metadata).toContainEqual({
+      ...common,
+      scope: "followed",
+      destinationsCount: 1,
+      offersCount: 2,
+    });
+    expect(metadata).toContainEqual({
+      ...common,
+      scope: "followed",
+      destinationsCount: 2,
+      offersCount: 3,
+    });
+    expect(metadata).toContainEqual(
+      expect.objectContaining({ scope: "full", programmeId: prog2 }),
+    );
+    expect(metadata).toContainEqual(
+      expect.objectContaining({ scope: "full", callId: call1 }),
+    );
     for (const row of auditRows) {
       expect(row.actor_user_id).toBe(studentA.userId);
       expect(row.subject_type).toBe("student_context");
@@ -1166,6 +1320,22 @@ describe("destination screening end-to-end and UserResource authorization (I3-04
     expect(dest?.unconfirmedCount).toBe(1);
     expect(dest?.excludedByRuleCount).toBe(0);
     expect(dest?.screeningStatus).toBe("sin_normas_verificables");
+    const actor = await getActor(headers);
+    const now = new Date();
+    const options = { asOf: screening.asOf };
+    expect(
+      await screenDestinationsForStudent(actor, options, now, new Set()),
+    ).toEqual({
+      ok: true,
+      screening: { ...screening, destinations: [] },
+    });
+    await expect(
+      addDestinationInterest(actor, { destinationInstitutionId: destNoRules }),
+    ).resolves.toMatchObject({ ok: true });
+    const ids = new Set([destNoRules]);
+    expect(
+      await screenDestinationsForStudent(actor, options, now, ids),
+    ).toEqual({ ok: true, screening });
   });
 });
 
