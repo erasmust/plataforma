@@ -22,6 +22,11 @@ import {
   type StepValidationError,
 } from "./profile-model";
 
+/** The error of the step, which its group of answers names. */
+export const STEP_ERROR_ID = "student-step-error";
+const describedBy = (error: StepValidationError | null) =>
+  error ? STEP_ERROR_ID : undefined;
+
 const CHOICE =
   "cursor-pointer items-center rounded-md border border-input bg-surface transition-colors hover:bg-stone has-[:checked]:border-accent-text has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring";
 const CONTROL = "size-[18px] shrink-0 accent-[var(--accent-text)]";
@@ -88,6 +93,7 @@ function InstitutionFields({
   draft,
   onSelectInstitution,
   institutions,
+  error,
   disabled,
 }: StepFieldsProps) {
   const t = useTranslations("StudentContext");
@@ -120,7 +126,10 @@ function InstitutionFields({
       {visible.length === 0 ? (
         <p className="text-muted-foreground">{t("institutionFilterEmpty")}</p>
       ) : (
-        <fieldset className="grid gap-2.5">
+        <fieldset
+          aria-describedby={describedBy(error)}
+          className="grid gap-2.5"
+        >
           <legend className="sr-only">{t("stepQuestion_institution")}</legend>
           {visible.map((entry) => (
             <Option
@@ -189,6 +198,7 @@ function DegreeFields({
   degrees,
   studyPlans,
   planCohorts,
+  error,
   disabled,
 }: StepFieldsProps) {
   const t = useTranslations("StudentContext");
@@ -210,7 +220,7 @@ function DegreeFields({
     );
   return (
     <div className="space-y-6">
-      <fieldset className="grid gap-2.5">
+      <fieldset aria-describedby={describedBy(error)} className="grid gap-2.5">
         <legend className="sr-only">{t("stepQuestion_degree")}</legend>
         {available.map((entry) => (
           <Option
@@ -281,7 +291,7 @@ function AcademicYearFields({
   ];
   return (
     <div className="space-y-4">
-      <fieldset className="grid gap-2.5">
+      <fieldset aria-describedby={describedBy(error)} className="grid gap-2.5">
         <legend className="sr-only">{t("stepQuestion_academicYear")}</legend>
         {choices.map(({ value, label }) => (
           <Option
@@ -331,10 +341,10 @@ function AcademicYearFields({
   );
 }
 
-function PeriodFields({ draft, onAnswer, disabled }: StepFieldsProps) {
+function PeriodFields({ draft, onAnswer, error, disabled }: StepFieldsProps) {
   const t = useTranslations("StudentContext");
   return (
-    <fieldset className="grid gap-2.5">
+    <fieldset aria-describedby={describedBy(error)} className="grid gap-2.5">
       <legend className="sr-only">{t("stepQuestion_period")}</legend>
       {MOBILITY_PERIODS.map((value) => (
         <Option
@@ -370,7 +380,10 @@ function LanguageFields({ draft, onAnswer, error, disabled }: StepFieldsProps) {
   }
   return (
     <div className="space-y-4">
-      <fieldset className="flex flex-wrap gap-2.5">
+      <fieldset
+        aria-describedby={describedBy(error)}
+        className="flex flex-wrap gap-2.5"
+      >
         <legend className="sr-only">{t("stepQuestion_languages")}</legend>
         {PRESET_LANGUAGES.map((language) => (
           <label key={language} className={pill}>

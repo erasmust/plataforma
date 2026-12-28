@@ -653,6 +653,11 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
           level: 1,
         }),
       ).toBeVisible();
+      // The answers say what is missing to whoever comes to them by keyboard.
+      await page.getByRole("button", { name: "Ver resumen" }).click();
+      await expect(
+        page.getByRole("group", { name: "¿Qué titulación estudias?" }),
+      ).toHaveAccessibleDescription("Elige una opción para continuar.");
       await page
         .getByRole("radio", { name: new RegExp(`Grado Beta Uno ${suffix}`) })
         .check();
