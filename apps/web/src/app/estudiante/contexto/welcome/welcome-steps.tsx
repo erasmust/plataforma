@@ -81,7 +81,9 @@ export function InstitutionStep({
   return (
     <>
       {heading}
-      <p className={LEAD}>{t("institutionLead")}</p>
+      <p className={LEAD}>
+        {t("institutionLead", { count: institutions.length })}
+      </p>
       <div>
         <RadioList
           name="institutionId"
@@ -126,9 +128,14 @@ function StudyDetails({
       open={
         plans.length > 1 || Boolean(draft.studyPlanId || draft.planCohortId)
       }
-      className="mt-4"
+      className="group/details mt-4 mb-4 border-b pb-3"
     >
-      <summary className={`${TEXT_ACTION} content-center`}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm font-medium hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <Icon
+          name="chevron"
+          size={18}
+          className="shrink-0 -rotate-90 text-muted-foreground transition-transform group-open/details:rotate-0 motion-reduce:transition-none"
+        />
         {t("detailsSummary")}
       </summary>
       <p className="mb-3 text-sm text-pretty text-muted-foreground">
@@ -689,11 +696,7 @@ export function CoursesStep({
         {heading}
         {listed ? <CreditsFigure credits={credits} /> : null}
       </div>
-      {listed ? (
-        <p className="mb-4 text-pretty text-muted-foreground">
-          {t("coursesLead")}
-        </p>
-      ) : null}
+      {listed ? <p className={LEAD}>{t("coursesLead")}</p> : null}
       {removed > 0 && state === "ready" ? (
         <p
           role="status"
