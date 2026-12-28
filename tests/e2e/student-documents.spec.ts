@@ -8,6 +8,7 @@ import { closeJobs } from "@ea/jobs";
 import { saveStudentContext } from "@ea/mobility";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
+import { readText } from "../../packages/core/mobility/src/proposal-pdf-reader-fixture.ts";
 import { revisionOf } from "../fixtures/entry-revision.ts";
 import {
   attachRandomAuthIp,
@@ -354,7 +355,7 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
       })
       .click(),
   ]);
-  const pdf = readFileSync(await download.path()).toString("latin1");
+  const pdf = readText(readFileSync(await download.path()));
   expect(pdf).toContain("NO OFICIAL");
   expect(pdf).toContain(title);
   expect((await page.request.get(file(third))).status()).toBe(404);

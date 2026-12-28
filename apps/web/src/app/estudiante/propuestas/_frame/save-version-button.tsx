@@ -10,8 +10,14 @@ import { ProposalExportButton } from "../proposal-export-button";
 import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
 
+/** What the student has to change in the draft before trying again. */
+const REFUSED = {
+  too_large: "saveTooLarge",
+  forbidden_wording: "saveForbiddenWording",
+} as const;
+
 type Attempt = { revision: number; idempotencyKey: string } & (
-  | { kind: "pending" | "error" | "conflict" | "gone" }
+  | { kind: "pending" | "error" | "conflict" | "gone" | keyof typeof REFUSED }
   | { kind: "saved"; number: number }
 );
 
@@ -80,6 +86,7 @@ export function SaveVersionButton({
           idempotencyKey?: string;
         };
         currentRevision?: number;
+        error?: string;
       } | null;
       if (response.status === 409 && result?.currentRevision !== undefined) {
         setAttempt({ ...request, kind: "conflict" });
@@ -87,6 +94,13 @@ export function SaveVersionButton({
       }
       if (response.status === 403) {
         setAttempt({ ...request, kind: "gone" });
+        return;
+      }
+      if (
+        result?.error === "too_large" ||
+        result?.error === "forbidden_wording"
+      ) {
+        setAttempt({ ...request, kind: result.error });
         return;
       }
       const number = result?.version?.versionNumber;
@@ -179,11 +193,14 @@ export function SaveVersionButton({
                 ? t("saveConflict")
                 : current?.kind === "gone"
                   ? tp("draftGone")
-                  : !dirty &&
-                      current?.kind === "error" &&
-                      unchangedSince === null
-                    ? t("saveError")
-                    : null}
+                  : dirty || unchangedSince !== null
+                    ? null
+                    : current?.kind === "error"
+                      ? t("saveError")
+                      : current?.kind === "too_large" ||
+                          current?.kind === "forbidden_wording"
+                        ? t(REFUSED[current.kind])
+                        : null}
           </p>
         </div>
         {conflict ? (

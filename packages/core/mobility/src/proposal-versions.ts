@@ -16,6 +16,7 @@ import {
   type ResolvedProposalReferences,
   resolveAndValidateProposalReferences,
 } from "./proposal-evidence.ts";
+import { fitsInPdf } from "./proposal-pdf-readable.ts";
 import {
   PROPOSAL_RECOMMENDATION_NOTICE,
   PROPOSAL_UNOFFICIAL_MARK,
@@ -29,6 +30,7 @@ import {
 } from "./proposal-types.ts";
 import { proposalDraft, proposalVersion, studentContext } from "./schema.ts";
 import {
+  containsForbiddenAcademicStatusTerm,
   draftIdSchema,
   proposalVersionSaveInput,
   versionIdSchema,
@@ -53,7 +55,13 @@ export type SaveProposalVersionResult =
   | { ok: true; version: ProposalVersionRecord; created: boolean }
   | {
       ok: false;
-      error: ProposalAuthError | "invalid" | "reference" | "conflict";
+      error:
+        | ProposalAuthError
+        | "invalid"
+        | "reference"
+        | "conflict"
+        | "forbidden_wording"
+        | "too_large";
       /** Only when the draft is not at the revision the student has seen. */
       currentRevision?: number;
     };
@@ -187,7 +195,7 @@ function buildProposalSnapshot(
     .map(([analysisId, blockIds]) => ({ analysisId, blockIds }));
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     unofficialMark: PROPOSAL_UNOFFICIAL_MARK,
     notice: PROPOSAL_RECOMMENDATION_NOTICE,
     savedAt: now.toISOString(),
@@ -510,6 +518,15 @@ export async function saveProposalVersion(
         now,
       );
 
+      const written = [
+        draft.title,
+        ...draft.blocks.map((block) => block.notes ?? ""),
+        ...draft.doubts.map((doubt) => doubt.text),
+      ];
+      if (written.some(containsForbiddenAcademicStatusTerm)) {
+        return { ok: false, error: "forbidden_wording" };
+      }
+
       const [latestVersion] = await tx
         .select({
           maxVersion: sql<number>`COALESCE(MAX(${proposalVersion.versionNumber}), 0)::integer`,
@@ -526,6 +543,11 @@ export async function saveProposalVersion(
         );
 
       const nextVersionNumber = (latestVersion?.maxVersion ?? 0) + 1;
+
+      // A saved version cannot change, so it must be possible to export it.
+      if (!(await fitsInPdf(snapshot, nextVersionNumber))) {
+        return { ok: false, error: "too_large" };
+      }
 
       const [created] = await tx
         .insert(proposalVersion)

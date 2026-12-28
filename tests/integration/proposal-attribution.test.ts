@@ -18,6 +18,7 @@ import { PUT as createDraft } from "../../apps/web/src/app/api/estudiante/propue
 import { POST as exportPdf } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/[versionId]/exportar/route.ts";
 import { GET as readVersion } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/[versionId]/route.ts";
 import { POST as createVersion } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/route.ts";
+import { readText } from "../../packages/core/mobility/src/proposal-pdf-reader-fixture.ts";
 import { seedPublicCatalog } from "../fixtures/public-catalog.ts";
 import {
   closeSql,
@@ -506,7 +507,7 @@ describe("a new version of a proposal whose evaluation expired (M6-25)", () => {
       const before = await freeze();
       expect(before.snapshot.blocks).toMatchObject([{ status: exact.status }]);
       const printed = await pdf(before.id);
-      expect(printed.toString("latin1")).toContain("Estado: Condicional");
+      expect(readText(printed)).toContain("Equivalencia 1 · Condicional");
 
       await expire(email, exact.analysisId ?? "");
       const after = await freeze();
@@ -521,8 +522,8 @@ describe("a new version of a proposal whose evaluation expired (M6-25)", () => {
         ],
         analyses: [{ analysisId: exact.analysisId, blockIds: [exact.id] }],
       });
-      expect((await pdf(after.id)).toString("latin1")).toContain(
-        "Estado: Sin evaluar",
+      expect(readText(await pdf(after.id))).toContain(
+        "Equivalencia 1 · Sin evaluar",
       );
 
       const read = await readVersion(

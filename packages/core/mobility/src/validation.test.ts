@@ -446,6 +446,26 @@ describe("proposal draft and version validation (I2-10)", () => {
         }).success,
       ).toBe(false);
     }
+    // As they are seen: a space of no width, a soft hyphen, an accent apart,
+    // letters of full width, Cyrillic letters with the same drawing and an i
+    // without its dot.
+    for (const word of [
+      "a\u200bprobada",
+      "conva\u00adlidado",
+      "reco\u2060nocido",
+      "apróbada",
+      "ａｐｒｏｂａｄａ",
+      "\u0430pr\u043eb\u0430d\u043e",
+      "\u0410PRO\u0412ADA",
+      "conval\u0131dado",
+    ])
+      expect(
+        proposalDraftSaveInput.safeParse({
+          ...validDraft,
+          title: `Propuesta ${word}`,
+        }).success,
+      ).toBe(false);
+    expect(containsForbiddenAcademicStatusTerm("Основы и анализ")).toBe(false);
     expect(
       containsForbiddenAcademicStatusTerm(
         "Propuesta orientativa recomendada en revisión de coordinación",

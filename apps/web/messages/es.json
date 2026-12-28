@@ -1665,6 +1665,8 @@
     "saveError": "No se pudo confirmar el guardado de la versión. Inténtalo de nuevo. Si vuelve a fallar, recarga la página: el borrador ya está guardado.",
     "saveConflict": "La propuesta ha cambiado en otra pestaña o dispositivo, así que no hemos guardado la versión. Recárgala, revisa los cambios y vuelve a guardar.",
     "saveConflictReload": "Recargar la propuesta",
+    "saveTooLarge": "La propuesta tiene demasiado texto para un solo PDF, así que no se ha guardado la versión. Tu borrador sigue igual. Quita alguna asignatura y vuelve a guardarla.",
+    "saveForbiddenWording": "No se ha guardado la versión porque el título, una nota o una duda da por hecho un visto bueno, y eso lo decide tu universidad. Tu borrador sigue igual. Cambia esas palabras y vuelve a guardarla.",
     "pdfNeedsVersion": "El PDF «NO OFICIAL» sale de una versión guardada.",
     "deletedVersions": "Propuestas borradas · {count, plural, one {# versión} other {# versiones}}",
     "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo sin especificar}}",

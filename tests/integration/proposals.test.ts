@@ -56,6 +56,7 @@ import {
   POST as createVersionRoute,
   GET as listVersionsRoute,
 } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/route.ts";
+import { readText } from "../../packages/core/mobility/src/proposal-pdf-reader-fixture.ts";
 import { revisionOf } from "../fixtures/entry-revision.ts";
 import {
   closeSql,
@@ -724,22 +725,22 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       expect(await files.exists(export1.exportRecord.fileKey)).toBe(true);
 
       const pdfLatin1 = Buffer.from(export1.bytes).toString("latin1");
-      expect(v1Res.version.snapshot.schemaVersion).toBe(2);
-      expect(pdfLatin1).toContain("/Producer (Erasmust)");
+      expect(v1Res.version.snapshot.schemaVersion).toBe(3);
       expect(pdfLatin1.startsWith("%PDF-1.4\n")).toBe(true);
       expect(pdfLatin1.endsWith("%%EOF\n")).toBe(true);
-      expect(pdfLatin1).toContain("NO OFICIAL");
-      expect(pdfLatin1).toContain(
+      const pdfText = readText(export1.bytes);
+      expect(pdfText).toContain("NO OFICIAL");
+      expect(pdfText).toContain(
         "Esto es una recomendación. Decide tu universidad.",
       );
-      expect(pdfLatin1).toContain("Universidad Origen Inicial España");
-      expect(pdfLatin1).not.toContain("RENOMBRADA v2");
-      expect(pdfLatin1).toContain("4.35 ECTS");
-      expect(pdfLatin1).not.toContain("7.5 ECTS");
-      expect(pdfLatin1).toContain("Excepción máxima de ±1 ECTS por bloque");
-      expect(pdfLatin1).not.toContain("Nueva norma v2");
-      expect(pdfLatin1).toContain("¿Hay prácticas obligatorias presenciales");
-      expect(containsForbiddenAcademicStatusTerm(pdfLatin1)).toBe(false);
+      expect(pdfText).toContain("Universidad Origen Inicial España");
+      expect(pdfText).not.toContain("RENOMBRADA v2");
+      expect(pdfText).toContain("4,35 ECTS");
+      expect(pdfText).not.toContain("7,5 ECTS");
+      expect(pdfText).toContain("Excepción máxima de ±1 ECTS por bloque");
+      expect(pdfText).not.toContain("Nueva norma v2");
+      expect(pdfText).toContain("¿Hay prácticas obligatorias presenciales");
+      expect(containsForbiddenAcademicStatusTerm(pdfText)).toBe(false);
 
       // Exporting the same version again is idempotent and returns identical bytes & record.
       const export2 = await exportProposalVersion(actor, v1Res.version.id, {
@@ -1806,8 +1807,9 @@ describe("proposal route handlers, negative actors and ID tampering protection (
     const postLatin1 = Buffer.from(postBytes).toString("latin1");
     expect(postLatin1.startsWith("%PDF-1.4\n")).toBe(true);
     expect(postLatin1.endsWith("%%EOF\n")).toBe(true);
-    expect(postLatin1).toContain("NO OFICIAL");
-    expect(containsForbiddenAcademicStatusTerm(postLatin1)).toBe(false);
+    const postText = readText(postBytes);
+    expect(postText).toContain("NO OFICIAL");
+    expect(containsForbiddenAcademicStatusTerm(postText)).toBe(false);
 
     const exportGetRes = await getExportPdfRoute(
       makeRequest(
