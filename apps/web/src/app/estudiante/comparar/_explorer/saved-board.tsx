@@ -361,6 +361,7 @@ export function SavedBoard({
   const status = (
     <div
       role="status"
+      aria-atomic="false"
       className="pointer-events-none fixed inset-x-4 bottom-20 z-40 flex max-h-[60dvh] flex-col items-center gap-2 overflow-y-auto lg:bottom-6 lg:left-[252px]"
     >
       {notices.map((notice) => (
