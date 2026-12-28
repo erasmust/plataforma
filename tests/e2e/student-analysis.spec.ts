@@ -185,6 +185,7 @@ async function seedAnalysisScenario() {
   const tag = `t${randomUUID().slice(0, 8)}`;
   const originName = `Universidad Origen E2E ${tag}`;
   const destinationName = `Universidad Destino E2E ${tag}`;
+  const destinationCode = `E2E-DEST-${tag}`;
 
   const originInstitutionId = await save("institution", {
     code: `E2E-ORIG-${tag}`,
@@ -193,7 +194,7 @@ async function seedAnalysisScenario() {
     website: REGISTRY_URL,
   });
   const destinationInstitutionId = await save("institution", {
-    code: `E2E-DEST-${tag}`,
+    code: destinationCode,
     name: destinationName,
     country: "Alemania",
     website: REGISTRY_URL,
@@ -286,6 +287,7 @@ async function seedAnalysisScenario() {
     return {
       originName,
       destinationName,
+      destinationCode,
       originInstitutionId,
       destinationInstitutionId,
       degreeId,
@@ -655,15 +657,18 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   const desktop = page.viewportSize() ?? { width: 1280, height: 720 };
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(listRow.locator(code)).toBeHidden();
-  await page.setViewportSize(desktop);
   await checkAxe(page);
   await listRow
     .getByRole("link", { name: scenario.destinationName, exact: true })
     .click();
   await expectPath(page, `${ANALYSIS_PATH}/${analysisId}`);
+  // Still on the phone, where the list hides it: the whole code is here.
   await expect(
-    page.getByText(/^Código de la universidad: E2E-DEST-/),
+    page.getByText(`Código de la universidad: ${scenario.destinationCode}`, {
+      exact: true,
+    }),
   ).toBeVisible();
+  await page.setViewportSize(desktop);
   await openPipeline(page);
   await expect(
     reading.getByText("1 cita verificada", { exact: true }),

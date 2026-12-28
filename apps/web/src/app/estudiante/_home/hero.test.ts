@@ -1,4 +1,6 @@
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import es from "../../../../messages/es.json";
 import { balanceFor, destinationTabs } from "./destinations";
 import {
   formatAcademicYear,
@@ -314,6 +316,10 @@ describe("nextStepView", () => {
     const review = (destinationId: string) =>
       nextStepView(
         home({
+          destinations: [
+            ...home().destinations,
+            destination("lo", "Politechnika Łódzka", completed("a-lo")),
+          ],
           nextStep: {
             rule: "revisar_guia_cambiada",
             destinationId,
@@ -325,7 +331,22 @@ describe("nextStepView", () => {
       elsewhere: false,
       href: "/estudiante/analisis/a-x",
     });
-    expect(review("otro")).toMatchObject({ elsewhere: true });
+    expect(review("lo")).toMatchObject({
+      elsewhere: true,
+      values: { destination: "Politechnika Łódzka" },
+    });
+    const t = createTranslator({
+      locale: "es",
+      messages: es,
+      namespace: "StudentHomeNextStep",
+    });
+    const view = review("lo");
+    expect(
+      t("ctaElsewhere", {
+        action: t(`${view.primaryLabel}Cta`),
+        destination: String(view.values.destination),
+      }),
+    ).toBe("Revisar el análisis de Politechnika Łódzka");
     // One button while it runs: the analysis itself.
     expect(
       nextStepView(

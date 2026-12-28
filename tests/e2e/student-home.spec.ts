@@ -378,9 +378,13 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
         name: "Resuelve Redes I en Bolonia (demostración)",
       }),
     ).toBeVisible();
+    const redes = await balance
+      .getByRole("link", { name: /^Redes I/ })
+      .getAttribute("href");
+    expect(redes).toMatch(/asignatura=[^&]+#evidencia$/);
     await expect(page.locator("main a.bg-primary")).toHaveAttribute(
       "href",
-      /asignatura=[^&]+#evidencia$/,
+      redes ?? "",
     );
     await expect(todo.getByRole("link", { name: /Redes I/ })).toHaveCount(0);
     await expect(
