@@ -230,7 +230,7 @@ El puerto puede retirar un total final en ECTS de una frase temática de estruct
 | Disponibilidad | Sin SLA al principio; copias diarias; restauración probada (RPO de 24 h) | Prueba periódica de restauración |
 | Accesibilidad | WCAG 2.2 AA como objetivo | Revisión automática y manual |
 | Idiomas | Interfaz en español e inglés; contenidos en cualquier idioma; vocabulario por institución | Pruebas de interfaz |
-| Mantenibilidad | Límites de módulos verificados; objetivo de CI por PR de menos de 10 min y límite de ejecución de 20 min para el trabajo `ci` según S-26; entorno que funciona en Windows sin scripts POSIX; un solo lugar para las instrucciones de los agentes | CI |
+| Mantenibilidad | Límites de módulos verificados; objetivo de CI por PR de menos de 10 min y límite de 20 min para cada trabajo de pruebas (S-26), con las de navegador repartidas en dos (S-28); entorno que funciona en Windows sin scripts POSIX; un solo lugar para las instrucciones de los agentes | CI |
 | Observabilidad | Registros estructurados sin datos personales; errores, trabajos y coste de IA | Paneles |
 | Calidad de datos | Procedencia, fecha y cobertura visibles en cada dato académico | Panel del equipo |
 
