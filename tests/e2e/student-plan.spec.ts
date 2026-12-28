@@ -604,6 +604,12 @@ test.describe("study plan (M6-25)", () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(1)).toContainText("Sistemas Operativos");
     await expect(rows.nth(1)).toContainText("Recomendada");
+    // Stacked on a phone, each course still says on which side it is.
+    const side = rows.nth(1).getByText("Lo que cursaría en destino");
+    await expect(side).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(side).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(
       sheet.getByText(/^Guías docentes de Bolonia \(demostración\)/),
     ).toBeVisible();
