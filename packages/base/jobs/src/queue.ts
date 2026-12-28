@@ -21,6 +21,9 @@ export type RetryPolicy = {
   retryDelaySeconds: number;
   /** Upper bound for the growing delay. */
   retryDelayMaxSeconds: number;
+  /** Seconds after which a running attempt counts as lost (15 minutes unless
+   * set). An attempt that can last longer would end after being given up. */
+  attemptLimitSeconds?: number;
 };
 
 export const DEFAULT_RETRY: RetryPolicy = {
@@ -229,6 +232,10 @@ export async function enqueue<P extends JobPayload>(
   const jobId = await instance.send(job.name, data, {
     ...(options.priority === undefined ? {} : { priority: options.priority }),
     singletonKey,
+    // On each job, because a queue that already exists keeps its own limit.
+    ...(job.retry.attemptLimitSeconds === undefined
+      ? {}
+      : { expireInSeconds: job.retry.attemptLimitSeconds }),
   });
   return jobId
     ? { enqueued: true, jobId }

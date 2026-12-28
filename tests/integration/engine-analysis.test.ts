@@ -3061,8 +3061,12 @@ describe("analyses that nobody will finish", () => {
       )
     ).rows[0];
 
-  /** The process dies in the middle of an attempt and its time runs out. */
-  async function dieDuringAttempt(jobId: string, analysisId: string) {
+  /** The process dies in the middle of an attempt that began that long ago. */
+  async function dieDuringAttempt(
+    jobId: string,
+    analysisId: string,
+    startedAgo = "1 hour",
+  ) {
     const boss = await getBoss();
     await sql().query(
       "UPDATE jobs.job SET start_after = now() - interval '1 minute' WHERE id = $1",
@@ -3077,8 +3081,8 @@ describe("analyses that nobody will finish", () => {
       [analysisId],
     );
     await sql().query(
-      "UPDATE jobs.job SET started_on = now() - interval '1 hour' WHERE id = $1",
-      [jobId],
+      "UPDATE jobs.job SET started_on = now() - $2::interval WHERE id = $1",
+      [jobId, startedAgo],
     );
     await sql().query(
       "UPDATE jobs.queue SET monitor_on = NULL, monitor_claim_on = NULL WHERE name = $1",
@@ -3245,5 +3249,30 @@ describe("analyses that nobody will finish", () => {
     });
     expect(await drain(handlers)).toEqual({ completed: 1, failed: 0 });
     expect((await rowOf(orphan.analysis.id)).status).toBe("completed");
+  });
+
+  it("does not fail the last attempt while the worker may still be running it", async () => {
+    await drain(handlers);
+    const { request } = await seedStudent("slow");
+    const queued = await request();
+    if (!queued.jobId) throw new Error("Missing job");
+    await age(queued.analysis.id, "2 days");
+    await sql().query("UPDATE jobs.job SET retry_limit = 0 WHERE id = $1", [
+      queued.jobId,
+    ]);
+    // The worker may run for 30 minutes (infra/worker.bicep).
+    await dieDuringAttempt(queued.jobId, queued.analysis.id, "30 minutes");
+    await reconcileAbandonedAnalyses();
+    expect((await rowOf(queued.analysis.id)).status).toBe("running");
+    await sql().query(
+      "UPDATE jobs.job SET started_on = now() - interval '1 hour' WHERE id = $1",
+      [queued.jobId],
+    );
+    await sql().query(
+      "UPDATE jobs.queue SET monitor_on = NULL, monitor_claim_on = NULL WHERE name = $1",
+      [engineAnalyzeDestinationJob.name],
+    );
+    await reconcileAbandonedAnalyses();
+    expect((await rowOf(queued.analysis.id)).status).toBe("failed");
   });
 });
