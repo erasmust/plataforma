@@ -75,13 +75,9 @@ function disputedIds(
   return disputed;
 }
 
-// Only synthetic snapshots for now. Bind the verifier here so a caller cannot
-// supply a result computed for a different selector, profile or date.
-export function createSavedOfferReview({
-  reviews,
-  captures,
-}: SavedOfferConditions) {
-  const verify = createOfferConditionsVerifier(reviews, captures);
+export function createCitationDisputeCheck(
+  captures: SavedOfferConditions["captures"],
+) {
   const disputedSources = disputedIds(captures, "sourceId", (r) => [
     r.institutionId,
     r.sourceStatus,
@@ -97,6 +93,19 @@ export function createSavedOfferReview({
     r.reviewDecision,
     r.reviewDecidedAt instanceof Date ? r.reviewDecidedAt.getTime() : null,
   ]);
+  return (ref: Pick<PublicSourceCaptureRecord, "sourceId" | "captureId">) =>
+    disputedSources.has(ref.sourceId.toLowerCase()) ||
+    disputedCaptures.has(ref.captureId.toLowerCase());
+}
+
+// Only synthetic snapshots for now. Bind the verifier here so a caller cannot
+// supply a result computed for a different selector, profile or date.
+export function createSavedOfferReview({
+  reviews,
+  captures,
+}: SavedOfferConditions) {
+  const verify = createOfferConditionsVerifier(reviews, captures);
+  const isDisputed = createCitationDisputeCheck(captures);
   return (scope: OfferScope, data: Omit<OfferScopeData, "claims">) => {
     // With no claims, missing_scope marks the point after the existing
     // selector, context, unique row and source checks have all passed.
@@ -115,13 +124,7 @@ export function createSavedOfferReview({
       citations.call,
       ...rows.map((row) => row.citation),
     ];
-    if (
-      claims.some(
-        (ref) =>
-          disputedSources.has(ref.sourceId.toLowerCase()) ||
-          disputedCaptures.has(ref.captureId.toLowerCase()),
-      )
-    )
+    if (claims.some(isDisputed))
       return { status: "not_analyzed", reason: "unreviewed_source" } as const;
     if (!rows.length)
       return {

@@ -41,6 +41,7 @@ export {
   getPublicInstitution,
   listCurrentStudyPlanIdsForDegree,
   listPublicInstitutions,
+  listPublicInstitutionsWithDegreeCount,
   listStudyPlanLabels,
   type StudyPlanLabelRecord,
 } from "./public-catalog.ts";
