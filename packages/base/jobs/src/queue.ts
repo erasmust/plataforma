@@ -141,7 +141,13 @@ export async function getBoss(): Promise<PgBoss> {
       ...(process.env.NEXT_RUNTIME ? REQUEST_WAITS : {}),
     });
     instance.on("error", logBossError);
-    await instance.start();
+    try {
+      await instance.start();
+    } catch (error) {
+      // What did start, its connections and timers, would outlive it.
+      await instance.stop({ graceful: false, close: true }).catch(() => {});
+      throw error;
+    }
     boss = instance;
     return instance;
   })();
