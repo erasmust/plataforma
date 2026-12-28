@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { listRules, saveEntry, saveRule } from "@ea/institutions";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closeSql, sql } from "./helpers.ts";
@@ -337,6 +338,19 @@ describe("sourced institutional rules", () => {
       );
     },
   );
+
+  it("adds one rule when a creation is sent twice with its reserved identifier", async () => {
+    const newId = randomUUID();
+    const create = () =>
+      saveRule(null, { ...input, institutionId }, actor, undefined, newId);
+    expect(await create()).toEqual({ ok: true, id: newId });
+    expect(await create()).toEqual({ ok: false, error: "conflict" });
+    const { rows } = await sql().query(
+      "SELECT count(*)::int AS total FROM audit.event WHERE subject_id = $1",
+      [newId],
+    );
+    expect(rows).toEqual([{ total: 1 }]);
+  });
 
   it("rolls back both insert paths when auditing fails", async () => {
     const id = await idOf(saveRule(null, { ...input, institutionId }, actor));

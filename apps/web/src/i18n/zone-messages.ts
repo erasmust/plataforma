@@ -54,6 +54,7 @@ export const ZONE_NAMESPACES = {
     "Rules",
     "RuleTypes",
     "SignOut",
+    "Team",
   ],
   estudiante: [
     "FormErrors",

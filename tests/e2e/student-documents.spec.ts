@@ -8,6 +8,7 @@ import { closeJobs } from "@ea/jobs";
 import { saveStudentContext } from "@ea/mobility";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
+import { revisionOf } from "../fixtures/entry-revision.ts";
 import {
   attachRandomAuthIp,
   expectPath,
@@ -440,6 +441,10 @@ test("keeps local download filenames stable across slug collisions, homonyms, re
         ...source(`inst-${key}`),
       },
       team,
+      {
+        expectedRevision:
+          id === null ? undefined : await revisionOf("institution", id),
+      },
     );
     if (!saved.ok) throw new Error(`institution ${code}: ${saved.error}`);
     return saved.id;

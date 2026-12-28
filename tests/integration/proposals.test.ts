@@ -56,6 +56,7 @@ import {
   POST as createVersionRoute,
   GET as listVersionsRoute,
 } from "../../apps/web/src/app/api/estudiante/propuestas/versiones/route.ts";
+import { revisionOf } from "../fixtures/entry-revision.ts";
 import {
   closeSql,
   cookieHeaders,
@@ -649,6 +650,7 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
           sourceQuote: "Institución pública de origen versión 2.",
         },
         teamActor,
+        { expectedRevision: await revisionOf("institution", originId) },
       );
       expect(updatedInst.ok).toBe(true);
 

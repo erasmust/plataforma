@@ -42,6 +42,7 @@ export {
   type EditionFilter,
   type EditionRecord,
   type EditionSnapshotRecord,
+  getPublicationOutcome,
   listCourseSummariesByIds,
   listCurrentAnalysisEditions,
   listCurrentEditions,
@@ -69,4 +70,5 @@ export {
   CatalogError,
   type FieldFragmentRefs,
   type Period,
+  type PublicationIssue,
 } from "./validation.ts";

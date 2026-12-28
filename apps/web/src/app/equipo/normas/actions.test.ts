@@ -10,6 +10,7 @@ vi.mock("@ea/identity", async (importOriginal) => ({
 }));
 vi.mock("@ea/institutions", () => ({ saveRule: vi.fn() }));
 vi.mock("@ea/memory", () => ({ markRuleVersionPublished: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -120,6 +121,20 @@ describe("saveInstitutionRule", () => {
     expect(markRuleVersionPublished).not.toHaveBeenCalled();
   });
 
+  it("reserves the identifier of a new rule apart from its fields", async () => {
+    vi.mocked(saveRule).mockResolvedValueOnce({ ok: false, error: "conflict" });
+    const form = ruleForm();
+    form.set("newId", newRuleId);
+    await saveInstitutionRule(null, null, form);
+    expect(saveRule).toHaveBeenCalledExactlyOnceWith(
+      null,
+      expect.not.objectContaining({ newId: expect.anything() }),
+      publisher.userId,
+      expect.anything(),
+      newRuleId,
+    );
+  });
+
   it("returns validation errors from saveRule", async () => {
     vi.mocked(saveRule).mockResolvedValueOnce({ ok: false, error: "invalid" });
     await expect(
@@ -140,6 +155,7 @@ describe("saveInstitutionRule", () => {
         { params: {}, validFrom: "2026-12-13", status: "published" },
         publisher.userId,
         { onRuleVersionPublished: expect.any(Function) },
+        undefined,
       );
       expect(markRuleVersionPublished).toHaveBeenCalledExactlyOnceWith(
         { previousRuleId, newRuleId, actorUserId: publisher.userId },
