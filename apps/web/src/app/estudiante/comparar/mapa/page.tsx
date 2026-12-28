@@ -44,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const CHIP = `inline-flex min-h-11 max-w-full shrink-0 items-center gap-1.5 rounded-[7px] px-[11px] text-sm text-foreground md:min-h-[34px] ${FOCUS}`;
+const CHIP = `inline-flex min-h-11 max-w-full shrink-0 items-center gap-1.5 rounded-[7px] px-[11px] text-sm text-foreground md:pointer-fine:min-h-[34px] ${FOCUS}`;
 const CHIP_OFF = "border border-border-strong bg-surface hover:bg-soft";
 const CHIP_ON = "border-[1.5px] border-accent-text bg-accent-soft";
 /** The two filters of the Explorer that make sense on a map. */
@@ -149,7 +149,7 @@ async function CountryCard({
         <Link
           href={closeHref}
           scroll={false}
-          className={`flex size-11 items-center justify-center rounded-md text-foreground hover:bg-soft md:size-9 ${FOCUS}`}
+          className={`flex size-11 items-center justify-center rounded-md text-foreground hover:bg-soft md:pointer-fine:size-9 ${FOCUS}`}
         >
           <Icon name="close" size={16} strokeWidth={1.8} />
           <span className="sr-only">{t("close")}</span>
@@ -303,7 +303,7 @@ async function MapScreen({
                         aria-current={
                           c.courseId === course.courseId ? "true" : undefined
                         }
-                        className={`flex min-h-11 items-center justify-between gap-3 rounded-md px-2.5 text-foreground hover:bg-stone aria-current:font-semibold md:min-h-9 ${FOCUS}`}
+                        className={`flex min-h-11 items-center justify-between gap-3 rounded-md px-2.5 text-foreground hover:bg-stone aria-current:font-semibold md:pointer-fine:min-h-9 ${FOCUS}`}
                       >
                         {nameOf(c)}
                         {c.courseId === course.courseId ? (

@@ -43,7 +43,7 @@ const FOCUS =
 
 const EVALUATED = new Set<string>(["recomendada", "condicional", "sin_cubrir"]);
 
-const option = `flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-stone aria-[current=true]:bg-stone data-on:bg-stone md:min-h-[38px] ${FOCUS}`;
+const option = `flex min-h-11 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm text-foreground hover:bg-stone aria-[current=true]:bg-stone data-on:bg-stone md:pointer-fine:min-h-[38px] ${FOCUS}`;
 
 function PanelHead({ title, body }: { title: string; body: string }) {
   return (
@@ -377,7 +377,7 @@ async function ActiveFilters({
             focus="resultados"
             href={f.href}
             scroll={false}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-md bg-accent-soft px-2.5 text-sm font-medium [overflow-wrap:anywhere] text-foreground hover:bg-tint md:min-h-[30px] ${FOCUS}`}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-md bg-accent-soft px-2.5 text-sm font-medium [overflow-wrap:anywhere] text-foreground hover:bg-tint md:pointer-fine:min-h-[30px] ${FOCUS}`}
           >
             <span className="sr-only">{t("removeFilter")} </span>
             {f.label}

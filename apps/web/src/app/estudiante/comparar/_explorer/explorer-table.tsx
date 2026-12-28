@@ -43,7 +43,7 @@ const FOCUS =
 function Thumb({ name, quiet = false }: { name: string; quiet?: boolean }) {
   return (
     <span
-      className={`h-11 w-[52px] shrink-0 overflow-hidden rounded-[5px] md:h-10 [&_svg]:size-5 md:@max-[860px]/dest:hidden ${quiet ? "opacity-75 saturate-[.35]" : ""}`}
+      className={`h-11 w-[52px] shrink-0 overflow-hidden rounded-[5px] md:pointer-fine:h-10 [&_svg]:size-5 md:@max-[860px]/dest:hidden ${quiet ? "opacity-75 saturate-[.35]" : ""}`}
     >
       <DestinationArt name={name} />
     </span>

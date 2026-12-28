@@ -21,7 +21,7 @@ export const LINK_CLASS =
   "rounded-sm font-semibold text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** A link on its own line: 44 px to touch, its text height with a mouse. */
-export const TOUCH_LINK_CLASS = `inline-flex min-h-11 items-center lg:min-h-8 ${LINK_CLASS}`;
+export const TOUCH_LINK_CLASS = `inline-flex min-h-11 items-center lg:pointer-fine:min-h-8 ${LINK_CLASS}`;
 
 /** First step of the route; short words still get 44 px of width. */
 export const CRUMB_CLASS = `-mx-1.5 px-1.5 ${TOUCH_LINK_CLASS}`;
@@ -107,7 +107,7 @@ export function ProfileLanguages({
 }) {
   const t = useTranslations("StudentContext");
   const chip =
-    "inline-flex min-h-11 items-center gap-2.5 rounded-[8px] px-3.5 lg:min-h-[38px]";
+    "inline-flex min-h-11 items-center gap-2.5 rounded-[8px] px-3.5 lg:pointer-fine:min-h-[38px]";
   return (
     <section aria-labelledby="profile-languages">
       <h2 id="profile-languages" className="text-base font-semibold">

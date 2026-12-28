@@ -102,7 +102,7 @@ export function ThemeToggle({
               />
               <label
                 htmlFor={id}
-                className={`flex cursor-pointer items-center justify-center rounded-sm border border-transparent ${bare ? "px-3.5 text-sm" : "text-xs"} text-ink-2 peer-checked:border-border peer-checked:bg-surface peer-checked:font-medium peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${compact ? "min-h-8 px-2.5" : "min-h-11 px-1.5 lg:min-h-8"}`}
+                className={`flex cursor-pointer items-center justify-center rounded-sm border border-transparent ${bare ? "px-3.5 text-sm" : "text-xs"} text-ink-2 peer-checked:border-border peer-checked:bg-surface peer-checked:font-medium peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${compact ? "min-h-8 px-2.5" : "min-h-11 px-1.5 lg:pointer-fine:min-h-8"}`}
               >
                 {t(LABEL_KEYS[option])}
               </label>

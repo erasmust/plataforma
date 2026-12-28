@@ -175,7 +175,7 @@ export function BlockCard({
         {review && motorHref ? (
           <Link
             href={motorHref}
-            className="inline-flex min-h-11 items-center text-sm font-medium text-status-needs-review underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-status-needs-review underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-6"
           >
             {t("blockReview")}
           </Link>
