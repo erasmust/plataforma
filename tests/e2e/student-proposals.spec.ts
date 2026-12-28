@@ -25,6 +25,7 @@ import {
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
+import { readText } from "../../packages/core/mobility/src/proposal-pdf-reader-fixture.ts";
 import { captureJourneyEvidence } from "./evidence.ts";
 import {
   attachRandomAuthIp,
@@ -351,7 +352,7 @@ for (const edit of [false, true]) {
         `${VERSIONS_API}/${saved.id}/exportar`,
       );
       expect(pdf.ok()).toBe(true);
-      const content = (await pdf.body()).toString("latin1");
+      const content = readText(await pdf.body());
       expect(content).toContain("NO OFICIAL");
       expect(content).toContain(saved.snapshot.title);
     }

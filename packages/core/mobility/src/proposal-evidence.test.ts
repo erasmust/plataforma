@@ -10,6 +10,8 @@ import {
   validateProposalEvidence,
 } from "./proposal-evidence.ts";
 import { renderProposalPdf } from "./proposal-pdf.ts";
+import { renderReadableProposalPdf } from "./proposal-pdf-readable.ts";
+import { readText } from "./proposal-pdf-reader-fixture.ts";
 import {
   PROPOSAL_RECOMMENDATION_NOTICE,
   PROPOSAL_UNOFFICIAL_MARK,
@@ -1155,10 +1157,70 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     });
 
     // Rendered PDF sums exact credits once per edition (4.5 + 4.5 = 9 ECTS, 6 + 3 = 9 ECTS).
-    const pdfLatin1 = Buffer.from(
-      renderProposalPdf(saved.version.snapshot, saved.version.versionNumber),
-    ).toString("latin1");
-    expect(pdfLatin1).toContain("Origen \\(9 ECTS\\):");
-    expect(pdfLatin1).toContain("Destino \\(9 ECTS\\):");
+    const pdf = readText(
+      await renderReadableProposalPdf(
+        saved.version.snapshot,
+        saved.version.versionNumber,
+      ),
+    );
+    expect(pdf).toContain("Origen (9 ECTS):");
+    expect(pdf).toContain("Destino (9 ECTS):");
+  });
+
+  it.each<[string, { quote?: string; title?: string }, string]>([
+    ["text for more than one PDF", { quote: "Ł".repeat(2000) }, "too_large"],
+    [
+      "a hidden academic status",
+      { title: "Propuesta a\u200bprobada" },
+      "invalid",
+    ],
+  ])("does not save a version with %s", async (_, { quote, title }, error) => {
+    const draft = {
+      id: DRAFT_ID,
+      userId: actor.userId,
+      originInstitutionId: ORIGIN_INST_ID,
+      destinationInstitutionId: DEST_INST_ID,
+      academicYear: "2026-27",
+      period: "S1" as const,
+      title: title ?? "Propuesta",
+      revision: 1,
+      blocks: Array.from({ length: quote ? 10 : 0 }, (_, i) => ({
+        id: `bloque-${i}`,
+        status: "sin_evaluar" as const,
+        originItems: [itemOf(orig1.edition, { editionId: null })],
+        destinationItems: [itemOf(dest1.edition, { editionId: null })],
+        analysisId: null,
+        ruleIds: [],
+        citations: Array.from({ length: 50 }, () => ({
+          fragmentId: null,
+          quote: quote ?? "",
+          sourceUrl: "https://manual.example.test/ref",
+          capturedAt: null,
+          locator: null,
+          textFingerprint: null,
+        })),
+        notes: null,
+      })),
+      doubts: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    const tx = {
+      select: vi
+        .fn()
+        .mockReturnValueOnce(makeSelectChain([draft]))
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([]))
+        .mockReturnValueOnce(makeSelectChain([{ maxVersion: 0 }])),
+      execute: vi.fn().mockResolvedValue(undefined),
+      insert: vi.fn(),
+    };
+    mocks.getDb.mockReturnValue({
+      transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+    });
+    expect(
+      await saveProposalVersion(actor, DRAFT_ID, { idempotencyKey: "k" }, now),
+    ).toEqual({ ok: false, error });
+    expect(tx.insert).not.toHaveBeenCalled();
   });
 });
