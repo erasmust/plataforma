@@ -160,6 +160,10 @@ test.describe("sources on a phone (M6-25)", () => {
     await guide.tap();
     await expect(page.getByRole("article")).toBeVisible();
     await expect(guide).toBeHidden();
+    // The list goes with its title: the page still has one.
+    await expect(
+      page.getByRole("heading", { name: "Guías", level: 1 }),
+    ).toHaveCount(1);
     expect(await fits(page)).toBe(true);
     await expectNoAxeViolations(page);
     await page.getByRole("link", { name: "Todas las guías" }).tap();
