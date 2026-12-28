@@ -22,6 +22,7 @@ import { requestExit } from "../shell/exit-guard";
 import { AnswerView, type Go, Suggestions } from "./answer-view";
 import { ErasmoSpot } from "./erasmo-spot";
 import { GuideCard } from "./guide-card";
+import { spoken } from "./spoken";
 import {
   askErasmo,
   type Failure,
@@ -386,7 +387,7 @@ function Announcer() {
   const [said, setSaid] = useState("");
   const last = turns.at(-1);
   const text = last?.answer
-    ? last.answer.text.join(" ")
+    ? spoken(last.answer)
     : last?.failure
       ? t(last.failure)
       : last
