@@ -232,6 +232,60 @@
 }
 
 @layer base {
+/* The same under the fixed header of the landing, 70 px. */
+html:has(.landing-light-canvas) {
+  scroll-padding-top: 5.5rem;
+}
+
+/* A page zoomed to 400 % or a phone lying down: the bars would take half. */
+@media (width < 64rem) and (height < 26rem) {
+  html:has([data-student-bar]) {
+    scroll-padding-block: 0;
+  }
+  [data-student-top] {
+    position: static;
+  }
+  [data-student-bar] {
+    position: static;
+    border-block: 0 1px;
+    padding-bottom: 0;
+  }
+}
+
+/* Forced colours drop the backgrounds: what is only a background gets a border
+ * if it is pressed, and keeps its colour if it is a measure. */
+@media (forced-colors: active) {
+  :is(a, button):is(.bg-action, .bg-primary, .bg-foreground) {
+    border: 1px solid ButtonText;
+  }
+  .bg-accent-text,
+  .bg-fit-partial,
+  .bg-fit-rest,
+  [data-swatch] {
+    forced-color-adjust: none;
+  }
+}
+
+/* On paper: always light, without the fixed bars, and with the measures and
+ * the main buttons drawn even if the browser leaves backgrounds out. */
+@media print {
+  :root:root {
+    color-scheme: light;
+  }
+  [data-student-bar],
+  [data-student-top] {
+    display: none;
+  }
+  .bg-action,
+  .bg-primary,
+  .bg-accent-text,
+  .bg-fit-partial,
+  .bg-fit-rest,
+  [data-swatch] {
+    print-color-adjust: exact;
+  }
+}
+
   * {
     border-color: var(--border);
   }
