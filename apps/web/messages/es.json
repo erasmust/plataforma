@@ -11,6 +11,7 @@
     "enterCode6": "Escribe el código de 6 dígitos.",
     "tooManyAttempts": "Demasiados intentos. Espera un momento y vuelve a probar.",
     "tooManyAttemptsShort": "Demasiados intentos. Espera un momento.",
+    "serverError": "No hemos podido completarlo por un problema nuestro. Espera unos minutos e inténtalo de nuevo.",
     "networkError": "No hemos podido conectar. Comprueba tu conexión a internet e inténtalo de nuevo. Lo que has escrito sigue aquí.",
     "checking": "Comprobando…"
   },
@@ -627,10 +628,13 @@
   },
   "SessionEnded": {
     "title": "Tu sesión ha terminado",
-    "body": "No hemos podido completar lo que has pedido. Lo que ves en esta página sigue aquí: entra en otra pestaña, cierra este aviso y repítelo. Si entras en esta, perderás lo que no hayas guardado.",
+    "body": "Hemos ocultado la página para proteger tus datos y no hemos completado lo último que has pedido. Entra en otra pestaña, vuelve aquí y pulsa «Ya he entrado». Recuperarás lo que estabas haciendo, salvo contraseñas y códigos.",
     "otherTab": "Entrar en otra pestaña",
-    "here": "Entrar aquí y volver a esta página",
-    "close": "Cerrar"
+    "resume": "Ya he entrado",
+    "checking": "Comprobando…",
+    "signedOut": "Todavía no has entrado. Entra en otra pestaña y vuelve a pulsar «Ya he entrado».",
+    "failed": "No hemos podido comprobar tu sesión. Espera un momento y vuelve a pulsar «Ya he entrado».",
+    "here": "Entrar aquí y descartar lo no guardado"
   },
   "SignOut": {
     "button": "Cerrar sesión",

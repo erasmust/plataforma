@@ -1020,6 +1020,21 @@ html:has(.home-sheet[open]) {
   }
 }
 
+/* Over a page that is hidden, so nothing of it shows through. */
+.session-ended-dialog {
+  max-width: min(440px, calc(100vw - 32px));
+  margin: auto;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.session-ended-dialog::backdrop {
+  background: var(--background);
+}
+
 .profile-confirm-dialog {
   max-width: min(440px, calc(100vw - 32px));
   margin: auto;

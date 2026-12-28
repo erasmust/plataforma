@@ -3,7 +3,7 @@ import { getPublicDegree, listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
 import type { ReactNode } from "react";
 import { PublicFrame } from "../../../components/public-frame";
-import { SessionEndedNotice } from "../../../components/session-ended-notice";
+import { SessionGuard } from "../../../components/session-guard";
 import { CommandPaletteProvider } from "./command-palette";
 import {
   type StudentContextSummary,
@@ -34,6 +34,9 @@ async function loadContextSummary(
   return summarizeStudentContext(context, institutions[0], degree);
 }
 
+const accountIdOf = (actor: Actor) =>
+  actor.kind === "user" ? actor.userId : null;
+
 /** Menu, search and main landmark of the student area. */
 export async function StudentFrame({
   actor,
@@ -47,13 +50,18 @@ export async function StudentFrame({
   const context = await loadContextSummary(actor);
   const navigation = studentNavigation(context?.degreePath);
   return (
-    <CommandPaletteProvider navigation={navigation}>
-      <div className="min-h-screen lg:flex">
-        <StudentSidebar context={context} navigation={navigation} live={live} />
-        <StudentMain>{children}</StudentMain>
-      </div>
-      <SessionEndedNotice />
-    </CommandPaletteProvider>
+    <SessionGuard accountId={accountIdOf(actor)}>
+      <CommandPaletteProvider navigation={navigation}>
+        <div className="min-h-screen lg:flex">
+          <StudentSidebar
+            context={context}
+            navigation={navigation}
+            live={live}
+          />
+          <StudentMain>{children}</StudentMain>
+        </div>
+      </CommandPaletteProvider>
+    </SessionGuard>
   );
 }
 
@@ -74,9 +82,8 @@ export function SharedPageFrame({
   return authorize(actor, "student.area.enter", GLOBAL_RESOURCE).allowed ? (
     <StudentFrame actor={actor}>{children}</StudentFrame>
   ) : (
-    <PublicFrame>
-      {children}
-      <SessionEndedNotice />
-    </PublicFrame>
+    <SessionGuard accountId={accountIdOf(actor)}>
+      <PublicFrame>{children}</PublicFrame>
+    </SessionGuard>
   );
 }

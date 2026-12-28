@@ -177,7 +177,7 @@ El puerto puede retirar un total final en ECTS de una frase temática de estruct
 3. Al exportar se genera el documento a partir de esa versión, con fuentes y dudas, y marcado como «no oficial».
 
 *Si algo falla:*
-- **La sesión caduca:** no se pierde lo escrito.
+- **La sesión caduca:** la página se oculta y se vacían contraseñas y códigos. Vuelve con lo escrito cuando el servidor confirma que ha entrado la misma cuenta; con otra, se descarta y se recarga (`components/session-guard.tsx`).
 - **Respuesta incierta:** se consulta el estado antes de repetir.
 
 ## 6. Estados
