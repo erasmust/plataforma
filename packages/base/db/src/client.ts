@@ -65,13 +65,19 @@ const wireOf = (client: pg.PoolClient) => client as unknown as Wire;
 function cutWhenSilent(client: pg.PoolClient, waits: DatabaseWaits): void {
   const wire = wireOf(client);
   let timer: NodeJS.Timeout | undefined;
+  let cut: NodeJS.Immediate | undefined;
   const stop = () => {
     clearTimeout(timer);
+    clearImmediate(cut);
     timer = undefined;
   };
   const wait = (limit: number) => {
     stop();
-    timer = setTimeout(() => wire.connection.stream.destroy(), limit);
+    timer = setTimeout(() => {
+      // If this process was busy, the answer may be there, still unread: Node
+      // reads it before running this, and then `stop` cancels it.
+      cut = setImmediate(() => wire.connection.stream.destroy());
+    }, limit);
     timer.unref();
   };
   const { statement, answer } = waits;

@@ -24,7 +24,8 @@ const server = {
   startups: [] as string[],
 };
 const sockets = new Set<net.Socket>();
-const listener = net.createServer((socket) => {
+// Like PostgreSQL, it sends each message at once.
+const listener = net.createServer({ noDelay: true }, (socket) => {
   sockets.add(socket);
   socket.on("error", () => {});
   socket.on("close", () => sockets.delete(socket));
@@ -244,6 +245,24 @@ describe.each([
       await pool.end();
     },
   );
+
+  it("does not cut a connection whose answer arrived while the process was busy", async () => {
+    const pool = createPool(url);
+    const client = await pool.connect();
+    server.reply = () => "fail without ready";
+    await expect(client.query("select 1")).rejects.toThrow("synthetic");
+    // The answer is there, but the timer runs before anybody reads it. As with
+    // a real timer, Node has yet to look at the sockets in this turn.
+    await new Promise((done) => setImmediate(done));
+    for (const socket of sockets) socket.write(ready("I"));
+    vi.advanceTimersByTime(5_000);
+    await settle();
+    server.reply = () => "run";
+    await expect(client.query("select 1")).resolves.toBeDefined();
+    client.release();
+    expect(pool.idleCount).toBe(1);
+    await pool.end();
+  });
 
   it("does not lend a connection given back in the middle of something", async () => {
     const pool = createPool(url);
