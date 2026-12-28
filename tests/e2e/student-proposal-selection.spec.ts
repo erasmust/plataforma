@@ -32,7 +32,7 @@ test("the saved draft keeps its balance when the student changes the selection",
   );
   await expect(selection).toContainText("Redes I");
   await expect(selection).toContainText("Ingeniería del Software");
-  await expect(originBalance).toHaveText("18,0 ECTS");
+  await expect(originBalance).toHaveText("18 ECTS");
   const draft = page.url();
   await captureJourneyEvidence(page, testInfo, "proposal-selection-before");
 
@@ -54,7 +54,7 @@ test("the saved draft keeps its balance when the student changes the selection",
   await expect(selection).toContainText(
     "Créditos de tu selección: 6 de 6 ECTS incluidos en tu borrador. Todas tus asignaturas están incluidas.",
   );
-  await expect(originBalance).toHaveText("18,0 ECTS");
+  await expect(originBalance).toHaveText("18 ECTS");
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const colorScheme of ["light", "dark"] as const) {

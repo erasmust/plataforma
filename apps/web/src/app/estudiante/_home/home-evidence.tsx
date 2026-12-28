@@ -3,8 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { Button } from "../../../components/ui/button";
 import { AddToProposal } from "./add-to-proposal";
 import { AnalyzedAt } from "./analyzed-at";
-import { formatBalanceCredits } from "./destinations";
 import { EvidenceRegion } from "./evidence-region";
+import { formatCredits } from "./hero";
 import { type EvidenceView, evidenceView } from "./matrix";
 import {
   STATUS_BADGE,
@@ -50,7 +50,7 @@ async function BlockEvidence({
   const t = await getTranslations("StudentHomeEvidence");
   const credits = (side: typeof ev.originCredits) =>
     side.credits
-      ? `${formatBalanceCredits(side.credits)} ${side.system}`
+      ? `${formatCredits(side.credits)} ${side.system}`
       : side.mixedSystems
         ? t("creditsMixed")
         : "—";
