@@ -479,7 +479,7 @@ test.describe("study plan (M6-25)", () => {
     await page.goto(`/estudiante/analisis/${old.id}?bloque=${block.id}`);
     await expect(
       page.getByText(
-        "Este análisis ya no está al día. Vuelve a analizar antes de añadir este bloque.",
+        "Este análisis ya no está al día. Vuelve a analizar antes de añadir esta equivalencia.",
       ),
     ).toBeVisible();
     await expect(
