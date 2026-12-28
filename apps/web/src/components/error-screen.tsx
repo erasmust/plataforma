@@ -21,7 +21,7 @@ export function ErrorScreen({
   return (
     <div role="alert">
       <h1 className="text-display font-bold">{title}</h1>
-      <p className="mt-2 max-w-[62ch] text-pretty text-muted-foreground">
+      <p className="mt-2 max-w-prose text-pretty text-muted-foreground">
         {body}
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
