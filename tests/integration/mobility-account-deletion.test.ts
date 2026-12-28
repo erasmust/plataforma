@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 import { closeDb } from "@ea/db";
 import {
   getAuth,
+  loadUserActorByEmail,
   registerAccountDeletionCleanup,
   runAccountDeletionCleanups,
 } from "@ea/identity";
 import {
   purgeMutableStudentDataForUser,
+  recordHomeVisit,
   registerMobilityAccountDeletionCleanup,
 } from "@ea/mobility";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -258,6 +260,116 @@ describe("account deletion removes mutable mobility data (S-07, S-17)", () => {
     for (const table of MUTABLE_TABLES) {
       expect(await countRows(table, student.userId), table).toBe(0);
     }
+  });
+});
+
+/**
+ * Kept on purpose until Q-06 (#56), and described to the student before the
+ * deletion (`DeleteAccount.auditNote`). A table that starts to hold a user id
+ * must be cleaned with the account or be declared here and in that notice.
+ */
+const KEPT_TABLES = [
+  "audit.event",
+  "engine.analysis",
+  ...DEFERRED_TABLES,
+].sort();
+
+/** Tables with a row that mentions the text, in any column. */
+async function tablesMentioning(value: string): Promise<string[]> {
+  const { rows: tables } = await sql().query<{ name: string }>(
+    `SELECT format('%I.%I', schemaname, tablename) AS name FROM pg_tables
+     WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+     ORDER BY 1`,
+  );
+  const found: string[] = [];
+  for (const { name } of tables) {
+    const { rowCount } = await sql().query(
+      `SELECT 1 FROM ${name} t WHERE strpos(t::text, $1) > 0 LIMIT 1`,
+      [value],
+    );
+    if (rowCount) found.push(name);
+  }
+  return found;
+}
+
+describe("every table with student data (S-07, S-17)", () => {
+  it("is emptied with the account or declared as kept", async () => {
+    const { email, userId } = await signUpVerified();
+    await seedMobility(userId);
+    await sql().query(
+      `INSERT INTO engine.analysis
+         (user_id, origin_institution_id, destination_institution_id,
+          context_id, input_fingerprint, similarity_model_version, disclaimer)
+       VALUES ($1, $2, $3, $4, $5, 'synthetic', 'Decide tu universidad.')`,
+      [userId, randomUUID(), randomUUID(), randomUUID(), "b".repeat(64)],
+    );
+    const headers = await signInHeaders(email);
+    await sql().query(
+      `INSERT INTO identity.two_factor (id, secret, backup_codes, user_id)
+       VALUES ($1, 'synthetic', 'synthetic', $2)`,
+      [randomUUID(), userId],
+    );
+
+    // The check means nothing for a table this test forgot to fill.
+    const { rows: owned } = await sql().query<{ name: string }>(
+      `SELECT DISTINCT format('%I.%I', table_schema, table_name) AS name
+       FROM information_schema.columns c
+       JOIN information_schema.tables USING (table_schema, table_name)
+       WHERE c.column_name = 'user_id' AND table_type = 'BASE TABLE'`,
+    );
+    expect(owned.length).toBeGreaterThan(0);
+    expect(await tablesMentioning(userId)).toEqual(
+      expect.arrayContaining(owned.map(({ name }) => name)),
+    );
+
+    const deleted = await getAuth().api.deleteUser({
+      body: { password: PASSWORD },
+      headers,
+    });
+    expect(deleted.success).toBe(true);
+
+    expect(await tablesMentioning(userId)).toEqual(KEPT_TABLES);
+    expect(await tablesMentioning(email)).toEqual([]);
+  });
+
+  it("stays empty when the student writes while the account is deleted", async () => {
+    const student = await signUpVerified();
+    const control = await signUpVerified();
+    await seedMobility(control.userId);
+    const headers = await signInHeaders(student.email);
+    const actor = await loadUserActorByEmail(student.email);
+    // Runs after the cleanup of mobility and before the account is removed.
+    const unregister = registerAccountDeletionCleanup(
+      "synthetic-late-write",
+      async (userId) => {
+        if (userId !== student.userId) return;
+        await seedMobility(userId);
+        await sql().query(
+          "DELETE FROM mobility.student_context WHERE user_id = $1",
+          [userId],
+        );
+      },
+    );
+    try {
+      const deleted = await getAuth().api.deleteUser({
+        body: { password: PASSWORD },
+        headers,
+      });
+      expect(deleted.success).toBe(true);
+    } finally {
+      unregister();
+    }
+    for (const table of MUTABLE_TABLES) {
+      expect(await countRows(table, student.userId), table).toBe(0);
+      expect(await countRows(table, control.userId), table).toBeGreaterThan(0);
+    }
+
+    // A request that resolved its session before the deletion ends up here.
+    expect(await recordHomeVisit(actor)).toEqual({
+      ok: false,
+      error: "unauthenticated",
+    });
+    expect(await countRows("mobility.home_visit", student.userId)).toBe(0);
   });
 });
 

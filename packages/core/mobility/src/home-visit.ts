@@ -1,5 +1,5 @@
 import { type Db, type DbTransaction, getDb } from "@ea/db";
-import { type Actor, authorize } from "@ea/identity";
+import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
 import { eq, sql } from "drizzle-orm";
 import { homeVisit } from "./schema.ts";
 
@@ -89,25 +89,30 @@ export async function recordHomeVisit(
   if (error || actor.kind !== "user")
     return { ok: false, error: error ?? "unauthenticated" };
   const gapSeconds = HOME_VISIT_GAP_MS / 1000;
-  const [row] = await executor
-    .insert(homeVisit)
-    .values({ userId: actor.userId, lastSeenAt: now, sinceAt: null })
-    .onConflictDoUpdate({
-      target: homeVisit.userId,
-      set: {
-        // Both expressions read the stored row as it was before this update.
-        sinceAt: sql`CASE
+  return executor.transaction(async (tx) => {
+    // The session may have been read before its account was deleted.
+    if (!(await lockAccountForWrite(tx, actor.userId)))
+      return { ok: false, error: "unauthenticated" };
+    const [row] = await tx
+      .insert(homeVisit)
+      .values({ userId: actor.userId, lastSeenAt: now, sinceAt: null })
+      .onConflictDoUpdate({
+        target: homeVisit.userId,
+        set: {
+          // Both expressions read the stored row as it was before this update.
+          sinceAt: sql`CASE
           WHEN ${now.toISOString()}::timestamptz - ${homeVisit.lastSeenAt}
                > make_interval(secs => ${gapSeconds})
           THEN ${homeVisit.lastSeenAt}
           ELSE ${homeVisit.sinceAt} END`,
-        lastSeenAt: sql`GREATEST(${homeVisit.lastSeenAt}, ${now.toISOString()}::timestamptz)`,
-      },
-    })
-    .returning({
-      lastSeenAt: homeVisit.lastSeenAt,
-      sinceAt: homeVisit.sinceAt,
-    });
-  if (!row) throw new Error("home_visit upsert returned no row");
-  return { ok: true, lastSeenAt: row.lastSeenAt, since: row.sinceAt };
+          lastSeenAt: sql`GREATEST(${homeVisit.lastSeenAt}, ${now.toISOString()}::timestamptz)`,
+        },
+      })
+      .returning({
+        lastSeenAt: homeVisit.lastSeenAt,
+        sinceAt: homeVisit.sinceAt,
+      });
+    if (!row) throw new Error("home_visit upsert returned no row");
+    return { ok: true, lastSeenAt: row.lastSeenAt, since: row.sinceAt };
+  });
 }
