@@ -49,6 +49,8 @@ type Message =
       /** Revision this change left: undoing it on any other would also undo
        * what came later, perhaps in another tab. */
       revision?: number;
+      /** Draft it was made on: another one may be at the same revision. */
+      draftId?: string;
     }
   | { kind: "undone" | "conflict" | "notReady" | "error" };
 
@@ -129,7 +131,8 @@ export function PlanActions({
       const answer = (await response.json().catch(() => null)) as {
         error?: string;
         revision?: number;
-        draft?: { revision?: number };
+        draftId?: string;
+        draft?: { id?: string; revision?: number };
       } | null;
       if (reportSessionEnded(response)) {
         // No refresh: without a session it would leave the page.
@@ -142,6 +145,7 @@ export function PlanActions({
           next = {
             ...done,
             revision: answer?.draft?.revision ?? answer?.revision,
+            draftId: answer?.draft?.id ?? answer?.draftId,
           };
       } else {
         next = {
@@ -268,7 +272,8 @@ export function PlanActions({
     message &&
     "undo" in message &&
     message.revision !== undefined &&
-    message.revision === draft?.revision
+    message.revision === draft?.revision &&
+    message.draftId === draft?.id
       ? message.undo
       : null;
   const undo = () => {
