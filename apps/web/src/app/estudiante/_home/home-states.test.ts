@@ -346,12 +346,11 @@ describe("the date of «Solicitar»", () => {
     expect(date(null, ["2026-12-10"])).toBeNull();
   });
 
-  it("prefers an open date of another destination, never its closed one", () => {
-    const [bo] = screening("disponible", { closes: null });
-    const other = (closes: string) => {
-      const [item] = screening("disponible", { closes });
-      if (!bo || !item) throw new Error("screening");
-      const offers = item.offers.map((o) => ({ ...o, callId: "other" }));
+  describe("with another destination still open", () => {
+    const withOther = (closes: string | null, milestone?: string) => {
+      const [bo] = screening("disponible", { closes });
+      const [br] = screening("disponible", { closes: "2026-12-20" });
+      if (!bo || !br) throw new Error("screening");
       const interest = (id: string, priority: number) => ({
         destinationInstitutionId: id,
         offerId: null,
@@ -360,14 +359,47 @@ describe("the date of «Solicitar»", () => {
       });
       return home({
         interests: [interest("bo", 1), interest("br", 2)],
-        screening: [bo, { ...item, destinationInstitutionId: "br", offers }],
-      }).application;
+        screening: [
+          {
+            ...bo,
+            offers: bo.offers.map((o) => ({
+              ...o,
+              callDeadlines: milestone
+                ? [
+                    {
+                      key: "solicitud",
+                      label: "Solicitud",
+                      startsAt: null,
+                      endsAt: milestone,
+                      sourceUrl: "https://example.test/c",
+                      sourceQuote: "Solicitud.",
+                    },
+                  ]
+                : [],
+            })),
+          },
+          {
+            ...br,
+            destinationInstitutionId: "br",
+            offers: br.offers.map((o) => ({ ...o, callId: "other" })),
+          },
+        ],
+      });
     };
-    expect(other("2026-12-20")).toEqual({
-      endsAt: "2026-12-20",
-      closed: false,
+    const others = (h: StudentHome) => h.deadlines.map((d) => d.endsAt);
+
+    it("says that the one in focus closed", () => {
+      const h = withOther("2026-12-01");
+      expect(h.application).toEqual({ endsAt: "2026-12-01", closed: true });
+      expect(others(h)).toEqual(["2026-12-20"]);
     });
-    expect(other("2026-12-01")).toBeNull();
+
+    it("leaves it unconfirmed when its sources disagree or give no date", () => {
+      const disputed = withOther("2026-12-10", "2026-12-15");
+      expect(disputed.application).toBeNull();
+      expect(others(disputed)).toEqual(["2026-12-20"]);
+      expect(withOther(null).application).toBeNull();
+    });
   });
 });
 

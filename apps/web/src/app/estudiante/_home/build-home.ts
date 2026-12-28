@@ -219,9 +219,9 @@ export function upcomingDeadlines(
 }
 
 /**
- * When the application closes: the nearest open date of the destinations in
- * study or, if there is none, the one already over of the destination in
- * focus. It does not depend on how many deadlines the home lists.
+ * When the application of the destination in focus closes, or closed. Those of
+ * the others go with their name in «Próximas fechas». It does not depend on
+ * how many deadlines the home lists.
  */
 function applicationDate(
   screening: HomeSources["screening"],
@@ -229,21 +229,11 @@ function applicationDate(
   focus: string | null,
   today: string,
 ): StudentHome["application"] {
-  const dates = (of: HomeSources["interests"]) =>
-    callDeadlines(screening, of, today)
-      .flatMap(({ application, endsAt, daysLeft }) =>
-        application && endsAt && daysLeft !== null
-          ? [{ endsAt, closed: daysLeft < 0 }]
-          : [],
-      )
-      .sort((a, b) => a.endsAt.localeCompare(b.endsAt));
-  const open = dates(interests).find((d) => !d.closed);
-  if (open) return open;
-  return (
-    dates(interests.filter((i) => i.destinationInstitutionId === focus)).at(
-      -1,
-    ) ?? null
-  );
+  const own = interests.filter((i) => i.destinationInstitutionId === focus);
+  for (const d of callDeadlines(screening, own, today))
+    if (d.application && d.endsAt && d.daysLeft !== null)
+      return { endsAt: d.endsAt, closed: d.daysLeft < 0 };
+  return null;
 }
 
 function proposalFor(
