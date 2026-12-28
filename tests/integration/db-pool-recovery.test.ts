@@ -94,6 +94,40 @@ describe("database pool error recovery", () => {
     }
   });
 
+  it("fails the transaction, not the process, when the backend ends between two of its statements", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const db = getDb();
+    let pid: number | undefined;
+    // Without a listener, the lost connection is an uncaught exception, which
+    // ends the worker and makes this run fail.
+    await expect(
+      db.transaction(async (tx) => {
+        const { rows } = await tx.execute<{ pid: number }>(
+          "SELECT pg_backend_pid() AS pid",
+        );
+        pid = rows[0]?.pid;
+        await sql().query("SELECT pg_terminate_backend($1)", [pid]);
+        await vi.waitFor(() =>
+          expect(log).toHaveBeenCalledWith("database pool error", {
+            code: "57P01",
+            type: "Error",
+          }),
+        );
+        await tx.execute("SELECT 1");
+      }),
+    ).rejects.toThrow();
+    expect(log).toHaveBeenCalledWith("database pool error", {
+      code: "57P01",
+      type: "Error",
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("administrator");
+
+    const { rows } = await db.$client.query<{ pid: number }>(
+      "SELECT pg_backend_pid() AS pid",
+    );
+    expect(rows[0]?.pid).not.toBe(pid);
+  });
+
   it("recovers the shared getDb() singleton after its idle backend is terminated", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const db = getDb();

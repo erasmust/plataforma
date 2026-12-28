@@ -75,8 +75,8 @@ function closeSilentConnections(pool: pg.Pool, limit: number): void {
 }
 
 /**
- * A pool that survives the database dropping an idle connection (a restart,
- * a failover): node-postgres emits `error` on the pool and, without a
+ * A pool that survives the database dropping a connection (a restart, a
+ * failover): node-postgres emits `error` on the pool and, without a
  * listener, Node treats it as an uncaught exception. The pool has already
  * discarded the broken client; the next query opens a new one.
  */
@@ -91,6 +91,10 @@ export function createPool(connectionString: string): pg.Pool {
     statement_timeout: statement,
   });
   pool.on("error", logPoolError);
+  // The pool only listens to idle clients. One in use, between two statements
+  // of a transaction, can lose its connection too: the next statement fails.
+  pool.on("acquire", (client) => client.on("error", logPoolError));
+  pool.on("release", (_error, client) => client.off("error", logPoolError));
   if (statement) closeSilentConnections(pool, statement + CANCEL_GRACE);
   return pool;
 }
