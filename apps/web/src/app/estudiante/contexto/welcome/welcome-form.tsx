@@ -241,10 +241,22 @@ export function WelcomeForm({
   // A new screen, or courses that have just loaded or failed, take the pointer
   // a moment later: the button stays in the same place and one more click would
   // answer without reading. The keyboard never waits.
-  const question = checking ? "checking" : screen;
+  // After asking for the courses again it does wait: that same button saves
+  // once they arrive, and no press meant to ask again may do that.
+  const [askedAgain, setAskedAgain] = useState(false);
+  const held = screen === "asignaturas" && askedAgain && !failed;
+  const question =
+    checking || (held && waiting)
+      ? "checking"
+      : screen === "asignaturas" && failed
+        ? "failed"
+        : screen;
   const [settled, setSettled] = useState<string>(question);
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(question), NEW_SCREEN_MS);
+    const timer = setTimeout(() => {
+      setSettled(question);
+      if (question !== "checking") setAskedAgain(false);
+    }, NEW_SCREEN_MS);
     return () => clearTimeout(timer);
   }, [question]);
 
@@ -393,8 +405,10 @@ export function WelcomeForm({
       }
       case "asignaturas":
         // What failed is only the list: asking again never drops an answer.
-        if (failed) setFailedQuery("");
-        else void save();
+        if (failed) {
+          setAskedAgain(true);
+          setFailedQuery("");
+        } else if (!held) void save();
     }
   }
 
@@ -412,7 +426,7 @@ export function WelcomeForm({
     ? tProfile("savingButton")
     : screen === "asignaturas"
       ? t(
-          failed
+          failed || (held && waiting)
             ? "coursesRetry"
             : selected.length > 0 || checking
               ? "finish"
@@ -574,7 +588,9 @@ export function WelcomeForm({
               <Button
                 type="submit"
                 disabled={submitting || checking || !hydrated}
-                className="group ml-auto h-[54px] gap-3 rounded-full px-[26px] text-lg leading-tight font-bold whitespace-normal lg:pointer-fine:h-[54px]"
+                // Not `disabled`: the keyboard would lose its place.
+                aria-disabled={held || undefined}
+                className="group aria-disabled:opacity-50 ml-auto h-[54px] gap-3 rounded-full px-[26px] text-lg leading-tight font-bold whitespace-normal lg:pointer-fine:h-[54px]"
               >
                 {submitLabel}
                 <Icon
