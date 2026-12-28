@@ -425,7 +425,8 @@ describe("proposal draft and version validation (I2-10)", () => {
       ).toBe(false);
     }
     // As they are seen: a space of no width, a soft hyphen, an accent apart,
-    // letters of full width and Cyrillic letters with the same drawing.
+    // letters of full width, Cyrillic letters with the same drawing and an i
+    // without its dot.
     for (const word of [
       "a\u200bprobada",
       "conva\u00adlidado",
@@ -434,6 +435,7 @@ describe("proposal draft and version validation (I2-10)", () => {
       "ａｐｒｏｂａｄａ",
       "\u0430pr\u043eb\u0430d\u043e",
       "\u0410PRO\u0412ADA",
+      "conval\u0131dado",
     ])
       expect(
         proposalDraftSaveInput.safeParse({

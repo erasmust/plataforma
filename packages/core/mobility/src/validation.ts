@@ -175,7 +175,7 @@ export const versionIdSchema = proposalUuid;
 const FORBIDDEN_ACADEMIC_STATUS_RE =
   /\b(?:aprobad[oa]s?|convalidad[oa]s?|reconocid[oa]s?)\b/i;
 
-/** Cyrillic letters that are drawn like the ones of those terms. */
+/** Letters that are drawn like the ones of those terms. */
 const LOOKALIKES: Readonly<Record<string, string>> = {
   а: "a",
   В: "b",
@@ -183,6 +183,7 @@ const LOOKALIKES: Readonly<Record<string, string>> = {
   ԁ: "d",
   е: "e",
   і: "i",
+  ı: "i",
   о: "o",
   р: "p",
   ѕ: "s",
@@ -199,7 +200,7 @@ export function containsForbiddenAcademicStatusTerm(text: string): boolean {
     .normalize("NFKD")
     .replace(/[\p{Diacritic}\p{Default_Ignorable_Code_Point}]/gu, "")
     .replace(
-      /\p{Script=Cyrillic}/gu,
+      /[ı\p{Script=Cyrillic}]/gu,
       (c) => LOOKALIKES[c] ?? LOOKALIKES[c.toLowerCase()] ?? c,
     );
   return FORBIDDEN_ACADEMIC_STATUS_RE.test(normalized);
