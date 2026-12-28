@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { isNetworkError } from "../lib/network-error";
 import { safeNextPath } from "../lib/safe-redirect";
 import { AuthPanel } from "./auth/auth-panel";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
@@ -41,12 +42,14 @@ export function TwoFactorVerifyForm({ next }: { next: string }) {
     if (error) {
       setPending(false);
       setErrors(
-        error.status === 429
-          ? { summary: t("Common.tooManyAttemptsShort") }
-          : {
-              summary: t("TwoFactorVerify.errorSummary"),
-              fields: { code: t("TwoFactorVerify.errorField") },
-            },
+        isNetworkError(error)
+          ? { summary: t("Common.networkError") }
+          : error.status === 429
+            ? { summary: t("Common.tooManyAttemptsShort") }
+            : {
+                summary: t("TwoFactorVerify.errorSummary"),
+                fields: { code: t("TwoFactorVerify.errorField") },
+              },
       );
       return;
     }

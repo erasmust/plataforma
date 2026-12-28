@@ -1,0 +1,44 @@
+import { createAuthClient } from "better-auth/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fetchOrNetworkError, isNetworkError } from "./network-error";
+
+const client = createAuthClient({
+  baseURL: "http://localhost/api/auth",
+  fetchOptions: { customFetchImpl: fetchOrNetworkError },
+});
+const signIn = () =>
+  client.signIn.email({ email: "a@example.test", password: "x" });
+
+describe("authentication requests without a connection", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("answers with a network error instead of throwing", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("offline")));
+    const { data, error } = await signIn();
+    expect(data).toBeNull();
+    expect(isNetworkError(error)).toBe(true);
+  });
+
+  it("does the same when the connection drops halfway through the answer", async () => {
+    vi.stubGlobal("fetch", async () => {
+      const body = new ReadableStream({
+        start: (controller) => controller.error(new TypeError("dropped")),
+      });
+      return new Response(body);
+    });
+    expect(isNetworkError((await signIn()).error)).toBe(true);
+  });
+
+  it("leaves what the server answers as it is", async () => {
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ code: "INVALID_EMAIL_OR_PASSWORD" }, { status: 401 }),
+    );
+    const { error } = await signIn();
+    expect(error).toMatchObject({
+      status: 401,
+      code: "INVALID_EMAIL_OR_PASSWORD",
+    });
+    expect(isNetworkError(error)).toBe(false);
+    expect(isNetworkError(null)).toBe(false);
+  });
+});

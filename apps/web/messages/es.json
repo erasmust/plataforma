@@ -11,6 +11,7 @@
     "enterCode6": "Escribe el código de 6 dígitos.",
     "tooManyAttempts": "Demasiados intentos. Espera un momento y vuelve a probar.",
     "tooManyAttemptsShort": "Demasiados intentos. Espera un momento.",
+    "networkError": "No hemos podido conectar. Comprueba tu conexión a internet e inténtalo de nuevo. Lo que has escrito sigue aquí.",
     "checking": "Comprobando…"
   },
   "NotFound": {
@@ -624,7 +625,8 @@
     "body": "Esta zona es solo para el equipo."
   },
   "SignOut": {
-    "button": "Cerrar sesión"
+    "button": "Cerrar sesión",
+    "error": "No hemos podido confirmar que la sesión se haya cerrado. Comprueba tu conexión a internet e inténtalo de nuevo."
   },
   "TwoFactorVerify": {
     "metaTitle": "Verificación en dos pasos",

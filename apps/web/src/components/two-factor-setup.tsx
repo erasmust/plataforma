@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import QRCode from "qrcode";
 import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { isNetworkError } from "../lib/network-error";
 import { PasswordInput } from "./auth/password-input";
 import { FieldError, FormErrorSummary, type FormErrors } from "./form-error";
 import { SettingsSection } from "./settings-section";
@@ -44,10 +45,18 @@ export function TwoFactorSetup({
   teamReason: boolean;
 }) {
   const t = useTranslations();
-  const wrongPassword: FormErrors = {
-    summary: t("TwoFactorSetup.cannotContinue"),
-    fields: { password: t("TwoFactorSetup.wrongPassword") },
-  };
+  /** What to say when an action that asks for the password fails. */
+  function passwordErrors(
+    error: { code?: string | undefined; status: number } | null,
+  ): FormErrors {
+    if (isNetworkError(error)) return { summary: t("Common.networkError") };
+    if (error?.status === 429)
+      return { summary: t("Common.tooManyAttemptsShort") };
+    return {
+      summary: t("TwoFactorSetup.cannotContinue"),
+      fields: { password: t("TwoFactorSetup.wrongPassword") },
+    };
+  }
   const [phase, setPhase] = useState<Phase>(
     mfaEnabled ? { name: "on" } : { name: "off" },
   );
@@ -79,11 +88,7 @@ export function TwoFactorSetup({
     });
     setPendingAction(null);
     if (error || !data || data.method !== "totp") {
-      setErrors(
-        error?.status === 429
-          ? { summary: t("Common.tooManyAttemptsShort") }
-          : wrongPassword,
-      );
+      setErrors(passwordErrors(error));
       return;
     }
     setPhase({
@@ -113,10 +118,14 @@ export function TwoFactorSetup({
     const { error } = await authClient.twoFactor.verifyTotp({ code });
     setPendingAction(null);
     if (error) {
-      setErrors({
-        summary: t("TwoFactorSetup.activationFailed"),
-        fields: { code: t("TwoFactorSetup.codeWrongTryNext") },
-      });
+      setErrors(
+        isNetworkError(error)
+          ? { summary: t("Common.networkError") }
+          : {
+              summary: t("TwoFactorSetup.activationFailed"),
+              fields: { code: t("TwoFactorSetup.codeWrongTryNext") },
+            },
+      );
       return;
     }
     setPhase({ name: "backup", backupCodes: backup, source: "enabled" });
@@ -141,11 +150,7 @@ export function TwoFactorSetup({
     });
     setPendingAction(null);
     if (error || !data?.backupCodes?.length) {
-      setRegenerateErrors(
-        error?.status === 429
-          ? { summary: t("Common.tooManyAttemptsShort") }
-          : wrongPassword,
-      );
+      setRegenerateErrors(passwordErrors(error));
       return;
     }
     form.reset();
@@ -173,11 +178,7 @@ export function TwoFactorSetup({
     const { error } = await authClient.twoFactor.disable({ password });
     setPendingAction(null);
     if (error) {
-      setDisableErrors(
-        error.status === 429
-          ? { summary: t("Common.tooManyAttemptsShort") }
-          : wrongPassword,
-      );
+      setDisableErrors(passwordErrors(error));
       return;
     }
     form.reset();

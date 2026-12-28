@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { isNetworkError } from "../lib/network-error";
 import { safeNextPath } from "../lib/safe-redirect";
 import { AuthLink } from "./auth/auth-link";
 import { AuthPanel } from "./auth/auth-panel";
@@ -43,8 +44,9 @@ export function SignInForm({ next }: { next: string }) {
     if (error) {
       setPending(false);
       setErrors({
-        summary:
-          error.status === 429
+        summary: isNetworkError(error)
+          ? t("Common.networkError")
+          : error.status === 429
             ? t("Common.tooManyAttempts")
             : // Same text for every failure: it must not reveal whether an
               // email exists, is unverified, or has a different password.
