@@ -18,6 +18,7 @@ import {
   type AnalysisListRow,
   analysisList,
   type ListStatus,
+  suggestedDestination,
 } from "./_motor/list";
 import { provenTotalsFor } from "./_motor/proven-totals";
 import { ReanalyzeButton } from "./_motor/reanalyze-button";
@@ -301,7 +302,10 @@ async function AnalysisList({
             </Link>
           </div>
         ) : destinationOptions.length > 0 ? (
-          <AnalysisRequestForm destinations={destinationOptions} />
+          <AnalysisRequestForm
+            destinations={destinationOptions}
+            suggested={suggestedDestination(destinationOptions, analyses)}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">
             {ta("noDestinations")}
