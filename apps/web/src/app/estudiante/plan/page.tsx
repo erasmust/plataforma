@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Button } from "../../../components/ui/button";
 import { requireAccess } from "../../../lib/access";
 import { PAGE } from "../comparar/_explorer/page-class";
-import { loadPlan, PLAN_PATH } from "./_plan/load-plan";
+import { loadPlan, PLAN_PATH, planHref } from "./_plan/load-plan";
 import { PlanScreen } from "./_plan/plan-screen";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,7 +21,13 @@ type PlanPageProps = {
 };
 
 export default async function StudentPlanPage({ searchParams }: PlanPageProps) {
-  const actor = await requireAccess("student.area.enter", PLAN_PATH);
+  const { destino, asignatura } = await searchParams;
+  const actor = await requireAccess(
+    "student.area.enter",
+    typeof destino === "string"
+      ? planHref(destino, typeof asignatura === "string" ? asignatura : null)
+      : PLAN_PATH,
+  );
   const t = await getTranslations("StudentPlan");
   return (
     <Suspense

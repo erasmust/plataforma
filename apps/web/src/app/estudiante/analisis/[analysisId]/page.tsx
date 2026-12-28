@@ -56,11 +56,11 @@ export default async function StudentAnalysisDetailPage({
   params,
   searchParams,
 }: DetailPageProps) {
+  const { analysisId } = await params;
   const actor = await requireAccess(
     "student.area.enter",
-    "/estudiante/analisis",
+    `/estudiante/analisis/${encodeURIComponent(analysisId)}`,
   );
-  const { analysisId } = await params;
   const result = await getDestinationAnalysis(actor, analysisId);
   if (!result.ok) {
     if (result.error === "invalid") {

@@ -24,8 +24,9 @@ type ResourceArg<A extends Action> = ResourceFor[A] extends GlobalResource
  * Call it at the top of each protected `page.tsx`: layouts do not run again on
  * client-side navigation, so a check in a layout alone is not enough.
  *
- * `currentPath` is the path of the page (a constant of the caller, never user
- * input); it is where sign-in returns to. The resource, when the action needs
+ * `currentPath` is the path of the page, where sign-in returns to: a constant
+ * of the caller, whose only variable parts are its own encoded parameters.
+ * `/entrar` checks it again (`safeNextPath`). The resource, when the action needs
  * one, is built from data read from the database, never from the request.
  */
 export async function requireAccess(
