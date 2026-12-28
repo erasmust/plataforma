@@ -116,8 +116,9 @@ export function WelcomeForm({
   const formRef = useRef<HTMLFormElement>(null);
 
   // Each screen has its address, so the browser's Back keeps the answers too.
+  const requested = searchParams.get("paso");
   const screen = resolveScreen(
-    searchParams.get("paso"),
+    requested,
     draft,
     confirmedDegreeId,
     only ? "titulacion" : "universidad",
@@ -148,6 +149,14 @@ export function WelcomeForm({
     headingRef.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, [screen]);
+
+  // An address ahead of the answers becomes the one on screen. Otherwise the
+  // next answer would reach it and move on without «Continuar».
+  useEffect(() => {
+    if (requested !== null && requested !== screen) {
+      window.history.replaceState(null, "", `?paso=${screen}`);
+    }
+  }, [requested, screen]);
 
   const query = coursesQuery(draft);
   const ready = catalog?.query === query;
