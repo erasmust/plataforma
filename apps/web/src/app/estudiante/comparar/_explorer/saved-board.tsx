@@ -140,12 +140,22 @@ export function SavedBoard({
       );
   }, [refreshing]);
 
+  // The region goes to the sheet as soon as it opens, before it has anything
+  // to say: a reader announces what changes in it, and a notice already there
+  // can still be pressed.
   useEffect(() => {
-    if (!sheet) return;
-    const leave = () => setSheet(null);
-    sheet.addEventListener("close", leave);
-    return () => sheet.removeEventListener("close", leave);
-  }, [sheet]);
+    const el = root.current;
+    if (!el) return;
+    const look = () => setSheet(el.querySelector("dialog[open]"));
+    const observer = new MutationObserver(look);
+    observer.observe(el, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ["open"],
+    });
+    look();
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (refreshing || !follow.current) return;
@@ -193,9 +203,6 @@ export function SavedBoard({
     const redraw = answer.ok || answer.error === "limit";
     mark(item.id, redraw ? "drawing" : null);
     if (redraw) startTransition(() => router.refresh());
-    setSheet(
-      root.current?.querySelector<HTMLDialogElement>("dialog[open]") ?? null,
-    );
     if (!answer.ok) {
       setNotice({
         ...undoing,
