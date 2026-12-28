@@ -1,4 +1,8 @@
-import { formatCourseList, missingGuideTitles } from "./missing-guides";
+import {
+  formatCourseList,
+  hasMissingGuides,
+  missingGuideTitles,
+} from "./missing-guides";
 import type {
   HomeDestinationTotals,
   NextStep,
@@ -120,9 +124,8 @@ export function headlineFor(home: StudentHome): Headline {
       needsReview,
     };
   if (!focus.totals.comparable) {
-    const courses = missingGuideTitles(home);
-    return courses.length > 0
-      ? { kind: "sin_guias", destination, courses }
+    return hasMissingGuides(home)
+      ? { kind: "sin_guias", destination, courses: missingGuideTitles(home) }
       : { kind: "sin_comparar", destination };
   }
 

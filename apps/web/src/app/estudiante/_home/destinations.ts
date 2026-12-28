@@ -3,7 +3,7 @@ import { MIN_COMPARED } from "../comparar/_explorer/explorer";
 import { FACE_PATH, SAVED_PATH } from "../comparar/_explorer/paths";
 import { withoutCandidates } from "./hero";
 import { courseCredits } from "./matrix";
-import { missingGuideTitles } from "./missing-guides";
+import { hasMissingGuides, missingGuideTitles } from "./missing-guides";
 import type { Decimal, HomeDestination, NoFigure, StudentHome } from "./types";
 
 /**
@@ -139,7 +139,7 @@ export function destinationTabs(home: StudentHome): DestinationTab[] {
     current: d.institutionId === home.focus.destinationId,
     metric: outsidePlan
       ? { kind: "fuera_plan" }
-      : metricOf(d, total, missingGuideTitles(home).length > 0),
+      : metricOf(d, total, hasMissingGuides(home)),
   }));
 }
 
@@ -300,9 +300,13 @@ export function balanceFor(home: StudentHome): Balance | null {
   const engineHref = `/estudiante/analisis/${a.id}`;
   if (t.noFigure) return { kind: t.noFigure, destination, engineHref };
   if (!t.comparable) {
-    const courses = missingGuideTitles(home);
-    return courses.length > 0
-      ? { kind: "sin_guias", destination, courses, engineHref }
+    return hasMissingGuides(home)
+      ? {
+          kind: "sin_guias",
+          destination,
+          courses: missingGuideTitles(home),
+          engineHref,
+        }
       : { kind: "sin_comparar", destination, engineHref };
   }
   const all: [SegmentKind, Decimal][] = [

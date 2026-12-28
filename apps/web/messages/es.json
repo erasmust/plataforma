@@ -359,8 +359,8 @@
     "sin_guias_destinoSub": "El análisis no tenía guías publicadas de este destino, así que no sabemos si hay asignaturas para las tuyas.",
     "sistemas_distintos": "{destination}: ya puedes ver el análisis de tus asignaturas",
     "sistemas_distintosSub": "Sus créditos están en sistemas distintos y no se pueden sumar, así que no hay una cifra común.{partial, select, true { No hubo lectura automática de las guías.} other {}}",
-    "sin_guias": "{destination}: {count, plural, one {falta la guía de {courses}} other {faltan las guías de {courses}}}",
-    "sin_guiasSub": "Sin {count, plural, one {esa guía publicada} other {esas guías publicadas}} no se puede comparar el análisis con tus créditos de origen, y volver a analizar no lo cambiará. Lo que encontró y sus citas siguen en el análisis."
+    "sin_guias": "{destination}: {count, plural, =0 {falta una guía de tus asignaturas} one {falta la guía de {courses}} other {faltan las guías de {courses}}}",
+    "sin_guiasSub": "Sin {count, plural, =0 {esa guía publicada} one {esa guía publicada} other {esas guías publicadas}} no se puede comparar el análisis con tus créditos de origen, y volver a analizar no lo cambiará. Lo que encontró y sus citas siguen en el análisis."
   },
   "StudentHomeSince": {
     "analizado": "{destination} ya está analizado",
@@ -1896,7 +1896,7 @@
     "editSelection": "Editar selección",
     "metric_sin_guias": "Falta una guía",
     "metric_sin_guias_destino": "Sin guías del destino",
-    "sin_guias": "{count, plural, one {Falta la guía publicada de {courses}} other {Faltan las guías publicadas de {courses}}}, así que la balanza no se puede calcular con tus créditos de origen. Volver a analizar no lo cambiará mientras no se {count, plural, one {publique} other {publiquen}}.",
+    "sin_guias": "{count, plural, =0 {Falta una guía publicada de tus asignaturas} one {Falta la guía publicada de {courses}} other {Faltan las guías publicadas de {courses}}}, así que la balanza no se puede calcular con tus créditos de origen. Volver a analizar no lo cambiará mientras no se {count, plural, =0 {publique} one {publique} other {publiquen}}.",
     "openAnalysis": "Ver el análisis",
     "ringTotal": "de {total} {system}",
     "legendLabel": "Resaltar asignaturas por estado",
