@@ -28,7 +28,7 @@ test("the saved draft keeps its balance when the student changes the selection",
     .getByRole("definition")
     .first();
   await expect(selection).toContainText(
-    "Créditos de tu selección: 18 de 30 ECTS con equivalencia",
+    "Créditos de tu selección: 18 de 30 ECTS incluidos en tu borrador",
   );
   await expect(selection).toContainText("Redes I");
   await expect(selection).toContainText("Ingeniería del Software");
@@ -52,7 +52,7 @@ test("the saved draft keeps its balance when the student changes the selection",
   await expect(page).toHaveURL(/asignaturas=guardadas$/);
   await page.goto(draft);
   await expect(selection).toContainText(
-    "Créditos de tu selección: 6 de 6 ECTS con equivalencia; todas tus asignaturas tienen una.",
+    "Créditos de tu selección: 6 de 6 ECTS incluidos en tu borrador. Todas tus asignaturas están incluidas.",
   );
   await expect(originBalance).toHaveText("18,0 ECTS");
   for (const width of [1440, 390]) {

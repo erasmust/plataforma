@@ -1611,7 +1611,7 @@
     "note": "Se calculan sobre el borrador guardado con las normas vigentes de tu centro. Sin una norma con fuente, la respuesta es «No se puede comprobar».",
     "verdictSr": "Resultado: {verdict, select, cumple {cumple} no_cumple {no cumple} other {no se puede comprobar}}.",
     "selectionLabel": "Créditos de tu selección:",
-    "selection": "{inBlocks} de {total} {system} con equivalencia{count, plural, =0 {; todas tus asignaturas tienen una.} one {. Falta por unir: {missing}.} other {. Faltan por unir: {missing}.}}",
+    "selection": "{inBlocks} de {total} {system} incluidos en tu borrador{count, plural, =0 {. Todas tus asignaturas están incluidas.} one {. Falta por unir: {missing}.} other {. Faltan por unir: {missing}.}}",
     "selectionUnknown": "no se puede comprobar cuántos créditos de tu selección están en las equivalencias.",
     "doubleLabel": "{verdict, select, cumple {Sin doble conteo:} other {Doble conteo:}}",
     "doubleNone": "ninguna asignatura de origen aparece en dos equivalencias.",
