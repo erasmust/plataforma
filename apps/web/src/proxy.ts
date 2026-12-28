@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { isForeignWrite } from "./lib/request-origin";
 import {
   buildSecurityHeaders,
   createCspNonce,
@@ -9,6 +10,11 @@ import {
 
 function isApiPath(pathname: string): boolean {
   return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+/** Better Auth checks the origin of its own routes. */
+function isAuthPath(pathname: string): boolean {
+  return pathname.startsWith("/api/auth/");
 }
 
 function applySecurityHeaders(
@@ -29,6 +35,9 @@ function applySecurityHeaders(
  * and RootLayout via `x-nonce` (never echoed back on the response). API routes
  * receive a strict non-HTML CSP. HSTS and `upgrade-insecure-requests` are added
  * only for HTTPS requests so local HTTP development and tests stay unaffected.
+ *
+ * Writes to our own API from a page of another origin are rejected here, the
+ * one place every route goes through. Next.js does it for server actions.
  */
 export function proxy(request: NextRequest): NextResponse {
   const isHttps = isHttpsRequest({
@@ -42,9 +51,14 @@ export function proxy(request: NextRequest): NextResponse {
 
   if (isApiPath(request.nextUrl.pathname)) {
     const securityHeaders = buildSecurityHeaders({ kind: "api", isHttps });
-    const response = NextResponse.next({
-      request: { headers: requestHeaders },
-    });
+    const response =
+      !isAuthPath(request.nextUrl.pathname) &&
+      isForeignWrite(request.method, request.headers)
+        ? NextResponse.json(
+            { error: "forbidden" },
+            { status: 403, headers: { "cache-control": "private, no-store" } },
+          )
+        : NextResponse.next({ request: { headers: requestHeaders } });
     applySecurityHeaders(response, securityHeaders);
     return response;
   }

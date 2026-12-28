@@ -91,4 +91,30 @@ describe("web security headers proxy", () => {
       "upgrade-insecure-requests",
     );
   });
+
+  it("rejects writes to our API from another origin and keeps the API headers", async () => {
+    const send = (path: string, method: string, origin?: string) =>
+      proxy(
+        new NextRequest(`https://ea.example.test${path}`, {
+          method,
+          headers: { host: "ea.example.test", ...(origin && { origin }) },
+        }),
+      );
+    const other = "https://other.example.test";
+    const visit = "/api/estudiante/inicio/visita";
+
+    const rejected = send(visit, "POST", other);
+    expect(rejected.status).toBe(403);
+    expect(await rejected.json()).toEqual({ error: "forbidden" });
+    expect(rejected.headers.get("cache-control")).toBe("private, no-store");
+    expect(rejected.headers.get("content-security-policy")).toContain(
+      "default-src 'none'",
+    );
+
+    expect(send(visit, "POST", "https://ea.example.test").status).toBe(200);
+    expect(send(visit, "POST").status).toBe(200);
+    expect(send(visit, "GET", other).status).toBe(200);
+    // Better Auth answers for its own routes.
+    expect(send("/api/auth/sign-in/email", "POST", other).status).toBe(200);
+  });
 });
