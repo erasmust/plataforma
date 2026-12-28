@@ -165,6 +165,9 @@ async function loadSaveInstitutionAction() {
   vi.doMock(webRequire.resolve("next/headers"), () => ({
     headers: async () => nextContext.headers,
   }));
+  vi.doMock(webRequire.resolve("next/cache"), () => ({
+    revalidatePath: () => undefined,
+  }));
   vi.doMock(webRequire.resolve("next/navigation"), () => ({
     redirect: (url: string) => {
       throw new RedirectSignal(url);

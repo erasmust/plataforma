@@ -49,6 +49,7 @@ export {
   type CurrentStudyPlanRecord,
   type EntryKind,
   type EntryRecord,
+  entryRevision,
   getDegreeCentreId,
   getStudyPlanInstitutionId,
   type InstitutionSnapshotRecord,

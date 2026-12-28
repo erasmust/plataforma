@@ -1,5 +1,10 @@
 import { closeDb } from "@ea/db";
-import { type EntryKind, listEntries, saveEntry } from "@ea/institutions";
+import {
+  type EntryKind,
+  entryRevision,
+  listEntries,
+  saveEntry,
+} from "@ea/institutions";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { closeSql, sql } from "./helpers.ts";
@@ -14,8 +19,21 @@ const revision = {
   sourceQuote: "Fragmento ficticio actualizado.",
 };
 
+/** The marker that an edit form carries for the record it has read. */
+async function revisionOf(kind: EntryKind, id: string) {
+  const record = (await listEntries(kind)).find((entry) => entry.id === id);
+  if (!record) throw new Error(`Missing ${kind}`);
+  return entryRevision(record);
+}
+
 async function save(kind: EntryKind, input: object, id: string | null = null) {
-  const result = await saveEntry(kind, id, input, actor);
+  const result = await saveEntry(
+    kind,
+    id,
+    input,
+    actor,
+    id === null ? undefined : await revisionOf(kind, id),
+  );
   expect(result).toMatchObject({ ok: true });
   if (!result.ok) throw new Error(result.error);
   return result.id;
@@ -196,8 +214,119 @@ describe("institution curation in PostgreSQL", () => {
         cohortId,
         { ...cohort, ...source, studyPlanId: otherPlan },
         actor,
+        await revisionOf("planCohort", cohortId),
       ),
     ).toEqual({ ok: false, error: "reference" });
+  });
+
+  it("never overwrites a change that the editor has not read", async () => {
+    const institutionId = await save("institution", {
+      code: "STALE-TEST",
+      name: "Institución leída",
+      country: "País leído",
+      website: "https://example.test",
+      ...source,
+    });
+    const centre = { institutionId, name: "Centro leído" };
+    const degree = {
+      institutionId,
+      centreId: null,
+      name: "Titulación leída",
+      level: "Nivel leído",
+    };
+    const degreeId = await save("degree", { ...degree, ...source });
+    const studyPlanId = await save("studyPlan", {
+      degreeId,
+      code: "STALE-1",
+      validFrom: "2026-09-01",
+      ...source,
+    });
+    const cohort = { studyPlanId, academicYear: "2026-27" };
+    const term = {
+      institutionId,
+      key: "STALE",
+      label: "Término leído",
+      scope: "Ámbito leído",
+      validFrom: "2026-09-01",
+      validUntil: null,
+    };
+    const records = [
+      {
+        kind: "institution",
+        id: institutionId,
+        values: {
+          code: "STALE-TEST",
+          name: "Institución leída",
+          country: "País leído",
+          website: "https://example.test",
+          erasmusCode: null,
+        },
+        change: { country: "País corregido" },
+      },
+      {
+        kind: "centre",
+        id: await save("centre", { ...centre, ...source }),
+        values: centre,
+        change: { name: "Centro corregido" },
+      },
+      {
+        kind: "degree",
+        id: degreeId,
+        values: degree,
+        change: { level: "Nivel corregido" },
+      },
+      {
+        kind: "planCohort",
+        id: await save("planCohort", { ...cohort, ...source }),
+        values: cohort,
+        change: { academicYear: "2027-28" },
+      },
+      {
+        kind: "vocabularyTerm",
+        id: await save("vocabularyTerm", { ...term, ...source }),
+        values: term,
+        change: { validUntil: "2027-08-31" },
+      },
+    ] as const;
+
+    for (const { kind, id, values, change } of records) {
+      const read = await revisionOf(kind, id);
+      const first = { ...values, ...source, ...change };
+      // Two people who read the same values save at the same time.
+      const results = await Promise.all(
+        [first, { ...first, ...revision }].map((input) =>
+          saveEntry(kind, id, input, actor, read),
+        ),
+      );
+      expect(results).toContainEqual({ ok: true, id });
+      expect(results).toContainEqual({ ok: false, error: "conflict" });
+      const saved = await revisionOf(kind, id);
+
+      // An outdated or absent marker cannot restore the values read before.
+      for (const outdated of [read, undefined]) {
+        expect(
+          await saveEntry(kind, id, { ...values, ...source }, actor, outdated),
+        ).toEqual({ ok: false, error: "conflict" });
+      }
+      expect(await revisionOf(kind, id)).toBe(saved);
+      expect(await listEntries(kind)).toContainEqual(
+        expect.objectContaining({ id, ...change }),
+      );
+      const { rows } = await sql().query(
+        "SELECT count(*)::int AS total FROM audit.event WHERE subject_id = $1 AND action = 'institutions.updated'",
+        [id],
+      );
+      expect(rows).toEqual([{ total: 1 }]);
+    }
+
+    expect(
+      await saveEntry(
+        "centre",
+        "00000000-0000-4000-8000-000000000000",
+        { ...centre, ...source },
+        actor,
+      ),
+    ).toEqual({ ok: false, error: "missing" });
   });
 
   it("rolls back the write when the audit event cannot be recorded", async () => {

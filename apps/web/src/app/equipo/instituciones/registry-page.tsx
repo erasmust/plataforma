@@ -1,4 +1,4 @@
-import { type EntryKind, listEntries } from "@ea/institutions";
+import { type EntryKind, entryRevision, listEntries } from "@ea/institutions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -137,6 +137,9 @@ export async function RegistryPage({
           key={record?.id ?? kind}
           kind={kind}
           record={record}
+          revision={
+            record && kind !== "studyPlan" ? entryRevision(record) : undefined
+          }
           options={options}
         />
       ) : (

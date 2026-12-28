@@ -10,6 +10,7 @@ vi.mock("@ea/identity", async (importOriginal) => ({
 }));
 vi.mock("@ea/institutions", () => ({ saveRule: vi.fn() }));
 vi.mock("@ea/memory", () => ({ markRuleVersionPublished: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {

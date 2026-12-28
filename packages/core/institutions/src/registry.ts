@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { recordAuditEvent } from "@ea/audit";
 import { type Db, type DbTransaction, getDb } from "@ea/db";
 import {
@@ -46,12 +47,35 @@ function insert<T extends TableWithId>(
   return tx.insert(table).values(values).returning({ id: table.id });
 }
 
-function update<T extends TableWithId>(
+/**
+ * Opaque marker of the values an editor has read. The registry tables keep no
+ * version or modification time, so the marker is a digest of the whole row.
+ */
+export function entryRevision(record: EntryRecord): string {
+  const values = Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1));
+  return createHash("sha256").update(JSON.stringify(values)).digest("hex");
+}
+
+/** The row changed after the editor read it. Rolls the transaction back. */
+class OutdatedEntryError extends Error {
+  override name = "OutdatedEntryError";
+}
+
+async function update<T extends TableWithId>(
   tx: DbTransaction,
   table: T,
   id: string,
   values: PgUpdateSetSource<T>,
+  expectedRevision: string | undefined,
 ) {
+  const [current] = await tx
+    .select()
+    .from(table as PgTable)
+    .where(eq(table.id, id))
+    .for("update");
+  if (!current) return [];
+  if (entryRevision(current as EntryRecord) !== expectedRevision)
+    throw new OutdatedEntryError();
   return tx
     .update(table)
     .set(values)
@@ -64,10 +88,10 @@ function mutable<T extends TableWithId, V extends PgInsertValue<T>>(
   schema: z.ZodType<V>,
   changes: (values: V) => PgUpdateSetSource<T>,
 ) {
-  return registry(table, schema, (tx, id, values) =>
+  return registry(table, schema, (tx, id, values, expectedRevision) =>
     id === null
       ? insert(tx, table, values)
-      : update(tx, table, id, changes(values)),
+      : update(tx, table, id, changes(values), expectedRevision),
   );
 }
 
@@ -78,6 +102,7 @@ function registry<T extends TableWithId, V>(
     tx: DbTransaction,
     id: string | null,
     values: V,
+    expectedRevision: string | undefined,
   ) => PromiseLike<{ id: string }[]>,
 ) {
   return {
@@ -85,8 +110,11 @@ function registry<T extends TableWithId, V>(
     parse: (input: unknown) => {
       const result = schema.safeParse(input);
       if (!result.success) return null;
-      return (tx: DbTransaction, id: string | null) =>
-        persist(tx, id, result.data);
+      return (
+        tx: DbTransaction,
+        id: string | null,
+        expectedRevision: string | undefined,
+      ) => persist(tx, id, result.data, expectedRevision);
     },
   };
 }
@@ -236,8 +264,9 @@ const entries = {
   planCohort: registry(
     planCohort,
     entryInput.planCohort,
-    async (tx, id, values) => {
-      if (id !== null) return update(tx, planCohort, id, values);
+    async (tx, id, values, expectedRevision) => {
+      if (id !== null)
+        return update(tx, planCohort, id, values, expectedRevision);
       const [plan] = await tx
         .select({ degreeId: studyPlan.degreeId })
         .from(studyPlan)
@@ -415,12 +444,19 @@ export async function resolveAcademicSelection(
   };
 }
 
-/** The caller must authorize the global team action before calling this API. */
+/**
+ * The caller must authorize the global team action before calling this API.
+ *
+ * To edit a record, pass the `entryRevision` of the values that were read. An
+ * absent or outdated marker returns `conflict` and changes nothing. Study plans
+ * do not need it: every edit adds a version and a second successor conflicts.
+ */
 export async function saveEntry(
   kind: EntryKind,
   id: string | null,
   input: unknown,
   actorUserId: string,
+  expectedRevision?: string,
 ): Promise<SaveResult> {
   const entry = entries[kind];
   const persist = entry.parse(input);
@@ -430,7 +466,7 @@ export async function saveEntry(
 
   try {
     return await getDb().transaction(async (tx) => {
-      const [saved] = await persist(tx, id);
+      const [saved] = await persist(tx, id, expectedRevision);
       if (!saved)
         return { ok: false, error: id === null ? "reference" : "missing" };
       await recordAuditEvent(
@@ -445,6 +481,8 @@ export async function saveEntry(
       return { ok: true, id: saved.id };
     });
   } catch (error) {
+    if (error instanceof OutdatedEntryError)
+      return { ok: false, error: "conflict" };
     if (
       error instanceof Error &&
       error.cause &&

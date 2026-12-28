@@ -1,5 +1,6 @@
 import { type ActiveMembership, type Actor, getActor } from "@ea/identity";
 import { saveEntry } from "@ea/institutions";
+import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveInstitutionEntry } from "./actions.ts";
 import { buildEntryInput } from "./form-payload.ts";
@@ -9,6 +10,7 @@ vi.mock("@ea/identity", async (importOriginal) => ({
   getActor: vi.fn(),
 }));
 vi.mock("@ea/institutions", () => ({ saveEntry: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   redirect: (to: string) => {
@@ -121,6 +123,34 @@ describe("saveInstitutionEntry", () => {
         sourceQuote: dateQuote,
       },
       curator.userId,
+    );
+  });
+
+  it("forwards the marker of the record that was read and refreshes the list", async () => {
+    vi.mocked(saveEntry).mockResolvedValueOnce({
+      ok: false,
+      error: "conflict",
+    });
+    const form = studyPlanForm({ institutionId, name: "Centro ficticio" });
+    form.set("expectedRevision", "synthetic-marker");
+    await expect(
+      saveInstitutionEntry("centre", previousPlanId, null, form),
+    ).resolves.toEqual({ ok: false, error: "conflict" });
+    expect(saveEntry).toHaveBeenCalledExactlyOnceWith(
+      "centre",
+      previousPlanId,
+      expect.not.objectContaining({ expectedRevision: expect.anything() }),
+      curator.userId,
+      "synthetic-marker",
+    );
+    expect(revalidatePath).not.toHaveBeenCalled();
+
+    vi.mocked(saveEntry).mockResolvedValueOnce({ ok: true, id: savedPlanId });
+    await expect(
+      saveInstitutionEntry("centre", previousPlanId, null, form),
+    ).rejects.toThrow("redirect:/equipo/instituciones/centros?guardado=1");
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(
+      "/equipo/instituciones/centros",
     );
   });
 

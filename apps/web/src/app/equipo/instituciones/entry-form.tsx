@@ -22,10 +22,13 @@ const controlClass =
 export function EntryForm({
   kind,
   record,
+  revision,
   options,
 }: {
   kind: EntryKind;
   record?: EntryRecord;
+  /** Marker of the values in `record`; saving fails if they have changed. */
+  revision?: string;
   options: EntryOptions;
 }) {
   const t = useTranslations("Institutions");
@@ -34,6 +37,8 @@ export function EntryForm({
   const [values, setValues] = useState<Record<string, string | null>>(
     record ?? {},
   );
+  // A refresh may bring a newer marker while the fields keep what was read.
+  const [expectedRevision] = useState(revision);
   const [validityMode, setValidityMode] = useState<StudyPlanValidityMode>(() =>
     initialStudyPlanValidityMode(
       record
@@ -85,6 +90,9 @@ export function EntryForm({
       aria-labelledby="entry-heading"
       className="space-y-5"
     >
+      {expectedRevision && (
+        <input type="hidden" name="expectedRevision" value={expectedRevision} />
+      )}
       <h2 id="entry-heading" className="text-xl font-semibold">
         {record ? t("edit") : t("create")}
       </h2>

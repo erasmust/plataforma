@@ -2,6 +2,7 @@
 
 import { type SaveResult, saveRule } from "@ea/institutions";
 import { markRuleVersionPublished } from "@ea/memory";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAccess } from "../../../lib/access";
 
@@ -39,5 +40,6 @@ export async function saveInstitutionRule(
     },
   );
   if (!result.ok) return result;
+  revalidatePath("/equipo/normas");
   redirect("/equipo/normas?guardado=1");
 }
