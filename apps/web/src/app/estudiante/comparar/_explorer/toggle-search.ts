@@ -25,12 +25,15 @@ export function toggledSearch({
   const params = new URLSearchParams(asked ?? current);
   const listOf = (search: URLSearchParams) =>
     (search.get(param) ?? "").split(",").filter(Boolean);
+  // The address may name what is no longer there; the server's list does not.
+  const drawn = listOf(new URLSearchParams(href.split("?")[1]));
   let next: string[];
-  if (asked === undefined) {
-    // The address may name what is no longer there; the server's list does not.
-    next = listOf(new URLSearchParams(href.split("?")[1]));
-  } else {
-    const values = listOf(params);
+  if (asked === undefined) next = drawn;
+  else {
+    const gone = listOf(new URLSearchParams(current)).filter(
+      (other) => other !== value && !drawn.includes(other),
+    );
+    const values = listOf(params).filter((other) => !gone.includes(other));
     next = values.includes(value)
       ? values.filter((other) => other !== value)
       : [...values, value].slice(0, max);

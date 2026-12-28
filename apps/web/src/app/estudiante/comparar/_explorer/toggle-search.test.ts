@@ -56,6 +56,17 @@ describe("toggledSearch (M6-20)", () => {
     expect(chosen(toggle("", "a", "elegidos=a,b"))).toBe("b");
   });
 
+  it("does not count it either in what was asked for meanwhile", () => {
+    const current = "elegidos=old,a,b";
+    const asked = "elegidos=old,a,b&imprescindibles=net";
+    expect(chosen(toggle(current, "c", asked))).toBe("a,b,c");
+    expect(chosen(toggle(current, "a", asked))).toBe("b");
+    // One just added is not gone: it is not on screen yet.
+    expect(chosen(toggle("elegidos=old,a", "c", "elegidos=old,a,b"))).toBe(
+      "a,b,c",
+    );
+  });
+
   it("closes the detail only when it is told to", () => {
     const change = {
       asked: undefined,

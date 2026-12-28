@@ -204,9 +204,12 @@ describe("comparison and destinations left out (M6-20)", () => {
     expect(picked.rows.map((r) => r.id)).toEqual(["br"]);
     expect(picked.compared.map((r) => r.id)).toEqual(["dr", "bo"]);
     expect(picked.query.compare).toEqual(["dr", "bo"]);
+    // What is no longer there does not take the place of the others.
+    const many = view({ elegidos: "gone,dr,bo,br", vista: "comparar" });
+    expect(many.query.compare).toEqual(["dr", "bo", "br"]);
     expect(
-      parseExplorerQuery({ elegidos: "a,b,c,d", vista: "comparar" }).compare,
-    ).toEqual(["a", "b", "c"]);
+      view({ elegidos: many.rows.map((r) => r.id).join() }).compared,
+    ).toHaveLength(3);
   });
 
   it("needs two destinations to put them side by side", () => {

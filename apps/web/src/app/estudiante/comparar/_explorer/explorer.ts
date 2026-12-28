@@ -470,9 +470,8 @@ export function parseExplorerQuery(
     reversed: one(params.sentido) === "inverso",
     must: [...new Set(one(params.imprescindibles).split(",").filter(Boolean))],
     selected: one(params.destino) || null,
-    compare: [
-      ...new Set(one(params.elegidos).split(",").filter(Boolean)),
-    ].slice(0, MAX_COMPARED),
+    // Up to three, once it is known which ones are still there (explorerView).
+    compare: [...new Set(one(params.elegidos).split(",").filter(Boolean))],
     faceToFace: one(params.vista) === "comparar",
     onlyChanges: one(params.cambios) === "1",
   };
@@ -1113,7 +1112,9 @@ export function explorerView(input: ExplorerInput): ExplorerView {
 
   const all = [...screened, ...extra];
   const byId = new Map(all.map((r) => [r.id, r]));
-  const compared = input.query.compare.flatMap((id) => byId.get(id) ?? []);
+  const compared = input.query.compare
+    .flatMap((id) => byId.get(id) ?? [])
+    .slice(0, MAX_COMPARED);
   // Ids that are not in the offer any more leave the comparison.
   const query: ExplorerQuery = {
     ...input.query,
