@@ -1,5 +1,6 @@
 import { httpUrl } from "../_home/alerts";
 import { formatShortDate } from "../_home/dates";
+import { notEvaluatedCredits } from "../_home/destinations";
 import { formatAcademicYear, formatCredits, nextStepView } from "../_home/hero";
 import {
   type CellView,
@@ -67,6 +68,8 @@ export type Topic = {
   destination: HomeDestination | null;
   /** Every destination the question names. */
   named: readonly string[];
+  /** Those it leaves out: «no quiero ir a Brno». */
+  against: readonly string[];
   courseId: string | null;
   /** Whether the student named the destination or is looking at it. */
   explicit: boolean;
@@ -74,6 +77,58 @@ export type Topic = {
   outside?: Outside;
   task?: Task;
 };
+
+/**
+ * What an answer is written from: the destinations whose analysis it uses.
+ * The type asks for it in every one, and `withCaveats` reads it in one place,
+ * so that nothing old or partial is told as current.
+ */
+type Written = Answer & { basis: readonly string[] };
+
+type Caveat = "review" | "partial" | "previous";
+
+function caveatsOf(home: StudentHome, destinationId: string): Caveat[] {
+  const d = home.destinations.find((x) => x.institutionId === destinationId);
+  if (!d?.analysis) return [];
+  const previous = home.matrix.some(({ cells }) =>
+    cells.some(
+      (c) => c.destinationId === destinationId && c.kind === "anterior",
+    ),
+  );
+  return [
+    ...(previous ? (["previous"] as const) : []),
+    ...(d.analysis.status === "needs_review" ? (["review"] as const) : []),
+    ...(d.analysis.isPartial ? (["partial"] as const) : []),
+  ];
+}
+
+/** Every answer goes through here before it leaves. */
+function withCaveats({ basis, ...answer }: Written, home: StudentHome): Answer {
+  const about = home.destinations.filter((d) =>
+    basis.includes(d.institutionId),
+  );
+  const notes = (["previous", "review", "partial"] as const).flatMap((kind) => {
+    const names = about
+      .filter((d) => caveatsOf(home, d.institutionId).includes(kind))
+      .map((d) => d.name);
+    return names.length > 0
+      ? [
+          t("caveat", {
+            kind,
+            count: names.length,
+            destinations: formatCourseList(names),
+          }),
+        ]
+      : [];
+  });
+  // A sentence that opens the rows stays next to them.
+  const opens = answer.text.at(-1)?.endsWith(":") ? 1 : 0;
+  const said = answer.text.slice(0, answer.text.length - opens);
+  const lead = answer.text.slice(said.length);
+  return notes.length > 0
+    ? { ...answer, text: [...said, ...notes, ...lead] }
+    : answer;
+}
 
 /** The evidence of a course opens over the home, wherever Erasmo is. */
 const link = (label: string, href: string): AnswerAction => ({
@@ -172,11 +227,12 @@ export function nextTitle(home: StudentHome): string {
   return say.next(`${view.rule}Title`, view.values);
 }
 
-function next({ home }: Topic): Answer {
+function next({ home }: Topic): Written {
   const view = nextStepView(home);
   const rows = todoItems(home).slice(0, 3).map(todoRow);
   const steps = guideOfStep(home);
   return {
+    basis: home.focus.destinationId ? [home.focus.destinationId] : [],
     intent: "next",
     text: [
       t("nextTitle", { title: nextTitle(home) }),
@@ -199,7 +255,7 @@ function cellsOf(home: StudentHome, destinationId: string) {
   });
 }
 
-function proposal(home: StudentHome, destination: HomeDestination): Answer {
+function proposal(home: StudentHome, destination: HomeDestination): Written {
   const { institutionId, name } = destination;
   const base = {
     intent: "proposal" as const,
@@ -209,6 +265,7 @@ function proposal(home: StudentHome, destination: HomeDestination): Answer {
   if (!draft)
     return {
       ...base,
+      basis: [],
       text: [t("proposalNone", { destination: name })],
       actions: [guide("proposal")],
       choices: afterwards(home, ["next", "fit"]),
@@ -221,6 +278,8 @@ function proposal(home: StudentHome, destination: HomeDestination): Answer {
   const last = draft.versions.at(-1);
   return {
     ...base,
+    // Only the states of what is left come from the analysis.
+    basis: left.length > 0 ? [institutionId] : [],
     text: [
       left.length === 0
         ? t("proposalAll", { destination: name, total })
@@ -311,7 +370,7 @@ function detail(
   destination: HomeDestination,
   courseId: string,
   intent: "why" | "fit",
-): Answer | null {
+): Written | null {
   const view = evidenceView(home);
   if (!view) return null;
   const subject = { destinationId: destination.institutionId, courseId };
@@ -322,6 +381,8 @@ function detail(
   if (view.kind !== "bloque")
     return {
       intent,
+      // An older one already says so in these words.
+      basis: view.kind === "anterior" ? [] : [destination.institutionId],
       text: [withoutBlock(view)],
       actions: [
         see,
@@ -341,12 +402,34 @@ function detail(
     titles,
   };
   const reasons = reasonsOf(view);
-  const changed = view.needsReview ? [t("notToday")] : [];
+  // «12 ECTS» of a course that also covers another one are not for this alone.
+  const shared = view.originTitles.filter((title) => title !== view.course);
+  const alongside =
+    shared.length > 0
+      ? [
+          t("coversAlso", {
+            course: view.course,
+            courses: formatCourseList(shared),
+          }),
+        ]
+      : [];
+  const quotes = quotesOf(view);
   const { credits, system } = view.destinationCredits;
+  const basis = [destination.institutionId];
   if (intent === "fit")
     return {
       intent,
-      text: [t("fitBlock", values), ...changed, t("fitDecides")],
+      basis,
+      text: [
+        t(
+          view.status === "sin_evaluar" ? "whyNotEvaluated" : "fitBlock",
+          values,
+        ),
+        ...alongside,
+        ...(view.status === "sin_evaluar"
+          ? []
+          : [t("fitDecides", { quotes: quotes.length > 0 ? "here" : "none" })]),
+      ],
       rows: [
         {
           label: titles,
@@ -354,7 +437,7 @@ function detail(
           ...(credits && system ? { value: amount(credits, system) } : {}),
         },
       ],
-      quotes: quotesOf(view),
+      quotes,
       actions: [see],
       choices:
         view.status === "recomendada"
@@ -372,15 +455,16 @@ function detail(
   } as const;
   return {
     intent,
+    basis,
     text: [
       t(lead[view.status], values),
-      ...changed,
+      ...alongside,
       ...(view.status === "condicional" && reasons.length === 0
         ? [t("whyConditionalPlain")]
         : []),
     ],
     rows: reasons,
-    quotes: quotesOf(view),
+    quotes,
     actions: [see, link(t("seeAnalysis"), view.engineHref)],
     choices: afterwards(home, ["questions", "decision"]),
     subject,
@@ -393,18 +477,38 @@ function why(
   home: StudentHome,
   destination: HomeDestination,
   courseId: string | null,
-): Answer {
+): Written {
   const found = courseId && detail(home, destination, courseId, "why");
   if (found) return found;
   const { institutionId, name } = destination;
-  const open = cellsOf(home, institutionId).filter(({ cell }) =>
-    OPEN.has(cell.status),
-  );
+  const cells = cellsOf(home, institutionId);
+  const open = cells.filter(({ cell }) => OPEN.has(cell.status));
+  // Without a result of today there is nothing to say that there is none of.
+  const settled =
+    cells.length > 0 &&
+    cells.every(({ cell }) => cell.status === "recomendada");
+  if (open.length === 0 && !settled)
+    return {
+      intent: "why",
+      basis: [institutionId],
+      text: [
+        t("whyNoResult", { destination: name }),
+        t("analysisOne", { state: stateOf(destination), destination: name }),
+      ],
+      actions: [
+        destination.analysis
+          ? toAnalysis(destination.analysis.id)
+          : guide("analyse"),
+      ],
+      choices: afterwards(home, ["analysis", "next"]),
+      subject: { destinationId: institutionId },
+    };
   return {
     intent: "why",
+    basis: [institutionId],
     text: [
       t("whyMeaning"),
-      open.length > 0 ? t("whyPick") : t("whyNone", { destination: name }),
+      settled ? t("whyNone", { destination: name }) : t("whyPick"),
     ],
     choices: open
       .slice(0, 4)
@@ -414,11 +518,21 @@ function why(
 }
 
 function cellRow(label: string, cell: CellView): AnswerRow {
+  const titles = formatCourseList(cell.block?.titles ?? []);
+  const shared = cell.block?.siblingTitles ?? [];
   return {
     label,
     status: cell.status,
-    ...(cell.block && cell.block.titles.length > 0
-      ? { note: formatCourseList(cell.block.titles) }
+    ...(titles
+      ? {
+          note:
+            shared.length > 0
+              ? t("rowCoversAlso", {
+                  titles,
+                  courses: formatCourseList(shared),
+                })
+              : titles,
+        }
       : {}),
     href: cell.href,
   };
@@ -429,14 +543,26 @@ function fit(
   destination: HomeDestination,
   courseId: string | null,
   explicit: boolean,
-): Answer {
+  named: readonly string[],
+): Written {
   const view = matrixView(home);
   const row = view.rows.find((r) => r.courseId === courseId);
-  if (row && !explicit && view.columns.length > 1)
+  const several = named.length > 1;
+  const columns = several
+    ? view.columns.filter((c) => named.includes(c.id))
+    : view.columns;
+  if (row && (several || !explicit) && columns.length > 1)
     return {
       intent: "fit",
-      text: [t("fitCourseEverywhere", { course: row.title }), t("fitDecides")],
-      rows: view.columns.flatMap((column) => {
+      basis: columns.map((c) => c.id),
+      text: [
+        t("fitCourseEverywhere", {
+          course: row.title,
+          scope: several ? "named" : "all",
+        }),
+        t("fitDecides", { quotes: "each" }),
+      ],
+      rows: columns.flatMap((column) => {
         const cell = row.cells.find((c) => c.destinationId === column.id);
         return cell ? [cellRow(column.name, cell)] : [];
       }),
@@ -446,12 +572,17 @@ function fit(
   const found = courseId && detail(home, destination, courseId, "fit");
   if (found) return found;
   const { institutionId, name, analysis: last } = destination;
+  const cells = cellsOf(home, institutionId);
   return {
     intent: "fit",
-    text: [t("fitDestination", { destination: name }), t("fitDecides")],
-    rows: cellsOf(home, institutionId).map(({ row: r, cell }) =>
-      cellRow(r.title, cell),
-    ),
+    basis: [institutionId],
+    text: [
+      t("fitDestination", { destination: name }),
+      ...(cells.some(({ cell }) => cell.block)
+        ? [t("fitDecides", { quotes: "each" })]
+        : []),
+    ],
+    rows: cells.map(({ row: r, cell }) => cellRow(r.title, cell)),
     actions: [last ? toAnalysis(last.id) : guide("analyse")],
     choices: afterwards(home, ["why", "questions"]),
     subject: { destinationId: institutionId },
@@ -461,30 +592,41 @@ function fit(
 const toAnalysis = (id: string) =>
   link(t("seeAnalysis"), `${STUDENT_ENGINE_PATH}/${id}`);
 
-async function guides(topic: Topic, sources: Sources): Promise<Answer> {
+async function guides(topic: Topic, sources: Sources): Promise<Written> {
   const { home, destination, courseId, explicit } = topic;
   const open = link(t("openOwnGuides"), OWN_GUIDES_PATH);
+  const basis: readonly string[] = [];
+  const theirs =
+    explicit && destination
+      ? [
+          t("guidesDestination", {
+            coverage: destination.coverage ?? "other",
+            destination: destination.name,
+          }),
+        ]
+      : [];
   if (explicit && destination && !courseId)
     return {
       intent: "guides",
-      text: [
-        t("guidesDestination", {
-          coverage: destination.coverage ?? "other",
-          destination: destination.name,
-        }),
-      ],
+      basis,
+      text: theirs,
       actions: [open],
       choices: afterwards(home, ["guides", "fit"]),
       subject: { destinationId: destination.institutionId },
     };
   const own = await sources.ownGuides();
-  if (!own) return lacks.profile("guides");
+  if (!own) return { ...lacks.profile("guides"), basis };
   const one = own.courses.find((c) => c.courseId === courseId);
   if (one) {
     const source = one.sourceUrl ? httpUrl(one.sourceUrl) : null;
     return {
       intent: "guides",
+      basis,
       text: [
+        ...theirs,
+        ...(theirs.length > 0
+          ? [t("guideIsOrigin", { course: one.title })]
+          : []),
         one.year
           ? t("guideOne", {
               course: one.title,
@@ -493,8 +635,17 @@ async function guides(topic: Topic, sources: Sources): Promise<Answer> {
           : t("guideOneMissing", { course: one.title }),
       ],
       actions: [...(source ? [link(t("openSource"), source)] : []), open],
-      choices: afterwards(home, ["guides", "credits"]),
-      subject: { courseId: one.courseId },
+      choices: afterwards(home, [
+        ...(theirs.length > 0 ? (["fit"] as const) : []),
+        "guides",
+        "credits",
+      ]),
+      subject: {
+        courseId: one.courseId,
+        ...(theirs.length > 0 && destination
+          ? { destinationId: destination.institutionId }
+          : {}),
+      },
     };
   }
   const outside = own.courses.filter((c) => c.outsidePlan);
@@ -514,6 +665,7 @@ async function guides(topic: Topic, sources: Sources): Promise<Answer> {
       ];
   return {
     intent: "guides",
+    basis,
     text: [
       ...(mine.length > 0 ? mine : [t("guidesAll")]),
       ...(places.length > 0 ? [t("guidesDestinations")] : []),
@@ -564,7 +716,7 @@ function figuresOf(home: StudentHome, d: HomeDestination) {
     rows: [
       line(t("creditsRecommended"), totals.recomendada),
       line(t("creditsConditional"), totals.condicional),
-      line(t("creditsNotEvaluated"), totals.sinEvaluar),
+      line(t("creditsNotEvaluated"), notEvaluatedCredits(totals)),
       line(t("creditsUncovered"), totals.sinBloque),
       ...(totals.destino
         ? [
@@ -578,25 +730,37 @@ function figuresOf(home: StudentHome, d: HomeDestination) {
   };
 }
 
-function credits(topic: Topic, origin: NonNullable<StudentHome["origin"]>) {
-  const { home, destination, courseId, explicit } = topic;
+function credits(
+  topic: Topic,
+  origin: NonNullable<StudentHome["origin"]>,
+): Written {
+  const { home, destination, courseId, explicit, named } = topic;
   const { courses, creditsSystem, creditsTotal } = origin;
   const one = courses.find((c) => c.courseId === courseId);
-  if (one)
+  const ofOne =
+    one &&
+    (one.credits && one.creditsSystem
+      ? t("creditsCourse", {
+          course: one.title,
+          credits: formatCredits(one.credits),
+          system: one.creditsSystem,
+        })
+      : t("creditsCourseUnknown", { course: one.title }));
+  // «Créditos de Redes en Bolonia» asks for those of what would replace it.
+  const there =
+    one && destination && named.length > 0
+      ? detail(home, destination, one.courseId, "fit")
+      : null;
+  if (ofOne && there)
+    return { ...there, intent: "credits", text: [ofOne, ...there.text] };
+  if (one && ofOne)
     return {
       intent: "credits",
-      text: [
-        one.credits && one.creditsSystem
-          ? t("creditsCourse", {
-              course: one.title,
-              credits: formatCredits(one.credits),
-              system: one.creditsSystem,
-            })
-          : t("creditsCourseUnknown", { course: one.title }),
-      ],
+      basis: [],
+      text: [ofOne],
       choices: afterwards(home, ["credits", "fit"]),
       subject: { courseId: one.courseId },
-    } satisfies Answer;
+    };
   // A course without its figure would make the total look complete.
   const total =
     creditsSystem !== null && courses.every((c) => c.credits !== null)
@@ -609,6 +773,7 @@ function credits(topic: Topic, origin: NonNullable<StudentHome["origin"]>) {
   if (!destination || !explicit)
     return {
       intent: "credits",
+      basis: [],
       text: [total],
       rows: courses.map((c) => ({
         label: c.title,
@@ -625,11 +790,12 @@ function credits(topic: Topic, origin: NonNullable<StudentHome["origin"]>) {
             destinationId: d.institutionId,
           }),
         ),
-    } satisfies Answer;
+    };
   const figures = figuresOf(home, destination);
   const state = stateOf(destination);
   return {
     intent: "credits",
+    basis: [destination.institutionId],
     text: [
       total,
       figures?.text ??
@@ -639,18 +805,20 @@ function credits(topic: Topic, origin: NonNullable<StudentHome["origin"]>) {
             destination.totals?.noFigure ??
             (state === "a_revisar" || state === "analizado" ? "other" : state),
         }),
-      ...(figures && state === "a_revisar" ? [t("notToday")] : []),
     ],
     rows: figures?.rows ?? [],
     choices: afterwards(home, figures ? ["compare", "why"] : ["analysis"]),
     subject: { destinationId: destination.institutionId },
-  } satisfies Answer;
+  };
 }
 
-async function deadlines(topic: Topic, sources: Sources): Promise<Answer> {
+async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
   const { home, destination, explicit } = topic;
   const agenda = await sources.agenda();
-  if (agenda.state !== "agenda") return lacks[agenda.state]("deadlines");
+  // The dates come from the calls, not from any analysis.
+  const basis: readonly string[] = [];
+  if (agenda.state !== "agenda")
+    return { ...lacks[agenda.state]("deadlines"), basis };
   const only = explicit ? destination : null;
   const { today } = agenda;
   const { upcoming, pending } = buildAgenda(
@@ -663,6 +831,7 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Answer> {
   const wording = say.deadlines as unknown as Copy;
   return {
     intent: "deadlines",
+    basis,
     text: [
       soon.length > 0
         ? t("deadlinesNext", { count: soon.length, scope })
@@ -692,8 +861,14 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Answer> {
 }
 
 /** The ones named; one alone is set against the rest; else the finalists. */
-function toCompare(home: StudentHome, named: readonly string[]) {
-  const all = home.destinations;
+function toCompare(
+  home: StudentHome,
+  named: readonly string[],
+  against: readonly string[],
+) {
+  const all = home.destinations.filter(
+    (d) => !against.includes(d.institutionId),
+  );
   const chosen = all.filter((d) => named.includes(d.institutionId));
   if (chosen.length >= 2) return chosen;
   const finalists = all.filter((d) => d.finalist);
@@ -701,19 +876,21 @@ function toCompare(home: StudentHome, named: readonly string[]) {
   return [...chosen, ...all.filter((d) => !chosen.includes(d))];
 }
 
-function compare({ home, named }: Topic): Answer {
-  if (home.destinations.length < 2)
+function compare({ home, named, against }: Topic): Written {
+  const chosen = toCompare(home, named, against).slice(0, 4);
+  if (chosen.length < 2)
     return {
       intent: "compare",
+      basis: [],
       text: [t("compareNeed")],
       actions: [link(t("exploreAction"), EXPLORER_PATH), guide("save")],
     };
-  const chosen = toCompare(home, named).slice(0, 4);
   const total = home.origin?.creditsTotal ?? "0";
   // Its own addresses take the ids as they are, separated by commas.
   const picked = chosen.slice(0, 3).map((d) => d.institutionId);
   return {
     intent: "compare",
+    basis: chosen.map((d) => d.institutionId),
     text: [t("compareText")],
     rows: chosen.map(({ name, totals, ...d }) =>
       totals?.comparable
@@ -724,14 +901,11 @@ function compare({ home, named }: Topic): Answer {
               total: formatCredits(total),
               system: totals.system,
             }),
-            note: [
-              t("compareNote", {
-                conditional: formatCredits(totals.condicional),
-                notEvaluated: formatCredits(totals.sinEvaluar),
-                uncovered: formatCredits(totals.sinBloque),
-              }),
-              ...(d.analysis?.status === "needs_review" ? [t("notToday")] : []),
-            ].join(" "),
+            note: t("compareNote", {
+              conditional: formatCredits(totals.condicional),
+              notEvaluated: formatCredits(notEvaluatedCredits(totals)),
+              uncovered: formatCredits(totals.sinBloque),
+            }),
           }
         : {
             label: name,
@@ -774,10 +948,11 @@ async function questions(
   home: StudentHome,
   destination: HomeDestination,
   sources: Sources,
-): Promise<Answer> {
+): Promise<Written> {
   const { institutionId, name, analysis: last } = destination;
   const base = {
     intent: "questions" as const,
+    basis: [institutionId],
     subject: { destinationId: institutionId },
   };
   const explorer = await sources.explorer();
@@ -785,6 +960,7 @@ async function questions(
   if (!pending)
     return {
       ...base,
+      basis: [],
       text: [
         t("questionsNoAnalysis", { destination: name }),
         t("analysisOne", { state: stateOf(destination), destination: name }),
@@ -896,10 +1072,11 @@ function analysis(
   home: StudentHome,
   destination: HomeDestination,
   explicit: boolean,
-): Answer {
+): Written {
   if (!explicit)
     return {
       intent: "analysis",
+      basis: home.destinations.map((d) => d.institutionId),
       text: [t("analysisList")],
       rows: home.destinations.map((d) => ({
         label: d.name,
@@ -915,6 +1092,7 @@ function analysis(
   const { analysis: last, name, institutionId } = destination;
   return {
     intent: "analysis",
+    basis: [institutionId],
     text: [
       t("analysisOne", { state: stateOf(destination), destination: name }),
       ...(figures ? [figures.text] : []),
@@ -974,46 +1152,59 @@ const NEEDS: Partial<Record<Intent, Lack>> = {
   analysis: "destinations",
 };
 
+/** Not written from any analysis. */
+const plainly = (answer: Answer): Written => ({ ...answer, basis: [] });
+
 export async function answerFor(
   intent: Intent,
   topic: Topic,
   sources: Sources,
 ): Promise<Answer> {
-  const { home, destination, courseId, explicit } = topic;
+  return withCaveats(await write(intent, topic, sources), topic.home);
+}
+
+async function write(
+  intent: Intent,
+  topic: Topic,
+  sources: Sources,
+): Promise<Written> {
+  const { home, destination, courseId, explicit, named } = topic;
   const needs = NEEDS[intent];
   const lack = needs && lackOf(home, needs);
-  if (lack) return lacks[lack](intent);
+  if (lack) return plainly(lacks[lack](intent));
   switch (intent) {
     case "guides":
       return guides(topic, sources);
     case "credits":
-      return home.origin ? credits(topic, home.origin) : lacks.courses(intent);
+      return home.origin
+        ? credits(topic, home.origin)
+        : plainly(lacks.courses(intent));
     case "deadlines":
       return deadlines(topic, sources);
     case "compare":
       return compare(topic);
     case "where":
-      return where(topic);
+      return plainly(where(topic));
     case "rules":
-      return rules(home, sources);
+      return plainly(await rules(home, sources));
     case "action":
-      return action(topic);
+      return plainly(action(topic));
     case "next":
       return next(topic);
     case "decision":
-      return {
+      return plainly({
         intent,
         text: [t("decision"), t("decisionHelp")],
         choices: afterwards(home, ["questions", "why", "rules"]),
-      };
+      });
     case "abilities":
-      return {
+      return plainly({
         intent,
         text: [t("abilities"), t("abilitiesHow"), t("abilitiesPrivacy")],
         choices: afterwards(home, ["next", "why", "deadlines"], 3),
-      };
+      });
     case "outside":
-      return {
+      return plainly({
         intent,
         text: [t("outside", { topic: topic.outside ?? "other" })],
         choices: afterwards(home, [
@@ -1022,28 +1213,28 @@ export async function answerFor(
           "next",
           "abilities",
         ]),
-      };
+      });
     case "greeting":
-      return {
+      return plainly({
         intent,
         text: [t("greeting")],
         choices: afterwards(home, ["next", "why", "abilities"], 3),
-      };
+      });
     case "unknown":
-      return {
+      return plainly({
         intent,
         text: [t("unknown")],
         choices: afterwards(home, ["next", "proposal", "abilities"], 3),
-      };
+      });
   }
-  if (!destination) return lacks.destinations(intent);
+  if (!destination) return plainly(lacks.destinations(intent));
   switch (intent) {
     case "proposal":
       return proposal(home, destination);
     case "why":
       return why(home, destination, courseId);
     case "fit":
-      return fit(home, destination, courseId, explicit);
+      return fit(home, destination, courseId, explicit, named);
     case "questions":
       return questions(home, destination, sources);
     case "analysis":

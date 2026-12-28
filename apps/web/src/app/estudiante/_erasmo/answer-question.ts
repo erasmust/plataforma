@@ -223,6 +223,7 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
           (d) => d.institutionId === focused.focus.destinationId,
         ) ?? null,
       named: destinations,
+      against: [],
       courseId:
         focused.origin?.courses.find((c) => c.courseId === courseId)
           ?.courseId ?? null,
