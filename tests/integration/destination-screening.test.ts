@@ -1,9 +1,10 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 import * as catalog from "@ea/catalog";
 import {
   createCourseDraft,
   type FieldFragmentRefs,
+  listCurrentEditionsForInstitutions,
   type Period,
   publishCourseEdition,
   resolveCourse,
@@ -1743,6 +1744,74 @@ describe("Madrid day agreement validity across Inicio, Plazos, Explorador and GE
     } finally {
       nextContext.headers = new Headers();
       vi.useRealTimers();
+    }
+  });
+
+  it("tells a guide with text from a blank one without reading long guides whole", async () => {
+    const institutionId = await requireSavedId(
+      saveEntry(
+        "institution",
+        null,
+        {
+          code: `SCR-BLANK-${randomUUID().slice(0, 8)}`,
+          name: "Universidad Destino Textos",
+          country: "Italia",
+          website: "https://textos-scr.example.test",
+          ...source,
+        },
+        teamActor,
+      ),
+    );
+    const { editionId } = await seedDestinationCourse({
+      institutionId,
+      code: "TXT-1",
+      title: "Texts",
+      academicYear: "2026-27",
+      credits: "6 ECTS",
+      periodLabel: "First term",
+      periodNormalized: "S1",
+      languageLabel: "English",
+      contents: "Any syllabus.",
+    });
+    const admin = await sql().connect();
+    try {
+      const long = randomBytes(6_000).toString("hex");
+      for (const [text, says, other = text] of [
+        ["Temario", true],
+        [long, true],
+        ["ñ".repeat(20_000), true],
+        // Only the spaces at the start fit in what is read first.
+        [`${" ".repeat(20_000)}Temario`, true],
+        [`${" ".repeat(64)}T`, true],
+        ["", false],
+        [null, false],
+        // Spaces alone, stored plain or compressed beside a longer text.
+        ...[1, 64, 501, 1_900, 2_100, 20_000].flatMap((size) => [
+          [" ".repeat(size), false] as const,
+          [" ".repeat(size), false, long] as const,
+        ]),
+      ] as [string | null, boolean, (string | null)?][]) {
+        await admin.query("begin");
+        // Published texts never change: this skips that guard, only here.
+        await admin.query("set local session_replication_role = replica");
+        await admin.query(
+          "update catalog.course_edition set contents = $1, learning_outcomes = $2 where id = $3",
+          [text, other, editionId],
+        );
+        await admin.query("commit");
+        expect(
+          await listCurrentEditionsForInstitutions([institutionId]),
+          `${text?.length} characters`,
+        ).toMatchObject([
+          {
+            editionId,
+            hasContents: says,
+            hasLearningOutcomes: says || other === long,
+          },
+        ]);
+      }
+    } finally {
+      admin.release();
     }
   });
 });

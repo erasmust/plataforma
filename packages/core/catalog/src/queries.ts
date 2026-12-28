@@ -11,7 +11,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, alias } from "drizzle-orm/pg-core";
 import {
   course,
   courseEdition,
@@ -307,6 +307,22 @@ export async function listEditionSnapshotsByIds(
 }
 
 /**
+ * Whether a text says anything but spaces: `btrim(column) <> ''`, which would
+ * read every guide whole, with two answers that come first and cost little.
+ *
+ * - PostgreSQL knows the size of a text, and what it takes once stored,
+ *   without opening it. It moves a long one out of its row only after trying
+ *   to compress it, and spaces alone shrink to less than a twentieth.
+ * - Otherwise, the start of the text is usually enough.
+ */
+const hasText = (column: AnyPgColumn) => sql<boolean>`case
+  when octet_length(${column}) > 500
+    and pg_column_size(${column}) between octet_length(${column}) / 20 and octet_length(${column})
+    then true
+  when btrim(left(${column}, 64)) <> '' then true
+  else btrim(coalesce(${column}, '')) <> '' end`;
+
+/**
  * Batch-reads current published editions (I1-08 definition: published without
  * successor) for a list of institutions using a lightweight screening
  * projection without returning full guide texts.
@@ -332,8 +348,8 @@ export async function listCurrentEditionsForInstitutions(
       periodRaw: courseEdition.periodRaw,
       periodNormalized: courseEdition.periodNormalized,
       languages: courseEdition.languages,
-      hasContents: sql<boolean>`btrim(coalesce(${courseEdition.contents}, '')) <> ''`,
-      hasLearningOutcomes: sql<boolean>`btrim(coalesce(${courseEdition.learningOutcomes}, '')) <> ''`,
+      hasContents: hasText(courseEdition.contents),
+      hasLearningOutcomes: hasText(courseEdition.learningOutcomes),
     })
     .from(courseEdition)
     .innerJoin(course, eq(courseEdition.courseId, course.id))

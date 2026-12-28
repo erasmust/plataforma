@@ -171,10 +171,12 @@ function compareDestinations(
   return 0;
 }
 
+type TeachingCompatibility = Pick<ScreenedCourse, "period" | "language">;
+
 function evaluateTeaching(
   { rules, asOf, student }: ScreenDestinationsInput,
   edition: ScreeningCourseEdition | null,
-): Pick<ScreenedCourse, "period" | "language"> {
+): TeachingCompatibility {
   const period = evaluatePeriodCompatibility({
     rules,
     asOf,
@@ -196,6 +198,27 @@ function evaluateTeaching(
   return {
     period: { ...period, status: "desconocido" },
     language: { ...language, status: "desconocido" },
+  };
+}
+
+/**
+ * Within one screening, the rules, the date and the student are the same for
+ * every course: the verdict only depends on its period and its languages, so
+ * each combination is evaluated once and its result is shared, never changed.
+ */
+function teachingEvaluator(
+  input: ScreenDestinationsInput,
+): (edition: ScreeningCourseEdition | null) => TeachingCompatibility {
+  const seen = new Map<string, TeachingCompatibility>();
+  return (edition) => {
+    const key = JSON.stringify(
+      edition && [edition.periodNormalized, edition.languages],
+    );
+    const known = seen.get(key);
+    if (known) return known;
+    const result = evaluateTeaching(input, edition);
+    seen.set(key, result);
+    return result;
   };
 }
 
@@ -244,6 +267,7 @@ export function screenDestinations(
     else editionsByDestination.set(edition.institutionId, [edition]);
   }
 
+  const evaluate = teachingEvaluator(input);
   const evaluatedRuleIdSet = new Set<string>();
   const destinations: DestinationScreeningReport["destinations"] = [];
 
@@ -258,7 +282,7 @@ export function screenDestinations(
     const coverage = computeGuideCoverage(selectedEditions);
 
     const courses: ScreenedCourse[] = selectedEditions.map((edition) => {
-      const { period, language } = evaluateTeaching(input, edition);
+      const { period, language } = evaluate(edition);
       const status = classifyScreenedCourse(period, language);
 
       return {
@@ -292,7 +316,7 @@ export function screenDestinations(
 
     const { period, language } =
       courses.length === 0
-        ? evaluateTeaching(input, null)
+        ? evaluate(null)
         : {
             period: aggregateScreeningCompatibility(
               courses.map((c) => c.period),
@@ -350,7 +374,7 @@ export function screenDestinations(
   destinations.sort(compareDestinations);
 
   if (destinations.length === 0) {
-    const { period, language } = evaluateTeaching(input, null);
+    const { period, language } = evaluate(null);
     for (const citation of [...period.citations, ...language.citations]) {
       evaluatedRuleIdSet.add(citation.ruleId);
     }

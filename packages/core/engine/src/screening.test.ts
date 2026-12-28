@@ -169,6 +169,53 @@ describe("classifyScreenedCourse", () => {
 });
 
 describe("screenDestinations (I3-04 & AR-12 invariants)", () => {
+  it("evaluates each period and set of languages once and gives every course the verdict it gets alone", () => {
+    const periods = ["S1", "S2", "anual", "desconocido"] as const;
+    const languages = [
+      ["Inglés"],
+      ["Noruego"],
+      ["Noruego", "Inglés"],
+      [],
+      [" "],
+    ];
+    const editions = Array.from({ length: 200 }, (_, i) =>
+      makeEdition({
+        editionId: `ed-${i}`,
+        courseId: `course-${i}`,
+        code: `INF-${String(i).padStart(3, "0")}`,
+        periodNormalized: periods[i % periods.length],
+        languages: languages[i % languages.length],
+      }),
+    );
+    const screen = (some: ScreeningCourseEdition[]) => {
+      let reads = 0;
+      const { params, ...rest } = periodRule;
+      const counted = {
+        ...rest,
+        get params() {
+          reads += 1;
+          return params;
+        },
+      } as RuleRecord;
+      const report = screenDestinations({
+        asOf: AS_OF,
+        student: baseStudent,
+        offers: [makeOffer()],
+        editions: some,
+        rules: [counted, languageRule],
+      });
+      return { courses: report.destinations[0]?.courses ?? [], reads };
+    };
+
+    const all = screen(editions);
+    expect(all.courses).toHaveLength(200);
+    expect(all.courses).toEqual(
+      editions.flatMap((edition) => screen([edition]).courses),
+    );
+    // 4 periods x 5 sets of languages: 20 combinations, not 200 courses.
+    expect(all.reads).toBe(screen(editions.slice(0, 20)).reads);
+  });
+
   it("excludes known incompatible period/language by sourced rule while preserving unknown data as no_confirmado", () => {
     const report = screenDestinations({
       asOf: AS_OF,
