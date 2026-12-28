@@ -230,6 +230,7 @@ export async function FitStatus({
           {doubt ? (
             <span
               aria-hidden="true"
+              data-swatch=""
               className="size-1.5 rounded-full bg-status-conditional"
             />
           ) : null}

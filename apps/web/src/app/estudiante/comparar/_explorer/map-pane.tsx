@@ -366,6 +366,7 @@ export function MapPane({
                   >
                     <span
                       data-map-solid=""
+                      data-swatch=""
                       className={cn(
                         "block rounded-full shadow-sm ring-2 ring-surface transition-transform group-hover/pin:scale-125 motion-reduce:transition-none",
                         good ? "size-3.5" : "size-2.5",

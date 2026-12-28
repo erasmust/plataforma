@@ -59,6 +59,7 @@ function Dot({ status }: { status: MapStatus }) {
   return (
     <span
       aria-hidden="true"
+      data-swatch=""
       className={`size-[9px] shrink-0 rounded-full ${STATUS_DOT[status]}`}
     />
   );
