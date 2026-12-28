@@ -1172,7 +1172,7 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     [
       "a hidden academic status",
       { title: "Propuesta a\u200bprobada" },
-      "invalid",
+      "forbidden_wording",
     ],
   ])("does not save a version with %s", async (_, { quote, title }, error) => {
     const draft = {

@@ -10,8 +10,14 @@ import { ProposalExportButton } from "../proposal-export-button";
 import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
 
+/** What the student has to change in the draft before trying again. */
+const REFUSED = {
+  too_large: "saveTooLarge",
+  forbidden_wording: "saveForbiddenWording",
+} as const;
+
 type Attempt = { revision: number; idempotencyKey: string } & (
-  | { kind: "pending" | "error" | "too_large" }
+  | { kind: "pending" | "error" | keyof typeof REFUSED }
   | { kind: "saved"; number: number }
 );
 
@@ -71,8 +77,11 @@ export function SaveVersionButton({
         };
         error?: string;
       } | null;
-      if (result?.error === "too_large") {
-        setAttempt({ ...request, kind: "too_large" });
+      if (
+        result?.error === "too_large" ||
+        result?.error === "forbidden_wording"
+      ) {
+        setAttempt({ ...request, kind: result.error });
         return;
       }
       const number = result?.version?.versionNumber;
@@ -162,8 +171,9 @@ export function SaveVersionButton({
                 ? null
                 : current?.kind === "error"
                   ? t("saveError")
-                  : current?.kind === "too_large"
-                    ? t("saveTooLarge")
+                  : current?.kind === "too_large" ||
+                      current?.kind === "forbidden_wording"
+                    ? t(REFUSED[current.kind])
                     : null}
           </p>
         </div>

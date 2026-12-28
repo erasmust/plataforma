@@ -359,6 +359,32 @@ for (const edit of [false, true]) {
   });
 }
 
+test("an old draft with a forbidden word says what to change before saving a version", async ({
+  page,
+}) => {
+  const { save, retitle, first } = await openVersionableDraft(page);
+  // Drafts saved before this check can still have the word.
+  const sql = new pg.Pool({ connectionString: process.env.DATABASE_ADMIN_URL });
+  try {
+    await sql.query(
+      "UPDATE mobility.proposal_draft SET title = $1 WHERE id = $2",
+      ["Materia conval\u0131dada", first.draftId],
+    );
+  } finally {
+    await sql.end();
+  }
+  await save.click();
+  const refusal = page.getByText(/^No se ha guardado la versión porque/);
+  await expect(refusal).toContainText("eso lo decide tu universidad");
+  await expect(page.getByText(/Inténtalo de nuevo/)).toHaveCount(0);
+  await retitle("Materia por revisar");
+  await expect(refusal).toHaveCount(0);
+  await save.click();
+  await expect(
+    page.getByText("Guardada la versión 2. Ya no cambiará."),
+  ).toBeVisible();
+});
+
 test("a late version response cannot confirm a newer revision or another draft (#499)", async ({
   page,
 }) => {

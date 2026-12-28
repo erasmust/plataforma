@@ -18,6 +18,7 @@ function statusForError(
     | "invalid"
     | "reference"
     | "conflict"
+    | "forbidden_wording"
     | "too_large",
 ): number {
   switch (error) {
@@ -31,6 +32,7 @@ function statusForError(
     case "too_large":
       return 413;
     case "invalid":
+    case "forbidden_wording":
     case "reference":
       return 400;
   }

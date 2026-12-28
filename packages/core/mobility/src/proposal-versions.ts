@@ -59,6 +59,7 @@ export type SaveProposalVersionResult =
         | "invalid"
         | "reference"
         | "conflict"
+        | "forbidden_wording"
         | "too_large";
     };
 
@@ -488,7 +489,7 @@ export async function saveProposalVersion(
         ...draft.doubts.map((doubt) => doubt.text),
       ];
       if (written.some(containsForbiddenAcademicStatusTerm)) {
-        return { ok: false, error: "invalid" };
+        return { ok: false, error: "forbidden_wording" };
       }
 
       const [latestVersion] = await tx
