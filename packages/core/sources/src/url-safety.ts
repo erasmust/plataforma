@@ -178,6 +178,11 @@ function isPrivateOrReservedIpv6(ip: string): boolean {
   }
 
   const first = groups[0] ?? 0;
+  // Rest of ::/8 (reserved): includes ::/96 (IPv4-compatible) and
+  // 64:ff9b:1::/48 (local-use NAT64)
+  if ((first & 0xff00) === 0) return true;
+  // 2001::/32 (Teredo) and 2002::/16 (6to4) tunnel to an embedded IPv4
+  if (first === 0x2002 || (first === 0x2001 && groups[1] === 0)) return true;
   // fc00::/7 (Unique Local Addresses)
   if ((first & 0xfe00) === 0xfc00) return true;
   // fe80::/10 (link-local) and fec0::/10 (deprecated site-local)

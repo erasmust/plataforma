@@ -307,6 +307,22 @@ describe("URL validation and SSRF protection", () => {
     expect(isPrivateOrReservedIp("169.254.169.254")).toBe(true);
     expect(isPrivateOrReservedIp("::ffff:169.254.169.254")).toBe(true);
     expect(isPrivateOrReservedIp("fd00::1")).toBe(true);
+    // IPv4-compatible, 6to4, Teredo and local-use NAT64 are never public hosts.
+    for (const address of [
+      "::127.0.0.1",
+      "2002:7f00:1::",
+      "2001:0:7f00:1::",
+      "64:ff9b:1::7f00:1",
+    ])
+      expect(isPrivateOrReservedIp(address), address).toBe(true);
+    // Public neighbours of those ranges stay reachable.
+    for (const address of [
+      "2001:4860:4860::8888",
+      "2003::1",
+      "2606:4700:4700::1111",
+      "64:ff9b::808:808",
+    ])
+      expect(isPrivateOrReservedIp(address), address).toBe(false);
     expect(isPrivateOrReservedIp("93.184.216.34")).toBe(false);
     expect(isPrivateOrReservedIp("2606:2800:220:1:248:1893:25c8:1946")).toBe(
       false,
