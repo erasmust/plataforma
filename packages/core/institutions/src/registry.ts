@@ -35,6 +35,22 @@ export type SaveResult =
   | { ok: true; id: string }
   | { ok: false; error: "invalid" | "reference" | "conflict" | "missing" };
 
+type SaveEntryOptions = {
+  /** `entryRevision` of the values that the editor has read. */
+  expectedRevision?: string | undefined;
+};
+
+/** Editing a record that keeps no versions requires the marker of what was read. */
+type SaveEntryArguments<Kind extends EntryKind, Id extends string | null> = [
+  Id,
+] extends [null]
+  ? []
+  : [Kind] extends ["studyPlan"]
+    ? []
+    : [Id] extends [string]
+      ? [options: { expectedRevision: string }]
+      : [options: SaveEntryOptions & { expectedRevision: string | undefined }];
+
 type TableWithId = PgTable & {
   id: AnyPgColumn<{ data: string; notNull: true }>;
 };
@@ -88,10 +104,10 @@ function mutable<T extends TableWithId, V extends PgInsertValue<T>>(
   schema: z.ZodType<V>,
   changes: (values: V) => PgUpdateSetSource<T>,
 ) {
-  return registry(table, schema, (tx, id, values, expectedRevision) =>
+  return registry(table, schema, (tx, id, values, options) =>
     id === null
       ? insert(tx, table, values)
-      : update(tx, table, id, changes(values), expectedRevision),
+      : update(tx, table, id, changes(values), options.expectedRevision),
   );
 }
 
@@ -102,7 +118,7 @@ function registry<T extends TableWithId, V>(
     tx: DbTransaction,
     id: string | null,
     values: V,
-    expectedRevision: string | undefined,
+    options: SaveEntryOptions,
   ) => PromiseLike<{ id: string }[]>,
 ) {
   return {
@@ -113,8 +129,8 @@ function registry<T extends TableWithId, V>(
       return (
         tx: DbTransaction,
         id: string | null,
-        expectedRevision: string | undefined,
-      ) => persist(tx, id, result.data, expectedRevision);
+        options: SaveEntryOptions,
+      ) => persist(tx, id, result.data, options);
     },
   };
 }
@@ -264,9 +280,9 @@ const entries = {
   planCohort: registry(
     planCohort,
     entryInput.planCohort,
-    async (tx, id, values, expectedRevision) => {
+    async (tx, id, values, options) => {
       if (id !== null)
-        return update(tx, planCohort, id, values, expectedRevision);
+        return update(tx, planCohort, id, values, options.expectedRevision);
       const [plan] = await tx
         .select({ degreeId: studyPlan.degreeId })
         .from(studyPlan)
@@ -451,13 +467,17 @@ export async function resolveAcademicSelection(
  * absent or outdated marker returns `conflict` and changes nothing. Study plans
  * do not need it: every edit adds a version and a second successor conflicts.
  */
-export async function saveEntry(
-  kind: EntryKind,
-  id: string | null,
+export async function saveEntry<
+  Kind extends EntryKind,
+  Id extends string | null,
+>(
+  kind: Kind,
+  id: Id,
   input: unknown,
   actorUserId: string,
-  expectedRevision?: string,
+  ...rest: SaveEntryArguments<Kind, Id>
 ): Promise<SaveResult> {
+  const options: SaveEntryOptions = rest[0] ?? {};
   const entry = entries[kind];
   const persist = entry.parse(input);
   if (!persist || (id !== null && !entryId.safeParse(id).success)) {
@@ -466,7 +486,7 @@ export async function saveEntry(
 
   try {
     return await getDb().transaction(async (tx) => {
-      const [saved] = await persist(tx, id, expectedRevision);
+      const [saved] = await persist(tx, id, options);
       if (!saved)
         return { ok: false, error: id === null ? "reference" : "missing" };
       await recordAuditEvent(

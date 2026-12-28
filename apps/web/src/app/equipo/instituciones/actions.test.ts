@@ -123,6 +123,7 @@ describe("saveInstitutionEntry", () => {
         sourceQuote: dateQuote,
       },
       curator.userId,
+      { expectedRevision: undefined },
     );
   });
 
@@ -141,7 +142,7 @@ describe("saveInstitutionEntry", () => {
       previousPlanId,
       expect.not.objectContaining({ expectedRevision: expect.anything() }),
       curator.userId,
-      "synthetic-marker",
+      { expectedRevision: "synthetic-marker" },
     );
     expect(revalidatePath).not.toHaveBeenCalled();
 
@@ -183,6 +184,7 @@ describe("saveInstitutionEntry", () => {
         sourceQuote: dateQuote,
       },
       curator.userId,
+      { expectedRevision: undefined },
     );
   });
 
@@ -214,6 +216,7 @@ describe("saveInstitutionEntry", () => {
         sourceQuote: yearQuote,
       },
       curator.userId,
+      { expectedRevision: undefined },
     );
   });
 
@@ -381,6 +384,7 @@ describe("saveInstitutionEntry", () => {
           ...expectedValidity,
         },
         curator.userId,
+        { expectedRevision: undefined },
       );
     },
   );
@@ -451,6 +455,7 @@ describe("saveInstitutionEntry", () => {
         sourceQuote: "Cita sin código ni curso.",
       },
       curator.userId,
+      { expectedRevision: undefined },
     );
   });
 
@@ -486,6 +491,7 @@ describe("saveInstitutionEntry", () => {
         sourceQuote: "Cita de vocabulario.",
       },
       curator.userId,
+      { expectedRevision: undefined },
     );
   });
 

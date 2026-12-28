@@ -29,6 +29,8 @@ async function save(kind: EntryKind, values: object, id: string | null = null) {
     id,
     { sourceUrl, sourceQuote: "Cita ficticia del registro.", ...values },
     curator,
+    // Only study plans are edited here, and their versions need no marker.
+    { expectedRevision: undefined },
   );
   if (!result.ok) throw new Error(`${kind}: ${result.error}`);
   return result.id;

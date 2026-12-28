@@ -1,12 +1,8 @@
 import { closeDb } from "@ea/db";
-import {
-  type EntryKind,
-  entryRevision,
-  listEntries,
-  saveEntry,
-} from "@ea/institutions";
+import { type EntryKind, listEntries, saveEntry } from "@ea/institutions";
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
+import { revisionOf } from "../fixtures/entry-revision.ts";
 import { closeSql, sql } from "./helpers.ts";
 
 const actor = "synthetic-team-id";
@@ -19,21 +15,10 @@ const revision = {
   sourceQuote: "Fragmento ficticio actualizado.",
 };
 
-/** The marker that an edit form carries for the record it has read. */
-async function revisionOf(kind: EntryKind, id: string) {
-  const record = (await listEntries(kind)).find((entry) => entry.id === id);
-  if (!record) throw new Error(`Missing ${kind}`);
-  return entryRevision(record);
-}
-
 async function save(kind: EntryKind, input: object, id: string | null = null) {
-  const result = await saveEntry(
-    kind,
-    id,
-    input,
-    actor,
-    id === null ? undefined : await revisionOf(kind, id),
-  );
+  const result = await saveEntry(kind, id, input, actor, {
+    expectedRevision: id === null ? undefined : await revisionOf(kind, id),
+  });
   expect(result).toMatchObject({ ok: true });
   if (!result.ok) throw new Error(result.error);
   return result.id;
@@ -118,7 +103,11 @@ describe("institution curation in PostgreSQL", () => {
     ] as const;
 
     for (const { kind, table, id, values } of forms) {
-      expect(await saveEntry(kind, id, values, actor)).toEqual({
+      expect(
+        await saveEntry(kind, id, values, actor, {
+          expectedRevision: await revisionOf(kind, id),
+        }),
+      ).toEqual({
         ok: false,
         error: "invalid",
       });
@@ -158,7 +147,7 @@ describe("institution curation in PostgreSQL", () => {
           expect.objectContaining({ id: cohortId, studyPlanId: id }),
         );
         expect(
-          await saveEntry(kind, id, { ...values, ...revision }, actor),
+          await saveEntry("studyPlan", id, { ...values, ...revision }, actor),
         ).toEqual({ ok: false, error: "conflict" });
       } else {
         expect(editedId).toBe(id);
@@ -214,7 +203,7 @@ describe("institution curation in PostgreSQL", () => {
         cohortId,
         { ...cohort, ...source, studyPlanId: otherPlan },
         actor,
-        await revisionOf("planCohort", cohortId),
+        { expectedRevision: await revisionOf("planCohort", cohortId) },
       ),
     ).toEqual({ ok: false, error: "reference" });
   });
@@ -295,7 +284,7 @@ describe("institution curation in PostgreSQL", () => {
       // Two people who read the same values save at the same time.
       const results = await Promise.all(
         [first, { ...first, ...revision }].map((input) =>
-          saveEntry(kind, id, input, actor, read),
+          saveEntry(kind, id, input, actor, { expectedRevision: read }),
         ),
       );
       expect(results).toContainEqual({ ok: true, id });
@@ -305,7 +294,10 @@ describe("institution curation in PostgreSQL", () => {
       // An outdated or absent marker cannot restore the values read before.
       for (const outdated of [read, undefined]) {
         expect(
-          await saveEntry(kind, id, { ...values, ...source }, actor, outdated),
+          await saveEntry(kind, id, { ...values, ...source }, actor, {
+            // JavaScript callers and forms can still omit it.
+            expectedRevision: outdated as string,
+          }),
         ).toEqual({ ok: false, error: "conflict" });
       }
       expect(await revisionOf(kind, id)).toBe(saved);
@@ -325,6 +317,7 @@ describe("institution curation in PostgreSQL", () => {
         "00000000-0000-4000-8000-000000000000",
         { ...centre, ...source },
         actor,
+        { expectedRevision: "synthetic-marker" },
       ),
     ).toEqual({ ok: false, error: "missing" });
   });
