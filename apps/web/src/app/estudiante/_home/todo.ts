@@ -60,13 +60,18 @@ export function todoItems(home: StudentHome): TodoItem[] {
       href: `/estudiante/propuestas/${home.proposal.draftId}`,
     });
 
-  for (const course of pendingCourses(home)) {
-    if (
-      "courseId" in step &&
-      step.courseId === course.courseId &&
-      step.destinationId === focus.institutionId
-    )
-      continue;
+  // One equivalence can join several courses: it is one thing to look at.
+  const said = new Set<string>();
+  const pending = pendingCourses(home);
+  const inStep =
+    "courseId" in step && step.destinationId === focus.institutionId
+      ? pending.find((c) => c.courseId === step.courseId)
+      : undefined;
+  if (inStep) said.add(inStep.blockId ?? inStep.courseId);
+  for (const course of pending) {
+    const id = course.blockId ?? course.courseId;
+    if (said.has(id)) continue;
+    said.add(id);
     items.push({
       kind: course.kind,
       key: `${course.kind}:${course.courseId}`,

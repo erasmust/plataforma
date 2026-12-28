@@ -178,7 +178,9 @@ describe("todoItems", () => {
         home({
           matrix: courses.map((c) => ({
             course: c,
-            cells: [block("condicional")],
+            cells: [
+              { ...block("condicional"), blockId: c.courseId } as MatrixCell,
+            ],
           })),
         }),
       ),

@@ -376,3 +376,31 @@ describe("credits in several systems", () => {
     expect(missing(h)).toEqual(["repetir_analisis", "propuesta"]);
   });
 });
+
+describe("an equivalence that joins several courses", () => {
+  const pair = block(0, "condicional", ["est", "red"]);
+
+  it("is not a task when it is already the next step", () => {
+    const h = home({
+      analyses: [analysis([pair, block(1, "recomendada", ["so"])])],
+    });
+    expect(h.nextStep).toMatchObject({
+      rule: "resolver_condicional",
+      courseId: "est",
+    });
+    expect(suggestions(h)).toEqual([]);
+  });
+
+  it("is one task when the next step is another", () => {
+    const h = home({
+      analyses: [
+        analysis([
+          { ...pair, status: "sin_evaluar" },
+          ...[block(1, "condicional", ["so"])],
+        ]),
+      ],
+    });
+    expect(h.nextStep).toMatchObject({ courseId: "so" });
+    expect(suggestions(h).map((i) => i.key)).toEqual(["sin_evaluar:est"]);
+  });
+});
