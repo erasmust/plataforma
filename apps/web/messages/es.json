@@ -1976,6 +1976,7 @@
     "mobileViewSelection": "Ver selección",
     "mobileBarSummary": "{count, plural, one {# asignatura} other {# asignaturas}} · {credits}",
     "mobileBarCountOnly": "{count, plural, one {# asignatura} other {# asignaturas}}",
+    "severalReasonsTitle": "Asignaturas que todavía no podemos comparar",
     "outsidePlanTitle": "Asignaturas que no tenemos en tu plan actual",
     "outsidePlanBody": "{count, plural, one {No tenemos 1 asignatura de tu selección en tu plan actual, así que todavía no podemos compararla. Si es de tu plan, puedes dejarla: se conservará mientras no la quites.} other {No tenemos # asignaturas de tu selección en tu plan actual, así que todavía no podemos compararlas. Si son de tu plan, puedes dejarlas: se conservarán mientras no las quites.}}",
     "outsidePlanBadge": "No la tenemos en tu plan",

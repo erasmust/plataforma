@@ -37,6 +37,7 @@ import {
   summarizeSelectedCredits,
   type UnavailableSelectedCourse,
 } from "./courses-model";
+import { UnavailableNotice } from "./unavailable-notice";
 
 type ModalState =
   | { kind: "detail"; course: SelectableOriginCourse }
@@ -546,8 +547,6 @@ export function OriginCoursesSelector({
   // What the plan can count on, and what still has no guide or credits.
   const confirmedEntries = chosenEntries.filter((item) => !item.unavailable);
   const pendingEntries = chosenEntries.filter((item) => item.unavailable);
-  const planUnknown = chosenEntries.some((item) => item.planUnknown);
-  const outsideCount = chosenEntries.filter((item) => item.outsidePlan).length;
 
   const chosenItem = (item: (typeof chosenEntries)[number]) => (
     <li
@@ -712,26 +711,7 @@ export function OriginCoursesSelector({
         </Alert>
       ) : null}
 
-      {creditsSummary.unavailableCount > 0 ? (
-        <Alert role="note">
-          <AlertTitle>
-            {t(
-              planUnknown
-                ? "planUnknownTitle"
-                : outsideCount > 0
-                  ? "outsidePlanTitle"
-                  : "unavailableBannerTitle",
-            )}
-          </AlertTitle>
-          <AlertDescription>
-            {!planUnknown && outsideCount > 0
-              ? t("outsidePlanBody", { count: outsideCount })
-              : t(planUnknown ? "planUnknownBody" : "unavailableBannerBody", {
-                  count: creditsSummary.unavailableCount,
-                })}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <UnavailableNotice courses={pendingEntries} />
 
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1.9fr)_minmax(270px,1fr)] md:gap-8">
         <section
