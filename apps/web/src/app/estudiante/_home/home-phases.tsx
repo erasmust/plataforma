@@ -7,22 +7,39 @@ import type { StudentHome } from "./types";
 async function Detail({ phase }: { phase: Phase }) {
   const t = await getTranslations("StudentHomePhases");
   switch (phase.key) {
-    case "elegir":
-      return t("steps", { done: phase.done, steps: phase.steps });
+    case "elegir": {
+      // Only the first one: with all of them this cell outgrew the row.
+      const missing = phase.missing[0];
+      return (
+        <>
+          {t("steps", { done: phase.done, steps: phase.steps })}
+          {missing ? (
+            <span className="block">
+              {t("missing", { step: t(`missing_${missing}`) })}
+            </span>
+          ) : null}
+        </>
+      );
+    }
     case "solicitar":
-      return phase.until
-        ? t("until", { date: formatShortDate(phase.until) })
-        : t("noDate");
+      return phase.date
+        ? t(phase.date.closed ? "closed" : "until", {
+            date: formatShortDate(phase.date.endsAt),
+          })
+        : t("noApplicationDate");
     case "vivir":
       return t("period", { value: phase.period });
     case "acordar":
-      return t("noDate");
+      return t("withUniversity");
     case "volver":
       return t("atTheEnd");
   }
 }
 
-/** The five phases of the mobility (M6-23). On phones, only the current one. */
+/**
+ * The five phases of the mobility (M6-23). On phones, only the current one;
+ * in the narrow row, only the current one shows its detail.
+ */
 export async function HomePhases({ home }: { home: StudentHome }) {
   const phases = phasesOf(home);
   if (!phases) return null;
@@ -52,7 +69,9 @@ export async function HomePhases({ home }: { home: StudentHome }) {
               >
                 {t(`${phase.key}Title`)}
               </span>
-              <span className="truncate text-xs text-muted-foreground @min-[600px]/home:@max-[820px]/home:hidden">
+              <span
+                className={`text-xs text-pretty wrap-break-word text-muted-foreground ${current ? "" : "@min-[600px]/home:@max-[820px]/home:sr-only"}`}
+              >
                 <Detail phase={phase} />
               </span>
             </span>
@@ -65,7 +84,9 @@ export async function HomePhases({ home }: { home: StudentHome }) {
             key={phase.key}
             aria-current={current ? "step" : undefined}
             className={
-              current ? "bg-accent-soft" : "border-l @max-[600px]/home:hidden"
+              current
+                ? "bg-accent-soft"
+                : "relative border-l @max-[600px]/home:hidden"
             }
           >
             {"href" in phase ? (

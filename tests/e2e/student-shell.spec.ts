@@ -41,7 +41,7 @@ test.describe("student frame (M6-02)", () => {
       ["Plan de estudios", "/estudiante/plan"],
       ["Tu semestre", "/estudiante/plan"],
       ["Asignaturas", "/estudiante/asignaturas"],
-      ["Motor de equivalencias", "/estudiante/analisis"],
+      ["Tus análisis", "/estudiante/analisis"],
       ["Mis propuestas", "/estudiante/propuestas"],
       ["Documentos", "/estudiante/documentos"],
       ["Calendario", "/estudiante/plazos"],
@@ -51,7 +51,7 @@ test.describe("student frame (M6-02)", () => {
     const tools = [
       "Tu semestre",
       "Asignaturas",
-      "Motor de equivalencias",
+      "Tus análisis",
       "Mis propuestas",
       "Documentos",
     ];
@@ -105,10 +105,10 @@ test.describe("student frame (M6-02)", () => {
     await expect(page.getByRole("banner")).toHaveCount(0);
     await expectNoAxeViolations(page);
 
-    await nav.getByRole("link", { name: "Motor de equivalencias" }).click();
+    await nav.getByRole("link", { name: "Tus análisis" }).click();
     await expectPath(page, "/estudiante/analisis");
     await expect(
-      nav.getByRole("link", { name: "Motor de equivalencias" }),
+      nav.getByRole("link", { name: "Tus análisis" }),
     ).toHaveAttribute("aria-current", "page");
     await expect(nav.getByRole("link", { name: "Inicio" })).not.toHaveAttribute(
       "aria-current",
@@ -269,7 +269,7 @@ test.describe("student frame (M6-02)", () => {
       ["plazos", "Calendario"],
       ["catalogo", "Catálogo"],
       ["citas", "Fuentes"],
-      ["analisis", "Motor de equivalencias"],
+      ["analisis", "Tus análisis"],
     ] as const) {
       await input.fill(query);
       await expect(
@@ -299,7 +299,7 @@ test.describe("student frame (M6-02)", () => {
     await expect(input).toHaveValue("");
     await input.fill("motor");
     await expect(
-      palette.getByRole("option", { name: "Motor de equivalencias" }),
+      palette.getByRole("option", { name: "Tus análisis" }),
     ).toHaveAttribute("aria-selected", "true");
     await page.keyboard.press("Enter");
     await expectPath(page, "/estudiante/analisis");

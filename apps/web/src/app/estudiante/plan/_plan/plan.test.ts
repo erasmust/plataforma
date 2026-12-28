@@ -70,6 +70,7 @@ const analysis = {
   isPartial: false,
   createdAt: ANALYSED,
   inputEditionIds: ["a", "b", "c", "x", "y"].map((id) => `e-${id}`),
+  doubts: [],
   blocks: [
     analysisBlock("1", ["a", "b"], ["x"]),
     analysisBlock("2", ["c"], ["y"], "condicional"),
@@ -257,6 +258,22 @@ describe("planView, what no longer holds", () => {
     const same = input().selection;
     expect(reason(read, same)).toBe("sin_leer");
     expect(reason([...read, "e-n"], same)).toBe("sin_resultado");
+  });
+
+  it("denies no candidate when the analysis had no guide of the destination", () => {
+    const doubts = [{ code: "missing_destination_guides" }];
+    const view = planView(
+      input({
+        analysis: {
+          ...analysis,
+          blocks: [],
+          doubts: doubts as typeof analysis.doubts,
+        },
+      }),
+    );
+    expect(new Set(view.origins.map((o) => o.reason))).toEqual(
+      new Set(["parcial"]),
+    );
   });
 
   it("tells a running analysis from one that has to be repeated", () => {

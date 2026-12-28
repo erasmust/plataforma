@@ -184,7 +184,8 @@ describe("seed:demo (M6-03b)", () => {
     expect(home.alerts.map((a) => a.kind)).toEqual(
       expect.arrayContaining(["plazo", "guia_cambiada"]),
     );
-    expect(home.nextStep.rule).toBe("plazo_cercano");
+    // The deadline is a dated alert; the step is about Bologna, in focus.
+    expect(home.nextStep.rule).toBe("resolver_condicional");
 
     // The Motor reads what changed (M6-09): Brno's guide superseded an
     // edition the analysis used; Bologna has no change.
@@ -236,14 +237,19 @@ describe("seed:demo (M6-03b)", () => {
       total: "30",
     });
     expect(nextStepView(home)).toMatchObject({
-      rule: "plazo_cercano",
-      values: { label: "Learning Agreement", days: 9 },
-      primary: { kind: "external" },
+      rule: "resolver_condicional",
+      values: { destination: "Bolonia (demostración)", course: "Redes I" },
+      elsewhere: false,
     });
 
-    // Block 2: the deadline is already the next step, so only Brno's
-    // changed guide is listed.
+    // Block 2: neither the deadline nor Brno's changed guide is the next
+    // step, so both are listed.
     expect(alertsView(home)).toEqual([
+      expect.objectContaining({
+        kind: "plazo",
+        label: "Learning Agreement",
+        days: 9,
+      }),
       expect.objectContaining({
         kind: "guia_cambiada",
         destination: "Brno (demostración)",

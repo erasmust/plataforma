@@ -129,6 +129,7 @@ export async function loadOwnGuides(actor: Actor) {
   );
   return {
     context,
+    planKnown: selection.planKnown,
     courses: context.originCourseIds.map((courseId) => {
       const edition = selection.selected.find((e) => e.courseId === courseId);
       const snapshot = edition ? snapshots.get(edition.editionId) : undefined;
@@ -141,6 +142,7 @@ export async function loadOwnGuides(actor: Actor) {
         year: edition?.academicYear ?? null,
         sourceUrl: snapshot?.sourceUrl ?? null,
         capturedAt: snapshot?.capturedAt ?? null,
+        outsidePlan: selection.outsidePlan.has(courseId),
       };
     }),
   };

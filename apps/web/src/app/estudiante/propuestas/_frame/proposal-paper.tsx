@@ -103,7 +103,12 @@ export async function ProposalPaper({
       >
         <header className="border-b pb-7">
           <p className="flex items-baseline justify-between gap-x-6 text-sm text-muted-foreground">
-            <span>{t("kicker", { kind: frame.state.kind })}</span>
+            <span>
+              {t("kicker", {
+                kind: frame.state.kind,
+                number: frame.lastVersion?.number ?? 0,
+              })}
+            </span>
             <span className="shrink-0 font-semibold text-foreground">
               {tp("unofficialMark")}
             </span>

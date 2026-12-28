@@ -1,21 +1,13 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
 import { headers } from "next/headers";
-import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { SiteChrome } from "../components/site-chrome";
+import { ZoneProvider } from "../i18n/zone-provider";
+import { geist } from "../lib/fonts";
 import { X_NONCE_HEADER } from "../lib/security-headers";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 import "./globals.css";
-
-// Brand typeface (MA-06), variable and self-hosted by next/font at build time.
-const geist = Geist({
-  subsets: ["latin", "latin-ext"],
-  style: ["normal", "italic"],
-  variable: "--font-geist",
-  display: "swap",
-});
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
@@ -50,7 +42,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-background text-foreground antialiased">
-        <NextIntlClientProvider>
+        <ZoneProvider zone="acceso">
           <a
             href="#contenido"
             className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:outline-2 focus:outline-ring"
@@ -58,7 +50,7 @@ export default async function RootLayout({
             {t("Layout.skipToContent")}
           </a>
           <SiteChrome>{children}</SiteChrome>
-        </NextIntlClientProvider>
+        </ZoneProvider>
       </body>
     </html>
   );

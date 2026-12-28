@@ -215,6 +215,34 @@ describe("matrixView", () => {
     });
   });
 
+  it("never adds up destination credits of different systems", () => {
+    const local = (id: string, credits: string, creditsSystem: string) => ({
+      editionId: id,
+      code: id,
+      title: id,
+      credits,
+      creditsSystem,
+    });
+    const creditsOf = (courses: ReturnType<typeof local>[]) =>
+      matrixView(
+        home({
+          matrix: [
+            {
+              course: course("est", "Estadística II"),
+              cells: [block({ destinationCourses: courses })],
+            },
+          ],
+        }),
+      ).rows[0]?.cells[0]?.block;
+    expect(
+      creditsOf([local("a", "6", "ECTS"), local("b", "7.5", "hp")]),
+    ).toMatchObject({ credits: null, system: null, mixedSystems: true });
+    // In one system, that one: never the system of the origin course.
+    expect(
+      creditsOf([local("a", "7.5", "hp"), local("b", "7.5", "hp")]),
+    ).toMatchObject({ credits: "15", system: "hp", mixedSystems: false });
+  });
+
   it("shows partial blocks as not evaluated and hides their doubts", () => {
     const view = matrixView(
       home({
@@ -261,6 +289,23 @@ describe("evidenceView", () => {
       href: "https://example.test/normas",
     });
     expect(view.doubts).toHaveLength(1);
+  });
+
+  it("reads the credits of each side in its own system", () => {
+    const [first] = evidence({}).destination;
+    if (!first) throw new Error("destination");
+    const hp = { ...first, credits: "7.5", creditsSystem: "hp" };
+    expect(
+      evidenceView(home({ evidence: evidence({ destination: [hp] }) })),
+    ).toMatchObject({
+      originCredits: { credits: "12", system: "ECTS" },
+      destinationCredits: { credits: "7.5", system: "hp" },
+    });
+    expect(
+      evidenceView(home({ evidence: evidence({ destination: [hp, first] }) })),
+    ).toMatchObject({
+      destinationCredits: { credits: null, mixedSystems: true },
+    });
   });
 
   it("covers the cells without a block", () => {

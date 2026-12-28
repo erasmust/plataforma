@@ -13,7 +13,13 @@ import {
 } from "react";
 import { cn } from "../../../../lib/utils";
 import { Icon } from "../../_home/icons";
-import { type MapStatus, STATUS_DOT } from "./map";
+import {
+  MAP_STATUSES,
+  type MapStatus,
+  pinLabel,
+  STATUS_DOT,
+  type statusCounts,
+} from "./map";
 
 /**
  * The map of Destinos (M7-05). The server already draws it framed on the
@@ -26,7 +32,9 @@ export type MapPin = {
   code: string;
   name: string;
   count: number;
+  /** The best of its destinations. */
   status: MapStatus;
+  statuses: ReturnType<typeof statusCounts>;
   x: number;
   y: number;
   href: string;
@@ -40,14 +48,10 @@ const LAND: Record<MapStatus, string> = {
   encaja: "fill-[color-mix(in_srgb,var(--fit-partial)_55%,var(--surface))]",
   aclarar: "fill-status-conditional-bg",
   sin_candidata: "fill-surface",
+  sin_evaluar: "fill-surface",
+  analizando: "fill-surface",
   sin_analizar: "fill-surface",
 };
-const ORDER: MapStatus[] = [
-  "encaja",
-  "aclarar",
-  "sin_candidata",
-  "sin_analizar",
-];
 const CONTROL =
   "flex size-11 items-center justify-center text-foreground hover:bg-soft disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:size-[38px]";
 
@@ -371,7 +375,9 @@ export function MapPane({
                     />
                     <MapLabel
                       order={
-                        open ? -2 : ORDER.indexOf(pin.status) * 100 - pin.count
+                        open
+                          ? -2
+                          : MAP_STATUSES.indexOf(pin.status) * 100 - pin.count
                       }
                       tone={good || open ? "card" : "plain"}
                     >
@@ -380,7 +386,7 @@ export function MapPane({
                         {" "}
                         <span aria-hidden="true">{pin.count}</span>
                         <span className="sr-only">
-                          {t("pin", { count: pin.count, status: pin.status })}
+                          {pinLabel(pin.statuses, t)}
                         </span>
                       </span>
                     </MapLabel>

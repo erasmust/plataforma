@@ -174,6 +174,7 @@ export type PlanInput = {
     | "id"
     | "contextId"
     | "status"
+    | "doubts"
     | "isPartial"
     | "createdAt"
     | "inputEditionIds"

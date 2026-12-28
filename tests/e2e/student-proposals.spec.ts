@@ -861,18 +861,18 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   await page
     .getByLabel("Asignatura de destino")
     .selectOption(scenario.destGuide.editionId);
-  await page.getByRole("button", { name: "Añadir bloque" }).click();
+  await page.getByRole("button", { name: "Añadir equivalencia" }).click();
   await expect(
-    page.getByRole("heading", { name: "Bloque 1", level: 3 }),
+    page.getByRole("heading", { name: "Equivalencia 1", level: 3 }),
   ).toBeVisible();
   // A block added by hand is never evaluated by the engine (decision 4):
   // its status is fixed, with icon and word, and says who added it.
   const manualBlock = page
     .getByRole("article")
-    .filter({ has: page.getByRole("heading", { name: "Bloque 1" }) });
+    .filter({ has: page.getByRole("heading", { name: "Equivalencia 1" }) });
   await expect(manualBlock).toContainText("Sin evaluar");
-  await expect(manualBlock).toContainText("añadido por ti");
-  await expect(page.getByLabel("Estado del bloque 1")).toHaveCount(0);
+  await expect(manualBlock).toContainText("añadida por ti");
+  await expect(page.getByLabel("Estado de la equivalencia 1")).toHaveCount(0);
 
   await page
     .getByLabel("Nueva duda")
@@ -886,10 +886,12 @@ test("student creates, edits, saves with conflict handling, versions, exports an
 
   // «Quitar del borrador» can be undone before saving.
   await page
-    .getByRole("button", { name: "Quitar del borrador el bloque 1" })
+    .getByRole("button", { name: "Quitar del borrador la equivalencia 1" })
     .click();
   await expect(manualBlock).toHaveCount(0);
-  await expect(page.getByText(/^Has quitado el bloque de /)).toBeVisible();
+  await expect(
+    page.getByText(/^Has quitado la equivalencia de /),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Deshacer" }).click();
   await expect(manualBlock).toBeVisible();
 
@@ -899,10 +901,10 @@ test("student creates, edits, saves with conflict handling, versions, exports an
   // twice, and the open doubt just added.
   const checksPanel = page.getByRole("region", { name: "Comprobaciones" });
   await expect(checksPanel).toContainText(
-    "Sin doble conteo: ninguna asignatura de origen aparece en dos bloques.",
+    "Sin doble conteo: ninguna asignatura de origen aparece en dos equivalencias.",
   );
   await expect(checksPanel).toContainText("Dudas abiertas: 1 por resolver.");
-  await expect(checksPanel).toContainText("Créditos por bloque:");
+  await expect(checksPanel).toContainText("Créditos por equivalencia:");
   await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 2");
   await checkAxe(page);
 
@@ -1001,7 +1003,7 @@ test("student creates, edits, saves with conflict handling, versions, exports an
     .filter({ hasText: "Versión 1 ·" });
   await expect(versionRow).toBeVisible();
   await expect(versionsPanel).toContainText(
-    "Mismas asignaturas en cada bloque que en la última versión.",
+    "Mismas asignaturas en cada equivalencia que en la última versión.",
   );
 
   // It belongs to the moment of saving: it is not there on a later visit.
@@ -1209,7 +1211,7 @@ test("a draft from an analysis keeps each block's literal quote and its source, 
 
   const block = page
     .getByRole("article")
-    .filter({ has: page.getByRole("heading", { name: "Bloque 2" }) });
+    .filter({ has: page.getByRole("heading", { name: "Equivalencia 2" }) });
   await expect(block).toContainText("Condicional");
   const quote = block.getByText("Architettura TCP/IP");
   await expect(quote).toBeHidden();
@@ -1220,6 +1222,6 @@ test("a draft from an analysis keeps each block's literal quote and its source, 
   ).toHaveAttribute("href", /^https:\/\//);
   await expect(
     page.getByRole("region", { name: "Dudas para coordinación" }),
-  ).toContainText("Relacionada con el bloque 2");
+  ).toContainText("Relacionada con la equivalencia 2");
   await checkAxe(page);
 });

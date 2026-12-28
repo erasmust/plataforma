@@ -401,7 +401,7 @@ test("a replacement draft starts empty and keeps the deleted draft's versions se
   await expect(
     detail.getByRole("heading", { name: /Bolonia.*v4/ }),
   ).toBeVisible();
-  await expect(detail).toContainText("Versión sin bloques");
+  await expect(detail).toContainText("Versión sin equivalencias");
   await expect(detail).not.toContainText(
     "¿Coinciden los horarios de prácticas?",
   );

@@ -169,6 +169,80 @@ describe("classifyScreenedCourse", () => {
 });
 
 describe("screenDestinations (I3-04 & AR-12 invariants)", () => {
+  it("evaluates each period and set of languages once and gives every course the verdict it gets alone", () => {
+    const periods = ["S1", "S2", "anual", "desconocido"] as const;
+    const languages = [
+      ["Inglés"],
+      ["Noruego"],
+      ["Noruego", "Inglés"],
+      [],
+      [" "],
+    ];
+    const editions = Array.from({ length: 200 }, (_, i) =>
+      makeEdition({
+        editionId: `ed-${i}`,
+        courseId: `course-${i}`,
+        code: `INF-${String(i).padStart(3, "0")}`,
+        periodNormalized: periods[i % periods.length],
+        languages: languages[i % languages.length],
+      }),
+    );
+    const screen = (some: ScreeningCourseEdition[]) => {
+      let reads = 0;
+      const { params, ...rest } = periodRule;
+      const counted = {
+        ...rest,
+        get params() {
+          reads += 1;
+          return params;
+        },
+      } as RuleRecord;
+      const report = screenDestinations({
+        asOf: AS_OF,
+        student: baseStudent,
+        offers: [makeOffer()],
+        editions: some,
+        rules: [counted, languageRule],
+      });
+      return { courses: report.destinations[0]?.courses ?? [], reads };
+    };
+
+    const all = screen(editions);
+    expect(all.courses).toHaveLength(200);
+    expect(all.courses).toEqual(
+      editions.flatMap((edition) => screen([edition]).courses),
+    );
+    // 4 periods x 5 sets of languages: 20 combinations, not 200 courses.
+    expect(all.reads).toBe(screen(editions.slice(0, 20)).reads);
+  });
+
+  it("gives each course a verdict of its own, so changing one leaves the rest as they were", () => {
+    const screen = () =>
+      screenDestinations({
+        asOf: AS_OF,
+        student: baseStudent,
+        offers: [makeOffer()],
+        editions: ["1", "2"].map((n) =>
+          makeEdition({
+            editionId: `ed-${n}`,
+            courseId: `course-${n}`,
+            code: `INF-${n}`,
+          }),
+        ),
+        rules: [periodRule, languageRule],
+      }).destinations[0]?.courses ?? [];
+
+    const [first, second] = screen();
+    for (const dimension of [first?.period, first?.language]) {
+      const [citation] = dimension?.citations ?? [];
+      if (!dimension || !citation) throw new Error("expected a citation");
+      citation.sourceQuote = "changed";
+      dimension.citations.pop();
+      dimension.status = "desconocido";
+    }
+    expect(second).toEqual(screen()[1]);
+  });
+
   it("excludes known incompatible period/language by sourced rule while preserving unknown data as no_confirmado", () => {
     const report = screenDestinations({
       asOf: AS_OF,

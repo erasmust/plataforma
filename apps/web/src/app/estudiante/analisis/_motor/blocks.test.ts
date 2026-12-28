@@ -339,9 +339,36 @@ describe("motorBlocks (M6-09, block 3)", () => {
       kind: "sin_bloque",
       courseIds: ["ia"],
       result: "sin_candidata",
+      unread: false,
       course: "Inteligencia Artificial",
       destination: "Bolonia",
     });
+  });
+
+  it("cannot check a course when the destination had no guides", () => {
+    const view = motorBlocks(
+      input({
+        analysis: analysis({
+          inputEditionIds: ["e-ia"],
+          doubts: [
+            {
+              id: "q",
+              analysisId: "a",
+              blockId: null,
+              code: "missing_destination_guides",
+              message: "No hay guías publicadas.",
+              sourceUrl: null,
+            },
+          ],
+        }),
+        editions: [
+          ...input().editions,
+          edition("ia", "Inteligencia Artificial"),
+        ],
+        selected: "curso-ia",
+      }),
+    );
+    expect(view?.detail).toMatchObject({ result: "sin_evaluar", unread: true });
   });
 
   it("marks what is already in the draft and finds the overlapping block", () => {
