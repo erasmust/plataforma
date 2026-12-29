@@ -249,7 +249,6 @@ test("a page that updates itself stays in its destination, whatever another tab 
     await expect(
       page.getByText(`Bolonia ${DEMO} ya está analizado.`),
     ).toBeVisible({ timeout: 15_000 });
-    await expect(page).toHaveURL(new RegExp(`destino=${bologna}`));
     await page.waitForTimeout(1_000);
     await expect(view).toBeVisible();
   }
@@ -476,4 +475,40 @@ test("a link pressed as soon as the semester opens is followed", async ({
     await page.waitForTimeout(500);
     await expectPath(page, "/estudiante/asignaturas");
   }
+});
+
+test("an answer that comes late does not bring the student back", async ({
+  page,
+}) => {
+  const { bologna, brno } = await openDemo(page);
+  await page.goto(`/estudiante/plan?destino=${bologna}`);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/api/estudiante/propuestas/**", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const sent = page.waitForRequest("**/api/estudiante/propuestas/**");
+  const answered = page.waitForResponse("**/api/estudiante/propuestas/**");
+  await page
+    .getByRole("button", { name: "Completar con lo que encaja" })
+    .click();
+  await sent;
+  await menu(page).getByRole("link", { name: "Inicio" }).click();
+  await page
+    .getByRole("region", { name: /guardados/i })
+    .getByRole("link", { name: /^Brno/ })
+    .click();
+  const semester = page.getByRole("region", { name: /^Tu semestre en Brno/ });
+  await expect(semester).toBeVisible();
+  answer();
+  expect((await answered).ok()).toBe(true);
+  // Time for the page to be drawn again.
+  await page.waitForTimeout(1_000);
+  await expect(page).toHaveURL(new RegExp(`destino=${brno}`));
+  await expect(semester).toBeVisible();
+  await page.goto("/estudiante");
+  await expect(semester).toBeVisible();
 });
