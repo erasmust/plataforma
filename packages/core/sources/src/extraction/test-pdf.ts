@@ -34,6 +34,8 @@ export type SyntheticPdfFont = "Helvetica" | "Times-Roman" | "Courier";
 export type SyntheticPdfInput = {
   author?: string;
   title?: string;
+  /** Outlined rectangles per page: x, y, width and height. */
+  boxes?: [number, number, number, number][][];
   pages: (
     | string
     | {
@@ -92,8 +94,12 @@ export function buildSyntheticPdf(input: SyntheticPdfInput): Uint8Array {
   const fontResources = fontResourceParts.join(" ");
 
   const pageIds: number[] = [];
-  for (const lines of input.pages) {
-    const ops: string[] = ["BT", "/F1 11 Tf"];
+  for (const [index, lines] of input.pages.entries()) {
+    const ops: string[] = [
+      ...(input.boxes?.[index] ?? []).map((box) => `${box.join(" ")} re S`),
+      "BT",
+      "/F1 11 Tf",
+    ];
     let activeFont = "F1";
     let activeSize = 11;
     let y = 760;

@@ -229,7 +229,7 @@ describe("urjc-pilot-batch guards, deduplication, and planners (I1-09, FU-01)", 
     expect(URJC_BATCH_SPEC.normalizerVersion).toBe(
       "urjc-guias-pdf-norm@1.10.0",
     );
-    expect(EXPECTED_URJC_EXTRACTOR_VERSION).toMatch(/urjc-guias-pdf@1\.11\.0$/);
+    expect(EXPECTED_URJC_EXTRACTOR_VERSION).toMatch(/urjc-guias-pdf@1\.12\.0$/);
   });
 
   it("detects URJC PII leaks (IX.-Profesorado, PDI URLs, Docentia, emails, phones) and signing footers", () => {
