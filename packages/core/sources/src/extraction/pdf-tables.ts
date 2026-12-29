@@ -131,6 +131,18 @@ export function tableCellItems(
   const leaves = inside.filter(
     (cell) => !inside.some((other) => contains(cell, other)),
   );
+  // A cell can start halfway down another one only if that one is a group on
+  // its left, shared by several rows. Any other layout does not say which
+  // description belongs to which topic.
+  const crosses = (cell: PdfCell, other: PdfCell) =>
+    other.top - cell.top >= MIN_SIDE &&
+    other.bottom < cell.top - EDGE &&
+    (other.left > cell.left ||
+      !leaves.some(
+        (first) =>
+          Math.abs(first.left - cell.left) <= EDGE &&
+          Math.abs(first.top - other.top) < MIN_SIDE,
+      ));
   // One column is ordinary text inside a frame.
   if (new Set(leaves.map(({ left }) => Math.round(left))).size < 2) return null;
   const overlap = (a: PdfCell, b: PdfCell) =>
@@ -138,22 +150,14 @@ export function tableCellItems(
     Math.min(a.top, b.top) - Math.max(a.bottom, b.bottom) > EDGE;
   if (leaves.some((a, i) => leaves.slice(i + 1).some((b) => overlap(a, b))))
     return null;
+  if (leaves.some((cell) => leaves.some((other) => crosses(cell, other))))
+    return null;
   const top = Math.max(...leaves.map((cell) => cell.top));
   const bottom = Math.min(...leaves.map((cell) => cell.bottom));
-  // The tops of one row can differ slightly. No cell is that short.
-  const rows: PdfCell[][] = [];
-  for (const cell of leaves.toSorted((a, b) => b.top - a.top)) {
-    const row = rows.at(-1);
-    if (row?.[0] && row[0].top - cell.top < MIN_SIDE) row.push(cell);
-    else rows.push([cell]);
-  }
-  const ordered = rows.flatMap((row) => row.sort((a, b) => a.left - b.left));
-  const grouped = new Map<PdfCell, StructuredTextItem[]>(
-    ordered.map((cell) => [cell, []]),
-  );
+  const grouped = new Map<PdfCell, StructuredTextItem[]>();
   for (const item of items) {
     if (!item.str.trim() || item.y > top || item.y < bottom) continue;
-    const cell = ordered.find(
+    const cell = leaves.find(
       (c) =>
         item.x >= c.left - EDGE &&
         item.x + item.width <= c.right + EDGE &&
@@ -161,7 +165,21 @@ export function tableCellItems(
         item.y <= c.top + EDGE,
     );
     if (!cell) return null;
-    grouped.get(cell)?.push(item);
+    grouped.set(cell, [...(grouped.get(cell) ?? []), item]);
   }
-  return { items: [...grouped.values()].filter((g) => g.length), top, bottom };
+  // The tops of one row can differ slightly. No cell is that short. An empty
+  // cell says nothing about the row of the others.
+  const rows: PdfCell[][] = [];
+  for (const cell of [...grouped.keys()].sort((a, b) => b.top - a.top)) {
+    const row = rows.at(-1);
+    const first = row?.[0];
+    const last = row?.at(-1);
+    if (!row || !first || !last || last.top - cell.top >= MIN_SIDE)
+      rows.push([cell]);
+    // Close to the last one but not to the first: the row is not clear.
+    else if (first.top - cell.top >= MIN_SIDE) return null;
+    else row.push(cell);
+  }
+  const ordered = rows.flatMap((row) => row.sort((a, b) => a.left - b.left));
+  return { items: ordered.map((cell) => grouped.get(cell) ?? []), top, bottom };
 }
