@@ -1,6 +1,7 @@
 import { sumExactCredits } from "@ea/engine";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { Fragment } from "react";
 import {
   Alert,
   AlertDescription,
@@ -8,6 +9,7 @@ import {
 } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { DestinationArt } from "./destination-art";
+import { keptWork } from "./destinations";
 import { formatAcademicYear, formatCredits } from "./hero";
 import { Icon } from "./icons";
 import type { StudentHome } from "./types";
@@ -59,9 +61,13 @@ export async function HomeOnboarding({
     return null;
   }
 
-  const t = await getTranslations("StudentHomeOnboarding");
+  const [t, tDest] = await Promise.all([
+    getTranslations("StudentHomeOnboarding"),
+    getTranslations("StudentHomeDestinations"),
+  ]);
   const isCoursesStep = home.state === "sin_asignaturas";
   const isDestinationsStep = home.state === "sin_destinos";
+  const kept = isCoursesStep ? keptWork(home) : [];
   const catalogAvailable = home.originCatalogAvailable !== false;
   const activeStepIndex = isCoursesStep ? 1 : 2;
 
@@ -153,6 +159,20 @@ export async function HomeOnboarding({
           <AlertTitle>{t("coursesClearedHeading")}</AlertTitle>
           <AlertDescription>{t("coursesClearedBody")}</AlertDescription>
         </Alert>
+      ) : null}
+
+      {kept.length > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {t("workKept")}{" "}
+          {kept.map((work, index) => (
+            <Fragment key={work.id}>
+              {index > 0 ? " · " : null}
+              <Link href={work.href} className={TEXT_LINK}>
+                {work.name} ({tDest("work", work)})
+              </Link>
+            </Fragment>
+          ))}
+        </p>
       ) : null}
 
       <section

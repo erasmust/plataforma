@@ -1,3 +1,4 @@
+import { planHref } from "../plan/_plan/join";
 import {
   formatCourseList,
   hasMissingGuides,
@@ -38,10 +39,11 @@ export type Headline =
   | { kind: "sin_asignaturas" }
   | { kind: "sin_destinos" }
   | { kind: "sin_analisis"; destination: string; coverage: Coverage }
-  | { kind: "analizando"; destination: string }
+  | { kind: "analizando"; destination: string; others: boolean }
   | { kind: "fallido"; destination: string }
   /** The analysis cannot be compared with today's credits (Motor rule). */
-  | { kind: "sin_comparar" | PlanIssue; destination: string }
+  | { kind: "sin_comparar"; destination: string; outdated: boolean }
+  | { kind: PlanIssue; destination: string }
   /** Up to date, but with no figure to give; analysing again won't help. */
   | {
       kind: NoFigure;
@@ -111,7 +113,11 @@ export function headlineFor(home: StudentHome): Headline {
       coverage: focus.coverage ?? "desconocida",
     };
   if (analysis.status === "queued" || analysis.status === "running")
-    return { kind: "analizando", destination };
+    return {
+      kind: "analizando",
+      destination,
+      others: home.destinations.length > 1,
+    };
   if (analysis.status === "failed" || !focus.totals)
     return { kind: "fallido", destination };
 
@@ -128,7 +134,11 @@ export function headlineFor(home: StudentHome): Headline {
   if (!focus.totals.comparable) {
     return hasMissingGuides(home) && !focus.repeatable
       ? { kind: "sin_guias", destination, courses: missingGuideTitles(home) }
-      : { kind: "sin_comparar", destination };
+      : {
+          kind: "sin_comparar",
+          destination,
+          outdated: analysis.outdated ?? false,
+        };
   }
 
   const total = home.origin?.creditsTotal ?? "0";
@@ -183,7 +193,7 @@ export type NextStepView = {
   /** The step is about another destination, so its button has to name it. */
   elsewhere: boolean;
   /** The primary action label depends on the rule and, for drafts, on whether one exists. */
-  primaryLabel: NextStep["rule"] | "abrir_borrador";
+  primaryLabel: NextStep["rule"] | "abrir_borrador" | "unir_a_mano";
 };
 
 function homeLink(destinationId: string, courseId?: string): string {
@@ -270,7 +280,10 @@ function stepView(
     case "repetir_analisis":
       return {
         rule: step.rule,
-        values: { destination: nameOf(step.destinationId) },
+        values: {
+          destination: nameOf(step.destinationId),
+          why: ("why" in step && step.why) || "other",
+        },
         href: `/estudiante/analisis/${step.analysisId}`,
         primaryLabel: step.rule,
       };
@@ -278,7 +291,13 @@ function stepView(
     case "reintentar_analisis":
       return {
         rule: step.rule,
-        values: { destination: nameOf(step.destinationId) },
+        values: {
+          destination: nameOf(step.destinationId),
+          joined: String(
+            step.destinationId === home.focus.destinationId &&
+              (home.proposal?.blockCount ?? 0) > 0,
+          ),
+        },
         href: "/estudiante/analisis",
         primaryLabel: step.rule,
       };
@@ -310,15 +329,28 @@ function stepView(
       };
     case "crear_borrador": {
       const analysisId = analysisOf(step.destinationId);
-      const totals = home.destinations.find(
+      const focus = home.destinations.find(
         (d) => d.institutionId === step.destinationId,
-      )?.totals;
+      );
+      const totals = focus?.totals;
+      // It recommends nothing, so there is nothing to start a draft from.
+      const partial = focus?.analysis?.isPartial === true && !step.draftId;
+      const values = {
+        destination: nameOf(step.destinationId),
+        empty: partial
+          ? "partial"
+          : String(totals ? withoutCandidates(totals) : false),
+      };
+      if (partial)
+        return {
+          rule: step.rule,
+          values,
+          href: planHref(step.destinationId),
+          primaryLabel: "unir_a_mano",
+        };
       return {
         rule: step.rule,
-        values: {
-          destination: nameOf(step.destinationId),
-          empty: String(totals ? withoutCandidates(totals) : false),
-        },
+        values,
         href: step.draftId
           ? `/estudiante/propuestas/${step.draftId}`
           : analysisId
@@ -327,6 +359,17 @@ function stepView(
         primaryLabel: step.draftId ? "abrir_borrador" : step.rule,
       };
     }
+    case "unir_asignaturas":
+      return {
+        rule: step.rule,
+        values: {
+          destination: nameOf(step.destinationId),
+          count: step.count,
+          version: home.proposal?.versions.at(-1)?.versionNumber ?? 0,
+        },
+        href: planHref(step.destinationId),
+        primaryLabel: step.rule,
+      };
     case "guardar_version":
     case "propuesta_al_dia":
       return {
@@ -334,6 +377,8 @@ function stepView(
         values: {
           destination: nameOf(step.destinationId),
           version: home.proposal?.versions.at(-1)?.versionNumber ?? 0,
+          left: ("withoutGuide" in step && step.withoutGuide) || 0,
+          older: String("older" in step && step.older === true),
         },
         href: `/estudiante/propuestas/${step.draftId}`,
         primaryLabel: step.rule,

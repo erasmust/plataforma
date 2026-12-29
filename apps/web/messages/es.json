@@ -346,7 +346,7 @@
     "sin_analisis": "{destination} todavía no está analizado",
     "sin_analisisSub": "{coverage, select, disponible {Hay guías publicadas para tus asignaturas. Analízalo para ver qué podrías cursar.} parcial {Solo hay guías publicadas para parte de tus asignaturas.} sin_guias {Todavía no hay guías publicadas de este destino.} other {Analízalo para ver qué podrías cursar.}}",
     "analizando": "Estamos analizando {destination}",
-    "analizandoSub": "Suele tardar unos minutos. Mientras tanto puedes revisar tus otros destinos.",
+    "analizandoSub": "Suele tardar unos minutos.{others, select, true { Mientras tanto puedes revisar tus otros destinos.} other {}}",
     "fallido": "El análisis de {destination} no se pudo completar",
     "fallidoSub": "Puedes volver a pedirlo desde «Tus análisis».",
     "parcial": "{notEvaluated, select, 0 {No hemos encontrado candidatas en <dest>{destination}</dest> para tus {total} créditos} other {En <dest>{destination}</dest> hay candidatas para <num>{notEvaluated}</num> de {total} créditos, todavía sin evaluar}}",
@@ -363,8 +363,8 @@
     "fuera_planSub": "No tenemos algunas de tus asignaturas en tu plan actual, así que todavía no podemos comparar los créditos. Si alguna no es de tu plan, cámbiala.",
     "plan_desconocido": "{destination}: no se puede comprobar tu plan de estudios",
     "plan_desconocidoSub": "No tenemos las asignaturas del plan de estudios de tu titulación, así que no sabemos si las que has elegido pertenecen a él ni si sus guías están publicadas.",
-    "sin_comparar": "{destination}: vuelve a analizar con tus datos de hoy",
-    "sin_compararSub": "El último análisis no se puede comparar con tus créditos de ahora: repítelo para ver qué asignaturas encajan. Lo que encontró y sus citas siguen en el análisis.",
+    "sin_comparar": "{destination}: {outdated, select, true {el análisis es anterior a tus últimos cambios} other {vuelve a analizar con tus datos de hoy}}",
+    "sin_compararSub": "{outdated, select, true {Has cambiado tu perfil o tus asignaturas después de pedirlo, así que ya no dice qué encaja con lo que tienes ahora. Lo que encontró y sus citas siguen en el análisis.} other {El último análisis no se puede comparar con tus créditos de ahora: repítelo para ver qué asignaturas encajan. Lo que encontró y sus citas siguen en el análisis.}}",
     "sin_candidatas": "No hemos encontrado candidatas en {destination} para tus {total} créditos",
     "sin_candidatasSub": "El análisis no propone ninguna asignatura para las tuyas. Puedes consultar sus dudas, buscar tú una alternativa o mirar otro destino.",
     "sin_guias_destino": "{destination}: todavía no se puede comprobar qué podrías cursar",
@@ -374,9 +374,19 @@
     "sin_guias": "{destination}: {count, plural, =0 {falta una guía de tus asignaturas} one {falta la guía de {courses}} other {faltan las guías de {courses}}}",
     "sin_guiasSub": "Sin {count, plural, =0 {esa guía publicada} one {esa guía publicada} other {esas guías publicadas}} no se puede comparar el análisis con tus créditos de origen, y volver a analizar no lo cambiará. Lo que encontró y sus citas siguen en el análisis."
   },
+  "StudentHomeFacts": {
+    "label": "Hecho hasta ahora",
+    "analisis": "{state, select, listo {Analizado el {date}} parcial {Analizado el {date}, sin lectura automática} revisar {Análisis del {date}, por revisar} anterior {Análisis del {date}, anterior a tus últimos cambios} en_curso {Análisis en curso} other {El último análisis no se completó}}",
+    "unidas": "{joined} de {total, plural, one {# asignatura unida} other {# asignaturas unidas}}",
+    "version": "v{version} guardada el {date}{changed, select, true {, con cambios después} other {}}",
+    "sin_version": "Sin versión guardada"
+  },
   "StudentHomeSince": {
     "analizado": "{destination} ya está analizado",
-    "fallido": "No se pudo analizar {destination}"
+    "fallido": "No se pudo analizar {destination}",
+    "label": "Desde tu última visita, el {date}",
+    "guia_cambiada": "Ha cambiado una guía o una norma de {destination}",
+    "plazo": "{label} {days, plural, =0 {vence hoy} one {vence mañana} other {vence en # días}}"
   },
   "StudentHomeOnboarding": {
     "profileSavedHeading": "Perfil guardado",
@@ -391,8 +401,8 @@
     "coursesCta": "Elegir asignaturas",
     "destinationsKicker": "Perfil completado",
     "destinationsTitle": "Explora tus destinos",
-    "destinationsBodyWithCredits": "Has guardado {count, plural, one {# asignatura} other {# asignaturas}} de origen ({credits}). Ya puedes explorar opciones para tu movilidad.",
-    "destinationsBodyCountOnly": "Has guardado {count, plural, one {# asignatura} other {# asignaturas}} de origen. Ya puedes explorar opciones para tu movilidad.",
+    "destinationsBodyWithCredits": "Has guardado {count, plural, one {# asignatura} other {# asignaturas}} de origen ({credits}). Mira qué destinos hay para tu titulación y tu curso, y guarda los que te interesen.",
+    "destinationsBodyCountOnly": "Has guardado {count, plural, one {# asignatura} other {# asignaturas}} de origen. Mira qué destinos hay para tu titulación y tu curso, y guarda los que te interesen.",
     "destinationsCreditsAmount": "{value} {system}",
     "destinationsMissingCredits": "{count, plural, one {# sin créditos confirmados} other {# sin créditos confirmados}}",
     "destinationsCta": "Explorar destinos",
@@ -413,7 +423,8 @@
     "routeStep3Desc": "Dónde podrías estudiar",
     "routeStep3Gain": "Verás posibles encajes con citas de las guías y lo que no se puede comprobar. Podrás preparar un borrador para tu coordinación.",
     "routeStepDoneSr": "(completado)",
-    "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo por confirmar}}"
+    "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo por confirmar}}",
+    "workKept": "Lo que ya hiciste sigue guardado:"
   },
   "StudentHomeNextStep": {
     "label": "Próximo paso",
@@ -437,7 +448,7 @@
     "revisar_guia_cambiadaBody": "Una guía o una norma ha cambiado desde entonces, y lo que ves puede no estar al día.",
     "revisar_guia_cambiadaCta": "Revisar el análisis",
     "analizar_destinoTitle": "Analiza {destination}",
-    "analizar_destinoBody": "Es un destino en estudio que todavía no tiene análisis.",
+    "analizar_destinoBody": "{joined, select, true {Ya has unido asignaturas por tu cuenta, pero este destino todavía no tiene análisis.} other {Es un destino en estudio que todavía no tiene análisis.}}",
     "analizar_destinoCta": "Pedir el análisis",
     "reintentar_analisisTitle": "Vuelve a analizar {destination}",
     "reintentar_analisisBody": "El último análisis no se completó.",
@@ -446,7 +457,7 @@
     "esperar_analisisBody": "{outdated, select, true {Se pidió antes de tu selección actual. Cuando termine, repítelo para ver el encaje de hoy.} other {Te lo mostramos aquí en cuanto termine.}}",
     "esperar_analisisCta": "Ver el análisis",
     "repetir_analisisTitle": "Vuelve a analizar {destination}",
-    "repetir_analisisBody": "El último análisis no se puede comparar con tu selección y sus guías de hoy. Repítelo para ver qué asignaturas encajan ahora.",
+    "repetir_analisisBody": "{why, select, anterior {Has cambiado tu perfil o tus asignaturas después del último análisis. Repítelo para ver qué encaja ahora.} guias {Hay guías publicadas que el último análisis no leyó. Repítelo para que las tenga en cuenta.} other {El último análisis no se puede comparar con tu selección y sus guías de hoy. Repítelo para ver qué asignaturas encajan ahora.}}",
     "repetir_analisisCta": "Repetir el análisis",
     "falta_guiaTitle": "{count, plural, =0 {Falta una guía de tus asignaturas} one {Falta la guía de {courses}} other {Faltan las guías de {courses}}}",
     "falta_guiaBody": "Volver a analizar no lo cambiará mientras no {count, plural, =0 {se publique} one {se publique} other {se publiquen}}. Puedes esperar o elegir otra asignatura.",
@@ -464,17 +475,22 @@
     "comprobar_equivalenciaBody": "Hay una candidata, pero el análisis no pudo evaluar la equivalencia. Consulta sus citas y sus dudas.",
     "comprobar_equivalenciaCta": "Ver la equivalencia",
     "crear_borradorTitle": "Prepara tu propuesta para {destination}",
-    "crear_borradorBody": "{empty, select, true {El análisis no trae candidatas: en el borrador puedes unir tú las asignaturas.} other {Empieza un borrador con las equivalencias del análisis.}}",
+    "crear_borradorBody": "{empty, select, partial {El análisis no tuvo una lectura automática válida, así que no recomienda nada: ves las candidatas sin evaluar y puedes unir tú las asignaturas.} true {El análisis no trae candidatas: en el borrador puedes unir tú las asignaturas.} other {Empieza un borrador con las equivalencias del análisis.}}",
     "crear_borradorCta": "Crear borrador",
     "guardar_versionTitle": "Guarda una versión de tu propuesta",
     "guardar_versionBody": "{version, plural, =0 {Tu borrador para {destination} aún no tiene ninguna versión guardada.} other {Has cambiado tu borrador para {destination} después de guardar la v#.}}",
     "guardar_versionCta": "Abrir borrador",
-    "propuesta_al_diaTitle": "Tu propuesta para {destination} está al día",
-    "propuesta_al_diaBody": "Puedes descargarla en PDF NO OFICIAL para tu tutoría.",
+    "propuesta_al_diaTitle": "{older, select, true {Comprueba tu propuesta para {destination}} other {{left, plural, =0 {Tu propuesta para {destination} está al día} other {Tu propuesta para {destination} está guardada}}}}",
+    "propuesta_al_diaBody": "{older, select, true {Guardaste la v{version} antes del último análisis: mira si lo que uniste sigue encajando.} other {Puedes descargarla en PDF NO OFICIAL para tu tutoría.}}{left, plural, =0 {} one { Queda fuera # asignatura: faltan guías por publicar.} other { Quedan fuera # asignaturas: faltan guías por publicar.}}",
     "propuesta_al_diaCta": "Abrir propuesta",
-    "abrir_borradorCta": "Abrir borrador"
+    "abrir_borradorCta": "Abrir borrador",
+    "unir_a_manoCta": "Unir asignaturas",
+    "unir_asignaturasTitle": "{count, plural, one {Te falta # asignatura por unir} other {Te faltan # asignaturas por unir}} en {destination}",
+    "unir_asignaturasBody": "La v{version} de tu propuesta no {count, plural, one {la} other {las}} incluye. Puedes {count, plural, one {unirla} other {unirlas}} en «Tu semestre» y guardar otra versión.",
+    "unir_asignaturasCta": "Unir asignaturas"
   },
   "StudentHomePreferences": {
+    "courses": "{count, plural, =0 {Tus asignaturas} one {# asignatura} other {# asignaturas}}",
     "sentence": "{hasDegree, select, true {Estudias <profile>{degree}</profile> y quieres} other {Quieres}} cursar <selection>{courses, plural, =0 {tus asignaturas} one {# asignatura} other {# asignaturas}}</selection>{hasLanguages, select, true { en <profile>{languages}</profile>} other {}}, {length, select, semestre {en el} anual {durante el} other {con}} <profile>{period}</profile>{hasYear, select, true { de <profile>{year}</profile>} other {}}.",
     "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo por confirmar}}"
   },
@@ -505,7 +521,8 @@
     "noApplicationDate": "Plazo por confirmar",
     "withUniversity": "Con tu universidad",
     "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo por confirmar}}",
-    "atTheEnd": "Al terminar"
+    "atTheEnd": "Al terminar",
+    "missing_unir_asignaturas": "unir alguna asignatura"
   },
   "StudentHomeTodo": {
     "title": "Te toca",
@@ -2087,7 +2104,13 @@
     "sharedBlock": "Equivalencia {index}",
     "sharedWith": "con {courses}",
     "review": "Revisar",
-    "search": "Ver"
+    "search": "Ver",
+    "focus_abierto": "Lo último que abriste",
+    "focus_avance": "Donde más has avanzado",
+    "notSaved": "{destination} no está entre tus destinos guardados.",
+    "saveIt": "Guardarlo en Destinos",
+    "unsavedLabel": "Sin guardar:",
+    "work": "{state, select, version {v{version}} borrador {Borrador} analizado {Analizado} analizando {Analizando…} other {Análisis fallido}}"
   },
   "StudentHomeMatrix": {
     "status": "{value, select, recomendada {Recomendada} condicional {Condicional} sin_evaluar {Sin evaluar} sin_cubrir {Sin candidata} sin_analisis {Sin analizar} analizando {Analizando…} fallido {No se pudo analizar} other {Sin evaluar}}",
@@ -2265,7 +2288,7 @@
     "noDate": "Sin fecha publicada",
     "from": "desde el {date}",
     "daysLeft": "{days, plural, =0 {vence hoy} one {vence mañana} other {en # días}}",
-    "empty": "No tenemos próximos plazos confirmados para tus destinos en estudio. Consulta las convocatorias en el Explorador."
+    "empty": "No tenemos próximos plazos confirmados para tus destinos en estudio. Consulta las convocatorias en Destinos."
   },
   "StudentHomeProposal": {
     "title": "Tu propuesta",

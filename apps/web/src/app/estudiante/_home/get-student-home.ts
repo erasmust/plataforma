@@ -22,6 +22,7 @@ import { latestByDestination } from "../analisis/_motor/list";
 import { buildStudentHome, madridDate } from "./build-home";
 import { getOriginSelection } from "./origin-selection";
 import type { StudentHome } from "./types";
+import { destinationsInStudy } from "./work";
 
 type SignedInActor = Extract<Actor, { kind: "user" }>;
 
@@ -55,6 +56,8 @@ export async function getStudentHome(
     courseId?: string | null;
     /** The one opened last, for when `destinationId` is not one of theirs. */
     remembered?: string | null;
+    /** Also what they have done with destinations that are not saved. */
+    unsaved?: boolean;
   } = {},
   now: Date = new Date(),
 ): Promise<StudentHome> {
@@ -80,8 +83,18 @@ export async function getStudentHome(
   const versions = unwrap("versions", versionsResult).versions;
   const lastVisitSince = unwrap("visit", visitResult).since;
 
+  const study = destinationsInStudy({
+    asked: query.destinationId,
+    remembered: query.remembered,
+    unsaved: query.unsaved ?? false,
+    origin: context?.institutionId ?? null,
+    interests,
+    analyses,
+    drafts,
+    versions,
+  });
   const destinationIds = new Set(
-    interests.map((i) => i.destinationInstitutionId),
+    study.followed.map((i) => i.destinationInstitutionId),
   );
   const latestBlocks = analyses
     .filter((a) => destinationIds.has(a.destinationInstitutionId))
@@ -104,7 +117,7 @@ export async function getStudentHome(
           destinationIds,
         )
       : Promise.resolve({ ok: true as const, screening: null }),
-    listInstitutionsByIds([...destinationIds]),
+    listInstitutionsByIds([...destinationIds, ...study.others]),
     listEditionSnapshotsByIds(
       latestBlocks.flatMap((b) => [
         ...b.originCourseEditionIds,
@@ -171,6 +184,7 @@ export async function getStudentHome(
       ? {
           id: context.id,
           updatedAt: context.updatedAt,
+          institutionId: context.institutionId,
           institutionName: degree?.institution.name ?? null,
           degreeName: degree?.name ?? null,
           academicYear: context.academicYear,

@@ -412,6 +412,7 @@ describe("student home: only what the analysis really evaluated (M6-19)", () => 
           rule: "repetir_analisis",
           destinationId: "bo",
           analysisId: "a-bo",
+          why: "anterior",
         });
       }
   });
@@ -919,6 +920,25 @@ describe("student home: state and next step", () => {
       proposals: [],
       otherProposals: 1,
     });
+    // One course of five is not a proposal «al día»: the rest can be joined.
+    expect(buildStudentHome(versioned).nextStep).toEqual({
+      rule: "unir_asignaturas",
+      destinationId: "bo",
+      count: 4,
+    });
+    const chosen = versioned.context?.originCourseIds ?? [];
+    versioned.drafts = [
+      {
+        ...draft,
+        blocks: [
+          proposalBlock(
+            "a-bo",
+            chosen.map((id) => `o-${id}`),
+            [...chosen],
+          ),
+        ],
+      },
+    ];
     expect(buildStudentHome(versioned).nextStep).toEqual({
       rule: "propuesta_al_dia",
       destinationId: "bo",

@@ -17,7 +17,8 @@ export type MissingStep =
   | "comparar_creditos"
   | "propuesta"
   | "guardar_propuesta"
-  | "asignaturas_pendientes";
+  | "asignaturas_pendientes"
+  | "unir_asignaturas";
 
 /** An analysis that exists is never called missing: each state says why. */
 const MISSING_ANALYSIS: Record<
@@ -47,10 +48,14 @@ function missingStep(stage: Stage): MissingStep[] {
       return stage.state === "analizado" ? [] : [MISSING_ANALYSIS[stage.state]];
     case "propuesta":
       if (stage.state === "sin_empezar") return ["propuesta"];
-      return [
-        ...(stage.pending > 0 ? (["asignaturas_pendientes"] as const) : []),
-        ...(stage.state === "guardada" ? [] : (["guardar_propuesta"] as const)),
-      ];
+      if (stage.pending > 0 || stage.state !== "guardada")
+        return [
+          ...(stage.pending > 0 ? (["asignaturas_pendientes"] as const) : []),
+          ...(stage.state === "guardada"
+            ? []
+            : (["guardar_propuesta"] as const)),
+        ];
+      return stage.toJoin > 0 ? ["unir_asignaturas"] : [];
   }
 }
 

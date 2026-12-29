@@ -18,6 +18,7 @@ export type SinceItem =
       kind: "analizado" | "fallido";
       destinationId: string;
       destination: string;
+      analysisId: string;
     }
   | {
       kind: "guia_cambiada";
@@ -45,12 +46,23 @@ export function sinceLastVisit(home: StudentHome): SinceView | null {
   if (Number.isNaN(since)) return null;
 
   const items: SinceItem[] = [];
-  for (const d of home.destinations) {
-    const a = d.analysis;
+  const done = [
+    ...home.destinations.map((d) => ({
+      destinationId: d.institutionId,
+      destination: d.name,
+      analysis: d.analysis,
+    })),
+    ...(home.otherWork ?? []).map((d) => ({
+      destinationId: d.destinationId,
+      destination: d.name,
+      analysis: d.analysis,
+    })),
+  ];
+  for (const { analysis: a, ...names } of done) {
     if (!a) continue;
-    const base = { destinationId: d.institutionId, destination: d.name };
+    const base = { ...names, analysisId: a.id };
     if (a.status === "needs_review" && after(a.reviewMarkedAt, since))
-      items.push({ kind: "guia_cambiada", ...base, analysisId: a.id });
+      items.push({ kind: "guia_cambiada", ...base });
     else if (
       (a.status === "completed" || a.status === "needs_review") &&
       after(a.completedAt, since)

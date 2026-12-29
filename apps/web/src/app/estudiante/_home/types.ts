@@ -31,6 +31,8 @@ export type HomeDestinationAnalysis = {
   completedAt: string | null;
   /** When a changed guide or rule marked it for review (needs_review). */
   reviewMarkedAt: string | null;
+  /** Something was saved in the profile or the selection after asking for it. */
+  outdated?: true;
 };
 
 export type HomeDestinationTotals = {
@@ -81,6 +83,18 @@ export type HomeDestination = {
   totals: HomeDestinationTotals | null;
   /** One of the three destinations the student compares (M6-25). */
   finalist?: boolean;
+  /** In focus for what the student has done with it, not saved in Destinos. */
+  notSaved?: true;
+};
+
+/** What the student has done with a destination neither saved nor in focus. */
+export type OtherWork = {
+  destinationId: string;
+  name: string;
+  analysis: HomeDestinationAnalysis | null;
+  /** Only with some course joined. */
+  draftId: string | null;
+  version: number | null;
 };
 
 export type HomeDestinationCourse = {
@@ -224,7 +238,13 @@ export type NextStep =
   | { rule: "analizar_destino"; destinationId: string }
   | { rule: "reintentar_analisis"; destinationId: string; analysisId: string }
   /** The result in focus cannot be compared with today's selection. */
-  | { rule: "repetir_analisis"; destinationId: string; analysisId: string }
+  | {
+      rule: "repetir_analisis";
+      destinationId: string;
+      analysisId: string;
+      /** The selection changed since, or there are guides it did not read. */
+      why?: "anterior" | "guias";
+    }
   /** The same, but a chosen course has no guide: repeating won't solve it. */
   | { rule: "falta_guia"; destinationId: string }
   /** The analysis had no guide of the destination: nothing can be checked. */
@@ -237,7 +257,17 @@ export type NextStep =
   /** No draft, or an empty one (`draftId` set): there is nothing to version yet. */
   | { rule: "crear_borrador"; destinationId: string; draftId: string | null }
   | { rule: "guardar_version"; destinationId: string; draftId: string }
-  | { rule: "propuesta_al_dia"; destinationId: string; draftId: string }
+  /** Its last version is saved and leaves out courses that can be joined. */
+  | { rule: "unir_asignaturas"; destinationId: string; count: number }
+  | {
+      rule: "propuesta_al_dia";
+      destinationId: string;
+      draftId: string;
+      /** Courses left out because their guide is not published. */
+      withoutGuide?: number;
+      /** The version was saved before the last analysis ended. */
+      older?: true;
+    }
   /** `outdated`: asked before the saved selection, so it will not show its fit. */
   | { rule: "esperar_analisis"; destinationId: string; outdated?: true };
 
@@ -267,6 +297,10 @@ export type StudentHome = {
   alerts: HomeAlert[];
   destinations: HomeDestination[];
   focus: { destinationId: string | null; courseId: string | null };
+  /** Why that destination, when there are others. */
+  focusReason?: "abierto" | "avance";
+  /** Most done first. */
+  otherWork?: OtherWork[];
   matrix: MatrixRow[];
   evidence: EvidencePanel | null;
   proposal: HomeProposal | null;

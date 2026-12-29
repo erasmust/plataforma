@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Button } from "../../../components/ui/button";
 import { DestinationArt } from "./destination-art";
+import { doneFacts, factMessage } from "./facts";
 import {
   formatCredits,
   type Headline,
@@ -15,7 +16,7 @@ import { HomeDestinations } from "./home-destinations";
 import { HomePhases } from "./home-phases";
 import { formatCourseList } from "./missing-guides";
 import type { StudentHome } from "./types";
-import { BUTTON, CARD } from "./ui";
+import { BUTTON, CARD, INLINE_LINK } from "./ui";
 
 const listFormat = new Intl.ListFormat("es", {
   style: "long",
@@ -55,10 +56,23 @@ async function HeadlineText({ headline }: { headline: Headline }) {
         sub: [t("sin_guiasSub", { count: headline.courses.length })],
       };
     case "analizando":
+      return {
+        title: t("analizando", { destination: headline.destination }),
+        sub: [t("analizandoSub", { others: String(headline.others) })],
+      };
+    case "sin_comparar": {
+      const outdated = String(headline.outdated);
+      return {
+        title: t("sin_comparar", {
+          destination: headline.destination,
+          outdated,
+        }),
+        sub: [t("sin_compararSub", { outdated })],
+      };
+    }
     case "fallido":
     case "fuera_plan":
     case "plan_desconocido":
-    case "sin_comparar":
       return {
         title: t(headline.kind, { destination: headline.destination }),
         sub: [t(`${headline.kind}Sub`)],
@@ -160,36 +174,94 @@ async function HeadlineText({ headline }: { headline: Headline }) {
   }
 }
 
-/** The one primary button of the page; «Te toca» explains the same step. */
-async function NextStepButton({ view }: { view: NextStepView }) {
-  const t = await getTranslations("StudentHomeNextStep");
+/** What is already done with the destination, with its dates. */
+async function Facts({ home }: { home: StudentHome }) {
+  const facts = doneFacts(home);
+  if (facts.length === 0) return null;
+  const t = await getTranslations("StudentHomeFacts");
+  return (
+    <ul
+      aria-label={t("label")}
+      className="mt-3 text-sm text-pretty text-muted-foreground"
+    >
+      {facts.map((fact, index) => {
+        const { key, values } = factMessage(fact);
+        return (
+          <li key={fact.kind} className="inline">
+            {t(key, values)}
+            {index < facts.length - 1 ? (
+              <span aria-hidden="true"> · </span>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * The next step, said once in the whole page. The link of its button covers
+ * the box, so all of it leads to the exact place.
+ */
+async function NextStep({
+  view,
+  analysisHref,
+}: {
+  view: NextStepView;
+  analysisHref: string | null;
+}) {
+  const [t, tDest] = await Promise.all([
+    getTranslations("StudentHomeNextStep"),
+    getTranslations("StudentHomeDestinations"),
+  ]);
   const action = t(`${view.primaryLabel}Cta`);
   // The evidence is a bottom sheet on phones: the same marks as the courses
   // of «Tu semestre» open it, instead of jumping to a closed dialog.
   const sheet = view.href.endsWith("#evidencia")
     ? { "data-sheet": "", "data-select": "" }
     : {};
+  // It can name a destination: long names take more lines, never a cut.
   return (
-    // It can name a destination: long names take more lines, never a cut.
-    <Button
-      asChild
-      className={`h-auto max-w-full py-1.5 text-center whitespace-normal wrap-anywhere ${BUTTON}`}
-    >
-      <Link href={view.href} {...sheet}>
-        {view.elsewhere
-          ? t("ctaElsewhere", {
-              action,
-              destination: view.values.destination ?? "",
-            })
-          : action}
-      </Link>
-    </Button>
+    <div className="relative mt-4 rounded-[8px] bg-soft p-3.5 transition-colors hover:bg-tint">
+      <p className="text-xs font-semibold text-accent-text">{t("label")}</p>
+      <h2 className="mt-0.5 text-body leading-[1.45] font-semibold wrap-break-word text-foreground">
+        {t(`${view.rule}Title`, view.values)}
+      </h2>
+      <p className="mt-1 text-sm text-pretty text-muted-foreground">
+        {t(`${view.rule}Body`, view.values)}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button
+          asChild
+          className={`h-auto max-w-full py-1.5 text-center whitespace-normal wrap-anywhere after:absolute after:inset-0 after:rounded-[8px] ${BUTTON}`}
+        >
+          <Link href={view.href} {...sheet}>
+            {view.elsewhere
+              ? t("ctaElsewhere", {
+                  action,
+                  destination: view.values.destination ?? "",
+                })
+              : action}
+          </Link>
+        </Button>
+        {analysisHref && analysisHref !== view.href ? (
+          // Above the link that covers the box.
+          <Button
+            asChild
+            variant="outline"
+            className={`relative z-1 ${BUTTON}`}
+          >
+            <Link href={analysisHref}>{tDest("openAnalysis")}</Link>
+          </Button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
 /**
  * Main piece of the student home (M6-24): the headline about the destination
- * in focus, the next action, the other destinations, the drawing of the city
+ * in focus, what is done with it, the next step, the other destinations, the drawing of the city
  * and the phases of the mobility. It holds the only primary button.
  */
 export async function HomeHero({ home }: { home: StudentHome }) {
@@ -209,8 +281,13 @@ export async function HomeHero({ home }: { home: StudentHome }) {
       aria-labelledby="titular"
       className={`flex flex-col overflow-hidden ${CARD}`}
     >
-      <div className="grid min-h-[264px] @max-[600px]/home:min-h-0 @min-[600px]/home:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @min-[1000px]/home:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)]">
+      <div className="grid min-h-[264px] @max-[600px]/home:min-h-0 @min-[600px]/home:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @min-[1000px]/home:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="min-w-0 self-center px-7 py-[26px] @max-[1000px]/home:px-5 @max-[600px]/home:px-[18px] @max-[600px]/home:py-5">
+          {home.focusReason ? (
+            <p className="mb-1.5 text-xs font-semibold text-accent-text">
+              {t(`focus_${home.focusReason}`)}
+            </p>
+          ) : null}
           <h1
             id="titular"
             tabIndex={-1}
@@ -223,14 +300,19 @@ export async function HomeHero({ home }: { home: StudentHome }) {
               {sub.join(" ")}
             </p>
           ) : null}
-          <div className="mt-5 flex flex-wrap gap-2">
-            <NextStepButton view={next} />
-            {analysisHref && analysisHref !== next.href ? (
-              <Button asChild variant="outline" className={BUTTON}>
-                <Link href={analysisHref}>{t("openAnalysis")}</Link>
-              </Button>
-            ) : null}
-          </div>
+          <NextStep view={next} analysisHref={analysisHref} />
+          <Facts home={home} />
+          {focus?.notSaved ? (
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {t("notSaved", { destination: focus.name })}{" "}
+              <Link
+                href={`/estudiante/comparar?${new URLSearchParams({ destino: focus.institutionId })}`}
+                className={INLINE_LINK}
+              >
+                {t("saveIt")}
+              </Link>
+            </p>
+          ) : null}
           <HomeDestinations home={home} />
         </div>
         <div className="relative overflow-hidden @max-[600px]/home:hidden">

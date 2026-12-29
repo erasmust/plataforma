@@ -20,7 +20,8 @@ const draft = (over: Partial<HomeProposal> = {}): HomeProposal => ({
   title: "Propuesta",
   updatedAt: "2026-12-02T10:00:00.000Z",
   blockCount: 2,
-  courseIds: [],
+  // The one chosen course: a proposal that leaves it out is not finished.
+  courseIds: ["c1"],
   hasUnversionedChanges: false,
   versions: [
     { id: "v1", versionNumber: 1, createdAt: "2026-12-02T10:00:00.000Z" },
@@ -113,6 +114,12 @@ describe("journeyStages", () => {
       "hecho",
       "hecho",
     ]);
+  });
+
+  it("does not finish while a saved proposal leaves courses out", () => {
+    expect(statuses(home(analysis(), draft({ courseIds: [] })))?.[3]).toBe(
+      "actual",
+    );
   });
 
   it("asks to review a changed analysis even with a saved proposal", () => {
