@@ -17,7 +17,10 @@ type Edition = {
 
 export type PaperCourse = {
   key: string;
+  code: string;
   title: string;
+  /** Teaching period of its guide. */
+  period: Item["period"];
   credits: string;
   system: string;
   href: string | null;
@@ -79,7 +82,9 @@ export function proposalPaper(input: {
   };
   const course = (item: Item, i: number): PaperCourse => ({
     key: `${item.editionId ?? item.code}:${i}`,
+    code: item.code,
     title: item.title,
+    period: item.period,
     credits: item.creditsValue,
     system: item.creditsSystem,
     href: facts(item).href,
