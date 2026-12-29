@@ -499,6 +499,9 @@ describe("scrubPiiText (I1-06)", () => {
     "Look at example.com for the exercises.",
     "Producto y = W @ x.reshape(3) en NumPy.",
     "Calcula W @ x.lt(0) en pandas.",
+    "Calcula W @ x.mT con PyTorch.",
+    "Usa model.weight @ x.reshape(3) y model.weight @ x.mT.",
+    "Compara df.a @ df.at[0] con df.a @ df.lt(0).",
     "Python 3.2 at python.org, e.g. at uni.edu.",
     "Consulta la documentación at python.org.",
     "El operador arroba multiplica matrices. Se explica en el punto dos.",
@@ -519,7 +522,16 @@ describe("scrubPiiText (I1-06)", () => {
 
   it("removes an address whatever way each sign is written", () => {
     const left: string[] = [];
-    const dots = [".", " punto ", "[punto]", " (punto) ", " [dot] ", " dot "];
+    const dots = [
+      ".",
+      " punto ",
+      "[punto]",
+      " (punto) ",
+      " [dot] ",
+      " dot ",
+      "[ punto ]",
+      " . ",
+    ];
     const signs = [
       "@",
       " @ ",
@@ -528,13 +540,22 @@ describe("scrubPiiText (I1-06)", () => {
       " (at) ",
       " <@> ",
       " at ",
+      "[ arroba ]",
+      "_at_",
+      " -arroba- ",
+      "\u00a0arroba\u00a0",
     ];
-    for (const nameDot of dots)
+    const domains = [["es"], ["no"], ["com"], ["university"], ["edu", "ar"]];
+    for (const nameDot of [...dots, ""])
       for (const sign of signs)
         for (const dot of dots)
-          for (const domain of [["es"], ["no"], ["com"], ["edu", "ar"]]) {
-            // The only one left: it reads the same as «A @ B.no».
-            if (sign === " @ " && dot === "." && domain[0] === "no") continue;
+          for (const domain of domains) {
+            // Without a dot in the name these read as code or as prose:
+            // «A @ B.no», «look at big dot com».
+            if (nameDot === "" && sign === " at ") continue;
+            if (nameDot === "" && sign === " @ " && dot === ".") {
+              if (domain[0] === "no") continue;
+            }
             const address = `ana${nameDot}ficticia${sign}${["ejemplo", ...domain].join(dot)}`;
             const text = `Escribe a ${address}`;
             const result = scrubPiiText(text);
@@ -556,6 +577,9 @@ describe("scrubPiiText (I1-06)", () => {
       "a arroba ",
       "a.a at ",
       "a arroba a punto ",
+      "a . ",
+      "a_at_",
+      "a.a @ a . ",
     ])
       scrubPiiText(part.repeat(20_000));
     expect(performance.now() - started).toBeLessThan(2_000);
