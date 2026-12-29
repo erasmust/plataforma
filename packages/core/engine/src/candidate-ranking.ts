@@ -1342,3 +1342,43 @@ export function rankCandidateEditions(
     ({ pairScoresByOriginEditionId: _pairScores, ...score }) => score,
   );
 }
+
+type GuideText = Pick<
+  AnalysisEditionInput,
+  "title" | "contents" | "learningOutcomes"
+>;
+
+/**
+ * The subjects two guides are both about, named in Spanish: the one in the
+ * title of each guide has to appear in the other. It reads the concepts of the
+ * ranking and changes no score. Empty when a title names no known subject, so
+ * nothing is claimed about it. Takes one guide first to compare it with many.
+ */
+export function subjectsSharedWith(
+  guide: GuideText,
+): (other: GuideText) => string[] {
+  const read = (title: string, ...fields: string[]) =>
+    weightText(analyzeText(new Map(), title, ...fields), null);
+  const whole = ({ title, contents, learningOutcomes }: GuideText) =>
+    read(title, contents ?? "", learningOutcomes ?? "");
+  const named = (from: WeightedText, to: WeightedText) =>
+    [...from.titleConcepts.weights.keys()].filter(
+      (id) =>
+        to.concepts.weights.has(id) &&
+        conceptCredit(id, from, to) === 1 &&
+        conceptCredit(id, to, from) === 1,
+    );
+  const own = whole(guide);
+  const names: Readonly<Record<string, { es: string | string[] }>> = glossary;
+  return (other) => {
+    // The title alone decides its subjects: most guides stop here, unread.
+    const titled = [...read(other.title).titleConcepts.weights.keys()];
+    if (!titled.some((id) => own.concepts.weights.has(id))) return [];
+    const theirs = whole(other);
+    const [there, back] = [named(own, theirs), named(theirs, own)];
+    if (there.length === 0 || back.length === 0) return [];
+    return [...new Set([...there, ...back])]
+      .flatMap((id) => [names[id]?.es ?? []].flat().slice(0, 1))
+      .sort();
+  };
+}

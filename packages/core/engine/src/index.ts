@@ -142,6 +142,7 @@ export {
   type RankedCandidateScoreWithPairs,
   rankCandidateEditions,
   rankCandidateEditionsWithPairScores,
+  subjectsSharedWith,
 } from "./candidate-ranking.ts";
 export {
   aggregateDimensionCompatibility,
