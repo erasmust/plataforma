@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sameGuideProvenance } from "./guide-provenance.ts";
+import { sameGuidePage, sameGuideProvenance } from "./guide-provenance.ts";
 
 const original = {
   institutionId: "institution",
@@ -60,5 +60,22 @@ describe("sameGuideProvenance", () => {
       normalizer: null,
     };
     expect(sameGuideProvenance(missing, missing)).toBe(false);
+  });
+});
+
+describe("sameGuidePage", () => {
+  const page = { ...original, sourceId: "source" };
+  it("accepts another text of the same page and course only", () => {
+    expect(sameGuidePage(page, { ...page, ...differentCapture })).toBe(true);
+    for (const other of [
+      { sourceId: "other" },
+      { institutionId: "other" },
+      { connector: "other" },
+      { code: "other" },
+    ])
+      expect(sameGuidePage(page, { ...page, ...other })).toBe(false);
+    expect(
+      sameGuidePage({ ...page, code: null }, { ...page, code: null }),
+    ).toBe(false);
   });
 });

@@ -586,6 +586,22 @@ describe("urjc-pilot-batch guards, deduplication, and planners (I1-09, FU-01)", 
       },
     ]);
 
+    // Reading guides again is off unless the target says after how many days.
+    const recheck = (recheckAfterDays: unknown) =>
+      parseSourceSyncTargets(
+        JSON.stringify([
+          {
+            connector: URJC_CONNECTOR_ID,
+            academicYear: "2026-27",
+            planCode: "2034",
+            recheckAfterDays,
+          },
+        ]),
+      );
+    expect(recheck(30)).toMatchObject([{ recheckAfterDays: 30 }]);
+    for (const days of [0, 6, 366, 30.5, "30", null])
+      expect(() => recheck(days)).toThrow(UrjcBatchError);
+
     // Rejects URJC targets exceeding the per-run cap protecting the 1800 s timeout.
     expect(() =>
       parseSourceSyncTargets(

@@ -373,6 +373,8 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
  */
 export const uamHtmlNormalizer: ContentNormalizer = {
   version: UAM_NORMALIZER_VERSION,
+  // The portal answers with a notice, and no error, while it is down.
+  keepsLastReading: true,
   normalize: ({ bytes, contentType }) => {
     try {
       const parsed = parseHtmlDocument(

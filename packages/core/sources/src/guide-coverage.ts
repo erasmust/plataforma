@@ -165,6 +165,7 @@ export function listGuideEditionEvidence(
     .select({
       extractionId: extraction.id,
       captureId: capture.id,
+      sourceId: source.id,
       institutionId: source.institutionId,
       connector: source.connector,
       code,
