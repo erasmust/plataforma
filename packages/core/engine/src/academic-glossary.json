@@ -3481,12 +3481,12 @@
     "pt": "cadeia de suprimentos"
   },
   "logistics": {
-    "es": "logística",
+    "es": ["logística empresarial", "gestión logística"],
     "en": "logistics",
-    "it": "logistica",
-    "fr": "logistique",
+    "it": "logistica aziendale",
+    "fr": "gestion logistique",
     "de": "Logistik",
-    "pt": "logística"
+    "pt": ["logística empresarial", "gestão logística"]
   },
   "inventory-management": {
     "es": ["gestión de inventarios", "gestión de existencias"],

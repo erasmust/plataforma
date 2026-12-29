@@ -1,11 +1,12 @@
+import glossary from "./academic-glossary.json" with { type: "json" };
 import type { AnalysisEditionInput } from "./analysis-types.ts";
 
 /**
- * Hybrid multilingual candidate ranking for the base layer (I2-05a, AR-16).
+ * Hybrid multilingual candidate ranking for the base layer (I2-05a, AR-17).
  *
  * Pure, deterministic and provider-agnostic: no network, no clock, no
  * randomness and no personal data. It combines a corpus-aware BM25 score with
- * a cross-lingual character 4-gram similarity, and blends in an optional
+ * character 4-grams and multilingual concepts, and blends in an optional
  * embedding cosine similarity when precomputed vectors exist for both sides of
  * a pair. Without vectors it falls back to the lexical score alone, so the base
  * layer always works with AI turned off.
@@ -24,6 +25,10 @@ export const LEXICAL_BM25_WEIGHT = 0.4;
 /** Share of character 4-gram (cognate) matching inside the lexical score. */
 export const LEXICAL_NGRAM_WEIGHT = 0.6;
 
+// A translated title may have no letters in common. Give concepts the
+// majority when they improve the match, retaining surface evidence for
+// distinctions outside the glossary.
+const CONCEPT_WEIGHT = 0.7;
 const BM25_K1 = 1.2;
 const BM25_B = 0.75;
 const BM25_K3 = 1.2;
@@ -127,6 +132,16 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   "ces",
   "leur",
   "leurs",
+  // Syllabus boilerplate. Match concepts first, including internal stopwords.
+  ...[
+    "asignatura curso guía docente temario objetivos objetivo presenta ofrece proporciona contenidos contenido competencias resultados aprendizaje evaluación metodología bibliografía alumnado estudiante estudiantes introducción",
+    "course courses syllabus module objectives objective aims outcomes learning assessment evaluation grading students student introduction gives give overview provides provide introduces will able",
+    "insegnamento corso obiettivi contenuti apprendimento valutazione introduzione studenti studente fornisce",
+    "cours objectifs contenus apprentissage évaluation introduction étudiants étudiant donne présente offre",
+    "Lehrveranstaltung Kurs Modul Lernziele Inhalte Bewertung Prüfung Einführung Studierende gibt",
+    "disciplina curso objetivos conteúdos aprendizagem avaliação introdução estudantes oferece",
+    "assignatura objectius continguts aprenentatge avaluació introducció",
+  ].flatMap((words) => normalizeAcademicText(words).split(" ")),
 ]);
 
 export type CandidateRankingMode = "hybrid" | "lexical_only";
@@ -182,6 +197,8 @@ type AnalyzedText = {
   readonly terms: ReadonlyMap<string, number>;
   /** Character 4-gram → weighted frequency. */
   readonly grams: ReadonlyMap<string, number>;
+  /** Concept id → strongest field, counted once even across translations. */
+  readonly concepts: ReadonlyMap<string, number>;
   /** Weighted number of terms (BM25 document length). */
   readonly length: number;
 };
@@ -194,6 +211,7 @@ export type CandidateRankingCorpus = {
   readonly documentCount: number;
   readonly averageLength: number;
   readonly termDocumentFrequency: ReadonlyMap<string, number>;
+  readonly conceptDocumentFrequency: ReadonlyMap<string, number>;
   readonly gramDocumentFrequency: ReadonlyMap<string, number>;
 };
 
@@ -229,13 +247,59 @@ function foldToken(token: string): string {
     .replace(/(.)\1+/g, "$1");
 }
 
-function tokenize(text: string): string[] {
-  const result: string[] = [];
-  for (const raw of normalizeAcademicText(text).split(/[^a-z0-9]+/g)) {
-    if (raw.length < MIN_TOKEN_LENGTH || STOPWORDS.has(raw)) continue;
-    result.push(foldToken(raw));
+type PhraseNode = {
+  next: Map<string, PhraseNode>;
+  id?: string;
+};
+
+function wordsOf(text: string): string[] {
+  return (
+    normalizeAcademicText(text)
+      .replaceAll("ß", "ss")
+      .match(/[a-z0-9]+/g) ?? []
+  );
+}
+
+// Compile once. Look up whole words before stemming, folding or dropping
+// prepositions. Keep nested subjects ("algorithms" in "analysis of algorithms").
+function indexGlossary(): PhraseNode {
+  const root: PhraseNode = { next: new Map() };
+  for (const [id, translations] of Object.entries(glossary)) {
+    for (const variants of Object.values(translations)) {
+      for (const form of [variants].flat()) {
+        let node = root;
+        for (const word of wordsOf(form)) {
+          let child = node.next.get(word);
+          if (!child) {
+            child = { next: new Map() };
+            node.next.set(word, child);
+          }
+          node = child;
+        }
+        node.id = id;
+      }
+    }
   }
-  return result;
+  return root;
+}
+
+const phrases = indexGlossary();
+
+function collectConcepts(
+  words: readonly string[],
+  weight: number,
+  concepts: Map<string, number>,
+): void {
+  for (let start = 0; start < words.length; start++) {
+    let node = phrases;
+    for (let i = start; i < words.length; i++) {
+      const next = node.next.get(words[i] ?? "");
+      if (!next) break;
+      node = next;
+      if (node.id)
+        concepts.set(node.id, Math.max(weight, concepts.get(node.id) ?? 0));
+    }
+  }
 }
 
 function stemToken(token: string): string {
@@ -266,32 +330,53 @@ function addTokens(
   return tokens.length * weight;
 }
 
-function analyzeText(title: string, body: string): AnalyzedText {
+function analyzeText(title: string, ...fields: string[]): AnalyzedText {
   const terms = new Map<string, number>();
   const grams = new Map<string, number>();
-  const length =
-    addTokens(tokenize(title), TITLE_REPEAT, terms, grams) +
-    addTokens(tokenize(body), 1, terms, grams);
-  return { terms, grams, length };
+  const concepts = new Map<string, number>();
+  function addField(text: string, weight: number): number {
+    const tokens: string[] = [];
+    let first: string | undefined;
+    for (const phrase of text.split(/[.,;:!?|]+/)) {
+      const words = wordsOf(phrase);
+      first ??= words[0];
+      collectConcepts(words, weight, concepts);
+      for (const word of words) {
+        if (word.length >= MIN_TOKEN_LENGTH && !STOPWORDS.has(word))
+          tokens.push(foldToken(word));
+      }
+    }
+    // Introductory level can qualify a named subject in a title. In running
+    // text ("the course gives an introduction") it carries no evidence.
+    if (
+      weight === TITLE_REPEAT &&
+      tokens.length > 0 &&
+      (first === "introduccion" || first === "introduction")
+    ) {
+      tokens.push(first);
+    }
+    return addTokens(tokens, weight, terms, grams);
+  }
+  let length = addField(title, TITLE_REPEAT);
+  for (const field of fields) length += addField(field, 1);
+  return { terms, grams, concepts, length };
 }
 
 function analyzeEdition(edition: AnalysisEditionInput): AnalyzedText {
   return analyzeText(
     edition.title,
-    [edition.contents ?? "", edition.learningOutcomes ?? ""].join(" "),
+    edition.contents ?? "",
+    edition.learningOutcomes ?? "",
   );
 }
 
 function inverseDocumentFrequency(
   corpus: CandidateRankingCorpus | null,
-  frequencies: "term" | "gram",
+  frequencies: "term" | "gram" | "concept",
   key: string,
 ): number {
   if (!corpus || corpus.documentCount === 0) return 1;
-  const table =
-    frequencies === "term"
-      ? corpus.termDocumentFrequency
-      : corpus.gramDocumentFrequency;
+  const table = corpus[`${frequencies}DocumentFrequency`];
   const df = table.get(key) ?? 0;
   const n = corpus.documentCount;
   return Math.log(1 + (n - df + 0.5) / (df + 0.5));
@@ -301,12 +386,16 @@ function buildCorpusFromAnalyzed(
   documents: readonly AnalyzedText[],
 ): CandidateRankingCorpus {
   const termDocumentFrequency = new Map<string, number>();
+  const conceptDocumentFrequency = new Map<string, number>();
   const gramDocumentFrequency = new Map<string, number>();
   let totalLength = 0;
   for (const document of documents) {
     totalLength += document.length;
     for (const term of document.terms.keys()) {
       addCount(termDocumentFrequency, term, 1);
+    }
+    for (const id of document.concepts.keys()) {
+      addCount(conceptDocumentFrequency, id, 1);
     }
     for (const gram of document.grams.keys()) {
       addCount(gramDocumentFrequency, gram, 1);
@@ -316,6 +405,7 @@ function buildCorpusFromAnalyzed(
     documentCount: documents.length,
     averageLength: documents.length > 0 ? totalLength / documents.length : 0,
     termDocumentFrequency,
+    conceptDocumentFrequency,
     gramDocumentFrequency,
   };
 }
@@ -379,6 +469,44 @@ function ngramCosine(
   return dot / Math.sqrt(leftNorm * rightNorm);
 }
 
+/**
+ * Weighted Dice over unique concepts. Also measure the overlap of titles
+ * separately: a detailed syllabus and a title-only entry can still agree on
+ * the subject. Without a title match only the full-text channel contributes.
+ */
+function conceptSimilarity(
+  left: AnalyzedText,
+  right: AnalyzedText,
+  corpus: CandidateRankingCorpus | null,
+  lengthFactor: number,
+): number {
+  let shared = 0;
+  let total = 0;
+  let sharedTitle = 0;
+  let titleTotal = 0;
+  for (const [id, weight] of left.concepts) {
+    const idf = inverseDocumentFrequency(corpus, "concept", id);
+    const other = right.concepts.get(id) ?? 0;
+    shared += idf * Math.min(weight, other);
+    total += idf * weight;
+    if (weight === TITLE_REPEAT) {
+      // Dampen IDF in short titles so an unseen qualifier does not
+      // overwhelm the subject shared with a more general title.
+      titleTotal += Math.sqrt(idf);
+      if (other === TITLE_REPEAT) sharedTitle += Math.sqrt(idf);
+    }
+  }
+  for (const [id, weight] of right.concepts) {
+    const idf = inverseDocumentFrequency(corpus, "concept", id);
+    total += idf * weight;
+    if (weight === TITLE_REPEAT) titleTotal += Math.sqrt(idf);
+  }
+  const whole = total > 0 ? (2 * shared) / total : 0;
+  if (titleTotal === 0) return whole * lengthFactor;
+  const titles = (2 * sharedTitle) / titleTotal;
+  return (titles + whole * lengthFactor) / 2;
+}
+
 function lexicalSimilarity(
   left: AnalyzedText,
   right: AnalyzedText,
@@ -394,14 +522,22 @@ function lexicalSimilarity(
       directionalBm25(right, left, corpus, averageLength)) /
     2;
   const ngram = ngramCosine(left, right, corpus);
-  return roundScore(
-    clampUnit(LEXICAL_BM25_WEIGHT * bm25 + LEXICAL_NGRAM_WEIGHT * ngram),
-  );
+  const surface = LEXICAL_BM25_WEIGHT * bm25 + LEXICAL_NGRAM_WEIGHT * ngram;
+  // Allow different translation lengths and title repetition. Beyond
+  // a fourfold difference, also discount disproportionately long
+  // documents, even when their extra terms are absent from the glossary.
+  const lengthRatio =
+    Math.min(left.length, right.length) / Math.max(left.length, right.length);
+  const lengthFactor = Math.min(1, Math.sqrt(4 * lengthRatio));
+  const literal = surface * lengthFactor;
+  const concepts = conceptSimilarity(left, right, corpus, lengthFactor);
+  const score = literal + CONCEPT_WEIGHT * Math.max(0, concepts - literal);
+  return roundScore(clampUnit(score));
 }
 
 /**
  * Symmetric multilingual lexical similarity in `[0, 1]` without corpus
- * statistics: BM25-style term matching on folded stems plus character 4-gram
+ * statistics: shared academic concepts, folded stems and character 4-gram
  * cosine, so academic cognates across languages (e.g. "Sistemas Operativos"
  * and "Operating Systems") score above unrelated courses. Returns `0` when
  * either text has no meaningful alphanumeric content.
@@ -674,7 +810,7 @@ export function rankCandidateEditionsWithPairScores(
  * Ranks destination editions against the student's origin editions.
  *
  * - Lexical score: corpus-aware BM25 (IDF over the destination catalogue)
- *   plus cross-lingual character 4-gram similarity, per origin edition; the
+ *   plus character 4-grams and academic concepts, per origin edition; the
  *   best-matching origin edition is reported as `bestOriginEditionId`.
  * - Hybrid score: when both editions of a pair have valid, same-dimension
  *   vectors, `vectorWeight * vectorScore + lexicalWeight * lexicalScore`
