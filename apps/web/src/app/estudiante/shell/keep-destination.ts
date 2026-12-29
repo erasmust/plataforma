@@ -1,11 +1,17 @@
+import { accountOfPage } from "../../../lib/account-fetch";
+import { rememberDestination } from "./remember-destination";
+
+/** Where the student is, to know later whether they are still there. */
+export const placeNow = () => window.location.pathname + window.location.search;
+
 /**
- * Puts in the address the destination that is in view, so that drawing the page
- * again keeps it: another tab may have opened a different one meanwhile. Only
- * just before drawing it: at any other time it would cancel a link on its way.
+ * Before drawing the page again: it keeps the destination in view, because
+ * another tab may have opened a different one meanwhile. An answer that comes
+ * when the student has gone elsewhere (`from`) changes nothing. The address is
+ * not written: that would cancel a link on its way.
  */
-export function keepDestination(destinationId: string) {
-  const url = new URL(window.location.href);
-  if (url.searchParams.get("destino") === destinationId) return;
-  url.searchParams.set("destino", destinationId);
-  window.history.replaceState(null, "", url);
+export function keepDestination(destinationId: string, from: string) {
+  const accountId = accountOfPage();
+  if (accountId && placeNow() === from)
+    rememberDestination(accountId, destinationId);
 }

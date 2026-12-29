@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
-import { keepDestination } from "../shell/keep-destination";
+import { keepDestination, placeNow } from "../shell/keep-destination";
 import { Icon } from "./icons";
 import { ProposalMark } from "./status-icon";
 import { BUTTON } from "./ui";
@@ -76,6 +76,7 @@ export function AddToProposal({
 
   async function send(replaceBlockIds: string[] = []) {
     if (!add) return;
+    const from = placeNow();
     setState({ kind: "pending" });
     try {
       const response = await accountFetch(
@@ -119,7 +120,7 @@ export function AddToProposal({
       }
       // The draft (or the analysis) is not what this page showed: ask the
       // server for the current page, which also marks the cell when added.
-      if (destinationId) keepDestination(destinationId);
+      if (destinationId) keepDestination(destinationId, from);
       router.refresh();
     } catch {
       setState({ kind: "error" });

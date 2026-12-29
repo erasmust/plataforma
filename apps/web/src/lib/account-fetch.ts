@@ -18,6 +18,8 @@ export function setPageAccount(accountId: string | null): void {
   pageAccount = accountId;
 }
 
+export const accountOfPage = (): string | null => pageAccount;
+
 /**
  * The only way in which a page asks our API for something: it names the
  * account of the page, and what is still on its way when the session ends is

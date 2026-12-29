@@ -24,7 +24,7 @@ import {
   reportSessionEnded,
 } from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
-import { keepDestination } from "../../shell/keep-destination";
+import { keepDestination, placeNow } from "../../shell/keep-destination";
 import { itemKey, joinByHand, PLAN_COURSE_ID, planHref } from "./join";
 
 /**
@@ -161,6 +161,7 @@ export function PlanActions({
         "",
         planHref(empty.destinationInstitutionId, course),
       );
+    const from = placeNow();
     follow.current = true;
     setSending(true);
     setMessage(null);
@@ -220,7 +221,7 @@ export function PlanActions({
     setSending(false);
     setMessage(next);
     // Also after a refusal: the table was not what the server has.
-    keepDestination(empty.destinationInstitutionId);
+    keepDestination(empty.destinationInstitutionId, from);
     refresh(() => router.refresh());
   }
 

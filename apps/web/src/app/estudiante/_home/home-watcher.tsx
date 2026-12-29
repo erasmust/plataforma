@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { accountFetch } from "../../../lib/account-fetch";
 import { isSessionEnded, reportSessionEnded } from "../../../lib/session-ended";
-import { keepDestination } from "../shell/keep-destination";
+import { keepDestination, placeNow } from "../shell/keep-destination";
 import { pollDelay, type WatchedAnalysis } from "./watch";
 
 /**
@@ -46,6 +46,7 @@ export function HomeAnalysisWatcher({
         for (const w of watched) {
           // It may have ended while the one before was on its way.
           if (isSessionEnded()) break;
+          const from = placeNow();
           try {
             const response = await accountFetch(
               `/api/estudiante/analisis/${encodeURIComponent(w.analysisId)}`,
@@ -62,7 +63,7 @@ export function HomeAnalysisWatcher({
                 destination: w.destination,
                 failed: status === "failed",
               });
-              if (destinationId) keepDestination(destinationId);
+              if (destinationId) keepDestination(destinationId, from);
               router.refresh();
               return;
             }
