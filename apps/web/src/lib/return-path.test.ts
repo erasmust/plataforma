@@ -10,6 +10,8 @@ describe("returnPath", () => {
     `/estudiante/plan?destino=${ID}&asignatura=${ID}`,
     `/estudiante/plan?asignatura=${ID}`,
     "/estudiante/plan?asignatura=codigo-inf-203",
+    `/estudiante/plan/imprevistos?destino=${ID}&cae=${ID}`,
+    `/estudiante/plan/imprevistos?destino=${ID}&cae=codigo-inf-203&con=${ID}%2B${ID}`,
     `/estudiante/analisis/${ID}?bloque=${ID}`,
     `/estudiante/analisis/${ID}?bloque=curso-${ID}`,
     `/estudiante/propuestas/${ID}`,
