@@ -2046,14 +2046,16 @@ function stripPiiInlineText(
 // name can follow in another one, where nothing says it belongs to a person.
 function stripWrappedNames(
   root: HTMLElement,
-  rules: ConnectorExtractionProfile["pii"],
-  excludeLinePatterns?: RegExp[],
+  { pii: rules, fields, excludeLinePatterns }: ConnectorExtractionProfile,
 ) {
   const wrapped = rules?.htmlWrappedName;
   const labels = rules?.inlineLabelPatterns;
   let ambiguous = false;
   let dropped = 0;
   if (!wrapped || !labels) return { dropped, ambiguous };
+  const academicLabels = Object.values(fields).flatMap((selectors) =>
+    selectors.flatMap(({ labelPattern }) => labelPattern ?? []),
+  );
   const privateNodes = new Set<Node>();
   let state: "label" | "name" | null = null;
   extractInlineLinesFromElement(root, excludeLinePatterns, {
@@ -2065,15 +2067,19 @@ function stripWrappedNames(
         state = isBarePiiLabel(line, labels) ? "label" : "name";
       else if (state === "label") state = "name";
       else if (state === "name") {
-        if (wrapped.independent(line)) {
+        if (
+          wrapped.independent(line) ||
+          // A term that names a field, and not any other: it can be a surname.
+          (block.closest("dt") &&
+            matchesAny(line.replace(/\s*:$/, ""), academicLabels))
+        ) {
           state = null;
           return;
         }
         ambiguous = true;
         // Its own rules decide what hangs from a heading: without it, the text
-        // below would read as part of the section. The same goes for a term,
-        // which names the value after it.
-        if (block.closest("h1,h2,h3,h4,h5,h6,dt") || !wrapped.mayBeName(line)) {
+        // below would read as part of the section.
+        if (block.closest("h1,h2,h3,h4,h5,h6") || !wrapped.mayBeName(line)) {
           state = null;
           return;
         }
@@ -4053,11 +4059,7 @@ export function parseHtmlDocument(
       profile.pii?.htmlSemanticSections ? { staffWalk: walk } : undefined,
     );
   // Whole staff sections are already gone. Only loose lines are left.
-  const wrappedNames = stripWrappedNames(
-    scopedRoot,
-    profile.pii,
-    profile.excludeLinePatterns,
-  );
+  const wrappedNames = stripWrappedNames(scopedRoot, profile);
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
   let droppedPiiInlineZonesCount =

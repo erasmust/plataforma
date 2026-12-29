@@ -817,6 +817,16 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
         "<p>Profesora: Persona</p><dl><dt>Semestre</dt><dd>Segundo semestre</dd></dl>",
       );
       expect(output.fields.contents).toContain("Semestre");
+      expect(output.qualityReport.reasons).not.toContain(
+        "ambiguous_name_boundary",
+      );
+    });
+
+    it("withholds a surname written as a term", async () => {
+      const output = await extract(
+        "<p>Profesora: Persona</p><dl><dt>Reservada</dt><dd>Tema 2. Grafos</dd></dl>",
+      );
+      expect(JSON.stringify(output)).not.toMatch(/Persona|Reservada/);
       expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
     });
 

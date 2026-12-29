@@ -471,6 +471,9 @@ describe("scrubPiiText (I1-06)", () => {
     "ana.ficticia arroba ejemplo punto es",
     "ana.ficticia AT inf DOT ejemplo DOT es",
     "ana.ficticia arroba ejemplo punto com punto mx",
+    "ana.ficticia [arroba] ejemplo [punto] be",
+    "ana.ficticia (arroba) ejemplo (punto) no",
+    "ana.ficticia arroba ejemplo punto be",
     "ana.ficticia at ejemplo dot edu dot ar",
   ])("removes a disguised address: %s", (address) => {
     const result = scrubPiiText(`Dudas: ${address}, en horario de clase.`);
