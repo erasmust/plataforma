@@ -123,7 +123,7 @@ test("keeps the focus when the next page draws it again", async ({ page }) => {
   await demoStudent(page);
   await page.goto("/estudiante");
   await opener(page).click();
-  await field(page).fill("ajustes");
+  await field(page).fill("donde cambio la contraseña");
   await page.keyboard.press("Enter");
   const link = column(page).getByRole("link", { name: /Ajustes/ });
   await link.focus();
