@@ -44,6 +44,11 @@ describe("what a source says about changing the agreement", () => {
     ]);
   });
 
+  it("reads a year however it is written", () => {
+    expect(windows({ academicYear: "2026/27" })).toEqual(windows({}));
+    expect(windows({ academicYear: "2026/2027" })).toEqual(windows({}));
+  });
+
   it("counts both ends of the window", () => {
     const state = (today: string) => windows({}, today)[0]?.[2];
     expect(state("2027-01-31")).toBe("por_abrir");

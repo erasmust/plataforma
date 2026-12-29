@@ -1,10 +1,8 @@
 import {
-  type Balance,
   type CourseFallback,
   type FallbackAlternative,
   type FallbackDiscard,
   type FallbackDoubt,
-  type MinimumLoad,
   semesterResilience,
 } from "@ea/engine";
 import Link from "next/link";
@@ -27,6 +25,7 @@ import {
 } from "../../../propuestas/proposal-ui";
 import { planHref } from "../../_plan/join";
 import type { NoteMatch } from "./change-notes";
+import { balanceValues, minimumNote, minimumVerdict } from "./copy";
 import { sharedWith } from "./fallback";
 import { FALLBACK_DETAIL_ID, FALLBACK_REDO_ID, fallbackHref } from "./href";
 import type { LoadedFallback } from "./load-fallback";
@@ -36,14 +35,6 @@ const LINK =
   "rounded-sm underline underline-offset-4 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const H3 =
   "font-display text-[18px] leading-[1.3] font-semibold tracking-[-0.02em] text-foreground";
-
-const balanceValues = (b: Balance) => ({
-  state: b.state,
-  destination: formatCredits(b.destination.amount),
-  origin: formatCredits(b.origin.amount),
-  difference: formatCredits(b.difference.amount),
-  system: b.difference.system,
-});
 
 type Credits = { amount: string; system: string } | null;
 
@@ -250,16 +241,37 @@ async function Detail({
           </>
         ) : (
           <div className="mt-1 flex flex-col items-start gap-3">
-            <p className="text-pretty text-muted-foreground">
-              {level === "no_se_puede_comprobar"
-                ? t("noGuides", { destination: destination.name })
-                : t("none", {
-                    destination: destination.name,
-                    looked: fallback.looked,
-                    unrelated: fallback.unrelated,
-                    out: fallback.looked - fallback.unrelated,
-                  })}
-            </p>
+            <div>
+              <p className="text-pretty text-muted-foreground">
+                {level === "no_se_puede_comprobar"
+                  ? t("noGuides", { destination: destination.name })
+                  : t("none", {
+                      destination: destination.name,
+                      looked: fallback.looked,
+                    })}
+              </p>
+              {level !== "no_se_puede_comprobar" && fallback.looked > 0 ? (
+                <details className="text-sm text-muted-foreground">
+                  <summary
+                    className={`${SUMMARY} inline-flex underline underline-offset-4`}
+                  >
+                    {t("noneWhy")}
+                  </summary>
+                  {fallback.unrelated > 0 ? (
+                    <p className="text-pretty">
+                      {t("unrelated", { count: fallback.unrelated })}
+                    </p>
+                  ) : null}
+                  {fallback.looked > fallback.unrelated ? (
+                    <p className="text-pretty">
+                      {t("noneOut", {
+                        count: fallback.looked - fallback.unrelated,
+                      })}
+                    </p>
+                  ) : null}
+                </details>
+              ) : null}
+            </div>
             <Button asChild variant="outline">
               <Link href="/estudiante/comparar">{t("otherDestination")}</Link>
             </Button>
@@ -350,7 +362,7 @@ async function Losses({
       : []),
     [
       t("minimum"),
-      <Minimum key="m" loads={fallback.minimum.after} loaded={loaded} />,
+      <Minimum key="m" change={fallback.minimum} loaded={loaded} />,
     ],
     [t("untouched"), t("untouchedCount", { count: fallback.untouched.length })],
   ];
@@ -370,43 +382,27 @@ async function Losses({
 }
 
 async function Minimum({
-  loads,
+  change: { before, after: loads },
   loaded,
 }: {
-  loads: readonly MinimumLoad[];
+  change: CourseFallback["minimum"];
   loaded: LoadedFallback;
 }) {
   const t = await getTranslations("StudentFallback");
   if (loads.length === 0)
     return <>{t("minimumNoRule", { university: loaded.originName })}</>;
   return loads.map((load) => {
-    const missing = load.destination.missing ?? load.origin.missing;
-    const split = load.destination.verdict !== load.origin.verdict;
+    const { key, values } = minimumNote(load);
     return (
       <span key={load.ruleId} className="block">
         <span
           className={`flex items-center gap-1.5 ${VERDICT_TEXT[load.verdict]}`}
         >
           <VerdictIcon verdict={load.verdict} />
-          {t("minimumVerdict", { verdict: load.verdict })}
+          {t("minimumVerdict", minimumVerdict(load, before))}
         </span>
         <span className="block text-sm text-muted-foreground">
-          {split
-            ? t("minimumSplit", {
-                minimum: load.minimum
-                  ? formatCredits(load.minimum.amount)
-                  : "no",
-                system: load.minimum?.system ?? "",
-                side:
-                  load.destination.verdict === "cumple" ? "destino" : "origen",
-              })
-            : load.minimum
-              ? t("minimumFigure", {
-                  minimum: formatCredits(load.minimum.amount),
-                  system: load.minimum.system,
-                  missing: missing ? formatCredits(missing.amount) : "no",
-                })
-              : t("minimumNoFigure")}
+          {t(key, values)}
         </span>
         <Quote text={load.sourceQuote} url={load.sourceUrl} />
       </span>
@@ -527,7 +523,9 @@ async function Alternative({
               kept: kept === null ? "no" : String(kept),
             })
           : t("semesterUnknown")}
-        {load ? ` ${t("alternativeMinimum", { verdict: load.verdict })}` : null}
+        {load
+          ? ` ${t("alternativeMinimum", minimumVerdict(load, fallback.minimum.before))}`
+          : null}
       </p>
       {(["origen", "destino"] as const).map((side) => {
         const own = words.filter((w) => w.with === side);
@@ -670,8 +668,8 @@ async function Discarded({
                   reason: d.reason,
                   courses:
                     d.reason === "en_otra_union"
-                      ? usedWith(d.course.courseId)
-                      : "",
+                      ? usedWith(d.course.courseId) || "no"
+                      : "no",
                   languages: languageNames(d.course.languages),
                   period: d.course.periodNormalized,
                 })}
@@ -842,6 +840,10 @@ async function Sources({ notes }: { notes: readonly NoteMatch[] }) {
                     {n.window === undefined
                       ? t(`note_${n.id}`)
                       : t("note_window", {
+                          year:
+                            "academicYear" in n.scope && n.scope.academicYear
+                              ? formatAcademicYear(n.scope.academicYear)
+                              : "no",
                           from: formatShortDate(n.window.from),
                           until: formatShortDate(n.window.until),
                         })}

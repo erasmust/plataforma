@@ -80,6 +80,10 @@ const plain = (text: string) =>
 const same = (a: string, b: string | null) =>
   b !== null && plain(a) === plain(b);
 
+/** «2026-27», «2026/27» and «2026/2027» are the same year. */
+const firstYear = (academicYear: string | null | undefined) =>
+  /^\d{4}/.exec(academicYear?.trim() ?? "")?.[0] ?? null;
+
 function applies(
   { scope }: Pick<ChangeNote, "scope">,
   student: ChangeStudent,
@@ -87,14 +91,12 @@ function applies(
   if ("programme" in scope) return "programa";
   if (!same(scope.erasmusCode, student.erasmusCode)) return null;
   if (scope.centre && !same(scope.centre, student.centre)) return null;
-  // Years are «2026-27», so they sort. An unknown one proves nothing.
-  if (
-    scope.fromAcademicYear &&
-    (!student.academicYear || student.academicYear < scope.fromAcademicYear)
-  )
-    return null;
+  // An unknown year proves nothing.
+  const year = firstYear(student.academicYear);
+  const from = firstYear(scope.fromAcademicYear);
+  if (from !== null && (year === null || year < from)) return null;
   if (scope.periods && !scope.periods.includes(student.period)) return null;
-  return scope.academicYear && scope.academicYear !== student.academicYear
+  return scope.academicYear && firstYear(scope.academicYear) !== year
     ? "otro_curso"
     : "si";
 }

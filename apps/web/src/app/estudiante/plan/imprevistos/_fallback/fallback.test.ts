@@ -10,7 +10,7 @@ import { fallbackInput, fallbackView, sharedWith } from "./fallback";
 import { fallbackHref } from "./href";
 
 /** Fictional courses of two fictional universities. */
-const WORDS = "Dijkstra matroids spanning flows coloring";
+const WORDS = "Shortest path, spanning trees, combinatorics, graph theory.";
 const guide = (
   courseId: string,
   contents: string | null = WORDS,
