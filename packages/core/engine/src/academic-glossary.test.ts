@@ -53,4 +53,17 @@ describe("academic glossary", () => {
   ])("knows the common form %s", (title, id) => {
     expect(conceptsIn(title)).toEqual([id]);
   });
+
+  it("nests the same concepts in every language", () => {
+    for (const [id, translations] of Object.entries(glossary)) {
+      const [first, ...others] = Object.values(translations)
+        .flat()
+        .map((form) => conceptsIn(form).join(" "));
+      expect(first, id).toContain(id);
+      for (const other of others) expect(other, id).toBe(first);
+    }
+    expect(conceptsIn("Algorithmenanalyse")).toEqual(
+      conceptsIn("Análisis de algoritmos"),
+    );
+  });
 });

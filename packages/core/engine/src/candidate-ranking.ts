@@ -29,6 +29,12 @@ export const LEXICAL_NGRAM_WEIGHT = 0.6;
 // majority when they improve the match, retaining surface evidence for
 // distinctions outside the glossary.
 const CONCEPT_WEIGHT = 0.7;
+/** Share kept by a general concept ("calculus") when one guide names a more
+ * specific one ("vector calculus") that the other does not share. */
+const GENERAL_CONCEPT_CREDIT = 0.1;
+/** Share kept by a one-word concept whose title may use the word in another
+ * sense ("payroll calculus"). */
+const QUALIFIED_CONCEPT_CREDIT = 0.05;
 const BM25_K1 = 1.2;
 const BM25_B = 0.75;
 const BM25_K3 = 1.2;
@@ -144,6 +150,121 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   ].flatMap((words) => normalizeAcademicText(words).split(" ")),
 ]);
 
+function wordSet(...lines: string[]): ReadonlySet<string> {
+  return new Set(
+    lines.flatMap((line) => normalizeAcademicText(line).split(" ")),
+  );
+}
+
+/** Words for level, format and the plain study of a subject. They do not
+ * change the subject of a title. */
+const LEVEL_WORDS = wordSet(
+  "fundamentos principios elementos bases nociones conceptos básico básica básicos básicas general generales elemental intermedio intermedia avanzado avanzada avanzados avanzadas superior aplicado aplicada aplicados aplicadas moderno moderna ampliación complementos profundización tópicos temas teoría métodos técnicas prácticas práctica laboratorio seminario taller sistemas",
+  "fundamentals foundations principles elements basics basic concepts general elementary introductory intermediate advanced higher applied modern further topics theory methods techniques practice practical laboratory lab seminar workshop systems",
+  "fondamenti principi elementi base generale elementare intermedio avanzato avanzata applicato applicata moderno moderna complementi approfondimenti temi teoria metodi tecniche pratica laboratorio seminario sistemi",
+  "fondements principes éléments notions générale général élémentaire intermédiaire avancé avancée avancés avancées appliqué appliquée appliqués appliquées moderne compléments approfondissement thèmes théorie méthodes techniques pratique pratiques travaux laboratoire séminaire atelier systèmes",
+  "Grundlagen Grundzüge Grundbegriffe Prinzipien Elemente allgemeine allgemeinen elementare fortgeschrittene höhere höheren angewandte angewandten moderne Theorie Methoden Techniken Praxis Praktikum Übung Übungen Vorlesung Seminar Labor Systeme",
+  "análisis diseño estudio analysis design study analisi progettazione studio analyse conception étude Entwurf análise projeto estudo",
+  "noções princípios geral intermediário avançado avançada avançados avançadas aplicado aplicada tópicos teoria técnicas prática laboratório seminário oficina",
+);
+
+/** Syllabus boilerplate that is also the noun of a subject name. */
+const LEARNING_WORDS = wordSet(
+  "aprendizaje apprendimento apprentissage aprendizagem",
+);
+
+/** Function words that the lexical score still counts. */
+const DETERMINERS = wordSet(
+  "esta este dell all nell sull dall dallo dalla dalle dagli allo nello negli sullo sulle sugli cet cette",
+);
+
+/** Conjunctions, and prepositions that open the scope of a subject instead of
+ * qualifying it ("physics for biologists" is still physics). */
+const CONJUNCTIONS = wordSet("y e i o u and or ed et ou und oder");
+const SCOPE_WORDS = wordSet(
+  "para con en for with in using per con in pour avec dans en für mit in im com em",
+);
+
+/**
+ * Everyday or foreign senses of words that name a concept. They only hide the
+ * concepts they contain or overlap. Language data only.
+ */
+const OTHER_SENSES: readonly string[] = [
+  // es
+  "hoja de cálculo",
+  "hojas de cálculo",
+  "persona física",
+  "personas físicas",
+  "actividad física",
+  "educación física",
+  "condición física",
+  "química física",
+  "firma electrónica",
+  "administración electrónica",
+  "desde la óptica",
+  "bajo la óptica",
+  "señales de tráfico",
+  "señal de tráfico",
+  "un análisis real",
+  "un análisis complejo",
+  "un análisis funcional",
+  "análisis real de la",
+  "análisis real del",
+  "análisis complejo de la",
+  "análisis complejo del",
+  "análisis funcional de la",
+  "análisis funcional del",
+  // en
+  "a real analysis",
+  "a complex analysis",
+  "a functional analysis",
+  "traffic signals",
+  "traffic signal",
+  // it
+  "persona fisica",
+  "persone fisiche",
+  "attività fisica",
+  "educazione fisica",
+  "chimica fisica",
+  "firma elettronica",
+  "posta elettronica",
+  "nell'ottica",
+  "un'analisi reale",
+  "un'analisi complessa",
+  "un'analisi funzionale",
+  "analisi funzionale del",
+  "analisi funzionale della",
+  // fr
+  "personne physique",
+  "personnes physiques",
+  "activité physique",
+  "éducation physique",
+  "chimie physique",
+  "courrier électronique",
+  "signature électronique",
+  "dans l'optique",
+  "dans une optique",
+  "une analyse réelle",
+  "une analyse complexe",
+  "une analyse fonctionnelle",
+  "analyse fonctionnelle de la",
+  "analyse fonctionnelle du",
+  // pt
+  "pessoa física",
+  "pessoas físicas",
+  "atividade física",
+  "educação física",
+  "correio eletrônico",
+  "assinatura eletrônica",
+  "na óptica do",
+  "na óptica da",
+  "uma análise real",
+  "uma análise complexa",
+  "uma análise funcional",
+  "análise funcional da",
+  "análise funcional do",
+];
+
 export type CandidateRankingMode = "hybrid" | "lexical_only";
 
 export type RankedCandidateScore = {
@@ -192,6 +313,14 @@ export type ComputePairHybridScoreInput = {
   lexicalWeight?: number;
 };
 
+/** Why a concept counts little unless the other guide shares the context. */
+type Doubt = {
+  /** More specific concepts that contain this one ("vector calculus"). */
+  readonly within: Set<string>;
+  /** Folded words that qualify it in the title ("payroll calculus"). */
+  readonly beside: Set<string>;
+};
+
 type AnalyzedText = {
   /** Folded stem → weighted term frequency. */
   readonly terms: ReadonlyMap<string, number>;
@@ -199,6 +328,10 @@ type AnalyzedText = {
   readonly grams: ReadonlyMap<string, number>;
   /** Concept id → strongest field, counted once even across translations. */
   readonly concepts: ReadonlyMap<string, number>;
+  /** Concepts whose use here may not name that subject. */
+  readonly doubts: ReadonlyMap<string, Doubt>;
+  /** Folded words of the title, to look for a shared qualifier. */
+  readonly titleWords: readonly string[];
   /** Weighted number of terms (BM25 document length). */
   readonly length: number;
 };
@@ -250,6 +383,13 @@ function foldToken(token: string): string {
     .replace(/(.)\1+/g, "$1");
 }
 
+// A list with one subject per line has no punctuation. Split it only before
+// words that would otherwise read as adjectives, since lines also wrap inside
+// an expression ("distribución\nnormal").
+const PHRASE_BREAKS =
+  /[.,;:!?|•●▪◦‣]+|\n(?=\P{L}{0,8}\p{Lu}\p{L}*(?:ica|ique)s?(?!\p{L}))/u;
+const TITLE_BREAKS = /[.,;:!?|()[\]/&+–—]+|\s-\s/;
+
 type PhraseNode = {
   next: Map<string, PhraseNode>;
   id?: string;
@@ -263,6 +403,24 @@ function wordsOf(text: string): string[] {
   );
 }
 
+const OTHER_SENSE = "";
+let longestPhrase = 0;
+
+function addPhrase(root: PhraseNode, form: string, id: string): void {
+  let node = root;
+  const words = wordsOf(form);
+  longestPhrase = Math.max(longestPhrase, words.length);
+  for (const word of words) {
+    let child = node.next.get(word);
+    if (!child) {
+      child = { next: new Map() };
+      node.next.set(word, child);
+    }
+    node = child;
+  }
+  node.id = id;
+}
+
 /** "künstliche Intelligenz" also as "der künstlichen Intelligenz". German
  * nouns take a capital, so a lowercase first word is the adjective. */
 function germanCases(form: string): string[] {
@@ -272,48 +430,252 @@ function germanCases(form: string): string[] {
 }
 
 // Compile once. Look up whole words before stemming, folding or dropping
-// prepositions. Keep nested subjects ("algorithms" in "analysis of algorithms").
+// prepositions.
 function indexGlossary(): PhraseNode {
   const root: PhraseNode = { next: new Map() };
   for (const [id, translations] of Object.entries(glossary)) {
     for (const [language, variants] of Object.entries(translations)) {
       const forms = [variants].flat();
-      for (const form of language === "de"
-        ? forms.flatMap(germanCases)
-        : forms) {
-        let node = root;
-        for (const word of wordsOf(form)) {
-          let child = node.next.get(word);
-          if (!child) {
-            child = { next: new Map() };
-            node.next.set(word, child);
-          }
-          node = child;
-        }
-        node.id = id;
-      }
+      for (const form of language === "de" ? forms.flatMap(germanCases) : forms)
+        addPhrase(root, form, id);
     }
   }
+  for (const form of OTHER_SENSES) addPhrase(root, form, OTHER_SENSE);
   return root;
 }
 
 const phrases = indexGlossary();
 
-function collectConcepts(
-  words: readonly string[],
-  weight: number,
-  concepts: Map<string, number>,
-): void {
+/** Subjects named with one word. That word often has other uses, unlike a
+ * whole expression or a German compound. */
+const oneWordSubjects: ReadonlySet<string> = new Set(
+  Object.entries(glossary)
+    .filter(([, { es, en }]) =>
+      [es, en].every((forms) =>
+        [forms].flat().some((form) => wordsOf(form).length === 1),
+      ),
+    )
+    .map(([id]) => id),
+);
+
+type Match = { id: string; start: number; end: number };
+
+/** Inclusive word spans of every expression, also nested and overlapping. */
+function matchPhrases(words: readonly string[]): Match[] {
+  const matches: Match[] = [];
   for (let start = 0; start < words.length; start++) {
     let node = phrases;
-    for (let i = start; i < words.length; i++) {
-      const next = node.next.get(words[i] ?? "");
+    for (let end = start; end < words.length; end++) {
+      const next = node.next.get(words[end] ?? "");
       if (!next) break;
       node = next;
-      if (node.id)
-        concepts.set(node.id, Math.max(weight, concepts.get(node.id) ?? 0));
+      if (node.id !== undefined) matches.push({ id: node.id, start, end });
     }
   }
+  return matches;
+}
+
+function isContentWord(word: string | undefined): word is string {
+  return (
+    word !== undefined &&
+    word.length >= MIN_TOKEN_LENGTH &&
+    !/\d|^[ivx]+$/.test(word) &&
+    !STOPWORDS.has(word) &&
+    !DETERMINERS.has(word) &&
+    !SCOPE_WORDS.has(word) &&
+    !LEVEL_WORDS.has(word)
+  );
+}
+
+/** In Romance languages "física" or "statistique" right after a noun is an
+ * adjective ("mecánica estadística") and does not name the subject. */
+function isAdjective(words: readonly string[], match: Match): boolean {
+  const previous = words[match.start - 1];
+  return (
+    match.start === match.end &&
+    /(?:ica|ique)s?$/.test(words[match.start] ?? "") &&
+    (isContentWord(previous) || LEARNING_WORDS.has(previous ?? ""))
+  );
+}
+
+/** Whether `other` gives `match` a narrower reading: it contains it, or takes
+ * its last words as in "analysis of [data structures]". */
+function narrows(
+  words: readonly string[],
+  other: Match,
+  match: Match,
+): boolean {
+  if (other.end < match.end || other.start > match.end) return false;
+  if (other.start <= match.start) {
+    return other.start < match.start || other.end > match.end;
+  }
+  return (
+    other.end > match.end &&
+    !words
+      .slice(other.start, other.end + 1)
+      .some((word) => CONJUNCTIONS.has(word))
+  );
+}
+
+type Mention = Match & { within: string[] };
+
+/** Concepts used in their academic sense, with the expressions around them. */
+function readMentions(words: readonly string[]): {
+  mentions: Mention[];
+  misused: string[];
+} {
+  const matches = matchPhrases(words);
+  const mentions: Mention[] = [];
+  const misused: string[] = [];
+  // Matches come sorted by start, so only the neighbours can overlap.
+  let from = 0;
+  for (const match of matches) {
+    while ((matches[from]?.start ?? 0) < match.start - longestPhrase) from++;
+    if (match.id === OTHER_SENSE) continue;
+    const within: string[] = [];
+    for (let i = from; i < matches.length; i++) {
+      const other = matches[i];
+      if (!other || other.start > match.end) break;
+      if (other.id !== match.id && narrows(words, other, match)) {
+        within.push(other.id);
+      }
+    }
+    if (within.includes(OTHER_SENSE) || isAdjective(words, match)) {
+      misused.push(match.id);
+    } else {
+      mentions.push({ ...match, within });
+    }
+  }
+  return { mentions, misused };
+}
+
+/**
+ * General concepts inside each specific one in any language, so that
+ * "Algorithmenanalyse" holds the same concepts as "análisis de algoritmos".
+ * The value tells whether the specific concept narrows the general one: vector
+ * calculus is a part of calculus, while algorithm analysis is still about
+ * algorithms. One-word subjects are general themselves.
+ */
+const generalConcepts: ReadonlyMap<
+  string,
+  ReadonlyMap<string, boolean>
+> = new Map(
+  Object.entries(glossary).map(([id, translations]) => {
+    const inside = new Map<string, boolean>();
+    if (oneWordSubjects.has(id)) return [id, inside];
+    for (const form of Object.values(translations).flat()) {
+      const words = wordsOf(form);
+      for (const mention of readMentions(words).mentions) {
+        if (!mention.within.includes(id)) continue;
+        const isNarrower = words.some(
+          (word, i) =>
+            (i < mention.start || i > mention.end) && isContentWord(word),
+        );
+        inside.set(mention.id, isNarrower && inside.get(mention.id) !== false);
+      }
+    }
+    return [id, inside];
+  }),
+);
+
+/**
+ * Words that qualify a one-word subject in a title: those of its segment and,
+ * after a conjunction, a second noun that brings its own complement, since it
+ * applies to both ("signals and signs on the road").
+ */
+function qualifiersOf(
+  words: readonly string[],
+  mention: Mention,
+  mentions: readonly Mention[],
+): string[] {
+  if (mention.start !== mention.end || !oneWordSubjects.has(mention.id)) {
+    return [];
+  }
+  const ends = (word: string | undefined) =>
+    word === undefined || CONJUNCTIONS.has(word) || SCOPE_WORDS.has(word);
+  let { start, end } = mention;
+  while (!ends(words[start - 1])) start--;
+  while (!ends(words[end + 1])) end++;
+  const qualifiers = words
+    .slice(start, end + 1)
+    .filter((word, i) => start + i !== mention.start && isContentWord(word));
+  if (CONJUNCTIONS.has(words[end + 1] ?? "")) {
+    const isFree = (word: string, i: number) =>
+      i > end &&
+      isContentWord(word) &&
+      !mentions.some((other) => i >= other.start && i <= other.end);
+    const first = words.findIndex(isFree);
+    const last = words.findLastIndex(isFree);
+    const hasComplement = words
+      .slice(first, last)
+      .some((word) => !isContentWord(word));
+    if (first >= 0 && hasComplement) {
+      qualifiers.push(...words.filter(isFree));
+    }
+  }
+  return qualifiers.map(foldToken);
+}
+
+/** One sense per guide: the title decides how to read a concept, and the body
+ * only adds those the title does not use. */
+function collectConcepts(
+  title: string,
+  bodyPhrases: readonly (readonly string[])[],
+) {
+  const concepts = new Map<string, number>();
+  const doubts = new Map<string, Doubt>();
+  const excluded = new Set<string>();
+
+  function addPhrases(
+    lines: readonly (readonly string[])[],
+    isTitle: boolean,
+  ): void {
+    /** `null` once the concept appears on its own. */
+    const found = new Map<string, Doubt | null>();
+    function add(
+      id: string,
+      within: readonly string[],
+      beside: readonly string[] = [],
+    ): void {
+      const known = found.get(id);
+      if (known === null) return;
+      if (within.length + beside.length === 0) {
+        found.set(id, null);
+      } else {
+        found.set(id, {
+          within: new Set([...(known?.within ?? []), ...within]),
+          beside: new Set([...(known?.beside ?? []), ...beside]),
+        });
+      }
+    }
+    for (const words of lines) {
+      const { mentions, misused } = readMentions(words);
+      if (isTitle) for (const id of misused) excluded.add(id);
+      for (const mention of mentions) {
+        // "Differential and integral calculus" is just another name of calculus.
+        if (mention.within.some((id) => oneWordSubjects.has(id))) continue;
+        const within = mention.within.filter(
+          (id) => generalConcepts.get(id)?.get(mention.id) !== false,
+        );
+        const beside =
+          isTitle && within.length === 0
+            ? qualifiersOf(words, mention, mentions)
+            : [];
+        add(mention.id, within, beside);
+        for (const [id, isNarrower] of generalConcepts.get(mention.id) ?? []) {
+          add(id, isNarrower ? [mention.id] : []);
+        }
+      }
+    }
+    for (const [id, doubt] of found) {
+      if (concepts.has(id) || (!isTitle && excluded.has(id))) continue;
+      concepts.set(id, isTitle ? TITLE_REPEAT : 1);
+      if (doubt) doubts.set(id, doubt);
+    }
+  }
+  addPhrases(title.split(TITLE_BREAKS).map(wordsOf), true);
+  addPhrases(bodyPhrases, false);
+  return { concepts, doubts };
 }
 
 function stemToken(token: string): string {
@@ -372,14 +734,14 @@ function analyzeText(
 ): AnalyzedText {
   const terms = new Map<string, number>();
   const grams = new Map<string, number>();
-  const concepts = new Map<string, number>();
+  const bodyPhrases: string[][] = [];
   function addField(text: string, weight: number): number {
     const tokens: string[] = [];
     let first: string | undefined;
-    for (const phrase of text.split(/[.,;:!?|]+/)) {
+    for (const phrase of text.split(PHRASE_BREAKS)) {
       const words = wordsOf(phrase);
+      if (weight === 1) bodyPhrases.push(words);
       first ??= words[0];
-      collectConcepts(words, weight, concepts);
       for (const word of words) {
         if (word.length >= MIN_TOKEN_LENGTH && !STOPWORDS.has(word))
           tokens.push(foldToken(word));
@@ -398,7 +760,13 @@ function analyzeText(
   }
   let length = addField(title, TITLE_REPEAT);
   for (const field of fields) length += addField(field, 1);
-  return { terms, grams, concepts, length };
+  return {
+    terms,
+    grams,
+    ...collectConcepts(title, bodyPhrases),
+    titleWords: wordsOf(title).filter(isContentWord).map(foldToken),
+    length,
+  };
 }
 
 function analyzeEdition(
@@ -479,6 +847,8 @@ type WeightedText = {
   readonly gramNormSquared: number;
   readonly concepts: WeightedBag;
   readonly titleConcepts: WeightedBag;
+  readonly doubts: ReadonlyMap<string, Doubt>;
+  readonly titleWords: readonly string[];
 };
 
 /** All IDF lookups depend only on the guide and the eligible catalogue.
@@ -531,6 +901,8 @@ function weightText(
     gramNormSquared,
     concepts: { weights: concepts, total: conceptTotal },
     titleConcepts: { weights: titles, total: titleTotal },
+    doubts: text.doubts,
+    titleWords: text.titleWords,
   };
 }
 
@@ -586,12 +958,53 @@ function gramDot(left: WeightedText, right: WeightedText): number {
   return dot;
 }
 
-function weightedDice(left: WeightedBag, right: WeightedBag): number {
-  const total = left.total + right.total;
+/** Same stem or a close cognate ("nacional" and "national"). */
+function areCognates(left: string, right: string): boolean {
+  if (stemToken(left) === stemToken(right)) return true;
+  const [a, b] = [new Set(gramsOf(left)), new Set(gramsOf(right))];
+  let shared = 0;
+  for (const gram of a) if (b.has(gram)) shared += 1;
+  return shared / (a.size + b.size) >= 0.15;
+}
+
+/** Full credit when the other guide confirms how `text` uses the concept. */
+function conceptCredit(
+  id: string,
+  text: WeightedText,
+  other: WeightedText,
+): number {
+  const doubt = text.doubts.get(id);
+  if (!doubt) return 1;
+  const { within, beside } = doubt;
+  if (
+    beside.size > 0 &&
+    ![...beside].some((word) =>
+      other.titleWords.some((title) => areCognates(word, title)),
+    )
+  ) {
+    return QUALIFIED_CONCEPT_CREDIT;
+  }
+  return within.size === 0 ||
+    [...within].some((specific) => other.concepts.weights.has(specific))
+    ? 1
+    : GENERAL_CONCEPT_CREDIT;
+}
+
+function conceptDice(
+  left: WeightedText,
+  right: WeightedText,
+  field: "concepts" | "titleConcepts",
+): number {
+  const total = left[field].total + right[field].total;
   if (total === 0) return 0;
   let shared = 0;
-  for (const [id, weight] of left.weights) {
-    shared += Math.min(weight, right.weights.get(id) ?? 0);
+  for (const [id, weight] of left[field].weights) {
+    const other = right[field].weights.get(id);
+    if (other === undefined) continue;
+    shared +=
+      Math.min(weight, other) *
+      conceptCredit(id, left, right) *
+      conceptCredit(id, right, left);
   }
   return (2 * shared) / total;
 }
@@ -622,10 +1035,10 @@ function lexicalSimilarity(
   const lengthFactor = Math.min(1, Math.sqrt(4 * lengthRatio));
   const literal = surface * lengthFactor;
   // A detailed syllabus and a title-only entry can still agree on the subject.
-  const whole = weightedDice(left.concepts, right.concepts) * lengthFactor;
+  const whole = conceptDice(left, right, "concepts") * lengthFactor;
   const concepts =
     left.titleConcepts.total + right.titleConcepts.total > 0
-      ? (weightedDice(left.titleConcepts, right.titleConcepts) + whole) / 2
+      ? (conceptDice(left, right, "titleConcepts") + whole) / 2
       : whole;
   const score = literal + CONCEPT_WEIGHT * Math.max(0, concepts - literal);
   return roundScore(clampUnit(score));

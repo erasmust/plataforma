@@ -1,0 +1,861 @@
+{
+  "others": [
+    ["Medieval History", "Feudal society, church and crown."],
+    ["Academic Writing", "Paragraphs, argument and references."],
+    ["Marine Ecology", "Food webs, habitats and sampling at sea."],
+    ["Music Theory", "Harmony, rhythm and form."],
+    ["Microbiology", "Bacteria, cultures and growth."]
+  ],
+  "otherSense": {
+    "solved": [
+      [
+        "Didáctica de la educación física",
+        "Juegos y deporte en primaria.",
+        "Teaching Physical Education",
+        "Games and sport in primary schools.",
+        "Physics",
+        "Motion, forces, heat and light."
+      ],
+      [
+        "Química física",
+        "Equilibrio, disoluciones y velocidad de reacción.",
+        "Physical Chemistry",
+        "Equilibrium, solutions and reaction rates.",
+        "Physics",
+        "Motion, forces, heat and light."
+      ],
+      [
+        "Geografía física",
+        "Relieve, clima y suelos.",
+        "Landforms and Climate",
+        "Relief, climate and soils.",
+        "Physics",
+        "Motion, forces, heat and light."
+      ],
+      [
+        "Análisis de estructuras de datos",
+        "Listas, pilas y árboles.",
+        "Data Structures",
+        "Lists, stacks and trees.",
+        "Structural Analysis",
+        "Beams, frames and loads on buildings."
+      ],
+      [
+        "Autómatas programables",
+        "Relés, escalera y control de maquinaria.",
+        "Programmable Logic Controllers",
+        "Relays, ladder diagrams and machinery control.",
+        "Automata Theory",
+        "Languages, grammars and machines."
+      ],
+      [
+        "Análisis funcional de la conducta",
+        "Refuerzo, antecedentes y consecuencias.",
+        "Applied Behaviour Analysis",
+        "Reinforcement, antecedents and consequences.",
+        "Functional Analysis",
+        "Banach and Hilbert spaces, bounded operators."
+      ],
+      [
+        "Mecánica estadística",
+        "Colectividades, función de partición y gases ideales.",
+        "Statistical Thermodynamics",
+        "Ensembles, partition function and ideal gases.",
+        "Statistics",
+        "Means, samples and tests."
+      ],
+      [
+        "Señales de tráfico y seguridad vial",
+        "Normas de circulación y prevención de accidentes.",
+        "Road Safety",
+        "Traffic rules and accident prevention.",
+        "Signals",
+        "Fourier, sampling and filters."
+      ],
+      [
+        "Éducation physique et sportive",
+        "Jeux, entraînement et santé à l'école.",
+        "Sport and Exercise Teaching",
+        "Games, training and health at school.",
+        "Physics",
+        "Motion, forces, heat and light."
+      ],
+      [
+        "Meccanica statistica",
+        "Insiemi, funzione di partizione e gas ideali.",
+        "Statistical Mechanics",
+        "Ensembles, partition function and ideal gases.",
+        "Statistics",
+        "Means, samples and tests."
+      ],
+      [
+        "Microscopia elettronica",
+        "Fasci, lenti e preparazione dei campioni.",
+        "Electron Microscopy",
+        "Beams, lenses and preparation of specimens.",
+        "Electronics",
+        "Diodes, amplifiers and circuits."
+      ],
+      [
+        "Dental calculus and gum care",
+        "Plaque, gums and oral hygiene.",
+        "Higiene bucodental",
+        "Placa, encías e higiene oral.",
+        "Cálculo",
+        "Límites, derivadas e integrales."
+      ],
+      [
+        "Traffic signals and road users",
+        "Junctions, pedestrians and accident prevention.",
+        "Seguridad vial",
+        "Cruces, peatones y prevención de accidentes.",
+        "Señales",
+        "Fourier, muestreo y filtros."
+      ],
+      [
+        "Programación de televisión",
+        "Parrilla, audiencias y formatos.",
+        "Television Formats",
+        "Schedules, audiences and formats.",
+        "Programming",
+        "Variables, loops and functions."
+      ],
+      [
+        "Contabilidad nacional",
+        "Producto interior, renta y balanza de pagos.",
+        "National Accounts",
+        "Domestic product, income and balance of payments.",
+        "Accounting",
+        "Ledgers, journals and invoices."
+      ],
+      [
+        "Automates programmables industriels",
+        "Relais, schémas à contacts et commande de machines.",
+        "Programmable Controllers",
+        "Relays, ladder diagrams and machine control.",
+        "Automata Theory",
+        "Languages, grammars and machines."
+      ],
+      [
+        "Analisi funzionale del linguaggio",
+        "Contesto, registro e significato.",
+        "Language in Context",
+        "Context, register and meaning.",
+        "Functional Analysis",
+        "Banach and Hilbert spaces, bounded operators."
+      ],
+      [
+        "Derecho de la persona",
+        "Persona física, capacidad y estado civil.",
+        "Law of Persons",
+        "Natural person, capacity and civil status.",
+        "Physics",
+        "Motion, forces, heat and light."
+      ],
+      [
+        "Educazione fisica",
+        "Gioco, allenamento e salute.",
+        "Physical Training",
+        "Play, training and health.",
+        "Physics",
+        "Motion, forces, heat and light."
+      ],
+      [
+        "Sinais vitais",
+        "Pulso, temperatura e respiração.",
+        "Patient Monitoring",
+        "Pulse, temperature and respiration.",
+        "Signals",
+        "Fourier, sampling and filters."
+      ],
+      [
+        "Signal und Zeichen im Straßenverkehr",
+        "Verkehrsregeln, Kreuzungen und Unfälle.",
+        "Verkehrssicherheit",
+        "Regeln, Kreuzungen und Vermeidung von Unfällen.",
+        "Signals",
+        "Fourier, sampling and filters."
+      ],
+      [
+        "Programming of cultural events",
+        "Venues, audiences and festivals.",
+        "Gestión de festivales",
+        "Salas, audiencias y festivales.",
+        "Programación",
+        "Variables, bucles y funciones."
+      ],
+      [
+        "Lengua de señales",
+        "Gestos, espacio y comunidad sorda.",
+        "Sign Language",
+        "Gestures, space and the deaf community.",
+        "Signals",
+        "Fourier, sampling and filters."
+      ],
+      [
+        "Inflation cosmique",
+        "Univers primordial et fluctuations.",
+        "Primordial Universe",
+        "Early universe and fluctuations.",
+        "Inflation",
+        "Prices, money and wages."
+      ],
+      [
+        "Comentario de textos",
+        "Lectura desde la óptica del autor y uso de la hoja de cálculo.",
+        "Literary Commentary",
+        "Reading from the point of view of the writer.",
+        "Optics",
+        "Lenses, mirrors and rays."
+      ],
+      [
+        "Techniques d'entretien",
+        "Une analyse réelle de la situation, avec notes et courrier électronique.",
+        "Interview Techniques",
+        "Questions, notes and listening.",
+        "Electronics",
+        "Diodes, amplifiers and circuits."
+      ],
+      [
+        "Statistik des Musikgeschmacks",
+        "Publikum, Genres und Radio.",
+        "Musikpublikum",
+        "Genres, Radio und Publikum.",
+        "Statistics",
+        "Means, samples and tests."
+      ],
+      [
+        "Señales y marcas de la carretera",
+        "Cruces, peatones y accidentes.",
+        "Road Markings",
+        "Junctions, pedestrians and accidents.",
+        "Signals",
+        "Fourier, sampling and filters."
+      ],
+      [
+        "Statistik und Klatsch im Fußball",
+        "Vereine, Tore und Presse.",
+        "Fußballpresse",
+        "Vereine, Presse und Fans.",
+        "Statistics",
+        "Means, samples and tests."
+      ],
+      [
+        "Programmation et animation de festivals",
+        "Salles, publics et artistes.",
+        "Festival Management",
+        "Venues, audiences and artists.",
+        "Programming",
+        "Variables, loops and functions."
+      ],
+      [
+        "Acústica y cuidado del oído",
+        "Audición, ruido y prevención.",
+        "Hearing Care",
+        "Hearing, noise and prevention.",
+        "Acoustics",
+        "Waves, resonance and rooms."
+      ],
+      [
+        "Optique et couleur dans la peinture",
+        "Pigments, lumière et composition.",
+        "Painting",
+        "Pigments, light and composition.",
+        "Optics",
+        "Lenses, mirrors and rays."
+      ],
+      [
+        "Statistica e gioco nello sport",
+        "Squadre, punteggi e tifosi.",
+        "Sport e tifo",
+        "Squadre, tifosi e stadi.",
+        "Statistics",
+        "Means, samples and tests."
+      ],
+      [
+        "Signals and gestures of animals",
+        "Calls, displays and herds.",
+        "Comportamiento animal",
+        "Llamadas, exhibición y manadas.",
+        "Señales",
+        "Fourier, muestreo y filtros."
+      ],
+      [
+        "Contabilidad del carbono",
+        "Emisiones, huella y compensación.",
+        "Carbon Footprint",
+        "Emissions, footprint and offsetting.",
+        "Accounting",
+        "Ledgers, journals and invoices."
+      ]
+    ],
+    "behind": [
+      [
+        "Educación física",
+        "Juegos, condición corporal y enseñanza del deporte escolar.",
+        "Sport Pedagogy",
+        "Games, fitness and teaching sport at school.",
+        "Physics",
+        "Motion, forces, heat and light."
+      ],
+      [
+        "Programación didáctica",
+        "Objetivos, unidades y atención a la diversidad en el aula.",
+        "Lesson Planning",
+        "Units, aims and diversity in the classroom.",
+        "Programming",
+        "Variables, loops and functions."
+      ],
+      [
+        "Cálculo de estructuras",
+        "Vigas, pórticos y acciones en edificación.",
+        "Structural Design",
+        "Beams, frames and loads on buildings.",
+        "Calculus",
+        "Limits, derivatives and integrals."
+      ],
+      [
+        "Administración electrónica",
+        "Trámites en línea, firma y registro público.",
+        "E-Government",
+        "Online procedures, signature and public registers.",
+        "Electronics",
+        "Diodes, amplifiers and circuits."
+      ],
+      [
+        "Música electrónica",
+        "Síntesis, secuenciadores y composición sonora.",
+        "Computer Music",
+        "Synthesis, sequencers and sound composition.",
+        "Electronics",
+        "Diodes, amplifiers and circuits."
+      ],
+      [
+        "Economía circular",
+        "Reciclaje, residuos y ciclo de vida.",
+        "Recycling and Life Cycle",
+        "Recycling, waste and life cycle.",
+        "Economics",
+        "Markets, prices and output."
+      ],
+      [
+        "Economía doméstica",
+        "Presupuesto familiar, compra y nutrición en el hogar.",
+        "Home Management",
+        "Family budget, shopping and nutrition at home.",
+        "Economics",
+        "Markets, prices and output."
+      ],
+      [
+        "Geografia física",
+        "Relevo, clima e solos.",
+        "Climate and Soils",
+        "Relief, climate and soils.",
+        "Physics",
+        "Motion, forces, heat and light."
+      ],
+      [
+        "Cálculo de nóminas",
+        "Salario, cotización y retenciones.",
+        "Payroll",
+        "Salary, contributions and deductions.",
+        "Calculus",
+        "Limits, derivatives and integrals."
+      ],
+      [
+        "Relatividad lingüística",
+        "Lengua, pensamiento y cultura.",
+        "Language and Thought",
+        "Language, thought and culture.",
+        "Relativity",
+        "Space, time and moving clocks."
+      ],
+      [
+        "Courrier électronique et bureautique",
+        "Messages, tableurs et présentations.",
+        "Office Tools",
+        "Messages, spreadsheets and presentations.",
+        "Electronics",
+        "Diodes, amplifiers and circuits."
+      ],
+      [
+        "Modulación de la voz",
+        "Respiración, dicción y registro.",
+        "Voice Training",
+        "Breathing, diction and register.",
+        "Modulation",
+        "Carriers, amplitude and phase."
+      ],
+      [
+        "Optimización de motores de búsqueda",
+        "Palabras clave, enlaces y posición de páginas.",
+        "Search Engine Visibility",
+        "Keywords, links and position of pages.",
+        "Optimization",
+        "Gradients, constraints and duality."
+      ],
+      [
+        "Recursividad en la narrativa",
+        "Relato dentro del relato y punto de vista.",
+        "Narrative Techniques",
+        "Story within a story and point of view.",
+        "Recursion",
+        "Base cases and the call stack."
+      ],
+      [
+        "Economia circular",
+        "Reciclagem, resíduos e ciclo de vida.",
+        "Recycling and Waste",
+        "Recycling, waste and life cycle.",
+        "Economics",
+        "Markets, prices and output."
+      ],
+      [
+        "Cálculo y pago de herencias",
+        "Bienes, herederos y testamento.",
+        "Inheritance",
+        "Assets, heirs and wills.",
+        "Calculus",
+        "Limits, derivatives and integrals."
+      ],
+      [
+        "Geometria e colore nella moda",
+        "Tessuti, sagome e sfilate.",
+        "Fashion Design",
+        "Fabrics, shapes and shows.",
+        "Geometry",
+        "Points, lines and polygons."
+      ],
+      [
+        "Optics and image in politics",
+        "Campaigns, voters and media.",
+        "Comunicación electoral",
+        "Campañas, votantes y medios.",
+        "Óptica",
+        "Lentes, espejos y rayos."
+      ],
+      [
+        "Economia e afeto no lar",
+        "Família, tarefas e cuidado.",
+        "Family and Care",
+        "Family, chores and care.",
+        "Economics",
+        "Markets, prices and output."
+      ],
+      [
+        "Programación y montaje de exposiciones",
+        "Salas, obras y visitantes.",
+        "Exhibition Design",
+        "Rooms, works and visitors.",
+        "Programming",
+        "Variables, loops and functions."
+      ],
+      [
+        "Geometrie und Farbe in der Mode",
+        "Stoffe, Schnitte und Laufsteg.",
+        "Modedesign",
+        "Stoffe, Schnitte und Kollektionen.",
+        "Geometry",
+        "Points, lines and polygons."
+      ]
+    ]
+  },
+  "plainSubject": [
+    [
+      "Fundamentos de óptica",
+      "Lentes, espejos e interferencia.",
+      "Optics",
+      "Lenses, mirrors and interference.",
+      "Foundations of Law",
+      "Sources, courts and method."
+    ],
+    [
+      "Programación avanzada",
+      "Clases, herencia y excepciones.",
+      "Advanced Programming",
+      "Classes, inheritance and exceptions.",
+      "Advanced Drawing",
+      "Perspective, shade and figure."
+    ],
+    [
+      "Física para biólogos",
+      "Fuerzas, fluidos y radiación.",
+      "Physics for Life Sciences",
+      "Forces, fluids and radiation.",
+      "Biology for Teachers",
+      "Cells, organisms and classrooms."
+    ],
+    [
+      "Estadística aplicada",
+      "Muestras, medias y contrastes.",
+      "Statistics",
+      "Samples, means and tests.",
+      "Applied Arts",
+      "Ceramics, textile and glass."
+    ],
+    [
+      "Cálculo II",
+      "Integrales múltiples y series.",
+      "Calculus",
+      "Multiple integrals and series.",
+      "Chemistry II",
+      "Bonds, acids and bases."
+    ],
+    [
+      "Compléments d'électronique",
+      "Diodes, amplificateurs et circuits.",
+      "Electronics",
+      "Diodes, amplifiers and circuits.",
+      "Complementary Medicine",
+      "Plants, massage and diet."
+    ],
+    [
+      "Macroeconomía intermedia",
+      "Producción, empleo y dinero.",
+      "Makroökonomie",
+      "Produktion, Beschäftigung und Geld.",
+      "Intermediate German",
+      "Grammar, reading and speaking."
+    ],
+    [
+      "Laboratorio di elettronica",
+      "Diodi, amplificatori e misure.",
+      "Electronics",
+      "Diodes, amplifiers and measurement.",
+      "Chemistry Laboratory",
+      "Safety, glassware and titration."
+    ],
+    [
+      "Introducción a la sociología",
+      "Clases, instituciones y grupos.",
+      "Sociology",
+      "Classes, institutions and groups.",
+      "Introduction to Painting",
+      "Colour, canvas and composition."
+    ],
+    [
+      "Robótica y automatización",
+      "Sensores, actuadores y trayectorias.",
+      "Robotics",
+      "Sensors, actuators and trajectories.",
+      "Automation Economics",
+      "Costs, wages and employment."
+    ],
+    [
+      "Contabilidad para turismo",
+      "Asientos, balances y facturas.",
+      "Buchhaltung",
+      "Buchungen, Bilanzen und Rechnungen.",
+      "Tourism",
+      "Hotels, travel and destinations."
+    ],
+    [
+      "Tópicos de geometria",
+      "Curvas, superfícies e polígonos.",
+      "Geometry",
+      "Curves, surfaces and polygons.",
+      "Topics in Poetry",
+      "Verse, metre and rhyme."
+    ],
+    [
+      "Álgebra y finanzas",
+      "Matrices, vectores y carteras.",
+      "Algebra",
+      "Matrices, vectors and spaces.",
+      "Financial Markets",
+      "Shares, bonds and trading."
+    ],
+    [
+      "Robótica y salud",
+      "Sensores, brazos y rehabilitación.",
+      "Robotics",
+      "Sensors, arms and motion.",
+      "Public Health",
+      "Epidemics, prevention and policy."
+    ]
+  ],
+  "pairs": {
+    "en": {
+      "pairs": [
+        [
+          "Redes de comunicaciones",
+          "Modelo por capas, direccionamiento, encaminamiento entre subredes y control de la congestión en el transporte.",
+          "Computer Networks",
+          "Layered model, addressing, forwarding between subnets and transport protocols."
+        ],
+        [
+          "Ingeniería del software",
+          "Captura de requisitos, diseño modular, pruebas y mantenimiento de aplicaciones.",
+          "Software Engineering",
+          "Eliciting needs, modular design, testing and evolution of applications."
+        ],
+        [
+          "Química orgánica",
+          "Grupos funcionales, mecanismos de sustitución y eliminación, estereoquímica.",
+          "Organic Chemistry",
+          "Functional groups, substitution and elimination mechanisms, stereochemistry."
+        ],
+        [
+          "Derecho penal",
+          "Teoría del delito, culpabilidad y determinación de la pena.",
+          "Criminal Law",
+          "Elements of an offence, guilt and sentencing."
+        ],
+        [
+          "Psicología del desarrollo",
+          "Etapas de la infancia y la adolescencia, apego y lenguaje.",
+          "Child and Adolescent Development",
+          "Stages of growth, attachment and language in children."
+        ],
+        [
+          "Inferencia estadística",
+          "Estimación puntual, intervalos y contrastes sobre medias.",
+          "Statistical Inference",
+          "Point estimates, interval estimates and tests on means."
+        ]
+      ],
+      "distractors": [
+        [
+          "Social Networks and Society",
+          "Online communities, influence and identity in everyday life."
+        ],
+        ["Criminology", "Causes of offending, prisons and policing."],
+        [
+          "Educational Psychology",
+          "Motivation in the classroom and teaching strategies."
+        ],
+        [
+          "Physical Education Methods",
+          "Games, fitness and teaching sport at school."
+        ],
+        ["Inorganic Chemistry", "Coordination compounds and periodic trends."],
+        [
+          "Descriptive Statistics for Business",
+          "Tables, charts and averages for managers."
+        ],
+        [
+          "Engineering Ethics",
+          "Responsibility, codes of conduct and case discussions."
+        ],
+        ["Medieval History", "Feudal society, church and crown."],
+        ["Academic Writing", "Paragraphs, argument and references."]
+      ]
+    },
+    "it": {
+      "pairs": [
+        [
+          "Cálculo",
+          "Límites, derivadas, integrales y sucesiones de funciones de una variable.",
+          "Analisi matematica I",
+          "Limiti, derivate, integrali e successioni di funzioni di una variabile."
+        ],
+        [
+          "Derecho del trabajo",
+          "Contrato de trabajo, despido y negociación colectiva.",
+          "Diritto del lavoro",
+          "Contratto, licenziamento e contrattazione collettiva."
+        ],
+        [
+          "Aprendizaje automático",
+          "Clasificación, regresión y evaluación de modelos.",
+          "Apprendimento automatico",
+          "Classificazione, regressione e valutazione dei modelli."
+        ],
+        [
+          "Resistencia de materiales",
+          "Esfuerzos, deformaciones, flexión y torsión de vigas.",
+          "Scienza delle costruzioni",
+          "Tensioni, deformazioni, flessione e torsione delle travi."
+        ],
+        [
+          "Administración de empresas",
+          "La empresa, sus funciones, organización y resultado.",
+          "Economia aziendale",
+          "L'impresa, le sue funzioni, organizzazione e reddito."
+        ],
+        [
+          "Historia del arte",
+          "Pintura, escultura y arquitectura del Renacimiento.",
+          "Storia dell'arte moderna",
+          "Pittura, scultura e architettura del Rinascimento."
+        ]
+      ],
+      "distractors": [
+        ["Economia politica", "Domanda, offerta e mercati."],
+        ["Calcolo parallelo", "Thread, sincronizzazione e prestazioni."],
+        ["Diritto commerciale", "Società, impresa e titoli di credito."],
+        [
+          "Scienza dei materiali",
+          "Struttura dei metalli, ceramiche e polimeri."
+        ],
+        [
+          "Didattica generale",
+          "Apprendimento, insegnamento e valutazione nella scuola."
+        ],
+        ["Storia contemporanea", "Guerre mondiali e decolonizzazione."],
+        ["Matematica discreta", "Insiemi, relazioni e conteggio."],
+        ["Lingua inglese", "Grammatica e comprensione del testo."],
+        ["Educazione fisica", "Attività motoria e sport."]
+      ]
+    },
+    "de": {
+      "pairs": [
+        [
+          "Inteligencia artificial",
+          "Búsqueda, planificación y razonamiento con incertidumbre.",
+          "Grundlagen der künstlichen Intelligenz",
+          "Suche, Planung und Schließen unter Unsicherheit."
+        ],
+        [
+          "Bases de datos",
+          "Diseño de esquemas, consultas SQL y transacciones.",
+          "Datenbanksysteme",
+          "Schemaentwurf, SQL-Anfragen und Transaktionen."
+        ],
+        [
+          "Termodinámica",
+          "Principios, ciclos y propiedades de los gases.",
+          "Technische Thermodynamik",
+          "Hauptsätze, Kreisprozesse und Eigenschaften von Gasen."
+        ],
+        [
+          "Microeconomía",
+          "Elección del consumidor, empresa y competencia.",
+          "Mikroökonomik",
+          "Haushaltstheorie, Unternehmen und Wettbewerb."
+        ],
+        [
+          "Mecánica de fluidos",
+          "Hidrostática, Bernoulli y flujo en tuberías.",
+          "Strömungslehre",
+          "Hydrostatik, Bernoulli und Rohrströmung."
+        ],
+        [
+          "Análisis de datos",
+          "Exploración, representación y modelos sencillos en R.",
+          "Datenanalyse mit R",
+          "Exploration, Darstellung und einfache Modelle."
+        ]
+      ],
+      "distractors": [
+        ["Makroökonomik", "Konjunktur, Geld und Beschäftigung."],
+        [
+          "Informatik und Gesellschaft",
+          "Datenschutz, Ethik und digitale Teilhabe."
+        ],
+        ["Technische Mechanik", "Statik starrer Körper und Reibung."],
+        ["Datenschutzrecht", "Einwilligung, Aufsicht und Bußgelder."],
+        ["Planungsrecht", "Bauleitplanung und Genehmigung."],
+        ["Sportwissenschaft", "Training, Bewegung und Gesundheit."],
+        ["Betriebssysteme", "Prozesse, Speicher und Dateien."],
+        ["Elektrische Maschinen", "Transformatoren, Motoren und Generatoren."],
+        ["Deutsche Literatur", "Lyrik, Drama und Roman."]
+      ]
+    },
+    "fr": {
+      "pairs": [
+        [
+          "Señales y sistemas",
+          "Convolución, Fourier y respuesta en frecuencia.",
+          "Signaux et systèmes",
+          "Convolution, Fourier et réponse en fréquence."
+        ],
+        [
+          "Contabilidad financiera",
+          "Balance, cuenta de resultados y asientos.",
+          "Comptabilité générale",
+          "Bilan, compte de résultat et écritures."
+        ],
+        [
+          "Sistemas operativos",
+          "Procesos, memoria, ficheros y sincronización.",
+          "Systèmes d'exploitation",
+          "Processus, mémoire, fichiers et synchronisation."
+        ],
+        [
+          "Trabajo social",
+          "Intervención con familias y comunidades.",
+          "Travail social et intervention",
+          "Accompagnement des familles et des communautés."
+        ],
+        [
+          "Probabilidad",
+          "Sucesos, variables aleatorias y leyes usuales.",
+          "Probabilités",
+          "Événements, variables aléatoires et lois usuelles."
+        ],
+        [
+          "Biología celular",
+          "Membrana, orgánulos, ciclo y división de la célula.",
+          "Biologie cellulaire",
+          "Membrane, organites, cycle et division de la cellule."
+        ]
+      ],
+      "distractors": [
+        ["Comptabilité analytique", "Coûts complets et coûts partiels."],
+        ["Sociologie du travail", "Métiers, conflits et organisation."],
+        ["Systèmes politiques comparés", "Régimes, partis et élections."],
+        ["Statistique descriptive", "Moyennes, tableaux et graphiques."],
+        ["Biologie végétale", "Racines, feuilles et photosynthèse."],
+        [
+          "Traitement de texte et bureautique",
+          "Documents, tableurs et présentations."
+        ],
+        ["Droit du travail", "Contrat, licenciement et syndicats."],
+        ["Exploitation agricole", "Cultures, élevage et rendement."],
+        ["Éducation physique", "Jeux, sport et santé."]
+      ]
+    },
+    "pt": {
+      "pairs": [
+        [
+          "Investigación operativa",
+          "Simplex, transporte, inventarios y colas.",
+          "Investigação operacional",
+          "Simplex, transportes, stocks e filas de espera."
+        ],
+        [
+          "Álgebra lineal",
+          "Matrices, determinantes, espacios y autovalores.",
+          "Álgebra linear e geometria analítica",
+          "Matrizes, determinantes, espaços e valores próprios."
+        ],
+        [
+          "Redes de computadores",
+          "Capas, direccionamiento, encaminamiento y transporte.",
+          "Redes de computadores",
+          "Camadas, endereçamento, encaminhamento e transporte."
+        ],
+        [
+          "Marketing",
+          "Segmentación, posicionamiento, precio y distribución.",
+          "Fundamentos de marketing",
+          "Segmentação, posicionamento, preço e distribuição."
+        ],
+        [
+          "Teoría de control",
+          "Realimentación, estabilidad y reguladores PID.",
+          "Controlo automático",
+          "Realimentação, estabilidade e controladores PID."
+        ],
+        [
+          "Antropología social",
+          "Parentesco, ritual e intercambio.",
+          "Antropologia cultural",
+          "Parentesco, ritual e troca."
+        ]
+      ],
+      "distractors": [
+        ["Redes sociais", "Comunidades em linha e influência."],
+        ["Controlo de gestão", "Orçamentos, desvios e indicadores."],
+        ["Investigação em educação", "Métodos, amostras e entrevistas."],
+        ["Serviço social", "Famílias, apoios e comunidades."],
+        ["Geometria descritiva", "Projeções, planos e sólidos."],
+        ["Arquitetura de computadores", "Processador, memória e barramentos."],
+        ["Distribuição e logística", "Armazéns, transporte e entregas."],
+        ["Educação física", "Treino, desporto e saúde."],
+        ["Literatura portuguesa", "Poesia, teatro e romance."]
+      ]
+    }
+  }
+}
