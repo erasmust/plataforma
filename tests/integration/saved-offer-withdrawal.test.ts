@@ -82,7 +82,8 @@ it("does not restore withdrawn deadline evidence when the save reply arrives lat
       const retry = await reader.save(owner, selector, now);
       if (!retry.ok) throw new Error(retry.error);
       const { id, reason } = retry.selection;
-      expect(reason).toBe("unknown_saved_deadline_relation");
+      // The assignment is visible with the row, before delivery of the reply.
+      expect(reason).toBeNull();
       expect(await reader.remove(owner, id, now)).toStrictEqual({
         ok: true,
         id,

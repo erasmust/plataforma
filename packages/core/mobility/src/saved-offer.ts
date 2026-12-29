@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { recordAuditEvent } from "@ea/audit";
 import { type DbTransaction, getDb } from "@ea/db";
 import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
@@ -29,6 +28,37 @@ type Row = typeof savedOffer.$inferSelect;
 type ReadClaims = (
   offers: readonly OfferDetail[],
 ) => Promise<OfferScopeData["claims"]>;
+// Fixed fixtures and legacy claims remain supported. A live review must
+// read its entire batch (including history) through this transaction.
+type Evidence =
+  | ReadClaims
+  | SavedOfferConditions
+  | {
+      readConditions: (
+        tx: DbTransaction,
+        offerIds: readonly string[],
+      ) => Promise<SavedOfferConditions>;
+    };
+const isolation = { isolationLevel: "repeatable read" } as const;
+
+// ON CONFLICT and row locks can raise 40001 when another writer wins.
+// Retry the whole operation once, never a statement or an uncertain commit.
+async function retrySerialization<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    const cause = error instanceof Error ? (error.cause ?? error) : error;
+    if (
+      cause &&
+      typeof cause === "object" &&
+      "code" in cause &&
+      cause.code === "40001"
+    )
+      return run();
+    throw error;
+  }
+}
+
 const selector = z.strictObject({
   offerId: z.uuid(),
   destinationInstitutionId: z.uuid(),
@@ -78,26 +108,12 @@ async function currentContext(tx: DbTransaction, userId: string) {
     .from(studentContext)
     .where(eq(studentContext.userId, userId))
     .for("share");
-  return context ?? null;
+  return context ? { ...context } : null;
 }
 
-type Pending = { committed?: DeadlineEvidence };
-type HistoryEntry = DeadlineEvidence | Pending;
-
-// Synthetic trial only. Separate readers can share one trial, never a
-// process-wide history. Losing it is equivalent to reading historical rows.
+// Retain the trial factory for existing callers. Each reader relies on SQL alone.
 export function createSavedOfferTrial() {
-  const history = new Map<string, HistoryEntry>();
-  return (evidence: ReadClaims | SavedOfferConditions) =>
-    service(evidence, history);
-}
-
-function evidenceKey(row: Row) {
-  return createHash("sha256")
-    .update(
-      JSON.stringify([row.userId, row.id, offerScopeKey(row), row.revision]),
-    )
-    .digest("hex");
+  return createSavedOfferService;
 }
 
 type Review = ReturnType<ReturnType<typeof createSavedOfferReview>>;
@@ -108,12 +124,7 @@ type Accredited = {
 };
 type Verify = (scope: OfferScope) => Review | Accredited;
 
-function originalSelection(
-  row: Row,
-  verify: Verify,
-  history: ReadonlyMap<string, HistoryEntry>,
-  saved?: Accredited,
-) {
+function originalSelection(row: Row, verify: Verify, saved?: Accredited) {
   const { id, revision } = row;
   const scope: OfferScope = {
     offerId: row.offerId,
@@ -133,8 +144,12 @@ function originalSelection(
       : verify(scope);
   if (current.status === "not_analyzed")
     return { id, original, reason: current.reason };
-  const entry = history.get(evidenceKey(row));
-  const evidence = entry && "baseRevision" in entry ? entry : undefined;
+  const evidence = row.deadlineBaseRevision
+    ? {
+        baseRevision: row.deadlineBaseRevision,
+        assignments: row.deadlineAssignmentsV1,
+      }
+    : undefined;
   return {
     id,
     original,
@@ -158,18 +173,9 @@ function ownerScope(userId: string, s: OfferScope) {
 
 // Internal port only. Evidence comes from an editorial server reader, never
 // from the student's input. No real reader is enabled by this module.
-export function createSavedOfferService(
-  evidence: ReadClaims | SavedOfferConditions,
-) {
-  return createSavedOfferTrial()(evidence);
-}
-
-function service(
-  evidence: ReadClaims | SavedOfferConditions,
-  history: Map<string, HistoryEntry>,
-) {
+export function createSavedOfferService(evidence: Evidence) {
   const reader =
-    typeof evidence === "function"
+    typeof evidence === "function" || "readConditions" in evidence
       ? evidence
       : { verify: createSavedOfferReview(evidence) };
 
@@ -179,11 +185,16 @@ function service(
     context: OfferScopeData["context"],
     now: Date,
   ): Promise<Verify> {
-    const offers = await listOffers({ offerIds }, tx);
+    const offers = structuredClone(await listOffers({ offerIds }, tx));
     const data = { offers, context, asOf: madrid.format(now) };
-    if (typeof reader !== "function")
-      return (scope) => reader.verify(scope, data);
-    const claims = await reader(offers);
+    if (typeof reader !== "function") {
+      const verify =
+        "readConditions" in reader
+          ? createSavedOfferReview(await reader.readConditions(tx, offerIds))
+          : reader.verify;
+      return (scope) => verify(scope, data, now.getTime());
+    }
+    const claims = structuredClone(await reader(structuredClone(offers)));
     return (scope) => {
       const current = resolveOfferScope(scope, { ...data, claims });
       if (current.status !== "accredited") return current;
@@ -206,14 +217,23 @@ function service(
 
   async function save(actor: Actor, input: unknown, now = new Date()) {
     if (actor.kind !== "user") return anonymous;
-    const pending: Pending = {};
-    let inserted: [string, DeadlineEvidence] | undefined;
-    const transaction = getDb().transaction(async (tx) => {
+    const observed = new Date(now);
+    const owner = structuredClone(actor);
+    // A caller may reuse the form while the transaction waits or retries.
+    const parsed = selector.safeParse(input);
+    return retrySerialization(() => saveAttempt(owner, parsed, observed));
+  }
+
+  async function saveAttempt(
+    actor: Extract<Actor, { kind: "user" }>,
+    parsed: ReturnType<typeof selector.safeParse>,
+    now: Date,
+  ) {
+    return getDb().transaction(async (tx) => {
       if (!(await lockAccountForWrite(tx, actor.userId))) return denied;
       const context = await currentContext(tx, actor.userId);
       if (!context || !allowed(actor, actor.userId, context.institutionId, now))
         return denied;
-      const parsed = selector.safeParse(input);
       if (!parsed.success) return { ok: false, error: "invalid" } as const;
       const s = parsed.data;
       if (sameOfferInstitution(s)) return unavailable;
@@ -227,6 +247,8 @@ function service(
           userId: actor.userId,
           ...scope,
           revision,
+          deadlineBaseRevision: resolved.deadlines?.baseRevision ?? revision,
+          deadlineAssignmentsV1: resolved.deadlines?.assignments ?? null,
           createdAt: now,
         })
         .onConflictDoNothing()
@@ -241,12 +263,6 @@ function service(
           },
           tx,
         );
-        inserted = [
-          evidenceKey(created),
-          resolved.deadlines ?? { baseRevision: revision, assignments: null },
-        ];
-        // Reserve this insertion before SQL visibility, without publishing evidence.
-        history.set(inserted[0], pending);
         return {
           ok: true,
           selection: {
@@ -264,24 +280,19 @@ function service(
       return existing
         ? ({
             ok: true,
-            selection: originalSelection(existing, verify, history, resolved),
+            selection: originalSelection(existing, verify, resolved),
           } as const)
         : unavailable;
-    });
-    const result = await transaction.catch((error: unknown) => {
-      if (inserted && history.get(inserted[0]) === pending)
-        history.delete(inserted[0]);
-      throw error;
-    });
-    // Removal may have finished while delivery of the commit was delayed.
-    if (inserted && history.get(inserted[0]) === pending) {
-      pending.committed = inserted[1];
-      history.set(...inserted);
-    }
-    return result;
+    }, isolation);
   }
 
   async function read(actor: Actor, now: Date, id?: string) {
+    const observed = new Date(now);
+    const owner = structuredClone(actor);
+    return retrySerialization(() => readAttempt(owner, observed, id));
+  }
+
+  async function readAttempt(actor: Actor, now: Date, id?: string) {
     if (actor.kind !== "user") return anonymous;
     return getDb().transaction(async (tx) => {
       const context = await currentContext(tx, actor.userId);
@@ -317,9 +328,9 @@ function service(
       );
       return {
         ok: true,
-        selections: rows.map((row) => originalSelection(row, verify, history)),
+        selections: rows.map((row) => originalSelection(row, verify)),
       } as const;
-    });
+    }, isolation);
   }
 
   async function get(actor: Actor, id: string, now = new Date()) {
@@ -331,11 +342,12 @@ function service(
     return selection ? ({ ok: true, selection } as const) : denied;
   }
 
-  async function remove(actor: Actor, id: string, now = new Date()) {
-    if (actor.kind !== "user") return anonymous;
+  async function remove(caller: Actor, id: string, at = new Date()) {
+    if (caller.kind !== "user") return anonymous;
     if (!z.uuid().safeParse(id).success) return denied;
-    let withdrawn: [string, HistoryEntry] | undefined;
-    const result = await getDb().transaction(async (tx) => {
+    const actor = structuredClone(caller);
+    const now = new Date(at);
+    return getDb().transaction(async (tx) => {
       if (!(await lockAccountForWrite(tx, actor.userId))) return denied;
       const owned = and(
         eq(savedOffer.userId, actor.userId),
@@ -363,19 +375,8 @@ function service(
         },
         tx,
       );
-      const key = evidenceKey(row);
-      const entry = history.get(key);
-      if (entry) withdrawn = [key, entry];
       return { ok: true, id: removed.id } as const;
     });
-    if (withdrawn) {
-      // Follow this insertion through commit, never a later reuse of its key.
-      const [key, entry] = withdrawn;
-      const expected =
-        "baseRevision" in entry ? entry : (entry.committed ?? entry);
-      if (history.get(key) === expected) history.delete(key);
-    }
-    return result;
   }
 
   return {
