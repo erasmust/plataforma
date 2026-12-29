@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isSessionEnded,
+  isSignedOut,
   reportSessionEnded,
   restoreSession,
 } from "./session-ended";
@@ -22,8 +23,10 @@ describe("reportSessionEnded", () => {
     expect(reportSessionEnded(null)).toBe(false);
     expect(isSessionEnded()).toBe(false);
 
+    expect(isSignedOut()).toBe(false);
     expect(reportSessionEnded({ status: 401 })).toBe(true);
     expect(isSessionEnded()).toBe(true);
+    expect(isSignedOut()).toBe(true);
     expect(reportSessionEnded({ status: 200 })).toBe(false);
     expect(isSessionEnded()).toBe(true);
 
@@ -33,6 +36,7 @@ describe("reportSessionEnded", () => {
     // Signed in as somebody else, which also counts after a 401.
     expect(reportSessionEnded({ status: 412 })).toBe(true);
     expect(isSessionEnded()).toBe(true);
+    expect(isSignedOut()).toBe(false);
   });
 
   it("forgets what the browser keeps of the student, but nothing of the next one", () => {
