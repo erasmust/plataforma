@@ -134,8 +134,9 @@ const unreadTail: ConnectorExtractionProfile["pdfUnreadTail"] = {
     /^VIII\s*\.\s*[-–—]\s*Recursos y materiales didácticos$/iu,
     /^IX\s*\.\s*[-–—]\s*(?:Profesorado|Tutores académicos)$/iu,
   ],
+  // The activity with its code, its hours or its weeks, and nothing else.
   unnamedRow:
-    /^(?:Tutorías académicas|Otras actividades) (?:AF ?\d{1,2} ?[-–.]? ?)?\(?Tutor[ií]as\)?\.?$/u,
+    /^(?:(?:Tutorías académicas|Otras actividades) (?:AF ?\d{1,2} ?[-–.]? ?)?\(?Tutor[ií]as\)?\.?|Tutorías académicas (?:\d{1,3}|Semana \d{1,2} a Semana \d{1,2}))$/u,
 };
 
 function languageComparisonKey(text: string): string {

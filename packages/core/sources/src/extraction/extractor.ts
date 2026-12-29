@@ -1597,6 +1597,41 @@ function pdfRowEvidence(
 // A table can be read with the value before its label, across the boundary.
 const TAIL_BOUNDARY_ROWS = 3;
 
+function sectionRows(
+  section: StructuredSection,
+  kept: readonly number[],
+): StructuredSection {
+  const move = (rows: readonly number[]) =>
+    rows.flatMap((row) => {
+      const index = kept.indexOf(row);
+      return index < 0 ? [] : [index];
+    });
+  const lines = kept.flatMap((row) => section.lines[row] ?? []);
+  const { pdfRoleEnds, pdfLineBreaks, pdfPersonalCells: cells } = section;
+  return {
+    ...section,
+    lines,
+    text: lines.join("\n"),
+    pairs: [],
+    ...(pdfRoleEnds ? { pdfRoleEnds: move(pdfRoleEnds) } : {}),
+    ...(pdfLineBreaks ? { pdfLineBreaks: move(pdfLineBreaks) } : {}),
+    ...(cells
+      ? {
+          pdfPersonalCells: {
+            heading: cells.heading,
+            rows: move(cells.rows),
+            ...(cells.tutoringRows
+              ? { tutoringRows: move(cells.tutoringRows) }
+              : {}),
+            ...(cells.inlinePrefixRows
+              ? { inlinePrefixRows: move(cells.inlinePrefixRows) }
+              : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 /**
  * Whether the doubt about a name comes only from closing sections that no field
  * reads. They must follow the syllabus with the exact headings of the template,
@@ -1617,10 +1652,8 @@ function ambiguousOnlyInUnreadTail(
       ? tail.headings.findIndex((pattern) => matchesRegex(heading, pattern))
       : -1;
   const start = sections.findIndex((section) => position(section) === 0);
-  const first = sections[start];
   const syllabus = sections[start - 1]?.heading;
   if (
-    !first ||
     !syllabus ||
     !profile.fields.contents?.some(
       ({ sectionHeadingPattern }) =>
@@ -1642,42 +1675,19 @@ function ambiguousOnlyInUnreadTail(
   )
     return false;
 
-  const unnamed = first.lines.findIndex((line) =>
-    matchesRegex(line, tail.unnamedRow),
-  );
-  const end = Math.min(
-    unnamed < 0 ? first.lines.length : unnamed,
-    TAIL_BOUNDARY_ROWS,
-  );
-  const within = (rows?: number[]) => rows?.filter((row) => row < end);
-  const lines = first.lines.slice(0, end);
-  const { pdfPersonalCells: cells } = first;
-  const boundary: StructuredSection = {
-    ...first,
-    lines,
-    text: lines.join("\n"),
-    pairs: [],
-    ...(first.pdfRoleEnds ? { pdfRoleEnds: within(first.pdfRoleEnds) } : {}),
-    ...(first.pdfLineBreaks
-      ? { pdfLineBreaks: within(first.pdfLineBreaks) }
-      : {}),
-    ...(cells
-      ? {
-          pdfPersonalCells: {
-            heading: cells.heading,
-            rows: within(cells.rows) ?? [],
-            ...(cells.tutoringRows
-              ? { tutoringRows: within(cells.tutoringRows) }
-              : {}),
-            ...(cells.inlinePrefixRows
-              ? { inlinePrefixRows: within(cells.inlinePrefixRows) }
-              : {}),
-          },
-        }
-      : {}),
-  };
+  // The boundary can span several pages, or a section without rows.
+  const boundary: StructuredSection[] = [];
+  let pending = TAIL_BOUNDARY_ROWS;
+  for (const section of sections.slice(start)) {
+    if (!pending) break;
+    const kept = [...section.lines.keys()]
+      .filter((row) => !matchesRegex(section.lines[row] ?? "", tail.unnamedRow))
+      .slice(0, pending);
+    pending -= kept.length;
+    boundary.push(sectionRows(section, kept));
+  }
   const read = sanitizeDocumentPii(
-    { ...document, sections: [...sections.slice(0, start), boundary] },
+    { ...document, sections: [...sections.slice(0, start), ...boundary] },
     profile.pii,
     undefined,
     profile.pdfPeriodEvidence?.heading,

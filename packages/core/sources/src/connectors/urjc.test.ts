@@ -296,6 +296,72 @@ describe("English teaching guides (I1-17)", () => {
       },
     );
 
+    it("keeps the review for a label right after an unnamed row", async () => {
+      const result = await read(
+        [...topics, "Persona Reservada"],
+        [],
+        ["Otras actividades Tutorías", "Profesora responsable"],
+      );
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
+    it.each([
+      ["the heading", ["IV.B.-Actividades formativas"], []],
+      ["one row", ["IV.B.-Actividades formativas", "Tipo Descripción"], []],
+      [
+        "a repeated heading",
+        ["IV.B.-Actividades formativas"],
+        ["IV.B.-Actividades formativas"],
+      ],
+      [
+        "an empty section",
+        ["IV.B.-Actividades formativas"],
+        ["V.-Tiempo de trabajo del alumnado"],
+      ],
+    ])(
+      "keeps the review when the label follows %s on the next page",
+      async (_, end, opening) => {
+        const closing = [
+          "V.-Tiempo de trabajo del alumnado",
+          "VI.-Metodología y plan de trabajo",
+          "VII.-Método de evaluación",
+          "VIII.-Recursos y materiales didácticos",
+        ].filter((heading) => !opening.includes(heading));
+        const guide = (label: string) =>
+          extractDocument(
+            {
+              bytes: buildSyntheticPdf({
+                pages: [
+                  ["GUÍA DOCENTE", "MATERIA FICTICIA", "CURSO 2026-27"],
+                  [
+                    "I.-Identificación de la Asignatura",
+                    "Nº de créditos 6",
+                    "IV.-Contenido",
+                    ...topics,
+                    "Persona Reservada",
+                    ...end,
+                  ],
+                  [
+                    ...opening,
+                    label,
+                    "Clases de teoría AF1- Clase",
+                    ...closing,
+                  ],
+                ],
+              }),
+              sourceUrl: "https://urjc.test/guia?txtAsignatura=99990001",
+            },
+            urjcExtractionProfile,
+          );
+        const { qualityReport } = await guide("Profesora responsable");
+        expect(qualityReport.reasons).toContain("ambiguous_name_boundary");
+        const unnamed = await guide("Tutorías académicas AF7- Tutorías");
+        expect(unnamed.qualityReport.reasons).not.toContain(
+          "ambiguous_name_boundary",
+        );
+      },
+    );
+
     it.each([
       ["V.- Recursos hídricos"],
       ["VI.-Metodología de la investigación"],
