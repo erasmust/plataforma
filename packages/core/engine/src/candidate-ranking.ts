@@ -213,6 +213,8 @@ export type CandidateRankingCorpus = {
   readonly termDocumentFrequency: ReadonlyMap<string, number>;
   readonly conceptDocumentFrequency: ReadonlyMap<string, number>;
   readonly gramDocumentFrequency: ReadonlyMap<string, number>;
+  /** IDF for each possible document frequency, from 0 to `documentCount`. */
+  readonly inverseFrequencies: readonly number[];
 };
 
 function roundScore(value: number): number {
@@ -239,6 +241,7 @@ export function normalizeAcademicText(text: string): string {
  * programming/programacion). Applied symmetrically to both sides.
  */
 function foldToken(token: string): string {
+  if (!/[pt]h|[yk]|(.)\1/.test(token)) return token;
   return token
     .replace(/ph/g, "f")
     .replace(/th/g, "t")
@@ -325,23 +328,48 @@ function addCount(map: Map<string, number>, key: string, count: number): void {
   map.set(key, (map.get(key) ?? 0) + count);
 }
 
+function gramsOf(token: string): string[] {
+  const padded = `_${token}_`;
+  const grams: string[] = [];
+  for (let i = 0; i + NGRAM_SIZE <= padded.length; i += 1) {
+    grams.push(padded.slice(i, i + NGRAM_SIZE));
+  }
+  return grams;
+}
+
+type TokenParts = { stem: string; grams: string[] };
+/** Guides repeat most of their words, so one ranking splits each word once. */
+type TokenCache = Map<string, TokenParts>;
+
+function splitToken(token: string, cache: TokenCache): TokenParts {
+  let parts = cache.get(token);
+  if (!parts) {
+    parts = { stem: stemToken(token), grams: gramsOf(token) };
+    cache.set(token, parts);
+  }
+  return parts;
+}
+
 function addTokens(
+  cache: TokenCache,
   tokens: readonly string[],
   weight: number,
   terms: Map<string, number>,
   grams: Map<string, number>,
 ): number {
   for (const token of tokens) {
-    addCount(terms, stemToken(token), weight);
-    const padded = `_${token}_`;
-    for (let i = 0; i + NGRAM_SIZE <= padded.length; i += 1) {
-      addCount(grams, padded.slice(i, i + NGRAM_SIZE), weight);
-    }
+    const parts = splitToken(token, cache);
+    addCount(terms, parts.stem, weight);
+    for (const gram of parts.grams) addCount(grams, gram, weight);
   }
   return tokens.length * weight;
 }
 
-function analyzeText(title: string, ...fields: string[]): AnalyzedText {
+function analyzeText(
+  cache: TokenCache,
+  title: string,
+  ...fields: string[]
+): AnalyzedText {
   const terms = new Map<string, number>();
   const grams = new Map<string, number>();
   const concepts = new Map<string, number>();
@@ -366,31 +394,34 @@ function analyzeText(title: string, ...fields: string[]): AnalyzedText {
     ) {
       tokens.push(first);
     }
-    return addTokens(tokens, weight, terms, grams);
+    return addTokens(cache, tokens, weight, terms, grams);
   }
   let length = addField(title, TITLE_REPEAT);
   for (const field of fields) length += addField(field, 1);
   return { terms, grams, concepts, length };
 }
 
-function analyzeEdition(edition: AnalysisEditionInput): AnalyzedText {
+function analyzeEdition(
+  edition: AnalysisEditionInput,
+  cache: TokenCache = new Map(),
+): AnalyzedText {
   return analyzeText(
+    cache,
     edition.title,
     edition.contents ?? "",
     edition.learningOutcomes ?? "",
   );
 }
 
+/** Rarity of a key, looked up by its number of documents. */
 function inverseDocumentFrequency(
   corpus: CandidateRankingCorpus | null,
-  frequencies: "term" | "gram" | "concept",
-  key: string,
-): number {
-  if (!corpus || corpus.documentCount === 0) return 1;
-  const table = corpus[`${frequencies}DocumentFrequency`];
-  const df = table.get(key) ?? 0;
-  const n = corpus.documentCount;
-  return Math.log(1 + (n - df + 0.5) / (df + 0.5));
+  field: "term" | "gram" | "concept",
+): (key: string) => number {
+  if (!corpus || corpus.documentCount === 0) return () => 1;
+  const frequencies = corpus[`${field}DocumentFrequency`];
+  const weights = corpus.inverseFrequencies;
+  return (key) => weights[frequencies.get(key) ?? 0] ?? 0;
 }
 
 function buildCorpusFromAnalyzed(
@@ -412,8 +443,12 @@ function buildCorpusFromAnalyzed(
       addCount(gramDocumentFrequency, gram, 1);
     }
   }
+  const n = documents.length;
   return {
-    documentCount: documents.length,
+    documentCount: n,
+    inverseFrequencies: Array.from({ length: n + 1 }, (_, df) =>
+      Math.log(1 + (n - df + 0.5) / (df + 0.5)),
+    ),
     averageLength: documents.length > 0 ? totalLength / documents.length : 0,
     termDocumentFrequency,
     conceptDocumentFrequency,
@@ -425,7 +460,10 @@ function buildCorpusFromAnalyzed(
 export function createCandidateRankingCorpus(
   destinationEditions: readonly AnalysisEditionInput[],
 ): CandidateRankingCorpus {
-  return buildCorpusFromAnalyzed(destinationEditions.map(analyzeEdition));
+  const cache: TokenCache = new Map();
+  return buildCorpusFromAnalyzed(
+    destinationEditions.map((edition) => analyzeEdition(edition, cache)),
+  );
 }
 
 type WeightedBag = {
@@ -449,12 +487,14 @@ function weightText(
   text: AnalyzedText,
   corpus: CandidateRankingCorpus | null,
 ): WeightedText {
+  const termIdf = inverseDocumentFrequency(corpus, "term");
+  const gramIdf = inverseDocumentFrequency(corpus, "gram");
+  const conceptIdf = inverseDocumentFrequency(corpus, "concept");
   const query = new Map<string, number>();
   let queryTotal = 0;
   for (const [term, frequency] of text.terms) {
     const weight =
-      ((frequency * (BM25_K3 + 1)) / (frequency + BM25_K3)) *
-      inverseDocumentFrequency(corpus, "term", term);
+      ((frequency * (BM25_K3 + 1)) / (frequency + BM25_K3)) * termIdf(term);
     query.set(term, weight);
     queryTotal += weight;
   }
@@ -463,8 +503,7 @@ function weightText(
   let gramNormSquared = 0;
   for (const [gram, frequency] of text.grams) {
     const weight =
-      (1 + Math.log(frequency)) *
-      inverseDocumentFrequency(corpus, "gram", gram);
+      gramIdf(gram) * (frequency === 1 ? 1 : 1 + Math.log(frequency));
     grams.set(gram, weight);
     gramNormSquared += weight * weight;
   }
@@ -474,7 +513,7 @@ function weightText(
   let conceptTotal = 0;
   let titleTotal = 0;
   for (const [id, fieldWeight] of text.concepts) {
-    const idf = inverseDocumentFrequency(corpus, "concept", id);
+    const idf = conceptIdf(id);
     concepts.set(id, idf * fieldWeight);
     conceptTotal += idf * fieldWeight;
     if (fieldWeight === TITLE_REPEAT) {
@@ -604,8 +643,8 @@ export function computeMultilingualLexicalSimilarity(
   rightText: string,
 ): number {
   return lexicalSimilarity(
-    weightText(analyzeText("", leftText), null),
-    weightText(analyzeText("", rightText), null),
+    weightText(analyzeText(new Map(), "", leftText), null),
+    weightText(analyzeText(new Map(), "", rightText), null),
     null,
   );
 }
@@ -831,14 +870,15 @@ export function rankCandidateEditionsWithPairScores(
   input: RankCandidateEditionsInput,
 ): RankedCandidateScoreWithPairs[] {
   const weights = resolveWeights(input.vectorWeight, input.lexicalWeight);
+  const cache: TokenCache = new Map();
   const destinations = input.destinationEditions.map((edition) => ({
     edition,
-    analyzed: analyzeEdition(edition),
+    analyzed: analyzeEdition(edition, cache),
   }));
   const corpus = buildCorpusFromAnalyzed(destinations.map((d) => d.analyzed));
   const origins = input.originEditions.map((edition) => ({
     edition,
-    analyzed: weightText(analyzeEdition(edition), corpus),
+    analyzed: weightText(analyzeEdition(edition, cache), corpus),
   }));
 
   const gramDots = indexOriginGrams(origins.map((origin) => origin.analyzed));
