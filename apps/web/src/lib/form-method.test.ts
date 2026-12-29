@@ -29,7 +29,9 @@ function openings(source: string): string[] {
   return [...source.matchAll(/<[fF]orm(?=[\s>])/g)].map(({ index }) => {
     let depth = 0;
     for (let at = index; at < source.length; at++) {
-      if (source[at] === "{") depth++;
+      // A quoted value of the tag itself: its braces are only text.
+      if (source[at] === '"' && depth === 0) at = source.indexOf('"', at + 1);
+      else if (source[at] === "{") depth++;
       else if (source[at] === "}") depth--;
       else if (source[at] === ">" && depth === 0)
         return source.slice(index, at + 1);
@@ -68,6 +70,10 @@ describe("forms", () => {
         .map(({ file }) => file)
         .sort(),
     ).toEqual([...SEARCHES, ...FUNCTION_ACTIONS].sort());
+    // Still a value of the code, not an address written there or nothing.
+    for (const { file, opening } of forms)
+      if (FUNCTION_ACTIONS.includes(file) && !posts(opening))
+        expect(opening).toMatch(/\saction=\{(?:submit|send)\}/);
   });
 
   it("never let a button change how its form is sent", () => {
@@ -83,6 +89,7 @@ describe("forms", () => {
   it.each([
     ['<form method="post" onSubmit={send}>', true],
     ['<form onSubmit={(event) => send(event)} method="post">', true],
+    ['<form method="post" title="{">', true],
     ["<form onSubmit={send}>", false],
     ["<form action={send}>", false],
     ['<form method="get">', false],
