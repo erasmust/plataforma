@@ -189,7 +189,7 @@ export function isEdgeToEdgePage(pathname: string): boolean {
     path === STUDENT_HOME_PATH ||
     isNavItemActive(path, EXPLORER_PATH) ||
     isNavItemActive(path, STUDENT_ENGINE_PATH) ||
-    path === STUDENT_PLAN_PATH ||
+    isNavItemActive(path, STUDENT_PLAN_PATH) ||
     path === STUDENT_DEADLINES_PATH ||
     isNavItemActive(path, STUDENT_SOURCES_PATH) ||
     /^\/estudiante\/propuestas\/[^/]+$/.test(path)
@@ -209,7 +209,7 @@ export function isWideStudentPage(pathname: string): boolean {
     path === STUDENT_CONTEXT_PATH ||
     path === ACCOUNT_SECURITY_PATH ||
     path === STUDENT_COURSES_PATH ||
-    path === STUDENT_PLAN_PATH ||
+    isNavItemActive(path, STUDENT_PLAN_PATH) ||
     isNavItemActive(path, EXPLORER_PATH) ||
     /^\/estudiante\/(analisis|propuestas)\/[^/]+$/.test(path)
   );

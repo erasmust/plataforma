@@ -6,6 +6,7 @@ import { formatCredits as credits } from "../../_home/hero";
 import { HomeInteractions } from "../../_home/home-interactions";
 import { Icon } from "../../_home/icons";
 import { VERDICT_TEXT, VerdictIcon } from "../../_home/status-icon";
+import { languageNames } from "../../languages";
 import { DETAIL_HEADING_ID, DetailFocus } from "./block-list-keys";
 import {
   type MotorBlocks,
@@ -192,7 +193,7 @@ async function Guide({
               ) : null}
               <Datum known={course.languages.length > 0}>
                 {course.languages.length
-                  ? course.languages.join(", ")
+                  ? languageNames(course.languages)
                   : t("languageUnknown")}
               </Datum>
               <Datum

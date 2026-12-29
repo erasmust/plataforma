@@ -49,6 +49,8 @@ const MIN_TOKEN_LENGTH = 3;
 const STEM_LENGTH = 5;
 const NGRAM_SIZE = 4;
 const SCORE_SCALE = 1_000_000;
+/** No expression of the glossary crosses one of these. */
+const PHRASE_LIMITS = /[.,;:!?|•]+/;
 
 /**
  * Function words in the catalogue languages (es, en, de, it, fr, pt, ca).
@@ -335,26 +337,36 @@ function indexGlossary(): PhraseNode {
 
 const phrases = indexGlossary();
 
-/** Concepts that cover each word, the longest expression first and then the
- * nested ones ("algorithms" in "analysis of algorithms"). Linear: no expression
- * is longer than a few words. */
-function conceptsByWord(words: readonly string[]): string[][] {
-  const covers = words.map((): string[] => []);
-  const longest = words.map(() => 0);
+type ConceptSpan = { id: string; start: number; end: number };
+
+/** Every name of the glossary in a phrase, both ends included. */
+function conceptSpans(words: readonly string[]): ConceptSpan[] {
+  const spans: ConceptSpan[] = [];
   for (let start = 0; start < words.length; start++) {
     let node = phrases;
     for (let end = start; end < words.length; end++) {
       const next = node.next.get(words[end] ?? "");
       if (!next) break;
       node = next;
-      if (node.id === undefined) continue;
-      const size = end - start + 1;
-      for (let i = start; i <= end; i++) {
-        if (size > (longest[i] ?? 0)) {
-          longest[i] = size;
-          covers[i]?.unshift(node.id);
-        } else covers[i]?.push(node.id);
-      }
+      if (node.id !== undefined) spans.push({ id: node.id, start, end });
+    }
+  }
+  return spans;
+}
+
+/** Concepts that cover each word, the longest expression first and then the
+ * nested ones ("algorithms" in "analysis of algorithms"). Linear: no expression
+ * is longer than a few words. */
+function conceptsByWord(words: readonly string[]): string[][] {
+  const covers = words.map((): string[] => []);
+  const longest = words.map(() => 0);
+  for (const { id, start, end } of conceptSpans(words)) {
+    const size = end - start + 1;
+    for (let i = start; i <= end; i++) {
+      if (size > (longest[i] ?? 0)) {
+        longest[i] = size;
+        covers[i]?.unshift(id);
+      } else covers[i]?.push(id);
     }
   }
   return covers;
@@ -430,7 +442,7 @@ function analyzeText(
   function addField(text: string, weight: number): number {
     const tokens: string[] = [];
     let first: string | undefined;
-    for (const phrase of text.split(/[.,;:!?|•]+/)) {
+    for (const phrase of text.split(PHRASE_LIMITS)) {
       const words = wordsOf(phrase);
       for (const [i, ids] of conceptsByWord(words).entries()) {
         const word = words[i] ?? "";
@@ -478,6 +490,135 @@ function analyzeEdition(
     edition.contents ?? "",
     edition.learningOutcomes ?? "",
   );
+}
+
+/** What a guide says of one subject, in its own words. */
+export type AcademicMention = {
+  /** As it is written in the guide. */
+  text: string;
+  /** One word names many things: «física» is also in «educación física». */
+  oneWord: boolean;
+  /** Parts of the words of the title and of the phrases of the syllabus that
+   * are about it, from 0 to 1. */
+  title: number;
+  syllabus: number;
+  /** The title has words that no subject of the glossary explains. */
+  qualified: boolean;
+};
+
+/** Subjects of the glossary by their id, the same in every language. */
+export type AcademicEvidence = ReadonlyMap<string, AcademicMention>;
+
+type EvidenceText = Pick<
+  AnalysisEditionInput,
+  "editionId" | "title" | "contents" | "learningOutcomes"
+>;
+
+/** What a title says: normalized, without particles nor course numbers. */
+export const titleWordsOf = (title: string): string[] =>
+  wordsOf(title).filter(
+    (word) =>
+      word.length >= MIN_TOKEN_LENGTH &&
+      !/^(\d+|[ivx]+)$/.test(word) &&
+      !STOPWORDS.has(word),
+  );
+
+function readEvidence(edition: EvidenceText): AcademicEvidence {
+  const found = new Map<
+    string,
+    { text: string; oneWord: boolean; title: number; syllabus: number }
+  >();
+  /** Counts the words of a title or the phrases of a syllabus. */
+  const read = (text: string, field: "title" | "syllabus") => {
+    let total = 0;
+    let unexplained = 0;
+    for (const phrase of text.normalize("NFC").split(PHRASE_LIMITS)) {
+      const tokens = [...phrase.matchAll(/[\p{L}\p{N}\p{M}]+/gu)].flatMap(
+        ({ 0: text, index }) =>
+          (/^[a-z0-9]+$/i.test(text)
+            ? [text.toLowerCase()]
+            : wordsOf(text)
+          ).map((word) => ({ word, from: index, to: index + text.length })),
+      );
+      const all = conceptSpans(tokens.map((t) => t.word));
+      // Inside a longer name it is another subject: «programming» of «linear
+      // programming».
+      const spans = all.filter(
+        ({ start, end }) =>
+          !all.some(
+            (s) =>
+              s.start <= start && s.end >= end && s.end - s.start > end - start,
+          ),
+      );
+      for (const { id, start, end } of spans)
+        if (!found.has(id))
+          found.set(id, {
+            text: phrase
+              .slice(tokens[start]?.from, tokens[end]?.to)
+              .replace(/\s+/g, " "),
+            oneWord: start === end,
+            title: 0,
+            syllabus: 0,
+          });
+      const words = tokens.flatMap(({ word }, i) =>
+        isContentWord(word)
+          ? [spans.filter((s) => s.start <= i && s.end >= i).map((s) => s.id)]
+          : [],
+      );
+      const parts =
+        field === "title" ? words : words.length ? [words.flat()] : [];
+      for (const ids of parts) {
+        total++;
+        if (ids.length === 0) unexplained++;
+        for (const id of new Set(ids)) {
+          const mention = found.get(id);
+          if (mention) mention[field]++;
+        }
+      }
+    }
+    for (const mention of found.values()) mention[field] /= total || 1;
+    return unexplained;
+  };
+  const qualified = read(edition.title, "title") > 0;
+  read(
+    `${edition.contents ?? ""}. ${edition.learningOutcomes ?? ""}`,
+    "syllabus",
+  );
+  return new Map([...found].map(([id, m]) => [id, { ...m, qualified }]));
+}
+
+/** Room for two large catalogues; the oldest guides go first. */
+export const EVIDENCE_CACHE_SIZE = 2000;
+const evidenceCache = new Map<
+  string,
+  { edition: EvidenceText; evidence: AcademicEvidence }
+>();
+
+/**
+ * What a guide talks about, with the literal words that say it, so that a
+ * reader can look them up in both guides. It takes no part in any score.
+ * Reading a catalogue takes time and its guides hardly change, so it is kept
+ * in memory while the texts are the same.
+ */
+export function academicEvidenceOf(edition: EvidenceText): AcademicEvidence {
+  const { editionId, title, contents, learningOutcomes } = edition;
+  const known = evidenceCache.get(editionId);
+  evidenceCache.delete(editionId);
+  const entry =
+    known &&
+    known.edition.title === title &&
+    known.edition.contents === contents &&
+    known.edition.learningOutcomes === learningOutcomes
+      ? known
+      : {
+          edition: { editionId, title, contents, learningOutcomes },
+          evidence: readEvidence(edition),
+        };
+  evidenceCache.set(editionId, entry);
+  const [oldest] = evidenceCache.keys();
+  if (evidenceCache.size > EVIDENCE_CACHE_SIZE && oldest !== undefined)
+    evidenceCache.delete(oldest);
+  return entry.evidence;
 }
 
 /** Rarity of a key, looked up by its number of documents. */

@@ -151,6 +151,26 @@ export {
   evaluatePeriodCompatibility,
 } from "./compatibility.ts";
 export {
+  type Balance,
+  type BalanceRule,
+  type CourseFallback,
+  type EvaluatedBlock,
+  type FallbackAlternative,
+  type FallbackDiscard,
+  type FallbackDoubt,
+  type FallbackLevel,
+  type FallbackStrength,
+  type MinimumLoad,
+  type SemesterBlock,
+  type SemesterCourse,
+  type SemesterFallback,
+  type SemesterFallbackInput,
+  type SemesterResilience,
+  type SharedWord,
+  semesterFallback,
+  semesterResilience,
+} from "./course-fallback.ts";
+export {
   computeGuideCoverage,
   selectCurrentEditionsPerCourse,
 } from "./coverage.ts";

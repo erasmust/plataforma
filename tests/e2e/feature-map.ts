@@ -224,6 +224,14 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
       "the semester joins what the analysis offers, undoes it and keeps what is joined by hand unevaluated",
   },
   {
+    route: "/estudiante/plan/imprevistos",
+    actor: "student",
+    status: "covered",
+    spec: "student-fallback.spec.ts",
+    testName:
+      "each course that falls says what is lost, what could take its place and what to redo, and changes nothing",
+  },
+  {
     route: "/estudiante/comparar",
     actor: "student",
     status: "covered",

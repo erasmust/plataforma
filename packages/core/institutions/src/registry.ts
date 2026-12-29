@@ -348,7 +348,11 @@ export async function listCentresByIds(
 ) {
   if (ids.length === 0) return [];
   return executor
-    .select({ id: centre.id, institutionId: centre.institutionId })
+    .select({
+      id: centre.id,
+      institutionId: centre.institutionId,
+      name: centre.name,
+    })
     .from(centre)
     .where(inArray(centre.id, [...new Set(ids)]));
 }

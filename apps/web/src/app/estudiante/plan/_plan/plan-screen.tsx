@@ -6,7 +6,9 @@ import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { BlockList } from "../../analisis/_motor/block-list-keys";
 import { Option } from "../../analisis/_motor/motor-header";
 import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
+import { TEXT_ACTION } from "../../propuestas/proposal-ui";
 import { SentencePart } from "../../shell/sentence-part";
+import { fallbackHref } from "../imprevistos/_fallback/href";
 import { STATUS_BAR } from "./join";
 import type { LoadedPlan } from "./load-plan";
 import { creditsUnknownReason } from "./plan";
@@ -191,6 +193,16 @@ export async function PlanScreen({
                   .filter(Boolean)
                   .join(" ")}
               </p>
+              {(draft?.blocks ?? []).some(
+                (b) => b.destinationItems.length > 0,
+              ) ? (
+                <Link
+                  href={fallbackHref(destination.id)}
+                  className={TEXT_ACTION}
+                >
+                  {t("fallback")}
+                </Link>
+              ) : null}
               {view.completion.length > 0 ? (
                 <JoinButton
                   blockIds={view.completion}
