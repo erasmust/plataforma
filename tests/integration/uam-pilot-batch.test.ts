@@ -55,6 +55,7 @@ type SyntheticGuideSpec = {
     | "transient_503_once"
     | "unavailable_404_once"
     | "missing_contents"
+    | "maintenance"
     | "wrong_code"
     | "tdm_reserved";
   contentsSuffix?: string;
@@ -270,6 +271,12 @@ beforeAll(async () => {
         if (spec.behavior === "unavailable_404_once" && seen === 1) {
           res.writeHead(404, { "content-type": "text/plain" });
           res.end("Not Found");
+          return;
+        }
+
+        if (spec.behavior === "maintenance") {
+          res.writeHead(200, { "content-type": "text/html" });
+          res.end("<html><body><p>Portal en mantenimiento</p></body></html>");
           return;
         }
 
@@ -1004,10 +1011,10 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
     activeSpecs = activeSpecs.map((spec) =>
       spec.code === visited[0]
         ? { ...spec, contentsSuffix: "Tema nuevo: grafos dirigidos." }
-        : spec,
+        : { ...spec, behavior: "maintenance" as const },
     );
     currentClockMs = Date.now() + 31 * DAY_MS;
-    await runOneCycle();
+    const [m3] = await runOneCycle();
     expect(
       requestLog
         .filter((r) => r.method === "POST")
@@ -1018,7 +1025,16 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
       { id: expect.any(String), waiting: true },
       { id: reviewed.id, waiting: false },
     ]);
+    // A notice in place of the guide leaves the good reading as it was, and the
+    // guide is asked for again when its turn comes.
     expect(await captures(visited[1])).toHaveLength(1);
+    expect(m3?.counts).toMatchObject({ extracted: 3, readyForReview: 3 });
+    currentClockMs = Date.now() + 62 * DAY_MS;
+    await runOneCycle();
+    expect(
+      requestLog.filter((r) => r.method === "POST" && r.code === visited[1])
+        .length,
+    ).toBeGreaterThan(1);
     expect(JSON.stringify(logs)).toContain('"rechecked":2');
 
     // Structured logs contain verification summary and zero PII.

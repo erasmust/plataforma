@@ -641,7 +641,8 @@ export function isRetryableFetchFailure(
   return (
     (attempt?.outcome === "failed" || attempt?.outcome === "retryable_error") &&
     attempt.errorCode !== "INVALID_GUIDE_PDF" &&
-    attempt.errorCode !== "GUIDE_TEXT_INDETERMINATE"
+    attempt.errorCode !== "GUIDE_TEXT_INDETERMINATE" &&
+    attempt.errorCode !== "GUIDE_TEXT_MISSING"
   );
 }
 
@@ -1865,7 +1866,7 @@ export async function enqueueBatchGuides(input: {
       const visitedAt = state.lastAttempt?.attemptedAt;
       if (
         recheck &&
-        action !== "already_attempted" &&
+        state.capture &&
         visitedAt &&
         new Date(visitedAt) < recheck.before
       )
