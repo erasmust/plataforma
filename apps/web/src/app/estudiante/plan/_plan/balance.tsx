@@ -304,6 +304,7 @@ async function Split({
       </p>
     );
   const { groups } = split;
+  const partly = groups.flatMap((g) => g.partly);
   return (
     <>
       <p className="mt-1 text-pretty">
@@ -332,6 +333,16 @@ async function Split({
           );
         })}
       </ul>
+      {partly.length > 0 ? (
+        <p className="mb-2 text-pretty wrap-break-word">
+          <DoubtText
+            doubt={{
+              code: "comun_en_parte",
+              courses: partly.map((c) => c.title),
+            }}
+          />
+        </p>
+      ) : null}
       {block.status === "sin_evaluar" ? null : (
         <p className="mb-2 text-pretty">{t("splitLoses")}</p>
       )}
