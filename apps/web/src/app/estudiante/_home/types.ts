@@ -107,6 +107,8 @@ export type MatrixCell =
       destinationId: string;
       analysisId: string;
       blockId: string | null;
+      /** What that older analysis proposed, only to recognise it by name. */
+      destinationCourses?: HomeDestinationCourse[];
     }
   | {
       kind: "bloque";

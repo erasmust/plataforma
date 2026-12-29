@@ -521,7 +521,17 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     if (!analysis || !result) return { kind: "sin_analisis", destinationId };
     const base = { destinationId, analysisId: analysis.id };
     if (result.kind === "anterior")
-      return { kind: "anterior", ...base, blockId: result.block?.id ?? null };
+      return {
+        kind: "anterior",
+        ...base,
+        blockId: result.block?.id ?? null,
+        ...(result.block
+          ? {
+              destinationCourses:
+                result.block.destinationCourseEditionIds.map(toCourse),
+            }
+          : {}),
+      };
     if (result.kind === "sin_candidata") return { kind: "sin_bloque", ...base };
     if (result.kind !== "bloque") return { kind: result.kind, ...base };
     const { block } = result;
