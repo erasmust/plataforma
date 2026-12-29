@@ -570,6 +570,11 @@ export type ConnectorExtractionProfile = {
     excludeFromHeadings: RegExp[];
     placeholderPatterns?: RegExp[];
   };
+  /**
+   * Headings of the closing sections that no field reads. Private rows there are
+   * removed like anywhere else, but do not send the guide to review.
+   */
+  pdfUnreadTail?: RegExp;
   /** Two complete margin items at the left edge, before unrelated body text. */
   pdfSignaturePair?: { issuer: RegExp; stamp: RegExp };
   /** 1-based PDF page numbers to skip entirely as declared PII directories. */

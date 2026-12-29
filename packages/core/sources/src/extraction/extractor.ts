@@ -1595,6 +1595,38 @@ function pdfRowEvidence(
 }
 
 /**
+ * Whether the doubt about a name comes only from closing sections that no field
+ * reads. The sections before them are sanitized again on their own, so a doubt
+ * there still counts. Any other heading after them, or a quote taken from them,
+ * keeps the review.
+ */
+function ambiguousOnlyInUnreadTail(
+  document: StructuredDocument,
+  fragments: readonly ExtractedFragment[],
+  profile: ConnectorExtractionProfile,
+) {
+  const tail = profile.pdfUnreadTail;
+  if (!tail || document.format !== "pdf") return false;
+  const unread = (heading: string | null) =>
+    !!heading && matchesRegex(heading, tail);
+  const start = document.sections.findIndex(({ heading }) => unread(heading));
+  if (
+    start <= 0 ||
+    !document.sections.slice(start).every(({ heading }) => unread(heading)) ||
+    fragments.some(({ locator }) => unread(locator.section))
+  )
+    return false;
+  const read = sanitizeDocumentPii(
+    { ...document, sections: document.sections.slice(0, start) },
+    profile.pii,
+    undefined,
+    profile.pdfPeriodEvidence?.heading,
+    profile.pdfRunningTitle,
+  );
+  return !read.document.ambiguousNameBoundary;
+}
+
+/**
  * Pure, deterministic document extraction pipeline (I1-06):
  * 1. Parses HTML or PDF into structured pages and sections.
  * 2. Strips all PII (metadata, declared sections/columns/inline zones, emails,
@@ -2308,7 +2340,11 @@ export async function extractDocument(
     profile.criticalFields ?? DEFAULT_CRITICAL_FIELDS,
   );
   const reasons: string[] = [];
-  if (cleanDoc.ambiguousNameBoundary) reasons.push("ambiguous_name_boundary");
+  if (
+    cleanDoc.ambiguousNameBoundary &&
+    !ambiguousOnlyInUnreadTail(parsedDoc, fragments, profile)
+  )
+    reasons.push("ambiguous_name_boundary");
 
   const isEmptyDocument =
     cleanDoc.sections.length === 0 ||
