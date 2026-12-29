@@ -7,7 +7,7 @@ import {
   normalizeUrjcIncidentCode,
 } from "@ea/sources";
 import { and, eq, inArray } from "drizzle-orm";
-import { sameGuideProvenance } from "./guide-provenance.ts";
+import { sameGuidePage, sameGuideProvenance } from "./guide-provenance.ts";
 import {
   listCurrentAnalysisEditions,
   listOriginCatalogCoursesForStudyPlans,
@@ -142,17 +142,25 @@ export function reportOriginPlanCoverage(input: OriginPlanCoverageInput) {
         const inReviewQueue = capture?.captureId
           ? queued.has(capture.captureId)
           : false;
+        const identity = {
+          code,
+          institutionId: input.institutionId,
+          connector: input.connectorId,
+        };
+        // A new reading waiting for review does not undo the published one, and
+        // a reviewed one may confirm it without another edition. Until it is
+        // extracted, its code is still unknown.
         const publicationMatchesGuide = Boolean(
-          captured &&
-            capture.extractedCode === code &&
+          source &&
+            captured &&
+            (!extracted || capture.extractedCode === code) &&
             capture.reviewDecision !== "rejected" &&
             origin?.reviewed &&
-            sameGuideProvenance(origin, {
-              ...capture,
-              code,
-              institutionId: input.institutionId,
-              connector: input.connectorId,
-            }),
+            (sameGuideProvenance(origin, { ...capture, ...identity }) ||
+              sameGuidePage(origin, {
+                ...identity,
+                sourceId: source.sourceId,
+              })),
         );
         const hasCitableAcademicContent = Boolean(
           (edition?.contents && edition.fieldFragmentRefs.contents?.length) ||

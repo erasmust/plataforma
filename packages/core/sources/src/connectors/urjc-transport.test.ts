@@ -792,7 +792,12 @@ describe("FU-01 tutoring coverage in AR-13 comparisons", () => {
   async function compare(
     before: string | null,
     after: string | null,
-    options: { historical?: string; expired?: boolean; visible?: string } = {},
+    options: {
+      historical?: string;
+      historicalText?: string;
+      expired?: boolean;
+      visible?: string;
+    } = {},
   ) {
     const original = guide(before);
     let bytes = original;
@@ -814,7 +819,8 @@ describe("FU-01 tutoring coverage in AR-13 comparisons", () => {
       fileKey: first.fileKey,
       fileSizeBytes: original.byteLength,
       fileSha256: first.fileSha256,
-      normalizedTextSha256: first.normalizedTextSha256,
+      normalizedTextSha256:
+        options.historicalText ?? first.normalizedTextSha256,
       normalizerVersion: options.historical ?? first.normalizerVersion,
     } as CaptureRecord);
     vi.mocked(mayRecheckOriginal)
@@ -822,7 +828,8 @@ describe("FU-01 tutoring coverage in AR-13 comparisons", () => {
       .mockResolvedValue(!options.expired);
     transport.options.files.get.mockResolvedValue(original);
     transport.attempts.mockClear();
-    bytes = guide(after, options.visible);
+    // The portal signs every download, so the file is never the same.
+    bytes = Buffer.concat([guide(after, options.visible), Buffer.from("\n")]);
     expect(bytes.equals(original)).toBe(false);
     const result = await download();
     return { first, result, transport };
@@ -850,6 +857,30 @@ describe("FU-01 tutoring coverage in AR-13 comparisons", () => {
       expect(transport.options.files.get).not.toHaveBeenCalled();
       expect(transport.captures).toHaveBeenCalledOnce();
       expect(transport.put).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    ["is the same", {}, "unchanged"],
+    ["has changed", { visible: "nueve" }, "downloaded"],
+    ["cannot be compared", { expired: true }, "downloaded"],
+  ] as const)(
+    "reads the original again if an older connector read it and the guide %s",
+    async (_case, options, outcome) => {
+      const { first, result, transport } = await compare(null, null, {
+        historical: "urjc-guias-pdf-norm@1.9.0",
+        historicalText: "0".repeat(64),
+        ...options,
+      });
+      expect(result).toMatchObject({
+        outcome,
+        storedNewCapture: outcome === "downloaded",
+      });
+      if (outcome === "unchanged")
+        expect(result.captureId).toBe(first.captureId);
+      expect(transport.attempts).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ outcome }),
+      );
     },
   );
 

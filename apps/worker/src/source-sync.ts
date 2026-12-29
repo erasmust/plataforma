@@ -11,6 +11,7 @@ import {
   enqueueBatchGuides,
   failPilotBatch,
   type GuideInspection,
+  type GuideRecheck,
   type ManifestGuideRef,
   type PilotBatchDependencies,
   type ResolvedInstitution,
@@ -49,6 +50,7 @@ export type UamSourceSyncTarget = {
   institutionId?: string;
   expectedCount?: number;
   maxNewFetchesPerRun: number;
+  recheckAfterDays?: number;
   retryFailed: boolean;
   retryUnavailable: boolean;
 };
@@ -60,6 +62,7 @@ export type UrjcSourceSyncTarget = {
   institutionId?: string;
   expectedCount?: number;
   maxNewFetchesPerRun: number;
+  recheckAfterDays?: number;
   retryFailed: boolean;
   retryUnavailable: boolean;
 };
@@ -75,6 +78,7 @@ const UAM_SYNC_ALLOWED_KEYS = new Set([
   "institutionId",
   "expectedCount",
   "maxNewFetchesPerRun",
+  "recheckAfterDays",
   "retryFailed",
   "retryUnavailable",
 ]);
@@ -86,6 +90,7 @@ const URJC_SYNC_ALLOWED_KEYS = new Set([
   "institutionId",
   "expectedCount",
   "maxNewFetchesPerRun",
+  "recheckAfterDays",
   "retryFailed",
   "retryUnavailable",
 ]);
@@ -105,9 +110,27 @@ const SYNC_UUID_RE =
 export const DEFAULT_URJC_MAX_NEW_FETCHES_PER_RUN = 15;
 export const MAX_URJC_FETCHES_PER_RUN = 40;
 
+/**
+ * Guides read again per target and run. The rest wait for the next night, so a
+ * deployment does not have to wait for every guide to be read again.
+ */
+export const MAX_RECHECKS_PER_RUN = 5;
+
+function guideRecheck(
+  days: number | undefined,
+  now: number,
+): GuideRecheck | undefined {
+  if (days === undefined) return undefined;
+  return {
+    before: new Date(now - days * 24 * 60 * 60 * 1000),
+    maxPerRun: MAX_RECHECKS_PER_RUN,
+  };
+}
+
 function validateCommonSyncFields(obj: Record<string, unknown>): {
   institutionId?: string;
   expectedCount?: number;
+  recheckAfterDays?: number;
   retryFailed: boolean;
   retryUnavailable: boolean;
 } {
@@ -139,6 +162,19 @@ function validateCommonSyncFields(obj: Record<string, unknown>): {
     expectedCount = obj.expectedCount;
   }
 
+  const recheckAfterDays = obj.recheckAfterDays;
+  if (
+    recheckAfterDays !== undefined &&
+    (typeof recheckAfterDays !== "number" ||
+      !Number.isInteger(recheckAfterDays) ||
+      recheckAfterDays < 7 ||
+      recheckAfterDays > 365)
+  ) {
+    failPilotBatch(
+      "recheckAfterDays in SOURCE_SYNC_TARGETS must be an integer 7..365",
+    );
+  }
+
   const retryFailed =
     obj.retryFailed === undefined ? true : Boolean(obj.retryFailed);
   const retryUnavailable =
@@ -149,7 +185,13 @@ function validateCommonSyncFields(obj: Record<string, unknown>): {
     );
   }
 
-  return { institutionId, expectedCount, retryFailed, retryUnavailable };
+  return {
+    institutionId,
+    expectedCount,
+    ...(recheckAfterDays === undefined ? {} : { recheckAfterDays }),
+    retryFailed,
+    retryUnavailable,
+  };
 }
 
 function parseSyncAcademicYear(raw: unknown, allowSingleYear: boolean): string {
@@ -327,6 +369,13 @@ export type VerifiedSourceTargetManifest =
   | UrjcBatchVerificationManifest
   | UamOfferVerificationManifest;
 
+/** Guides with a good reading whose last visit did not get another one. */
+function failedVisits(guides: readonly GuideInspection[]): number {
+  return guides.filter(
+    ({ capture, lastAttempt }) => capture && lastAttempt?.outcome === "failed",
+  ).length;
+}
+
 function emitGuideVerificationLogs(
   log: Logger | undefined,
   eventName: string,
@@ -353,6 +402,8 @@ function emitGuideVerificationLogs(
       needsReview: guide.extraction?.qualityReport.needsReview ?? null,
       inReviewQueue: guide.review?.inReviewQueue ?? false,
       latestDecision: guide.review?.latestDecision ?? null,
+      lastVisit: guide.lastAttempt?.outcome ?? null,
+      lastVisitError: guide.lastAttempt?.errorCode ?? null,
       blockingReasons:
         guide.blockingReasons.length > 0
           ? guide.blockingReasons.join("|")
@@ -420,6 +471,7 @@ export async function syncConfiguredSourceTargets(
           refresh: false,
           allowPrivateAddresses,
           maxNewFetchesPerRun: target.maxNewFetchesPerRun,
+          recheck: guideRecheck(target.recheckAfterDays, now()),
         },
       });
       const counts = summarizeEnqueueCounts(enqueueResults);
@@ -434,6 +486,7 @@ export async function syncConfiguredSourceTargets(
         expectedCount: target.expectedCount ?? null,
         droppedTeacherCells: discovered.droppedTeacherCells,
         enqueuedFetch: counts.enqueuedFetch,
+        rechecked: enqueueResults.filter((row) => row.refreshed).length,
         duplicateFetch: counts.duplicateFetch,
         deferredByLimit: counts.deferredByLimit,
         enqueuedExtract: counts.enqueuedExtract,
@@ -499,6 +552,7 @@ export async function syncConfiguredSourceTargets(
         refresh: false,
         allowPrivateAddresses,
         maxNewFetchesPerRun: target.maxNewFetchesPerRun,
+        recheck: guideRecheck(target.recheckAfterDays, now()),
       },
     });
     const counts = summarizeEnqueueCounts(enqueueResults);
@@ -514,6 +568,7 @@ export async function syncConfiguredSourceTargets(
       discovered: counts.discovered,
       expectedCount: target.expectedCount ?? null,
       enqueuedFetch: counts.enqueuedFetch,
+      rechecked: enqueueResults.filter((row) => row.refreshed).length,
       duplicateFetch: counts.duplicateFetch,
       deferredByLimit: counts.deferredByLimit,
       enqueuedExtract: counts.enqueuedExtract,
@@ -605,6 +660,7 @@ export async function verifyConfiguredSourceTargets(
         maxFragments: manifest.qualitySummary.fragmentCountRange?.max ?? null,
         allCleanReady: manifest.allCleanReady,
         allPendingInReviewQueue: manifest.allPendingInReviewQueue,
+        lastVisitFailed: failedVisits(manifest.guides),
       });
 
       emitGuideVerificationLogs(
@@ -675,6 +731,7 @@ export async function verifyConfiguredSourceTargets(
       maxFragments: manifest.qualitySummary.fragmentCountRange?.max ?? null,
       allCleanReady: manifest.allCleanReady,
       allPendingInReviewQueue: manifest.allPendingInReviewQueue,
+      lastVisitFailed: failedVisits(manifest.guides),
     });
 
     emitGuideVerificationLogs(

@@ -738,6 +738,28 @@ describe("UAM EPS FU-11 offer sync and curation preparation (I3-02, #38)", () =>
     expect(verified4.extraction?.extractionId).toBeTruthy();
     expect(verified4.extraction?.extractionId).not.toBe(extractionId);
 
+    // Run 5: a workbook that cannot be read is a change somebody has to see.
+    currentLastModified = "Fri, 04 Dec 2026 09:00:00 GMT";
+    currentBytes = new Uint8Array(Buffer.from("PK otro formato ficticio"));
+    const synced5 = await syncUamEpsOfferTarget(target, {
+      allowLocalTest: true,
+      allowPrivateAddresses: true,
+      landingUrl: `${serverUrl}${landingPath}`,
+      rateLimiter: clock.rateLimiter,
+      robotsCache: clock.robotsCache,
+      now: clock.now,
+      sleep: clock.sleep,
+      log: logger,
+    });
+    await drain(handlers, { pollIntervalMs: 25 });
+    const verified5 = await verifyUamEpsOfferTarget(synced5, {
+      now: clock.now,
+      log: logger,
+      files,
+    });
+    expect(verified5.readyForTeamCuration).toBe(false);
+    expect(verified5.capture?.captureId).not.toBe(captureId);
+
     // Structured logs never leak PII or raw emails.
     const serializedLogs = JSON.stringify(logs);
     expect(serializedLogs).not.toContain("Autor Ficticio");
