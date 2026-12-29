@@ -486,11 +486,27 @@ describe("scrubPiiText (I1-06)", () => {
     "ana.ficticia at ejemplo.es",
     "ana.ficticia arroba ejemplo punto be",
     "ana.ficticia at ejemplo dot edu dot ar",
+    "ana.ficticia @ ejemplo.mt",
+    "ana.ficticia @ ejemplo.gov",
+    "ana.ficticia @ inf.ejemplo.int",
+    "ana @ ejemplo.gov",
   ])("removes a disguised address: %s", (address) => {
     const result = scrubPiiText(`Dudas: ${address}, en horario de clase.`);
     expect(result.text).toBe("Dudas: , en horario de clase.");
     expect(result.breakdown.emails).toBe(1);
   });
+
+  it.each(["[1]", "[12]", "(2)", "[*]", "(**)", "(despacho 3)"])(
+    "removes an address with a note stuck to it and keeps the note: %s",
+    (note) => {
+      for (const sign of ["@", " @ ", " arroba ", "[arroba]"])
+        for (const ending of ["no", "mt", "es", "gov", "edu"]) {
+          const text = `Escribe a ana.ficticia${sign}ejemplo.${ending}${note}`;
+          expect(hasEmail(text)).toBe(true);
+          expect(scrubPiiText(text).text).toBe(`Escribe a ${note}`);
+        }
+    },
+  );
 
   it.each([
     "We look at a dot product and at vectors.",
@@ -502,6 +518,7 @@ describe("scrubPiiText (I1-06)", () => {
     "Calcula W @ x.mT con PyTorch.",
     "Usa model.weight @ x.reshape(3) y model.weight @ x.mT.",
     "Compara df.a @ df.at[0] con df.a @ df.lt(0).",
+    "Usa self.q @ self.k.mT[0] y model.weight @ x.to(device).",
     "Python 3.2 at python.org, e.g. at uni.edu.",
     "Consulta la documentación at python.org.",
     "El operador arroba multiplica matrices. Se explica en el punto dos.",
@@ -545,7 +562,15 @@ describe("scrubPiiText (I1-06)", () => {
       " -arroba- ",
       "\u00a0arroba\u00a0",
     ];
-    const domains = [["es"], ["no"], ["com"], ["university"], ["edu", "ar"]];
+    const domains = [
+      ["es"],
+      ["no"],
+      ["mt"],
+      ["com"],
+      ["gov"],
+      ["university"],
+      ["edu", "ar"],
+    ];
     for (const nameDot of [...dots, ""])
       for (const sign of signs)
         for (const dot of dots)
@@ -554,7 +579,7 @@ describe("scrubPiiText (I1-06)", () => {
             // «A @ B.no», «look at big dot com».
             if (nameDot === "" && sign === " at ") continue;
             if (nameDot === "" && sign === " @ " && dot === ".") {
-              if (domain[0] === "no") continue;
+              if (["no", "mt"].includes(domain[0])) continue;
             }
             const address = `ana${nameDot}ficticia${sign}${["ejemplo", ...domain].join(dot)}`;
             const text = `Escribe a ${address}`;

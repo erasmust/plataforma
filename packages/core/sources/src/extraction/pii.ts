@@ -50,7 +50,7 @@ const EMAIL_PATTERN = new RegExp(
 // Code reads the same as a sign between spaces («W @ x.reshape»), so there the
 // ending has to be a known one: «B.no», «x.mT» and «x.lt(0)» are code.
 const EMAIL_KNOWN_ENDING =
-  "(?:es|com|org|edu|net|eu|info|cat|eus|gal|be|bg|ch|cy|cz|de|dk|ee|fi|fr|gr|hr|hu|ie|it|lt(?!\\()|lu|lv|nl|pl|pt|ro|se|sk|tr|uk|university|academy|education|school|college|institute)(?![a-z0-9-])";
+  "(?:es|com|org|edu|gov|int(?!\\()|net|eu|info|cat|eus|gal|be|bg|ch|cy|cz|de|dk|ee|fi|fr|gr|hr|hu|ie|it|lt(?!\\()|lu|lv|nl|pl|pt|ro|se|sk|tr|uk|university|academy|education|school|college|institute)(?![a-z0-9-])";
 // A written sign leaves no doubt: any country.
 const EMAIL_ENDING =
   "(?:[a-z]{2}|com|org|edu|net|info|cat|eus|gal|gov|int|university|academy|education|school|college|institute)(?![a-z0-9-])";
@@ -76,8 +76,12 @@ const SPELLED_EMAIL_PATTERN = new RegExp(
 // A name written with a dot is a person, or code if the sign is between spaces
 // («model.weight @ x.reshape»). After «arroba», a usual dot is enough.
 const EMAIL_ANY_ENDING = "[a-z]{2,63}(?![a-z0-9-])";
+// Between spaces, any country or a usual ending. «x.mT» is a transpose, by its
+// capital, and «x.to(device)» or «x.no[0]» a call or an index; «.no[1]»,
+// «.no(*)» and «.no(despacho 3)» are an address with a note stuck to it.
+const EMAIL_LOOSE_ENDING = String.raw`\.(?!(?-i:mT))(?:[a-z]{2}|gov|int|mil|biz|name|mobi)(?![a-z0-9-])(?![(\[](?!(?:[1-9]\d?|\*{1,3})[)\]]|[a-záéíóúüñç]{3,}\.?[ \t\u00a0]))`;
 const LOOSE_EMAIL_PATTERN = new RegExp(
-  String.raw`${EMAIL_START}(?:${EMAIL_DOTTED_NAME}(?:(?:@|[ \t\u00a0]{0,3}(?:[[({<][ \t\u00a0]{0,2}(?:at|arroba|@)[ \t\u00a0]{0,2}[\])}>]|[-_/](?:at|arroba)[-_/])[ \t\u00a0]{0,3}|[ \t\u00a0]{1,3}(?:arroba|at)[ \t\u00a0]{1,3}${EMAIL_PROSE})${EMAIL_LABELS}${EMAIL_DOT}${EMAIL_ANY_ENDING}|[ \t\u00a0]{0,3}@[ \t\u00a0]{0,3}${EMAIL_LABELS}(?:${EMAIL_WRITTEN_DOT}${EMAIL_ANY_ENDING}|\.(?!mt)[a-z]{2}(?![a-z0-9([-])))|[a-z0-9._%+-]{1,64}[ \t\u00a0]{1,3}arroba[ \t\u00a0]{1,3}${EMAIL_PROSE}${EMAIL_LABELS}(?:\.|${EMAIL_BRACKET_DOT})${EMAIL_ANY_ENDING})`,
+  String.raw`${EMAIL_START}(?:${EMAIL_DOTTED_NAME}(?:(?:@|[ \t\u00a0]{0,3}(?:[[({<][ \t\u00a0]{0,2}(?:at|arroba|@)[ \t\u00a0]{0,2}[\])}>]|[-_/](?:at|arroba)[-_/])[ \t\u00a0]{0,3}|[ \t\u00a0]{1,3}(?:arroba|at)[ \t\u00a0]{1,3}${EMAIL_PROSE})${EMAIL_LABELS}${EMAIL_DOT}${EMAIL_ANY_ENDING}|[ \t\u00a0]{0,3}@[ \t\u00a0]{0,3}${EMAIL_LABELS}(?:${EMAIL_WRITTEN_DOT}${EMAIL_ANY_ENDING}|${EMAIL_LOOSE_ENDING}))|[a-z0-9._%+-]{1,64}[ \t\u00a0]{1,3}arroba[ \t\u00a0]{1,3}${EMAIL_PROSE}${EMAIL_LABELS}(?:\.|${EMAIL_BRACKET_DOT})${EMAIL_ANY_ENDING})`,
   "gi",
 );
 // The disguised ones first: the plain one would take only a part of them.
