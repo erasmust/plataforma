@@ -173,6 +173,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 29/12/2026 · M6-35. «Tu llegada» reúne fechas, residencia, salud y registros de Bergen y Cracovia con 139 citas de 29 fuentes. Faltan el acuerdo de los fundadores, la aprobación de las fuentes y quién las revisa.
 - 29/12/2026 · I1-17. Se retiran los correos escritos con «[punto]» o con palabras y, en la UAM, el resto de un nombre que sigue en el párrafo siguiente.
 - 29/12/2026 · I1-11. En las pruebas de AGH, el lector distingue los créditos de las horas de la celda vecina y conserva ambas citas cuando dos declaraciones discrepan.
 - 29/12/2026 · M6-30. Un formulario enviado antes de que cargue la página ya no pone la contraseña en la dirección, y Erasmo, si ya estaba abierto, no se lleva lo que se escribe en la página.
@@ -182,4 +183,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 29/12/2026 · I1-17. FU-01 `1.12.0` lee por celdas las tablas del temario. Solo acepta el nuevo orden si las palabras, el resto de los datos y los avisos no cambian. En el piloto ordena 7 de las 11 guías con tabla. Las otras 4 se leen como antes.
 - 29/12/2026 · I1-21. Entra en el plan recoger requisitos previos y evaluación en las guías de destino, con cita y solo como información (D49).
 - 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
-- 29/12/2026 · I1-17. Las guías de la URJC con la plantilla de 2026/27 vuelven a leerse: antes, una fila de tutorías podía dejar vacía la guía entera. En la UAM, un título pegado por el docente ya no corta el temario.
