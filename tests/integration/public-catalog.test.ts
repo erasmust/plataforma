@@ -81,6 +81,7 @@ it("projects only current public editions and original capture metadata using th
   expect(await listPublicInstitutions()).toContainEqual({
     id: fixture.institutionId,
     name: fixture.institutionName,
+    country: "País ficticio",
   });
   expect(await getPublicInstitution(fixture.institutionId)).toEqual({
     id: fixture.institutionId,
