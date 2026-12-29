@@ -197,7 +197,12 @@ test("the search finds the same from any page, and only what is one's own", asyn
   const other = await context.newPage();
   await signUpAndVerify(other, newEmail());
   await other.goto("/estudiante/fuentes");
-  await other.keyboard.press("ControlOrMeta+k");
+  await expect(async () => {
+    const dialog = other.getByRole("dialog", { name: "Buscar" });
+    if (!(await dialog.isVisible()))
+      await other.keyboard.press("ControlOrMeta+k");
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await other.keyboard.type("redes");
   await expect(other.getByText("Nada coincide con «redes».")).toBeVisible();
   await context.close();
@@ -387,33 +392,43 @@ test("has its button on every page, over none of its controls", async ({
     ]) {
       await page.goto(`/estudiante${path}`);
       await expect(opener(page)).toBeInViewport({ ratio: 1 });
-      await page.evaluate(() => {
-        window.scrollTo(0, document.documentElement.scrollHeight);
-        for (const el of document.querySelectorAll("main *"))
-          if (/auto|scroll/.test(getComputedStyle(el).overflowY))
-            el.scrollTop = el.scrollHeight;
-      });
-      const covered = await opener(page).evaluate((button) => {
-        const own = button.getBoundingClientRect();
-        return [
-          ...document.querySelectorAll<HTMLElement>(
-            "main a, main button, main input, main select, main textarea",
-          ),
-        ]
-          .filter((el) => el.checkVisibility())
-          .filter((el) => {
-            const at = el.getBoundingClientRect();
-            return (
-              at.width > 1 &&
-              at.left < own.right &&
-              at.right > own.left &&
-              at.top < own.bottom &&
-              at.bottom > own.top
-            );
-          })
-          .map((el) => el.textContent);
-      });
-      expect(covered, `${path} at ${width}`).toEqual([]);
+      // The end of the page is not there until its content has come.
+      const covered = async () => {
+        await page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight);
+          for (const el of document.querySelectorAll("main *"))
+            if (/auto|scroll/.test(getComputedStyle(el).overflowY))
+              el.scrollTop = el.scrollHeight;
+        });
+        return await opener(page).evaluate((button) => {
+          const own = button.getBoundingClientRect();
+          return [
+            ...document.querySelectorAll<HTMLElement>(
+              "main a, main button, main input, main select, main textarea",
+            ),
+          ]
+            .filter((el) => el.checkVisibility())
+            .filter((el) => {
+              const at = el.getBoundingClientRect();
+              return (
+                at.width > 1 &&
+                at.left < own.right &&
+                at.right > own.left &&
+                at.top < own.bottom &&
+                at.bottom > own.top
+              );
+            })
+            .map((el) => el.textContent);
+        });
+      };
+      await expect(async () => {
+        const height = () =>
+          page.evaluate(() => document.documentElement.scrollHeight);
+        const before = await height();
+        await page.waitForTimeout(400);
+        expect(await height()).toBe(before);
+        expect(await covered(), `${path} at ${width}`).toEqual([]);
+      }).toPass({ timeout: 10_000 });
     }
   }
 });
