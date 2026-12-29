@@ -785,23 +785,26 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
     })),
   });
 
+  // Each guide is read once: a large catalogue does not fit in the memory of
+  // the evidence, and would be read again for every course that falls.
+  const evidence = new Map(
+    [...input.originEditions, ...input.destinationEditions].map((e) => [
+      e.editionId,
+      academicEvidenceOf(e),
+    ]),
+  );
+  const evidenceOf = (e: AnalysisEditionInput): AcademicEvidence =>
+    evidence.get(e.editionId) ?? new Map();
   const guidesWith = new Map<string, number>();
   for (const e of input.destinationEditions)
-    for (const id of academicEvidenceOf(e).keys())
+    for (const id of evidenceOf(e).keys())
       guidesWith.set(id, (guidesWith.get(id) ?? 0) + 1);
   const common = Math.max(5, Math.floor(input.destinationEditions.length / 12));
   const between = (
     e: AnalysisEditionInput,
     other: AnalysisEditionInput,
     side: SharedWord["with"],
-  ) =>
-    shared(
-      academicEvidenceOf(e),
-      academicEvidenceOf(other),
-      side,
-      guidesWith,
-      common,
-    );
+  ) => shared(evidenceOf(e), evidenceOf(other), side, guidesWith, common);
   const related: Known["related"] = new Map();
   const carried: Known["carried"] = new Map();
   for (const { course, block, remaining } of losses) {

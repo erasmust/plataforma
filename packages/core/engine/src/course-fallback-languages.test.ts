@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AnalysisEditionInput } from "./analysis-types.ts";
 import {
   academicEvidenceOf,
   EVIDENCE_CACHE_SIZE,
 } from "./candidate-ranking.ts";
 import { semesterFallback } from "./course-fallback.ts";
+
+// The real one, counting its calls.
+vi.mock("./candidate-ranking.ts", { spy: true });
 
 /**
  * Whether two guides talk about the same, one in Spanish and one in English.
@@ -312,6 +315,51 @@ describe("what is kept in memory of a guide", () => {
       academicEvidenceOf({ ...e, editionId: `other-${i}`, contents: null });
     expect(academicEvidenceOf(e)).not.toBe(first);
     expect(academicEvidenceOf(e)).toEqual(first);
+  });
+});
+
+describe("a catalogue larger than the memory", () => {
+  it("is read once, however many courses fall", () => {
+    const read = vi.mocked(academicEvidenceOf);
+    read.mockClear();
+    const origin = guide("o", ["Linear Algebra", "Vector spaces."], "origin");
+    const lost = ["a", "b", "c"].map((key) =>
+      guide(`lost-${key}`, ["Linear Algebra", "Vector spaces."], "away"),
+    );
+    const free = Array.from({ length: EVIDENCE_CACHE_SIZE + 100 }, (_, i) =>
+      guide(`free-${i}`, ["Xylography", "Woodcuts."], "away"),
+    );
+    const item = (e: AnalysisEditionInput) => ({
+      key: e.courseId,
+      title: e.title,
+      creditsValue: "6",
+      creditsSystem: "ECTS",
+      period: "S1" as const,
+    });
+    semesterFallback({
+      blocks: lost.map((e) => ({
+        id: e.courseId,
+        origin: [item(origin)],
+        destination: [item(e)],
+      })),
+      originEditions: [origin],
+      destinationEditions: [...lost, ...free],
+      evaluated: [],
+      rules: [],
+      asOf: "2026-12-29",
+      scope: {
+        institutionId: "origin",
+        centreId: null,
+        degreeId: "degree",
+        studyPlanId: null,
+      },
+      mobilityPeriod: "S1",
+      academicYear: "2026-27",
+      studentLanguages: [],
+      speaks: () => true,
+    });
+    const ids = read.mock.calls.map(([e]) => e.editionId);
+    expect(ids).toHaveLength(new Set(ids).size);
   });
 });
 
