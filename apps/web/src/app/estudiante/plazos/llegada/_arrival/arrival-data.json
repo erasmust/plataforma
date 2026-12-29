@@ -1,0 +1,1202 @@
+{
+  "sources": {
+    "uib-dates": {
+      "url": "https://www.uib.no/en/studies/admission-and-application/semester-dates",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Fechas del semestre",
+      "scope": "Toda la UiB. Las clases dependen de cada facultad",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "uib-welcome-2027": {
+      "url": "https://www.uib.no/en/for-students/welcome-programme-january-2027",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Programa de bienvenida de enero de 2027",
+      "scope": "Estudiantes internacionales nuevos, primavera de 2027",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-02-01"
+    },
+    "uib-welcome-week": {
+      "url": "https://www.uib.no/en/for-students/start-of-semester/what-is-welcome-week-and-what-can-you-expect",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Qué es la semana de bienvenida",
+      "scope": "Agosto de 2026",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "uib-housing": {
+      "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Residencia para estudiantes internacionales",
+      "scope": "Estudiantes de intercambio en la UiB",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "sammen-guarantee": {
+      "url": "https://sammen.no/en/boligressurser/for-students-with-housing-guarantee",
+      "publisher": "Sammen, organización de bienestar estudiantil",
+      "title": "Estudiantes con garantía de alojamiento",
+      "scope": "Bergen, estudiantes con garantía de alojamiento",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "sammen-moving-in": {
+      "url": "https://sammen.no/en/boligressurser/moving-in",
+      "publisher": "Sammen, organización de bienestar estudiantil",
+      "title": "Entrada en la residencia",
+      "scope": "Residencias de Sammen",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "uib-registration": {
+      "url": "https://www.uib.no/en/for-students/start-of-semester/study-permit-and-police-registration-after-arrival",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Permiso de estudios y registro después de llegar",
+      "scope": "Estudiantes de la UiB",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "studyinnorway": {
+      "url": "https://studyinnorway.no/cost-and-requirements",
+      "publisher": "Study in Norway, portal oficial",
+      "title": "Costes y requisitos",
+      "scope": "Estudiantes internacionales en Noruega",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "uib-id-number": {
+      "url": "https://www.uib.no/en/for-students/start-of-semester/norwegian-id-number-for-uib-students",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Número de identidad noruego",
+      "scope": "Estudiantes de la UiB",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "skatteetaten": {
+      "url": "https://www.skatteetaten.no/en/person/national-registry/identitetsnummer-og-elektronisk-id/om-identitetsnummer/",
+      "publisher": "Skatteetaten, agencia tributaria noruega",
+      "title": "Sobre los números de identidad",
+      "scope": "Noruega",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "helsenorge": {
+      "url": "https://helsenorge.no/en/foreigners-in-norway/healthcare-benefits-during-a-temporary-stay-in-norway/",
+      "publisher": "Helsenorge, sanidad pública noruega",
+      "title": "Atención sanitaria en una estancia temporal",
+      "scope": "Estancias temporales en Noruega",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "sammen-esn": {
+      "url": "https://studentliv.sammen.no/en/associations/erasmus-student-network-bergen",
+      "publisher": "Sammen, organización de bienestar estudiantil",
+      "title": "ESN Bergen",
+      "scope": "Bergen",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "hybel": {
+      "url": "https://hybel.no/",
+      "publisher": "Hybel.no",
+      "title": "Portada del portal",
+      "scope": "Inquilinos",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "finn-advice": {
+      "url": "https://www.finn.no/realestate/artikler/leie-ut-bolig/4-viktige-tips-til-deg-som-skal-leie-studentbolig",
+      "publisher": "FINN.no",
+      "title": "Consejos para alquilar un piso de estudiantes",
+      "scope": "Alquiler privado en Noruega",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "fit-2026": {
+      "url": "https://www.fit.vut.cz/applicants/short-term/calendar/2026/.en",
+      "publisher": "Facultad de Informática de la VUT (FIT)",
+      "title": "Calendario de intercambio 2026/27",
+      "scope": "Solo la Facultad de Informática (FIT)",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "fit-2027": {
+      "url": "https://www.fit.vut.cz/applicants/short-term/calendar/2027/.en",
+      "publisher": "Facultad de Informática de la VUT (FIT)",
+      "title": "Calendario de intercambio 2027/28",
+      "scope": "Solo la Facultad de Informática (FIT)",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-08-15"
+    },
+    "vut-welcome": {
+      "url": "https://www.vut.cz/en/students/welcome-week",
+      "publisher": "Universidad Técnica de Brno (VUT)",
+      "title": "Semana de bienvenida",
+      "scope": "Toda la VUT, verano de 2026/27",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-02-10"
+    },
+    "vut-dorm-request": {
+      "url": "https://www.kam.vutbr.cz/english/default.aspx?p=SocratesKonN",
+      "publisher": "Residencias de la VUT (KaM)",
+      "title": "Solicitud de alojamiento",
+      "scope": "Estudiantes de intercambio de la VUT, curso 2026/27",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "vut-dorm-price": {
+      "url": "https://www.kam.vutbr.cz/english/default.aspx?p=PPV",
+      "publisher": "Residencias de la VUT (KaM)",
+      "title": "Residencia Pod Palackého vrchem",
+      "scope": "Estudiantes de intercambio de la VUT",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "esn-vut-arrival": {
+      "url": "https://esnvutbrno.cz/arrival",
+      "publisher": "ESN VUT Brno",
+      "title": "Llegada a Brno",
+      "scope": "Residencias de la VUT",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "esn-vut-police": {
+      "url": "https://esnvutbrno.cz/foreign-police",
+      "publisher": "ESN VUT Brno",
+      "title": "Policía de extranjería",
+      "scope": "Estudiantes de intercambio en Brno",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "esn-vut": {
+      "url": "https://esnvutbrno.cz/info-incomings",
+      "publisher": "ESN VUT Brno",
+      "title": "Información para quien llega",
+      "scope": "Brno",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "gov-cz": {
+      "url": "https://portal.gov.cz/en/sluzby-vs/registration-of-residence-by-an-eu-citizen-or-a-family-member-of-an-eu-citizen-after-arrival-in-the-czech-republic-S7764",
+      "publisher": "Portal del Gobierno checo",
+      "title": "Registro de residencia de ciudadanos de la UE",
+      "scope": "Chequia",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "itk-calendar": {
+      "url": "https://itk.ppke.hu/en/academic-calendar",
+      "publisher": "Pázmány ITK",
+      "title": "Calendario académico 2026/27",
+      "scope": "Solo la Facultad de Tecnología de la Información (ITK)",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "itk-orientation": {
+      "url": "https://itk.ppke.hu/en/orientation",
+      "publisher": "Pázmány ITK",
+      "title": "Semana de orientación",
+      "scope": "ITK. La página habla del curso 2025/26",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "itk-housing": {
+      "url": "https://itk.ppke.hu/en/housing",
+      "publisher": "Pázmány ITK",
+      "title": "Alojamiento",
+      "scope": "Estudiantes internacionales de la ITK",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "itk-visa": {
+      "url": "https://itk.ppke.hu/en/applying-for-visa",
+      "publisher": "Pázmány ITK",
+      "title": "Visado y registro",
+      "scope": "Estudiantes internacionales de la ITK",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "itk-insurance": {
+      "url": "https://itk.ppke.hu/en/insurance-for-exchange",
+      "publisher": "Pázmány ITK",
+      "title": "Seguro para intercambio",
+      "scope": "Intercambio en la ITK",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "enter-hungary": {
+      "url": "https://enterhungary.gov.hu/eh/tajekoztato/en/EGTENG1",
+      "publisher": "Enter Hungary, extranjería húngara",
+      "title": "Certificado de registro para ciudadanos del EEE",
+      "scope": "Hungría",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "ha-fees": {
+      "url": "https://housinganywhere.com/pricing/tenants",
+      "publisher": "HousingAnywhere",
+      "title": "Qué paga el inquilino",
+      "scope": "Países con la tarifa general",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-04-30"
+    },
+    "ha-cancel": {
+      "url": "https://answers.housinganywhere.com/en/articles/2185219-cancellation-policies-for-tenants",
+      "publisher": "HousingAnywhere",
+      "title": "Condiciones de cancelación",
+      "scope": "Cambia con la política de cada anuncio",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-04-30"
+    },
+    "tse": {
+      "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
+      "publisher": "Seguridad Social",
+      "title": "Tarjeta Sanitaria Europea",
+      "scope": "Personas con cobertura de la Seguridad Social española",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "roaming": {
+      "url": "https://europa.eu/youreurope/citizens/consumers/internet-telecoms/mobile-roaming-costs/index_es.htm",
+      "publisher": "Tu Europa, Unión Europea",
+      "title": "Itinerancia: usar el móvil en la UE",
+      "scope": "UE, Islandia, Liechtenstein y Noruega",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "roaming-policy": {
+      "url": "https://digital-strategy.ec.europa.eu/en/policies/roaming",
+      "publisher": "Comisión Europea",
+      "title": "Itinerancia",
+      "scope": "UE, Islandia, Liechtenstein, Noruega, Ucrania y Moldavia",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "incibe": {
+      "url": "https://www.incibe.es/ciudadania/estafas-alquileres",
+      "publisher": "INCIBE",
+      "title": "Estafas en alquileres",
+      "scope": "Alquileres anunciados en internet",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-12-31"
+    }
+  },
+  "common": {
+    "countries": [
+      "AT",
+      "BE",
+      "BG",
+      "HR",
+      "CY",
+      "CZ",
+      "DK",
+      "EE",
+      "FI",
+      "FR",
+      "DE",
+      "GR",
+      "HU",
+      "IE",
+      "IT",
+      "LV",
+      "LT",
+      "LU",
+      "MT",
+      "NL",
+      "PL",
+      "PT",
+      "RO",
+      "SK",
+      "SI",
+      "SE",
+      "IS",
+      "LI",
+      "NO"
+    ],
+    "health": [
+      {
+        "text": "Pide la Tarjeta Sanitaria Europea antes de salir y mira que no caduque antes de tu vuelta. Es gratuita.",
+        "quote": "compruebe que dispone de TSE y que su periodo de validez comprende la fecha de regreso prevista",
+        "source": "tse"
+      },
+      {
+        "text": "No la dejes para la última semana: llega por correo a tu domicilio.",
+        "quote": "se enviará, en un plazo no superior a 5 días, al domicilio",
+        "source": "tse"
+      }
+    ],
+    "phone": [
+      {
+        "text": "Tu tarifa española funciona también en Noruega, Islandia y Liechtenstein, aunque no son de la UE.",
+        "quote": "El régimen «en itinerancia como en casa» también está disponible en los países del Espacio Económico Europeo (Islandia, Liechtenstein y Noruega)",
+        "source": "roaming"
+      },
+      {
+        "text": "Está pensada para viajes, no para vivir fuera. Si en cuatro meses usas el móvil más fuera que en España, tu operador puede avisarte y cobrarte un recargo.",
+        "quote": "If you stay and use roaming services in another country within the EU longer than in your home country over a period of 4 months, the operator may contact you and may apply a surcharge.",
+        "source": "roaming-policy"
+      },
+      {
+        "text": "Si te avisa, tienes 14 días para explicar tu situación.",
+        "quote": "Tienes catorce días para hacerlo.",
+        "source": "roaming"
+      }
+    ],
+    "fraud": [
+      {
+        "text": "El precio está muy por debajo de lo normal en esa ciudad.",
+        "quote": "Sé precavido ante alquileres a precios muy bajos.",
+        "source": "incibe"
+      },
+      {
+        "text": "Quien alquila dice que vive fuera y que no puede enseñarte el piso.",
+        "quote": "No te fíes de propietarios que residen en el extranjero y por algún motivo no pueden enseñarte el piso en persona.",
+        "source": "incibe"
+      },
+      {
+        "text": "Las fotos llevan marcas de agua o aparecen en otros anuncios.",
+        "quote": "Sospecha si detectas que las fotos de la vivienda son copiadas de otra web (contienen marcas de agua) o si son las mismas que las vistas en otros anuncios.",
+        "source": "incibe"
+      },
+      {
+        "text": "Te proponen que un intermediario entregue las llaves o el contrato.",
+        "quote": "Desconfía si te sugieren hacer uso de intermediarios para la entrega de las llaves o el contrato.",
+        "source": "incibe"
+      },
+      {
+        "text": "Te meten prisa para pagar.",
+        "quote": "Las prisas deben ponerte en alerta.",
+        "source": "incibe"
+      },
+      {
+        "text": "Te piden el dinero por MoneyGram o Western Union. No sigas.",
+        "quote": "Si te solicitan pagos a través de servicios de envío de dinero de forma anónima como MoneyGram o Western Union, no continúes con el proceso.",
+        "source": "incibe"
+      }
+    ]
+  },
+  "countries": {
+    "NO": {
+      "formalities": [
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Un semestre",
+          "semesters": 1,
+          "due": {
+            "months": 3
+          },
+          "text": "Regístrate por internet en UDI, la oficina de inmigración. No hace falta cita.",
+          "quote": "You do not need an appointment at the Service Centre for Foreign Workers (SUA). Online registration is sufficient.",
+          "source": "uib-registration"
+        },
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Dos semestres o más",
+          "semesters": 2,
+          "due": {
+            "months": 3
+          },
+          "text": "Regístrate en UDI y ve después a la cita que te dará la UiB en la oficina SUA. No la pidas por tu cuenta.",
+          "quote": "Students staying in Norway for two semesters or more should not book an online appointment as an individual appointment with SUA will be allocated by UiB.",
+          "source": "uib-registration"
+        },
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Más de tres meses",
+          "text": "El registro se hace en los tres primeros meses desde que llegas.",
+          "quote": "If you come from the EU/EEA or Switzerland, you must register with the local police within three months of your arrival.",
+          "source": "studyinnorway"
+        },
+        {
+          "topic": "idNumber",
+          "audience": "eu",
+          "stay": "Más de dos semestres",
+          "text": "Tendrás que registrarte también en la agencia tributaria. Para uno o dos semestres, la UiB no lo pide en esta página.",
+          "quote": "If you are an EU/EFTA citizens and you are staying in Norway for more than 2 semesters, you must register at the Norwegian Tax Administration after completing the SUA registration.",
+          "source": "uib-id-number"
+        },
+        {
+          "topic": "idNumber",
+          "audience": "any",
+          "stay": "Cualquier duración",
+          "text": "El número noruego no se pide directamente. Sin él no podrás abrir una cuenta en un banco noruego.",
+          "quote": "You cannot apply for a D number or a national identity number.",
+          "source": "skatteetaten"
+        },
+        {
+          "topic": "visa",
+          "audience": "nonEu",
+          "stay": "Antes de viajar",
+          "text": "Necesitas pedir un permiso de estudios y pagar la tasa. También si tienes pasaporte británico.",
+          "quote": "If you come from a country outside the EU/EEA/Switzerland and wish to study in Norway, you must apply for a study permit and pay an application fee. This also applies to UK citizens.",
+          "source": "studyinnorway"
+        },
+        {
+          "topic": "registration",
+          "audience": "nonEu",
+          "stay": "Más de tres meses",
+          "text": "Al llegar, regístrate en la oficina de inmigración de Bergen y pide la tarjeta de residencia. No reserves viajes fuera de Noruega hasta tenerla.",
+          "quote": "Students should not leave Norway or book any trips abroad, until they have obtained a valid residence card.",
+          "source": "uib-registration"
+        }
+      ],
+      "health": [
+        {
+          "text": "Lleva la tarjeta física: en Noruega no aceptan la digital.",
+          "quote": "You must present a valid European Health Insurance Card in a physical format. A digital health insurance card cannot be accepted.",
+          "source": "helsenorge"
+        },
+        {
+          "text": "No paga el viaje de vuelta a casa si enfermas. La sanidad noruega recomienda además un seguro privado.",
+          "quote": "The European Health Insurance Card does not cover expenses for travel home when you have become ill or have suffered an accident.",
+          "source": "helsenorge"
+        },
+        {
+          "text": "Con nacionalidad de fuera de la UE, el EEE o Suiza, puede que la tarjeta no te sirva en Noruega aunque la tengas.",
+          "quote": "Not everyone who has a European Health Insurance Card can use it in Norway. This primarily applies to those who have citizenship from a country outside of the EU/EEA or Switzerland",
+          "source": "helsenorge"
+        }
+      ],
+      "missing": []
+    },
+    "CZ": {
+      "formalities": [
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Más de 30 días",
+          "due": {
+            "days": 30
+          },
+          "text": "Comunica tu domicilio a la policía de extranjería en los 30 días siguientes a tu entrada.",
+          "quote": "As a citizen of the European Union, you are required to report your place of residence in the country to the Foreign Police Service within 30 days of your entry into the country, if you presume that you will be staying in the Czech Republic for more than 30 days.",
+          "source": "gov-cz"
+        },
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Si vives en una residencia",
+          "text": "No tienes que hacerlo si tu alojamiento ya lo ha comunicado por ti. Pregúntalo al llegar.",
+          "quote": "The obligation to report your place of residence to the Foreign Police Service does not apply to you, if the provider of your accommodation such as a hotel, a hostel or another lodging facility fulfilled this obligation on your behalf.",
+          "source": "gov-cz"
+        },
+        {
+          "topic": "registration",
+          "audience": "nonEu",
+          "stay": "Con visado y en piso privado",
+          "text": "El plazo es mucho más corto: tres días laborables desde que llegas.",
+          "quote": "within 3 working days after your arrival",
+          "source": "esn-vut-police"
+        }
+      ],
+      "health": [],
+      "missing": [
+        "Si necesitas un número fiscal o de identidad checo.",
+        "Qué visado y qué seguro te piden si no tienes nacionalidad de la UE."
+      ]
+    },
+    "HU": {
+      "formalities": [
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Más de 90 días",
+          "due": {
+            "days": 93
+          },
+          "text": "Comunica tu domicilio en Enter Hungary, como tarde, el día 93 desde que entras. Es el trámite del certificado de registro.",
+          "quote": "EEA nationals shall notify their residence electronically via Enter Hungary at the latest on the 93rd day from the date of entry, and shall simultaneously disclose their personal data.",
+          "source": "enter-hungary"
+        },
+        {
+          "topic": "visa",
+          "audience": "nonEu",
+          "stay": "Antes de viajar",
+          "text": "En la mayoría de los casos necesitas un visado y, después, un permiso de residencia.",
+          "quote": "in most cases you must obtain a visa to travel to Hungary and then a residence permit to be allowed to stay in the country.",
+          "source": "itk-visa"
+        }
+      ],
+      "health": [
+        {
+          "text": "Para el intercambio, la ITK acepta la Tarjeta Sanitaria Europea y recomienda añadir un seguro.",
+          "quote": "For students from EU/EEA states, a valid European Health Insurance Card (EHIC) is acceptable. However, we recommend obtaining additional insurance before the start of the mobility",
+          "source": "itk-insurance"
+        }
+      ],
+      "missing": ["Si necesitas un número fiscal o de identidad húngaro."]
+    }
+  },
+  "destinations": [
+    {
+      "id": "bergen-uib",
+      "city": "Bergen",
+      "country": "NO",
+      "match": {
+        "erasmusCodes": ["N BERGEN01"],
+        "hosts": ["uib.no"]
+      },
+      "semesters": [
+        {
+          "academicYear": "2026-27",
+          "period": "S1",
+          "milestones": [
+            {
+              "kind": "officialStart",
+              "from": null,
+              "text": "La UiB solo da la semana: la 32, a principios de agosto.",
+              "quote": "Starts in week 32 (external link) (early in August)",
+              "source": "uib-dates"
+            },
+            {
+              "kind": "welcome",
+              "from": "2026-08-10",
+              "attendance": "unknown",
+              "text": "Empieza la semana de bienvenida.",
+              "quote": "Welcome Week 2026 starts on Monday, August 10.",
+              "source": "uib-welcome-week"
+            },
+            {
+              "kind": "enrolment",
+              "from": "2026-09-01",
+              "text": "Último día para apuntarte a asignaturas y exámenes en Studentweb.",
+              "quote": "1 September: Deadline to register for courses and exams in Studentweb.",
+              "source": "uib-dates"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2026-12-20",
+              "text": "Fin oficial del semestre.",
+              "quote": "20 December: Official end of the autumn semester.",
+              "source": "uib-dates"
+            }
+          ]
+        },
+        {
+          "academicYear": "2026-27",
+          "period": "S2",
+          "milestones": [
+            {
+              "kind": "officialStart",
+              "from": null,
+              "text": "La UiB solo da la semana: la 1 o la 2, a principios de enero.",
+              "quote": "Starts normally in week 1 or 2 (external link)(early in January)",
+              "source": "uib-dates"
+            },
+            {
+              "kind": "welcome",
+              "from": "2027-01-06",
+              "to": "2027-01-07",
+              "time": "10:00",
+              "attendance": "optional",
+              "text": "Bienvenida. El 6 van Derecho, Medicina, Humanidades y Bellas Artes; el 7, Ciencias Sociales, Psicología y Ciencias y Tecnología.",
+              "quote": "Wednesday, 6 January, 10 am to 2:15 pm",
+              "source": "uib-welcome-2027",
+              "attendanceFact": {
+                "text": "La UiB la recomienda mucho, pero no obliga.",
+                "quote": "Attendance is not mandatory, but we highly encourage all new international students to participate.",
+                "source": "uib-welcome-2027"
+              }
+            },
+            {
+              "kind": "enrolment",
+              "from": "2027-02-01",
+              "text": "Último día para apuntarte a asignaturas y exámenes en Studentweb.",
+              "quote": "1 February: Deadline to register for courses and exams in Studentweb.",
+              "source": "uib-dates"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2027-06-20",
+              "text": "Fin oficial del semestre.",
+              "quote": "20 June: Official end of the spring semester.",
+              "source": "uib-dates"
+            }
+          ]
+        }
+      ],
+      "missing": [
+        "El día en que empiezan tus clases: la UiB dice que cambia cada semestre y que preguntes a tu facultad."
+      ],
+      "housing": {
+        "name": "Sammen",
+        "url": "https://sammen.no/en/boligressurser/for-students-with-housing-guarantee",
+        "about": [
+          {
+            "text": "Es la residencia oficial. Hay que pedirla en plazo y llegar a principio de semestre.",
+            "quote": "You must be arriving at the beginning of the semester (rent must be paid from 1 August/1 January).",
+            "source": "uib-housing"
+          },
+          {
+            "text": "En 2026 cuesta entre 3800 NOK (habitación compartida) y 8800 NOK al mes.",
+            "quote": "As of 2026 the rent is between 3800 NOK (shared room) to 8800 NOK per month.",
+            "source": "uib-housing"
+          },
+          {
+            "text": "Si vas un semestre, puede tocarte habitación compartida aunque no la pidas.",
+            "quote": "Shared rooms will be allocated to short term students regardless of their application.",
+            "source": "uib-housing"
+          }
+        ],
+        "windows": [
+          {
+            "period": "S1",
+            "open": {
+              "day": "04-01",
+              "year": 0
+            },
+            "close": {
+              "day": "05-15",
+              "year": 0
+            },
+            "text": "Plazo para pedir residencia de otoño.",
+            "quote": "Autumn semester (starting August): 1 April - 15 May",
+            "source": "uib-housing"
+          },
+          {
+            "period": "S2",
+            "open": {
+              "day": "10-01",
+              "year": 0
+            },
+            "close": {
+              "day": "11-01",
+              "year": 0
+            },
+            "text": "Plazo para pedir residencia de primavera.",
+            "quote": "Spring semester (starting January): 1 October - 1 November",
+            "source": "uib-housing"
+          }
+        ],
+        "contracts": [
+          {
+            "period": "S1",
+            "start": {
+              "day": "08-01",
+              "year": 0
+            },
+            "end": {
+              "day": "12-31",
+              "year": 0
+            },
+            "text": "El contrato de otoño va del 1 de agosto al 31 de diciembre.",
+            "quote": "Autumn semester: 1 August - 31 December",
+            "source": "uib-housing"
+          },
+          {
+            "period": "S2",
+            "start": {
+              "day": "01-01",
+              "year": 1
+            },
+            "end": {
+              "day": "07-31",
+              "year": 1
+            },
+            "text": "El contrato de primavera va del 1 de enero al 31 de julio.",
+            "quote": "Spring semester: 1 January - 31 July",
+            "source": "uib-housing"
+          }
+        ],
+        "cancellation": [
+          {
+            "period": "S1",
+            "by": {
+              "day": "06-24",
+              "year": 0
+            },
+            "before": {
+              "text": "Puedes renunciar solo si al final no vas a estudiar en Bergen, con un escrito de tu universidad.",
+              "quote": "If you wish to cancel the offer for a room you may do so, provided that you are not going to study in Bergen after all.",
+              "source": "sammen-guarantee"
+            },
+            "after": {
+              "text": "Debes el alquiler de todo el periodo, cinco meses como mínimo.",
+              "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
+              "source": "uib-housing"
+            }
+          },
+          {
+            "period": "S2",
+            "by": {
+              "day": "11-30",
+              "year": 0
+            },
+            "before": {
+              "text": "Puedes renunciar solo si al final no vas a estudiar en Bergen, con un escrito de tu universidad.",
+              "quote": "If you wish to cancel the offer for a room you may do so, provided that you are not going to study in Bergen after all.",
+              "source": "sammen-guarantee"
+            },
+            "after": {
+              "text": "Debes el alquiler de todo el periodo, cinco meses como mínimo.",
+              "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
+              "source": "uib-housing"
+            }
+          }
+        ],
+        "relative": [],
+        "commitments": [
+          {
+            "text": "Tienes que aceptar la habitación aunque la UiB no haya resuelto todavía tu admisión. Si no, pierdes la solicitud.",
+            "quote": "Exchange students must accept the housing offer, even if their admission at UiB is still under consideration. Otherwise the housing application will be cancelled.",
+            "source": "uib-housing"
+          },
+          {
+            "text": "Si la UiB no te admite, puedes anular.",
+            "quote": "You can cancel your housing offer if you have not been admitted as a student by UiB.",
+            "source": "uib-housing"
+          },
+          {
+            "text": "Cambiar de idea por cualquier otro motivo cuenta como una baja normal, con preaviso.",
+            "quote": "Any other reason for cancellation will be treated as an ordinary termination period.",
+            "source": "uib-housing"
+          }
+        ],
+        "arrival": [
+          {
+            "text": "La llave se recoge en el centro de atención de Sammen, en horario de apertura. No hemos podido comprobar ese horario.",
+            "quote": "Pick up your key at the Service Centre at Studentsenteret during our opening hours.",
+            "source": "sammen-moving-in"
+          },
+          {
+            "text": "El primer día de contrato, la llave no abre hasta las 15:00.",
+            "quote": "Your key will only work from 15:00 on the day your contract starts.",
+            "source": "sammen-moving-in"
+          }
+        ],
+        "weekendClosed": null,
+        "missing": []
+      },
+      "portals": [
+        {
+          "name": "FINN.no",
+          "url": "https://www.finn.no/realestate/lettings/search.html?location=1.22046.20220",
+          "filters": ["city"],
+          "cost": null,
+          "note": null
+        },
+        {
+          "name": "Hybel.no",
+          "url": "https://hybel.no/bolig-til-leie/Bergen--Norge/",
+          "filters": ["city"],
+          "cost": {
+            "text": "Crear un perfil de inquilino es gratis. No hemos comprobado otros cobros.",
+            "quote": "Det er gratis å opprette leietakerprofil.",
+            "source": "hybel"
+          },
+          "note": null
+        }
+      ],
+      "privateRental": [
+        {
+          "text": "La fianza va a una cuenta de depósito a tu nombre, de la que nadie puede sacar dinero por su cuenta. No la pagues a la cuenta de quien alquila.",
+          "quote": "Sørg for at et eventuelt depositum betales inn til en egen depositumskonto i ditt (leietakers navn). Verken du eller utleier skal kunne ta ut penger fra kontoen på egen hånd.",
+          "source": "finn-advice"
+        },
+        {
+          "text": "No firmes sin haber visto la casa o sin que la vea alguien de tu confianza.",
+          "quote": "Jeg anbefaler heller ikke å inngå leiekontrakt uten at man selv har sett boligen, eller i det minste fått noen man stoler på til å se den i forkant",
+          "source": "finn-advice"
+        }
+      ],
+      "community": [
+        {
+          "kind": "esn",
+          "name": "ESN Bergen",
+          "url": "https://studentliv.sammen.no/en/associations/erasmus-student-network-bergen",
+          "text": "Su ficha en Sammen. La web propia de la sección estaba suspendida cuando la miramos.",
+          "quote": "Students helping students",
+          "source": "sammen-esn"
+        },
+        {
+          "kind": "welcome",
+          "name": "Bienvenida de la UiB",
+          "url": "https://www.uib.no/en/studies/admission-and-application/semester-dates",
+          "text": "La universidad organiza una cada semestre.",
+          "quote": "Each semester the University of Bergen offers a Welcome Programme for all new international students.",
+          "source": "uib-dates"
+        }
+      ]
+    },
+    {
+      "id": "brno-vut",
+      "city": "Brno",
+      "country": "CZ",
+      "match": {
+        "erasmusCodes": ["CZ BRNO01"],
+        "hosts": ["vut.cz", "vutbr.cz"]
+      },
+      "semesters": [
+        {
+          "academicYear": "2026-27",
+          "period": "S1",
+          "milestones": [
+            {
+              "kind": "welcome",
+              "from": "2026-09-07",
+              "to": "2026-09-11",
+              "attendance": "unknown",
+              "text": "Semana de bienvenida, organizada por el rectorado.",
+              "quote": "7 September 2026 - 11 September 2026 Welcome Week (organized by the BUT Rector´s Office)",
+              "source": "fit-2026"
+            },
+            {
+              "kind": "lectures",
+              "from": "2026-09-14",
+              "to": "2026-12-11",
+              "text": "Trece semanas de clase.",
+              "quote": "14 September 2026 - 11 December 2026 13 weeks of lectures - Winter Semester",
+              "source": "fit-2026"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2027-02-05",
+              "text": "Terminan los exámenes ordinarios.",
+              "quote": "4 January 2027 - 5 February 2027 Regular exams - Winter Semester",
+              "source": "fit-2026"
+            }
+          ]
+        },
+        {
+          "academicYear": "2026-27",
+          "period": "S2",
+          "milestones": [
+            {
+              "kind": "welcome",
+              "from": "2027-02-01",
+              "to": "2027-02-07",
+              "attendance": "unknown",
+              "text": "Semana de bienvenida. Hay que apuntarse desde el 11 de enero a las 18:00.",
+              "quote": "Welcome Week for incoming international students in upcoming summer semester 2026/2027 will take place from 1st till 7th February 2027.",
+              "source": "vut-welcome"
+            },
+            {
+              "kind": "lectures",
+              "from": "2027-02-08",
+              "to": "2027-05-07",
+              "text": "Trece semanas de clase.",
+              "quote": "8 February 2027 - 7 May 2027 13 weeks of lectures - Summer Semester",
+              "source": "fit-2026"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2027-06-11",
+              "text": "Terminan los exámenes ordinarios.",
+              "quote": "10 May 2027 - 11 June 2027 Regular exams - Summer Semester, 5 weeks",
+              "source": "fit-2026"
+            }
+          ]
+        },
+        {
+          "academicYear": "2027-28",
+          "period": "S1",
+          "milestones": [
+            {
+              "kind": "welcome",
+              "from": "2027-09-13",
+              "to": "2027-09-17",
+              "attendance": "unknown",
+              "text": "Semana de bienvenida, organizada por el rectorado.",
+              "quote": "13 September 2027 - 17 September 2027 Welcome Week (organized by the BUT Rector´s Office)",
+              "source": "fit-2027"
+            },
+            {
+              "kind": "lectures",
+              "from": "2027-09-20",
+              "to": "2027-12-17",
+              "text": "Trece semanas de clase.",
+              "quote": "20 September 2027 - 17 December 2027 13 weeks of lectures - Winter Semester",
+              "source": "fit-2027"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2028-02-04",
+              "text": "Terminan los exámenes ordinarios.",
+              "quote": "3 January 2028 - 4 February 2028 Regular exams - Winter Semester",
+              "source": "fit-2027"
+            }
+          ]
+        },
+        {
+          "academicYear": "2027-28",
+          "period": "S2",
+          "milestones": [
+            {
+              "kind": "welcome",
+              "from": "2028-01-31",
+              "to": "2028-02-04",
+              "attendance": "unknown",
+              "text": "Semana de bienvenida, organizada por el rectorado.",
+              "quote": "31 January 2028 - 4 February 2028 Welcome Week (organized by the BUT Rector´s Office)",
+              "source": "fit-2027"
+            },
+            {
+              "kind": "lectures",
+              "from": "2028-02-07",
+              "to": "2028-05-05",
+              "text": "Trece semanas de clase.",
+              "quote": "7 February 2028 - 5 May 2028 13 weeks of lectures - Summer Semester",
+              "source": "fit-2027"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2028-06-10",
+              "text": "Terminan los exámenes ordinarios.",
+              "quote": "9 May 2028 - 10 June 2028 Regular exams - Summer Semester, 5 weeks",
+              "source": "fit-2027"
+            }
+          ]
+        }
+      ],
+      "missing": [
+        "Si la semana de bienvenida es obligatoria.",
+        "Las fechas de otras facultades de la VUT: las que ves son de la FIT."
+      ],
+      "housing": {
+        "name": "Residencias de la VUT",
+        "url": "https://www.kam.vutbr.cz/english/default.aspx?p=SocratesKonN",
+        "about": [
+          {
+            "text": "Admiten estudiantes Erasmus+.",
+            "quote": "We provide accommodation for students with reciprocal agreement: ERASMUS+",
+            "source": "vut-dorm-price"
+          },
+          {
+            "text": "Una cama en habitación doble cuesta 164 CZK por persona y día.",
+            "quote": "one bed in a double room 164 CZK incl. VAT/day/person",
+            "source": "vut-dorm-price"
+          },
+          {
+            "text": "Pagas desde la fecha de llegada que pongas en la solicitud, no desde que entras.",
+            "quote": "You have to pay for your accommodation from the date of arrival given on your request.",
+            "source": "vut-dorm-request"
+          }
+        ],
+        "windows": [],
+        "contracts": [],
+        "cancellation": [],
+        "relative": [
+          {
+            "daysBefore": 14,
+            "kind": "pay",
+            "text": "Los 450 EUR deben haber llegado a la VUT. Si no, anulan la reserva.",
+            "quote": "In the case your payment of total 450 EUR will not be credited to the account of BUT 14 days before the mentioned date of arrival given on your request, your booking will be automatically cancelled.",
+            "source": "vut-dorm-request"
+          },
+          {
+            "daysBefore": 7,
+            "kind": "penalty",
+            "text": "Si anulas desde este día, la penalización llega a 5000 CZK.",
+            "quote": "If you cancel your booking one week and less before your confirmed date of arrival, we will charge you a penalty for accommodation not taken up to the amount of 5,000 CZK.",
+            "source": "vut-dorm-request"
+          }
+        ],
+        "commitments": [
+          {
+            "text": "Si no apareces en los siete días siguientes a tu fecha de llegada, pierdes la plaza y te cobran una penalización.",
+            "quote": "Your booking will be cancelled automatically by Brno University of Technology if you do not arrive within 7 days following your confirmed date of arrival at the halls of residence.",
+            "source": "vut-dorm-request"
+          }
+        ],
+        "arrival": [
+          {
+            "text": "La llave se entrega en la recepción de la residencia.",
+            "quote": "You’ll be given a key to your room and bed sheet at the reception of the dorms.",
+            "source": "esn-vut-arrival"
+          }
+        ],
+        "weekendClosed": {
+          "text": "La oficina de alojamiento cierra el fin de semana.",
+          "quote": "the office it's not open during the weekend",
+          "source": "esn-vut-arrival"
+        },
+        "missing": [
+          "El plazo para pedir residencia: el formulario no lo dice y en diciembre de 2026 solo ofrecía el curso 2026/27."
+        ]
+      },
+      "portals": [
+        {
+          "name": "HousingAnywhere",
+          "url": "https://housinganywhere.com/s/Brno--Czech-Republic",
+          "datesQuery": "startDate={start}&endDate={end}",
+          "filters": ["city", "dates"],
+          "cost": {
+            "text": "Cobra una vez entre el 25 % y el 40 % del alquiler, con un mínimo de 175 €.",
+            "quote": "HousingAnywhere charges a one-time Tenant Protection fee of approximately 25%-40% of the rent (minimum of €175).",
+            "source": "ha-fees"
+          },
+          "note": {
+            "text": "Aunque anules con 31 días o más, esa comisión no se devuelve.",
+            "quote": "The Tenant Protection fee is non-refundable.",
+            "source": "ha-cancel"
+          }
+        }
+      ],
+      "privateRental": [],
+      "community": [
+        {
+          "kind": "esn",
+          "name": "ESN VUT Brno",
+          "url": "https://esnvutbrno.cz/",
+          "text": "Voluntarios internacionales de la propia VUT.",
+          "quote": "ESN VUT Brno is a group of international volunteers and your future friends.",
+          "source": "esn-vut"
+        },
+        {
+          "kind": "welcome",
+          "name": "Semana de bienvenida de la VUT",
+          "url": "https://www.vut.cz/en/students/welcome-week",
+          "text": "La prepara la universidad con ESN.",
+          "quote": "In cooperation with ESN VUT Brno, Department of Internationalization prepares the Welcome Week.",
+          "source": "vut-welcome"
+        }
+      ]
+    },
+    {
+      "id": "budapest-pazmany",
+      "city": "Budapest",
+      "country": "HU",
+      "match": {
+        "erasmusCodes": ["HU BUDAPES12"],
+        "hosts": ["ppke.hu"]
+      },
+      "semesters": [
+        {
+          "academicYear": "2026-27",
+          "period": "S1",
+          "milestones": [
+            {
+              "kind": "enrolment",
+              "from": "2026-08-24",
+              "to": "2026-09-03",
+              "text": "Matrícula de estudiantes internacionales nuevos.",
+              "quote": "Enrolment period for new international students 24 August to 3 September 2026",
+              "source": "itk-calendar"
+            },
+            {
+              "kind": "welcome",
+              "from": "2026-09-02",
+              "to": "2026-09-05",
+              "attendance": "mandatory",
+              "text": "Semana de orientación. La facultad dice que es obligatoria.",
+              "quote": "Orientation week for new international students 2-5 September 2026",
+              "source": "itk-calendar",
+              "attendanceFact": {
+                "text": "La página que lo dice habla del curso 2025/26.",
+                "quote": "The Orientation Week is a compulsory part of the semester.",
+                "source": "itk-orientation"
+              }
+            },
+            {
+              "kind": "lectures",
+              "from": "2026-09-07",
+              "to": "2026-12-11",
+              "text": "Clases.",
+              "quote": "Classes 7 September to 11 December 2026",
+              "source": "itk-calendar"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2027-01-30",
+              "text": "Termina el periodo de exámenes.",
+              "quote": "Exam period 14 December 2026 to 30 January 2027",
+              "source": "itk-calendar"
+            }
+          ]
+        },
+        {
+          "academicYear": "2026-27",
+          "period": "S2",
+          "milestones": [
+            {
+              "kind": "enrolment",
+              "from": "2027-01-27",
+              "to": "2027-02-03",
+              "text": "Registro del semestre en Neptun.",
+              "quote": "Semester registration period (in Neptun) 27 January, 9 am to 3 February 2027, 4 pm",
+              "source": "itk-calendar"
+            },
+            {
+              "kind": "lectures",
+              "from": "2027-02-08",
+              "to": "2027-05-14",
+              "text": "Clases.",
+              "quote": "Classes 8 February to 14 May 2027",
+              "source": "itk-calendar"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2027-06-25",
+              "text": "Termina el periodo de exámenes.",
+              "quote": "Exam period 18 May to 25 June 2027",
+              "source": "itk-calendar"
+            }
+          ]
+        }
+      ],
+      "missing": [
+        "La semana de orientación de primavera de 2027: el calendario no la trae y la facultad dice que es obligatoria.",
+        "Las fechas de otras facultades de Pázmány: las que ves son de la ITK."
+      ],
+      "housing": {
+        "name": "Residencias de Pázmány",
+        "url": "https://itk.ppke.hu/en/housing",
+        "about": [
+          {
+            "text": "La lista de quién puede pedir plaza no nombra a los Erasmus+ de la UE. Pregunta a la oficina internacional antes de contar con ella.",
+            "quote": "Eligible international students: holders of SH, SCYP, Diaspora, Erasmus K171 and Erasmus Mundus scholarships + self-funded full-degree students",
+            "source": "itk-housing"
+          },
+          {
+            "text": "No hay plaza para todo el mundo.",
+            "quote": "our dormitory places are limited, we are unable to provide housing for every applicant.",
+            "source": "itk-housing"
+          }
+        ],
+        "windows": [],
+        "contracts": [],
+        "cancellation": [],
+        "relative": [],
+        "commitments": [],
+        "arrival": [],
+        "weekendClosed": null,
+        "missing": [
+          "El plazo exacto: la facultad solo dice que suele abrir en mayo para el curso siguiente.",
+          "Qué pierdes si reservas y luego anulas."
+        ]
+      },
+      "portals": [
+        {
+          "name": "HousingAnywhere",
+          "url": "https://housinganywhere.com/s/Budapest--Hungary",
+          "datesQuery": "startDate={start}&endDate={end}",
+          "filters": ["city", "dates"],
+          "cost": {
+            "text": "Cobra una vez entre el 25 % y el 40 % del alquiler, con un mínimo de 175 €.",
+            "quote": "HousingAnywhere charges a one-time Tenant Protection fee of approximately 25%-40% of the rent (minimum of €175).",
+            "source": "ha-fees"
+          },
+          "note": {
+            "text": "Aunque anules con 31 días o más, esa comisión no se devuelve.",
+            "quote": "The Tenant Protection fee is non-refundable.",
+            "source": "ha-cancel"
+          }
+        }
+      ],
+      "privateRental": [],
+      "community": [
+        {
+          "kind": "welcome",
+          "name": "Semana de orientación de la ITK",
+          "url": "https://itk.ppke.hu/en/orientation",
+          "text": "Incluye sesiones, matrícula y actividades con mentores.",
+          "quote": "Our mentors will help you with the arrangement of practicalities",
+          "source": "itk-orientation"
+        }
+      ]
+    }
+  ]
+}

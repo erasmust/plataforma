@@ -1,0 +1,400 @@
+import { containsForbiddenAcademicTerm } from "@ea/engine";
+import { describe, expect, it } from "vitest";
+import {
+  arrivalWindow,
+  bookingToday,
+  chooseSemester,
+  housingDates,
+  keyDates,
+  matchDestination,
+  portalHref,
+} from "./arrival";
+import {
+  type ArrivalData,
+  arrivalData,
+  arrivalDataProblems,
+  type Destination,
+  type Milestone,
+} from "./arrival-data";
+import { calendarFile } from "./calendar-file";
+import {
+  addMonths,
+  dueDay,
+  isDay,
+  nightsWithoutHousing,
+  tripWarnings,
+} from "./trip";
+
+const TODAY = "2026-12-29";
+const place = (id: string): Destination => {
+  const found = arrivalData.destinations.find((d) => d.id === id);
+  if (!found) throw new Error(id);
+  return found;
+};
+const bergen = place("bergen-uib");
+const brno = place("brno-vut");
+const budapest = place("budapest-pazmany");
+const copy = () => structuredClone(arrivalData) as ArrivalData;
+
+const windowOf = (
+  destination: Destination,
+  year: string,
+  period: "S1" | "S2",
+  today = TODAY,
+  data = arrivalData,
+) =>
+  arrivalWindow({
+    choice: chooseSemester(destination, year, period),
+    data,
+    destination,
+    contractStart:
+      housingDates(data, destination, year, period, today).contract?.from ??
+      null,
+    today,
+  });
+
+describe("M6-35 · arrival data", () => {
+  it("only holds facts with a literal quote, a source, a scope and a review day", () => {
+    expect(arrivalDataProblems(arrivalData)).toEqual([]);
+  });
+
+  it("refuses a fact without a quote, without a source or with an invented day", () => {
+    const data = copy();
+    const [first] = data.destinations;
+    if (!first) throw new Error("no destination");
+    const [a, b] = first.housing.about;
+    if (a) a.quote = " ";
+    if (b) b.source = "someone";
+    const milestone = first.semesters[1]?.milestones[1];
+    if (milestone) milestone.from = "2027-02-30";
+    expect(arrivalDataProblems(data)).toEqual([
+      "destinations[0].semesters[1].milestones[1]: not a day",
+      "destinations[0].semesters[1].milestones[1]: ends before it starts",
+      "destinations[0].housing.about[0].quote: empty text",
+      "destinations[0].housing.about[1]: unknown source someone",
+    ]);
+  });
+
+  it("refuses to call something mandatory or optional without the words of the source", () => {
+    const data = copy();
+    const welcome = data.destinations[0]?.semesters[1]?.milestones[1];
+    if (!welcome) throw new Error("no welcome");
+    delete welcome.attendanceFact;
+    expect(arrivalDataProblems(data)).toEqual([
+      "destinations[0].semesters[1].milestones[1]: attendance without a quote",
+    ]);
+  });
+
+  it("takes a new destination as data only", () => {
+    const data = copy();
+    const other = structuredClone(brno);
+    other.id = "graz-tu";
+    other.match = { erasmusCodes: ["A GRAZ02"], hosts: ["tugraz.at"] };
+    data.destinations.push(other);
+    expect(arrivalDataProblems(data)).toEqual([]);
+    expect(
+      matchDestination(data, { erasmusCode: "a  graz02", website: null })?.id,
+    ).toBe("graz-tu");
+  });
+
+  it("never states an academic status nor calls an advert safe", () => {
+    const texts: string[] = [];
+    const walk = (value: unknown, key = "") => {
+      if (typeof value === "string") {
+        if (key !== "quote" && key !== "url") texts.push(value);
+      } else if (value && typeof value === "object")
+        for (const [k, v] of Object.entries(value))
+          walk(v, Array.isArray(value) ? key : k);
+    };
+    walk(arrivalData);
+    expect(texts.length).toBeGreaterThan(200);
+    expect(texts.filter((t) => containsForbiddenAcademicTerm(t))).toEqual([]);
+    expect(
+      texts.filter((t) => /\b(es|son) (de fiar|segur[oa]s?)\b/i.test(t)),
+    ).toEqual([]);
+  });
+});
+
+describe("M6-35 · destination and semester", () => {
+  it("finds the destination by its Erasmus code before its site", () => {
+    const find = (erasmusCode: string | null, website: string | null) =>
+      matchDestination(arrivalData, { erasmusCode, website })?.id ?? null;
+    expect(find("N BERGEN01", null)).toBe("bergen-uib");
+    expect(find(null, "https://www.fit.vut.cz/")).toBe("brno-vut");
+    // Another faculty of the same domain with its own code is not this one.
+    expect(find("HU BUDAPES99", "https://ppke.hu")).toBeNull();
+    expect(find(null, "https://notuib.no")).toBeNull();
+    expect(find(null, "not an address")).toBeNull();
+  });
+
+  it("keeps last year's dates as a reference when the course is not published", () => {
+    expect(chooseSemester(bergen, "2027-28", "S1")).toMatchObject({
+      state: "reference",
+      semester: { academicYear: "2026-27" },
+    });
+    expect(windowOf(bergen, "2027-28", "S1")).toEqual({ state: "unknown" });
+    expect(chooseSemester(brno, "2027-28", "S1").state).toBe("published");
+    expect(chooseSemester(bergen, "2025-26", "S1")).toEqual({ state: "none" });
+  });
+});
+
+describe("M6-35 · the start of the semester is not the first obligation", () => {
+  const dates = (d: Destination, year: string, period: "S1" | "S2") => {
+    const choice = chooseSemester(d, year, period);
+    if (choice.state === "none") throw new Error("no semester");
+    return keyDates(arrivalData, choice.semester, TODAY);
+  };
+
+  it("keeps the three dates of Bergen apart, each with its own source", () => {
+    const { officialStart, firstActivity, firstMandatory } = dates(
+      bergen,
+      "2026-27",
+      "S2",
+    );
+    expect(officialStart).toMatchObject({ from: null, source: "uib-dates" });
+    expect(firstActivity).toMatchObject({
+      from: "2027-01-06",
+      attendance: "optional",
+      source: "uib-welcome-2027",
+    });
+    // The welcome is not mandatory and nobody says what is.
+    expect(firstMandatory).toBeNull();
+  });
+
+  it("only calls mandatory what the faculty calls mandatory", () => {
+    expect(dates(budapest, "2026-27", "S1").firstMandatory).toMatchObject({
+      from: "2026-09-02",
+      attendanceFact: { source: "itk-orientation" },
+    });
+    expect(dates(brno, "2027-28", "S1").firstMandatory).toBeNull();
+    expect(dates(brno, "2027-28", "S1").officialStart).toBeNull();
+  });
+});
+
+describe("M6-35 · arrival window", () => {
+  it("goes from the first day of the contract to the eve of the first activity", () => {
+    expect(windowOf(bergen, "2026-27", "S2")).toEqual({
+      state: "window",
+      earliest: "2027-01-01",
+      latest: "2027-01-05",
+      activity: "2027-01-06",
+      beforeWeekend: false,
+    });
+  });
+
+  it("arrives before the weekend when the housing office closes on it", () => {
+    // 13 September 2027 is a Monday.
+    expect(windowOf(brno, "2027-28", "S1")).toEqual({
+      state: "window",
+      earliest: null,
+      latest: "2027-09-10",
+      activity: "2027-09-13",
+      beforeWeekend: true,
+    });
+  });
+
+  it("gives no window from expired sources", () => {
+    const data = copy();
+    const source = data.sources["fit-2027"];
+    if (!source) throw new Error("no source");
+    source.reviewBy = "2026-12-30";
+    expect(windowOf(brno, "2027-28", "S1", "2026-12-30", data).state).toBe(
+      "window",
+    );
+    expect(windowOf(brno, "2027-28", "S1", "2026-12-31", data)).toEqual({
+      state: "unknown",
+    });
+  });
+
+  it("says that the semester has begun instead of a window in the past", () => {
+    expect(windowOf(bergen, "2026-27", "S2", "2027-01-06")).toEqual({
+      state: "past",
+      activity: "2027-01-06",
+    });
+  });
+
+  it("detects a room that starts after the first activity", () => {
+    const base = bergen.semesters[1];
+    const welcome = base?.milestones.find((m) => m.kind === "welcome");
+    if (!base || !welcome) throw new Error("no welcome");
+    const monday: Milestone = { ...welcome, from: "2027-02-08", time: "09:00" };
+    delete monday.to;
+    expect(
+      arrivalWindow({
+        choice: {
+          state: "published",
+          semester: { ...base, milestones: [monday] },
+        },
+        data: arrivalData,
+        destination: bergen,
+        contractStart: "2027-02-09",
+        today: TODAY,
+      }),
+    ).toEqual({
+      state: "gap",
+      housing: "2027-02-09",
+      latest: "2027-02-07",
+      activity: "2027-02-08",
+    });
+  });
+});
+
+describe("M6-35 · nights without a room", () => {
+  // 5 February 2027 is a Friday; the welcome is on Monday 8 at 9:00.
+  const trip = { day: "2027-02-05", time: "23:30", housing: "2027-02-09" };
+
+  it("finds the four nights between a Friday flight and a Tuesday room", () => {
+    expect(nightsWithoutHousing(trip)).toEqual([
+      "2027-02-05",
+      "2027-02-06",
+      "2027-02-07",
+      "2027-02-08",
+    ]);
+    expect(
+      tripWarnings(trip, { activity: "2027-02-08", weekendClosed: true }),
+    ).toEqual(["housingAfterActivity"]);
+  });
+
+  it("counts the running night when landing before dawn", () => {
+    expect(nightsWithoutHousing({ ...trip, time: "02:00" })).toHaveLength(5);
+    expect(nightsWithoutHousing({ ...trip, time: "06:00" })).toHaveLength(4);
+    expect(nightsWithoutHousing({ ...trip, time: null })).toHaveLength(4);
+  });
+
+  it("has no gap once the room is yours, but looks at when keys are given", () => {
+    const late = { day: "2027-02-13", time: "23:30", housing: "2027-02-07" };
+    expect(nightsWithoutHousing(late)).toEqual([]);
+    expect(
+      tripWarnings(late, { activity: "2027-02-08", weekendClosed: true }),
+    ).toEqual(["arrivalAfterActivity", "lateKeys", "weekendKeys"]);
+  });
+
+  it("needs both days", () => {
+    expect(nightsWithoutHousing({ ...trip, housing: "" })).toEqual([]);
+    expect(nightsWithoutHousing({ ...trip, day: "2027-02-31" })).toEqual([]);
+    expect(isDay("2027-02-31")).toBe(false);
+  });
+
+  it("dates each formality from the arrival", () => {
+    expect(dueDay("2027-02-05", { days: 30 })).toBe("2027-03-07");
+    expect(dueDay("2027-02-05", { months: 3 })).toBe("2027-05-05");
+    expect(addMonths("2026-11-30", 3)).toBe("2027-02-28");
+  });
+});
+
+describe("M6-35 · what booking today would mean", () => {
+  const today = (day: string, period: "S1" | "S2" = "S1") => {
+    const dates = housingDates(arrivalData, bergen, "2027-28", period, day);
+    return bookingToday(arrivalData, bergen, dates, day);
+  };
+
+  it("follows the cited deadlines of the residence", () => {
+    expect(today("2026-12-29")).toEqual({
+      kind: "notYet",
+      opens: "2027-04-01",
+    });
+    expect(today("2027-04-01")).toMatchObject({
+      kind: "conditional",
+      until: "2027-06-24",
+      before: { source: "sammen-guarantee" },
+    });
+  });
+
+  it("stops saying anything once the source has expired", () => {
+    expect(today("2027-06-16")).toEqual({ kind: "unknown" });
+  });
+
+  it("warns that there is no way back after the last day to cancel", () => {
+    const dates = housingDates(arrivalData, bergen, "2026-27", "S2", TODAY);
+    expect(dates.window?.state).toBe("closed");
+    expect(bookingToday(arrivalData, bergen, dates, TODAY)).toMatchObject({
+      kind: "bound",
+      since: "2026-11-30",
+    });
+  });
+
+  it("counts back from the arrival where the source does", () => {
+    const of = (d: Destination) =>
+      bookingToday(
+        arrivalData,
+        d,
+        housingDates(arrivalData, d, "2027-28", "S1", TODAY),
+        TODAY,
+      );
+    expect(of(brno)).toMatchObject({
+      kind: "relative",
+      terms: [{ daysBefore: 14 }, { daysBefore: 7 }],
+    });
+    expect(of(budapest)).toEqual({ kind: "unknown" });
+  });
+});
+
+describe("M6-35 · portals and formalities", () => {
+  it("only sends dates to a portal that filters by them", () => {
+    const stay = { start: "2027-09-10", end: "2028-02-04" };
+    const [ha] = brno.portals;
+    const [finn] = bergen.portals;
+    if (!ha || !finn) throw new Error("no portals");
+    expect(portalHref(ha, stay)).toBe(
+      "https://housinganywhere.com/s/Brno--Czech-Republic?startDate=2027-09-10&endDate=2028-02-04",
+    );
+    expect(portalHref(ha, null)).toBe(ha.url);
+    expect(portalHref(finn, stay)).toBe(finn.url);
+  });
+
+  it("covers both nationality cases of every country, or says what is missing", () => {
+    for (const [code, country] of Object.entries(arrivalData.countries)) {
+      const audiences = country.formalities.map((f) => f.audience);
+      expect(audiences, code).toContain("eu");
+      expect(audiences, code).toContain("nonEu");
+    }
+    const stays = arrivalData.countries.NO?.formalities
+      .filter((f) => f.audience === "eu" && f.topic === "registration")
+      .map((f) => f.semesters);
+    expect(stays).toEqual([1, 2, undefined]);
+  });
+});
+
+describe("M6-35 · calendar file", () => {
+  const file = calendarFile(
+    [
+      {
+        id: "a-1",
+        from: "2027-02-28",
+        title: "Llega como tarde, hoy; Brno",
+        description: `Cita: «${"ñ".repeat(60)}»\nFuente`,
+        url: "https://www.vut.cz/",
+      },
+      {
+        id: "a-2",
+        from: "2027-09-13",
+        to: "2027-09-17",
+        title: "B",
+        description: "C",
+      },
+    ],
+    new Date("2026-12-29T10:00:00.123Z"),
+  );
+
+  it("writes whole days whose end is the day after", () => {
+    expect(file).toContain(
+      "DTSTART;VALUE=DATE:20270228\r\nDTEND;VALUE=DATE:20270301",
+    );
+    expect(file).toContain(
+      "DTSTART;VALUE=DATE:20270913\r\nDTEND;VALUE=DATE:20270918",
+    );
+    expect(file).toContain("DTSTAMP:20261229T100000Z");
+    expect(file.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
+    expect(file.endsWith("END:VCALENDAR\r\n")).toBe(true);
+  });
+
+  it("escapes separators and folds at 75 bytes without breaking a letter", () => {
+    expect(file).toContain("SUMMARY:Llega como tarde\\, hoy\\; Brno");
+    const encoder = new TextEncoder();
+    for (const line of file.split("\r\n"))
+      expect(encoder.encode(line).length).toBeLessThanOrEqual(75);
+    expect(file.replaceAll("\r\n ", "")).toContain(
+      `DESCRIPTION:Cita: «${"ñ".repeat(60)}»\\nFuente`,
+    );
+  });
+});
