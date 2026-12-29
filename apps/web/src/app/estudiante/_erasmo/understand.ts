@@ -27,6 +27,14 @@ const THERE =
 const THAT_COURSE =
   /\b(esa|dicha|misma) (asignatura|materia)\b|^(y )?(la|su|sus|los|que) (guia|creditos)( tiene)?$|\bpor que (no )?(es|sale|esta) (condicional|recomendad[oa]|sin)\b/;
 
+/** «¿Por qué?» and «¿cuántos créditos tiene?», right after a course. */
+const OF_THE_SAME =
+  /^((y|pero|vale|e|o) )*(eso |esto )?por que( no)?( eso| esto| motivo| razon)?( (la|lo) recomiendas?| encaja| sale| es asi| sale asi)?( en| alli| ahi| alla)?$|^((y|pero|vale|e|o) )*(cuantos|que) creditos (tiene|son|vale|suma)( en| alli| ahi| alla)?$|^((y|pero|vale|e|o) )*(la|su|sus|cual es su|donde esta su) (guia|creditos|temario)$/;
+
+/** Around a name that is the whole answer: «la Universidade de Lisboa». */
+const AROUND_A_NAME =
+  /^((a|al|en|de|del|la|el|los|las|y|pues|vale|digo|me refiero|quiero decir|quise decir|esa|esta|sobre|con|por|para|universi[a-z]*|univerz[a-z]*) ?)*$/;
+
 /** Intents that make sense again with another course or destination. */
 const REPEATABLE: ReadonlySet<Intent> = new Set([
   "proposal",
@@ -80,10 +88,10 @@ export function understand(text: string, names: Names, last?: Ask): Question {
     last &&
     REPEATABLE.has(last.intent) &&
     named &&
-    short &&
     (found.intent === "unknown" ||
       (found.intent === "fit" && found.score < 3)) &&
-    (FOLLOW_UP.test(plain(words(text))) || rest.length <= 2)
+    (AROUND_A_NAME.test(question) ||
+      (short && (FOLLOW_UP.test(plain(words(text))) || rest.length <= 2)))
   )
     found = { intent: last.intent, score: 3, margin: 3 };
   // Only a name: what the platform knows best about it.
@@ -94,6 +102,12 @@ export function understand(text: string, names: Names, last?: Ask): Question {
       margin: 2,
     };
 
+  // «¿Cuántos créditos tiene Bolonia?» is about Bolonia.
+  const same =
+    THAT_COURSE.test(question) ||
+    (OF_THE_SAME.test(question) &&
+      (destinations.length === 0 || /(en|que)$/.test(question)));
+
   return {
     intent: found.intent,
     ...(found.place ? { place: found.place } : {}),
@@ -101,11 +115,12 @@ export function understand(text: string, names: Names, last?: Ask): Question {
     ...(found.intent === "action" ? taskOf(found.task, clues) : {}),
     ...entities,
     goesOn: FOLLOW_UP.test(plain(words(text))) || THERE.test(question),
-    sameCourse: THAT_COURSE.test(question),
+    sameCourse: same,
     also: partsOf(text, names).find((i) => i !== found.intent) ?? null,
     // «¿Bolonia o Brno?» can only be one thing; in a longer question, two
     // names alone do not say that they are to be compared.
     sure:
+      (same && last?.courseId !== undefined) ||
       (found.score >= 2.5 && found.margin >= 0.5) ||
       (found.intent === "compare" && rest.length <= 1),
   };

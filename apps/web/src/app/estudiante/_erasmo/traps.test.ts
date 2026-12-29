@@ -1443,6 +1443,48 @@ it.each<[keyof typeof WORLDS, string[], RegExp[]]>([
     ],
   ],
   [
+    "base",
+    [
+      "redes en bolonia",
+      "¿por qué?",
+      "¿cuántos créditos tiene?",
+      "¿y su guía?",
+    ],
+    [
+      /^\{Redes I · Bolonia/,
+      /^\{Redes I · Bolonia.*es condicional/,
+      /^\{Redes I.*son 6 ECTS/,
+      /la guía de Redes I/,
+    ],
+  ],
+  [
+    "base",
+    ["redes en bolonia", "y por que en brno", "cuantos creditos tiene bolonia"],
+    [/^\{Redes I · Bolonia/, /^\{Redes I · Brno/, /^\{Bolonia.*Recomendados/],
+  ],
+  [
+    "base",
+    ["redes en bolonia", "por que hay asignaturas sin candidata"],
+    [/^\{Redes I · Bolonia/, /^\{Bolonia.*Ingeniería del Software/],
+  ],
+  [
+    "cities",
+    ["plazos en lisboa", "la Universidade de Lisboa", "y que encaja alli"],
+    [
+      /más de uno de tus destinos/,
+      /^\{Universidade de Lisboa\}.*próximos plazos/,
+      /^\{Universidade de Lisboa/,
+    ],
+  ],
+  [
+    "cities",
+    ["plazos en lisboa", "me refiero a la nova de lisboa"],
+    [
+      /más de uno de tus destinos/,
+      /^\{Universidade NOVA de Lisboa\}.*próximos plazos/,
+    ],
+  ],
+  [
     "cities",
     ["plazos de lovaina", "y que encaja", "y en lisboa?"],
     [
