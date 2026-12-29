@@ -1,5 +1,5 @@
 import type { useTranslations } from "next-intl";
-import { fullDay } from "../../wording";
+import { fullDay, weekday } from "../../wording";
 import { formalityGroups, isCurrent } from "./arrival";
 import {
   type ArrivalPeriod,
@@ -33,6 +33,15 @@ const described = (t: Copy, fact: Fact, extra?: string) => ({
   ),
   url: arrivalData.sources[fact.source]?.url ?? "",
 });
+
+export const dated = (iso: string) => `${weekday(iso)} ${fullDay(iso)}`;
+
+/** Nobody hands the keys over on the last day to arrive: say so. */
+export const keysNotice = (t: Copy, a: KnownArrival, latest: string) =>
+  a.keys &&
+  (a.keys.day
+    ? t("keysEarlier", { latest: dated(latest), day: dated(a.keys.day) })
+    : t("keysNone", { latest: dated(latest) }));
 
 type Extra = { to?: string; extra?: string; period?: ArrivalPeriod };
 
@@ -76,7 +85,12 @@ export function calendarEvents(t: Copy, a: KnownArrival): CalendarEvent[] {
     const first = a.dates?.firstActivity;
     if (first && (a.window.state === "window" || a.window.state === "gap"))
       add("latest", first, a.window.latest, t("eventLatest", { city }), {
-        extra: t("eventLatestWhy", { activity: fullDay(a.window.activity) }),
+        extra: [
+          t("eventLatestWhy", { activity: fullDay(a.window.activity) }),
+          keysNotice(t, a, a.window.latest),
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
   }
   const { apply, confirm, contract, cancellation } = a.housing;

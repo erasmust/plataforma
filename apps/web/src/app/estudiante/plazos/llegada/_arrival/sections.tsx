@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { publicSourceLink } from "../../../../equipo/source-link";
 import { link } from "../../event-detail";
 import { daysBetween } from "../../timeline";
-import { fullDay, weekday } from "../../wording";
+import { fullDay } from "../../wording";
 import { formalityGroups, isCurrent } from "./arrival";
 import {
   arrivalData,
@@ -13,6 +13,7 @@ import {
   type Milestone,
   type Portal,
 } from "./arrival-data";
+import { dated, keysNotice } from "./calendar-events";
 import {
   Citation,
   FactList,
@@ -31,7 +32,6 @@ const dayMonth = new Intl.DateTimeFormat("es-ES", {
 const dayAndMonth = (iso: string) => dayMonth.format(new Date(iso));
 const list = new Intl.ListFormat("es", { type: "conjunction" });
 const course = (year: string) => year.replace("-", "/");
-const dated = (iso: string) => `${weekday(iso)} ${fullDay(iso)}`;
 
 export function Section({
   id,
@@ -176,14 +176,7 @@ function WindowAnswer({ a }: { a: KnownArrival }) {
             ? t("whyBetween", { from: dated(w.earliest), activity })
             : t(w.housingExpired ? "whyByExpired" : "whyBy", { activity })
         }${w.undatedWelcome ? ` ${t("undatedWelcome")}` : ""} ${
-          !a.keys
-            ? t("keysFirst")
-            : a.keys.day
-              ? t("keysEarlier", {
-                  latest: dated(w.latest),
-                  day: dated(a.keys.day),
-                })
-              : t("keysNone", { latest: dated(w.latest) })
+          keysNotice(t, a, w.latest) ?? t("keysFirst")
         }`,
       );
     }

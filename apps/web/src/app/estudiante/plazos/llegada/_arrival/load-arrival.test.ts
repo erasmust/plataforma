@@ -223,6 +223,18 @@ describe("M6-35 · arrival reads", () => {
     expect(calendarEvents(copy, june)).toEqual([]);
   });
 
+  it("tells in the calendar too that nobody hands the keys over on a Sunday", async () => {
+    reads.institutions.mockResolvedValue([
+      institution("bergen", "PL KRAKOW02"),
+    ]);
+    const krakow = await known();
+    expect(krakow.keys).toMatchObject({ day: "2027-02-26" });
+    const latest = calendarEvents(copy, krakow).find((e) =>
+      e.id.endsWith("-latest"),
+    );
+    expect(latest?.description).toContain("eventLatestWhy keysEarlier");
+  });
+
   it("lists what is still open before paying, and never takes admission for granted", async () => {
     expect((await arrival()).decisions).toEqual([
       { kind: "admission" },
