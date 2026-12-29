@@ -24,7 +24,13 @@ export type ProposalView =
       unsaved: boolean;
       empty: boolean;
     }
-  | { kind: "sin_propuesta"; destination: string; createHref: string };
+  | {
+      kind: "sin_propuesta";
+      destination: string;
+      createHref: string;
+      /** How many other destinations have one. */
+      others: number;
+    };
 
 export function proposalView(home: StudentHome): ProposalView | null {
   if (home.state !== "en_marcha") return null;
@@ -40,6 +46,7 @@ export function proposalView(home: StudentHome): ProposalView | null {
       createHref: focus.analysis
         ? `/estudiante/propuestas?${new URLSearchParams({ analysisId: focus.analysis.id })}`
         : "/estudiante/propuestas",
+      others: home.otherProposals ?? 0,
     };
   const all = p.versions.map((v) => ({ id: v.id, number: v.versionNumber }));
   const last = p.versions.at(-1);

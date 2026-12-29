@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { authClient } from "./auth-client";
+import { forgetStudent } from "./forget-browser";
 import {
   confirmSession,
   isSessionEnded,
@@ -26,6 +27,7 @@ function channel(): BroadcastChannel | undefined {
 
 /** Once the server has closed the session, also when the account is deleted. */
 export function tellSignedOut(): void {
+  forgetStudent();
   channel()?.postMessage(null satisfies Notice);
 }
 
@@ -82,6 +84,7 @@ export function useSessionWatch(
     let checkedAt = Date.now();
 
     const signedOut = () => {
+      forgetStudent();
       if (isPublic) router.refresh();
       else reportSignedOut();
     };

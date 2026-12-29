@@ -24,6 +24,7 @@ import {
   reportSessionEnded,
 } from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
+import { keepDestination, placeNow } from "../../shell/keep-destination";
 import { itemKey, joinByHand, PLAN_COURSE_ID, planHref } from "./join";
 
 /**
@@ -87,6 +88,7 @@ export function usePlan(): Actions {
 export function PlanActions({
   draft,
   empty,
+  saved,
   analysisId,
   selected,
   origins,
@@ -101,6 +103,8 @@ export function PlanActions({
     academicYear: string | null;
     period: MobilityPeriod;
   };
+  /** Whether the destination is among the saved ones, to come back to it. */
+  saved: boolean;
   analysisId: string | null;
   /** The course in view, which stays in view after a change. */
   selected: string | null;
@@ -160,6 +164,7 @@ export function PlanActions({
         "",
         planHref(empty.destinationInstitutionId, course),
       );
+    const from = placeNow();
     follow.current = true;
     setSending(true);
     setMessage(null);
@@ -219,6 +224,7 @@ export function PlanActions({
     setSending(false);
     setMessage(next);
     // Also after a refusal: the table was not what the server has.
+    if (saved) keepDestination(empty.destinationInstitutionId, from);
     refresh(() => router.refresh());
   }
 

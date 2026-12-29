@@ -18,7 +18,11 @@ import {
 import { Alert } from "../../../../components/ui/alert";
 import { Button } from "../../../../components/ui/button";
 import { accountFetch } from "../../../../lib/account-fetch";
-import { reportSessionEnded } from "../../../../lib/session-ended";
+import {
+  reportSessionEnded,
+  useInterruption,
+} from "../../../../lib/session-ended";
+import { welcomeAnswers } from "../../../../lib/welcome-answers";
 import { Icon } from "../../_home/icons";
 import {
   formatCredits,
@@ -50,10 +54,13 @@ import {
   institutionChangeLosesAnswers,
   keepOffered,
   resolveScreen,
+  restoreAnswers,
   stepOfScreen,
+  storeAnswers,
   validateWhen,
   WELCOME_SCREENS,
   WELCOME_STEPS,
+  type WelcomeAnswers,
   type WelcomeScreen,
 } from "./welcome-model";
 import {
@@ -82,14 +89,8 @@ type Catalog = {
   courses: readonly SelectableOriginCourse[];
 };
 
-export function WelcomeForm({
-  institutions,
-  degrees,
-  studyPlans,
-  planCohorts,
-  yearPresets,
-  maxCourses,
-}: {
+type WelcomeFormProps = {
+  accountId: string;
   institutions: readonly ContextInstitutionOption[];
   degrees: readonly ContextDegreeOption[];
   studyPlans: readonly ContextStudyPlanOption[];
@@ -97,6 +98,50 @@ export function WelcomeForm({
   yearPresets: readonly string[];
   /** The most courses the server accepts. */
   maxCourses: number;
+};
+
+/**
+ * The server cannot see what this tab keeps, so the form is drawn without it
+ * and, if there is something, drawn again with it as soon as React arrives.
+ */
+export function WelcomeForm(props: WelcomeFormProps) {
+  const hydrated = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read once; afterwards the form itself writes it.
+  const restored = useMemo(
+    () =>
+      hydrated
+        ? restoreAnswers(welcomeAnswers.read(), props.accountId, props)
+        : null,
+    [hydrated],
+  );
+  return (
+    <WelcomeQuestions
+      key={restored ? "restored" : "new"}
+      {...props}
+      hydrated={hydrated}
+      restored={restored}
+    />
+  );
+}
+
+function WelcomeQuestions({
+  accountId,
+  institutions,
+  degrees,
+  studyPlans,
+  planCohorts,
+  yearPresets,
+  maxCourses,
+  hydrated,
+  restored,
+}: WelcomeFormProps & {
+  /** Sent before React arrives, it would put the answer in the address. */
+  hydrated: boolean;
+  restored: WelcomeAnswers | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -105,13 +150,17 @@ export function WelcomeForm({
   const tCourses = useTranslations("StudentCourses");
 
   const only = institutions.length === 1 ? institutions[0] : undefined;
-  // The answers live only here: never on the server or in browser storage.
-  const [draft, setDraft] = useState<ProfileDraft>(() =>
-    only
-      ? chooseInstitution(createEmptyDraft(), only.id, degrees)
-      : createEmptyDraft(),
+  // The answers live here and in this tab, never on the server until the end.
+  const [draft, setDraft] = useState<ProfileDraft>(
+    () =>
+      restored?.draft ??
+      (only
+        ? chooseInstitution(createEmptyDraft(), only.id, degrees)
+        : createEmptyDraft()),
   );
-  const [confirmedDegreeId, setConfirmedDegreeId] = useState("");
+  const [confirmedDegreeId, setConfirmedDegreeId] = useState(
+    restored?.confirmedDegreeId ?? "",
+  );
   const [pendingChange, setPendingChange] = useState<PendingChange | null>(
     null,
   );
@@ -122,12 +171,6 @@ export function WelcomeForm({
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [failedQuery, setFailedQuery] = useState("");
   const [liveMessage, setLiveMessage] = useState("");
-  // Sent before React arrives, the form would put the answer in the address.
-  const hydrated = useSyncExternalStore(
-    subscribeNever,
-    () => true,
-    () => false,
-  );
 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -137,7 +180,17 @@ export function WelcomeForm({
 
   // Each screen has its address, so the browser's Back keeps the answers too.
   const first = only ? "titulacion" : "universidad";
-  const [reached, setReached] = useState<WelcomeScreen>(first);
+  const [reached, setReached] = useState<WelcomeScreen>(
+    restored?.reached ?? first,
+  );
+  // They went with the session; the ones on the page stay if it comes back.
+  const interrupted = useInterruption() !== null;
+  useEffect(() => {
+    if (hydrated && !interrupted && draft.institutionId)
+      welcomeAnswers.write(
+        storeAnswers(accountId, { draft, confirmedDegreeId, reached }),
+      );
+  }, [hydrated, interrupted, accountId, draft, confirmedDegreeId, reached]);
   const requested = searchParams.get("paso");
   const screen = resolveScreen(
     requested,
@@ -180,10 +233,10 @@ export function WelcomeForm({
   // An address ahead of the answers becomes the one on screen. The router does
   // it: right after a load it does not follow the history of the browser yet.
   useEffect(() => {
-    if (requested !== null && requested !== screen) {
+    if (hydrated && requested !== null && requested !== screen) {
       router.replace(`?paso=${screen}`, { scroll: false });
     }
-  }, [router, requested, screen]);
+  }, [hydrated, router, requested, screen]);
 
   const query = coursesQuery(draft);
   const ready = catalog?.query === query;
@@ -356,11 +409,15 @@ export function WelcomeForm({
       }
       const result = await readProfileSaveResponse(response);
       if ("error" in result) {
-        setConflict(result.error === "errorConflict");
+        const exists = result.error === "errorConflict";
+        // There is a profile already: these answers will not be asked again.
+        if (exists) welcomeAnswers.forget();
+        setConflict(exists);
         setSaveErrors({ summary: tProfile(result.error) });
         setSubmitting(false);
         return;
       }
+      welcomeAnswers.forget();
       router.replace("/estudiante?perfil=guardado");
       router.refresh();
     } catch {

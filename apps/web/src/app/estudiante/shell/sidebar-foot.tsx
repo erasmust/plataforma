@@ -9,6 +9,7 @@ import { formatShortDate } from "../_home/dates";
 import { Icon } from "../_home/icons";
 import type { SinceItem } from "../_home/since";
 import { MenuPopover } from "./menu-popover";
+import { useRememberedDestination } from "./remember-destination";
 import type { SidebarLive } from "./sidebar-live";
 
 type LiveProps = { live: Promise<SidebarLive | null> };
@@ -16,14 +17,24 @@ type LiveProps = { live: Promise<SidebarLive | null> };
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-/** The proposal in progress: its city, its name and how it is. */
+/**
+ * The proposal of the destination the student has in hand: its city, its name
+ * and how it is. The menu stays as it was drawn while the pages change, so the
+ * destination opened since then goes first.
+ */
 export function ProposalCard({
   live,
   slim,
   onNavigate,
 }: LiveProps & { slim: boolean; onNavigate?: () => void }) {
   const t = useTranslations("StudentShell");
-  const proposal = use(live)?.proposal;
+  const data = use(live);
+  const opened = useRememberedDestination(data?.accountId ?? null);
+  const id =
+    opened && data && Object.hasOwn(data.proposals, opened)
+      ? opened
+      : data?.current;
+  const proposal = id ? data?.proposals[id] : null;
   if (!proposal) return null;
   const state = t("proposalState", {
     state: proposal.state,

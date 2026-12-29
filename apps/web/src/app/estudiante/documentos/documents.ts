@@ -87,6 +87,10 @@ export function documentIndex(
       }),
       id,
       behind: behind(version),
+      proposalHref:
+        version.draftId && edited.has(version.draftId)
+          ? `/estudiante/propuestas/${version.draftId}`
+          : null,
       number: versionNumber,
       destinationId: destinationInstitutionId,
       name,

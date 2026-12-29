@@ -1,9 +1,15 @@
 import type { SelectableOriginCourse } from "../../asignaturas/courses-model";
 import {
+  ACADEMIC_YEAR_OTHER,
+  ACADEMIC_YEAR_UNKNOWN,
   applyDegreeChange,
   applyUniversityChange,
   type ContextDegreeOption,
+  type ContextPlanCohortOption,
+  type ContextStudyPlanOption,
+  MOBILITY_PERIODS,
   needsUniversityChangeConfirmation,
+  PRESET_LANGUAGES,
   type ProfileDraft,
   resolveAcademicYear,
   type StepValidationError,
@@ -76,8 +82,8 @@ export function validateWhen(draft: ProfileDraft): StepValidationError | null {
 }
 
 /**
- * The screen to show for `?paso=`. An address never skips an answer: after a
- * reload the answers are gone, so it starts again from the first one missing.
+ * The screen to show for `?paso=`. An address never skips an answer: without
+ * them it starts again from the first one missing.
  * Nor does it move on by itself: `reached` is the last screen opened by the
  * student, and answering in one does not open the next.
  */
@@ -102,6 +108,97 @@ export function resolveScreen(
       Math.min(index, furthest, WELCOME_SCREENS.indexOf(reached))
     ] ?? first
   );
+}
+
+/** What a reload brings back. */
+export type WelcomeAnswers = {
+  draft: ProfileDraft;
+  confirmedDegreeId: string;
+  reached: WelcomeScreen;
+};
+
+const ANSWERS_VERSION = 1;
+
+export function storeAnswers(
+  accountId: string,
+  answers: WelcomeAnswers,
+): string {
+  return JSON.stringify({ version: ANSWERS_VERSION, accountId, ...answers });
+}
+
+/**
+ * The stored answers of this account, only as far as they are still offered.
+ * Null when there are none to bring back: of another account, or unreadable.
+ */
+export function restoreAnswers(
+  stored: string | null,
+  accountId: string,
+  offered: {
+    institutions: readonly { id: string }[];
+    degrees: readonly ContextDegreeOption[];
+    studyPlans: readonly ContextStudyPlanOption[];
+    planCohorts: readonly ContextPlanCohortOption[];
+    yearPresets: readonly string[];
+  },
+): WelcomeAnswers | null {
+  let value: Partial<Record<string, unknown>> | null;
+  try {
+    value = JSON.parse(stored ?? "null");
+  } catch {
+    return null;
+  }
+  if (value?.version !== ANSWERS_VERSION || value.accountId !== accountId)
+    return null;
+  const raw = (value.draft ?? {}) as Partial<Record<string, unknown>>;
+  const text = (key: string) =>
+    typeof raw[key] === "string" ? (raw[key] as string) : "";
+  const list = (key: string) =>
+    Array.isArray(raw[key])
+      ? (raw[key] as unknown[]).filter((v) => typeof v === "string")
+      : [];
+
+  const institution = offered.institutions.find(
+    (i) => i.id === text("institutionId"),
+  );
+  if (!institution) return null;
+  const degree = offered.degrees.find(
+    (d) => d.id === text("degreeId") && d.institutionId === institution.id,
+  );
+  const plan = offered.studyPlans.find(
+    (p) => p.id === text("studyPlanId") && p.degreeId === degree?.id,
+  );
+  // The cohort can be chosen without its plan, among those of the degree.
+  const cohort = offered.planCohorts.find(
+    (c) =>
+      c.id === text("planCohortId") &&
+      c.degreeId === degree?.id &&
+      (!text("studyPlanId") || c.studyPlanId === plan?.id),
+  );
+  const year = text("academicYearChoice");
+  const languages = list("selectedLanguages");
+  return {
+    draft: {
+      institutionId: institution.id,
+      degreeId: degree?.id ?? "",
+      studyPlanId: plan?.id ?? "",
+      planCohortId: cohort?.id ?? "",
+      academicYearChoice:
+        year === ACADEMIC_YEAR_OTHER || offered.yearPresets.includes(year)
+          ? year
+          : ACADEMIC_YEAR_UNKNOWN,
+      customAcademicYear: text("customAcademicYear"),
+      period: MOBILITY_PERIODS.find((p) => p === raw.period) ?? "",
+      selectedLanguages: PRESET_LANGUAGES.filter((l) => languages.includes(l)),
+      otherLanguageEnabled: raw.otherLanguageEnabled === true,
+      otherLanguageText: text("otherLanguageText"),
+      // The ones no longer published are left out when the list loads.
+      originCourseIds: degree ? list("originCourseIds") : [],
+    },
+    confirmedDegreeId:
+      degree && value.confirmedDegreeId === degree.id ? degree.id : "",
+    reached:
+      WELCOME_SCREENS.find((s) => s === value.reached) ?? WELCOME_SCREENS[0],
+  };
 }
 
 /** Address of the published courses for these answers; also identifies them. */

@@ -10,7 +10,9 @@ import {
   institutionsWithDegrees,
   keepOffered,
   resolveScreen,
+  restoreAnswers,
   stepOfScreen,
+  storeAnswers,
   validateWhen,
 } from "./welcome-model";
 
@@ -152,5 +154,88 @@ describe("welcome model (M6-26)", () => {
     for (const [key, value] of Object.entries(es.StudentWelcome)) {
       expect(containsForbiddenAcademicStatusTerm(value), key).toBe(false);
     }
+  });
+});
+
+describe("the answers a reload brings back", () => {
+  const offered = {
+    institutions: [{ id: "a" }, { id: "b" }],
+    degrees,
+    studyPlans: [{ id: "p1", degreeId: "b1", code: "P1" }],
+    planCohorts: [
+      { id: "c1", degreeId: "b1", studyPlanId: "p1", academicYear: "2024-25" },
+    ],
+    yearPresets: ["2027-28"],
+  };
+  const answers = {
+    draft: draft({
+      institutionId: "b",
+      degreeId: "b1",
+      studyPlanId: "p1",
+      planCohortId: "c1",
+      academicYearChoice: "2027-28",
+      period: "S1",
+      selectedLanguages: ["Inglés"],
+      originCourseIds: ["course"],
+    }),
+    confirmedDegreeId: "b1",
+    reached: "asignaturas" as const,
+  };
+  const stored = storeAnswers("ana", answers);
+
+  it("are the same ones, for the same account only", () => {
+    expect(restoreAnswers(stored, "ana", offered)).toEqual(answers);
+    expect(restoreAnswers(stored, "luis", offered)).toBeNull();
+  });
+
+  it("keep a cohort that was chosen without its plan", () => {
+    const alone = {
+      ...answers,
+      draft: { ...answers.draft, studyPlanId: "" },
+    };
+    expect(restoreAnswers(storeAnswers("ana", alone), "ana", offered)).toEqual(
+      alone,
+    );
+    expect(
+      restoreAnswers(storeAnswers("ana", alone), "ana", {
+        ...offered,
+        planCohorts: [],
+      })?.draft.planCohortId,
+    ).toBe("");
+  });
+
+  it("leave out what is not offered any more", () => {
+    expect(
+      restoreAnswers(stored, "ana", { ...offered, studyPlans: [] })?.draft,
+    ).toMatchObject({ degreeId: "b1", studyPlanId: "", planCohortId: "" });
+    expect(
+      restoreAnswers(stored, "ana", { ...offered, degrees: [] }),
+    ).toMatchObject({
+      draft: { institutionId: "b", degreeId: "", originCourseIds: [] },
+      confirmedDegreeId: "",
+    });
+    expect(
+      restoreAnswers(stored, "ana", { ...offered, institutions: [] }),
+    ).toBeNull();
+    expect(
+      restoreAnswers(stored, "ana", { ...offered, yearPresets: [] })?.draft
+        .academicYearChoice,
+    ).toBe("");
+  });
+
+  it("are none when what is stored cannot be read", () => {
+    for (const value of [null, "", "{", "3", "[]", '{"version":1}'])
+      expect(restoreAnswers(value, "ana", offered)).toBeNull();
+    expect(
+      restoreAnswers(
+        '{"version":1,"accountId":"ana","draft":{"institutionId":"b","period":"nunca","selectedLanguages":7,"originCourseIds":[1]},"reached":"x"}',
+        "ana",
+        offered,
+      ),
+    ).toEqual({
+      draft: draft({ institutionId: "b" }),
+      confirmedDegreeId: "",
+      reached: "universidad",
+    });
   });
 });

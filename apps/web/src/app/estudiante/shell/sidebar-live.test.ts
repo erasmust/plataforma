@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { StudentHome } from "../_home/types";
 
 vi.mock("../_home/get-student-home", () => ({ getStudentHome: vi.fn() }));
+const cookie = vi.hoisted(() => ({ value: "" }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: () => cookie }),
+}));
 const { getStudentHome } = await import("../_home/get-student-home");
 const { loadSidebarLive, sidebarLive } = await import("./sidebar-live");
 
@@ -68,44 +72,60 @@ function home(over: Partial<StudentHome> = {}): StudentHome {
 
 describe("sidebarLive (M6-24)", () => {
   it("keeps the alert that is the next step of the home and the news", () => {
-    const live = sidebarLive(home());
+    const live = sidebarLive(home(), "u");
     expect(live.now.map((n) => n.key)).toEqual(["plazo:d", "guia:a"]);
     expect(live.news.map((n) => n.kind)).toEqual(["analizado"]);
   });
 
   it("says how the proposal is, never more than what is saved", () => {
     const base = home();
-    if (!base.proposal) throw new Error("proposal");
-    const state = (versions: number[], changes: boolean) =>
-      sidebarLive({
-        ...base,
-        proposal: {
-          ...(base.proposal as NonNullable<StudentHome["proposal"]>),
-          hasUnversionedChanges: changes,
-          versions: versions.map((n) => ({
-            id: `v${n}`,
-            versionNumber: n,
-            createdAt: "2026-12-25T10:00:00Z",
-          })),
+    const state = (version: number | null, hasUnversionedChanges: boolean) =>
+      sidebarLive(
+        {
+          ...base,
+          proposals: [
+            {
+              destinationId: "bo",
+              draftId: "p",
+              version,
+              hasUnversionedChanges,
+            },
+          ],
         },
-      }).proposal;
-    expect(state([], true)).toMatchObject({ state: "draft" });
-    expect(state([1, 2], true)).toMatchObject({ state: "changes", version: 2 });
-    expect(state([2, 1], false)).toMatchObject({ state: "saved", version: 2 });
-    expect(sidebarLive({ ...base, proposal: null }).proposal).toBeNull();
+        "u",
+      ).proposals.bo;
+    expect(state(null, true)).toMatchObject({ state: "draft" });
+    expect(state(2, true)).toMatchObject({ state: "changes", version: 2 });
+    expect(state(2, false)).toMatchObject({ state: "saved", version: 2 });
+    expect(sidebarLive(base, "u")).toMatchObject({
+      current: "bo",
+      proposals: { bo: null },
+    });
   });
 
   it("counts the saved destinations and their finalists (M6-25)", () => {
     const base = home();
     const [first] = base.destinations;
     if (!first) throw new Error("destination");
-    expect(sidebarLive(base)).toMatchObject({ saved: 1, finalists: 0 });
+    expect(sidebarLive(base, "u")).toMatchObject({ saved: 1, finalists: 0 });
     expect(
-      sidebarLive({
-        ...base,
-        destinations: [{ ...first, finalist: true }, first],
-      }),
+      sidebarLive(
+        { ...base, destinations: [{ ...first, finalist: true }, first] },
+        "u",
+      ),
     ).toMatchObject({ saved: 2, finalists: 1 });
+  });
+
+  it("speaks of the destination this account opened last", async () => {
+    vi.mocked(getStudentHome).mockResolvedValue(home());
+    const askedFor = async (value: string) => {
+      cookie.value = value;
+      await loadSidebarLive({ kind: "user", userId: "u" } as never);
+      return vi.mocked(getStudentHome).mock.lastCall?.[1];
+    };
+    expect(await askedFor("u:brno")).toEqual({ remembered: "brno" });
+    expect(await askedFor("other:brno")).toEqual({ remembered: null });
+    vi.mocked(getStudentHome).mockReset();
   });
 
   it("gives nothing to a visitor and never breaks the page", async () => {

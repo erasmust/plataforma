@@ -21,6 +21,7 @@ import { Button } from "../../../components/ui/button";
 import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
 import { formatAcademicYear } from "../_home/hero";
+import { watchDeparture } from "../shell/departure";
 import { guardExits, type Leave } from "../shell/exit-guard";
 import { STUDENT_HOME_PATH } from "../shell/navigation";
 import {
@@ -434,6 +435,7 @@ export function OriginCoursesSelector({
       setSaving(true);
       setErrorKind(null);
 
+      const departure = watchDeparture();
       try {
         const response = await accountFetch("/api/estudiante/contexto", {
           method: "PATCH",
@@ -468,11 +470,14 @@ export function OriginCoursesSelector({
         }
         setModal(null);
         releaseExits.current?.();
-        router.push(
-          nextSelection.length > 0
-            ? "/estudiante?asignaturas=guardadas"
-            : "/estudiante?asignaturas=vaciadas",
-        );
+        if (departure.stayed())
+          router.push(
+            nextSelection.length > 0
+              ? "/estudiante?asignaturas=guardadas"
+              : "/estudiante?asignaturas=vaciadas",
+          );
+        // Still here, as after signing out fails: it can be used again.
+        else setSaving(false);
         router.refresh();
       } catch {
         if (dialogRef.current?.open) {
@@ -481,6 +486,8 @@ export function OriginCoursesSelector({
         setModal(null);
         setErrorKind("generic");
         setSaving(false);
+      } finally {
+        departure.stop();
       }
     },
     [initialUpdatedAt, router, saving],
@@ -1326,15 +1333,15 @@ export function OriginCoursesSelector({
             <div className="flex flex-wrap gap-3 pt-2">
               <Button
                 type="button"
-                variant="outline"
                 data-modal-close=""
                 onClick={closeModal}
-                className="min-h-11"
+                className="min-h-11 font-semibold"
               >
                 {t("confirmLeaveKeep")}
               </Button>
               <Button
                 type="button"
+                variant="outline"
                 onClick={() => {
                   if (dialogRef.current?.open) dialogRef.current.close();
                   setModal(null);
@@ -1343,7 +1350,7 @@ export function OriginCoursesSelector({
                     setFailedExits((count) => count + 1),
                   );
                 }}
-                className="min-h-11 font-semibold"
+                className="min-h-11"
               >
                 {t("confirmLeaveDiscard")}
               </Button>

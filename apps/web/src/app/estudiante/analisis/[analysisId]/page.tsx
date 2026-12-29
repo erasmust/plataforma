@@ -14,13 +14,15 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { pageAddress } from "../../../../lib/return-path";
-import { stillHolds } from "../../_home/course-result";
+import { isOutdated, stillHolds } from "../../_home/course-result";
 import { HomeNotice } from "../../_home/home-proposal";
+import { parseExplorerQuery } from "../../comparar/_explorer/explorer";
 import {
   type ExplorerData,
   loadExplorer,
 } from "../../comparar/_explorer/load-explorer";
 import { PAGE } from "../../comparar/_explorer/page-class";
+import { RememberDestination } from "../../shell/remember-destination";
 import {
   motorBlocks,
   proposalChecks,
@@ -238,7 +240,9 @@ async function AnalysisDetail({
     selected: typeof bloque === "string" ? bloque : null,
   });
 
-  const review = motorReview({ analysis, editions });
+  const review = motorReview({ analysis, editions }) ?? [];
+  const outdated = context !== null && isOutdated(analysis, context);
+  const changed = outdated || review.length > 0;
   const checks = proposalChecks(analysis);
   const running = analysis.status === "queued" || analysis.status === "running";
   const destinationName = destinationRecord?.name ?? "";
@@ -259,8 +263,18 @@ async function AnalysisDetail({
       />
     ) : null;
 
+  const saved = explorer
+    ?.viewOf(parseExplorerQuery({}))
+    .rows.some((r) => r.inStudy && r.id === analysis.destinationInstitutionId);
+
   return (
     <div className={`${PAGE} gap-[26px]`}>
+      {saved ? (
+        <RememberDestination
+          accountId={actor.userId}
+          destinationId={analysis.destinationInstitutionId}
+        />
+      ) : null}
       {blocks ? (
         <MotorBlocksView
           view={blocks}
@@ -289,9 +303,10 @@ async function AnalysisDetail({
               : others.filter((d) => d.recommended).slice(0, 4)
           }
           notice={
-            review && review.length > 0 ? (
+            changed ? (
               <MotorReviewBand
                 items={review}
+                outdated={outdated}
                 origin={originRecord?.name ?? ""}
                 destination={destinationName}
               >
@@ -359,7 +374,7 @@ async function AnalysisDetail({
             {tm("dataTitle")}
           </h2>
           <MotorFacts header={header} now={now}>
-            {review && review.length > 0 ? null : reanalyze(false)}
+            {blocks && changed ? null : reanalyze(false)}
           </MotorFacts>
           <MotorPipelineView pipeline={pipeline} />
         </section>

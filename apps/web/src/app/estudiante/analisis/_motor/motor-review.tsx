@@ -37,11 +37,14 @@ function GuideIcon() {
 /** What changed since the analysis, with the way to bring it up to date. */
 export async function MotorReviewBand({
   items,
+  outdated,
   origin,
   destination,
   children,
 }: {
-  items: ReviewItem[];
+  items: readonly ReviewItem[];
+  /** The student saved other courses or another profile since (D20). */
+  outdated: boolean;
   origin: string;
   destination: string;
   /** «Volver a analizar». */
@@ -58,9 +61,10 @@ export async function MotorReviewBand({
         className="flex items-start gap-2 font-sans text-base font-semibold tracking-normal"
       >
         <GuideIcon />
-        {t("bandTitle")}
+        {t(items.length > 0 ? "bandTitle" : "bandTitleOwn")}
       </h2>
       <ul className="flex flex-col gap-1 pl-6 text-sm text-foreground">
+        {outdated ? <li className="text-pretty">{t("bandOwn")}</li> : null}
         {items.map((item, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: events keep their order and may share a date
           <li key={`${item.kind}:${item.at}:${i}`} className="text-pretty">
@@ -77,7 +81,9 @@ export async function MotorReviewBand({
           </li>
         ))}
       </ul>
-      <p className="pl-6 text-sm text-pretty text-ink-2">{t("bandBody")}</p>
+      <p className="pl-6 text-sm text-pretty text-ink-2">
+        {t(outdated ? "bandOwnBody" : "bandBody")}
+      </p>
       {children ? (
         <div className="flex flex-wrap items-center gap-2 pt-1 pl-6">
           {children}

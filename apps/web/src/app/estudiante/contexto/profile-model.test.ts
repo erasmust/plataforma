@@ -76,6 +76,15 @@ describe("profile-model (M6-12)", () => {
     });
   });
 
+  it("does not take the languages in another order for a change", () => {
+    const saved = { ...EXISTING, languages: ["Polaco", "Inglés", "Español"] };
+    const draft = draftFromContext(saved, YEAR_PRESETS);
+    expect(isDraftEqualToContext(draft, saved)).toBe(true);
+    expect(
+      isDraftEqualToContext({ ...draft, selectedLanguages: ["Inglés"] }, saved),
+    ).toBe(false);
+  });
+
   it("matches preset academic years and handles null academicYear cleanly", () => {
     const withPreset = draftFromContext(EXISTING, YEAR_PRESETS);
     expect(withPreset.academicYearChoice).toBe("2027-28");

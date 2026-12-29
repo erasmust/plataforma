@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Button } from "../../../components/ui/button";
+import { planHref } from "../plan/_plan/join";
 import { AnalyzedAt } from "./analyzed-at";
 import {
   type Balance,
@@ -427,11 +428,8 @@ export async function HomeSemester({
             destination: balance.destination,
           })}
         </h2>
-        {focus?.analysis ? (
-          <Link
-            href={`/estudiante/analisis/${focus.analysis.id}`}
-            className={HEADER_LINK}
-          >
+        {focus ? (
+          <Link href={planHref(focus.institutionId)} className={HEADER_LINK}>
             {t("open")}
             <span className="sr-only">
               {" "}

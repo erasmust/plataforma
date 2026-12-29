@@ -50,7 +50,12 @@ function unwrap<T extends { ok: boolean }>(
  */
 export async function getStudentHome(
   actor: SignedInActor,
-  query: { destinationId?: string | null; courseId?: string | null } = {},
+  query: {
+    destinationId?: string | null;
+    courseId?: string | null;
+    /** The one opened last, for when `destinationId` is not one of theirs. */
+    remembered?: string | null;
+  } = {},
   now: Date = new Date(),
 ): Promise<StudentHome> {
   const [

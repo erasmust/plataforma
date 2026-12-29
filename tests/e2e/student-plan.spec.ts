@@ -479,7 +479,7 @@ test.describe("study plan (M6-25)", () => {
       page.getByRole("button", { name: "Completar con lo que encaja" }),
     ).toHaveCount(0);
     await expect(
-      aside(page).getByText(/^Has guardado cambios en tu selección/),
+      aside(page).getByText(/^Has guardado tu selección después/),
     ).toBeVisible();
     await expect(
       aside(page).getByRole("button", { name: "Volver a analizar" }),
@@ -571,6 +571,14 @@ test.describe("study plan (M6-25)", () => {
         [actor.userId, draft.destinationInstitutionId],
       )
       .finally(() => db.end());
+    // The browser already remembers which semester is open.
+    await expect
+      .poll(async () =>
+        (await page.context().cookies())
+          .find((c) => c.name === "destino-actual")
+          ?.value.endsWith(draft.destinationInstitutionId),
+      )
+      .toBe(true);
     await page.reload();
     const again = aside(page).getByRole("button", {
       name: "Volver a analizar",

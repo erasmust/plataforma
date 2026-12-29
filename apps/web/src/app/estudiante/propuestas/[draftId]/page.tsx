@@ -12,6 +12,7 @@ import {
 import {
   getProposalDraft,
   getStudentContext,
+  listDestinationInterests,
   listProposalDrafts,
   listProposalVersions,
   PROPOSAL_RECOMMENDATION_NOTICE,
@@ -30,6 +31,7 @@ import {
 import { latestByDestination } from "../../analisis/_motor/list";
 import { loadPlan, planHref } from "../../plan/_plan/load-plan";
 import { outdatedBlocks } from "../../plan/_plan/plan";
+import { RememberDestination } from "../../shell/remember-destination";
 import { draftChecks } from "../_frame/checks";
 import { EditDisclosure } from "../_frame/edit-disclosure";
 import { proposalFrame, versionsOfDraft } from "../_frame/frame";
@@ -87,17 +89,24 @@ async function Proposal({
     { ok: true }
   >["draft"];
 }) {
-  const [versionsResult, draftsResult, contextResult, analysesResult, plan] =
-    await Promise.all([
-      listProposalVersions(actor),
-      listProposalDrafts(actor),
-      getStudentContext(actor),
-      listDestinationAnalyses(actor),
-      loadPlan(actor, {
-        destination: draft.destinationInstitutionId,
-        course: null,
-      }),
-    ]);
+  const [
+    versionsResult,
+    draftsResult,
+    contextResult,
+    analysesResult,
+    plan,
+    interests,
+  ] = await Promise.all([
+    listProposalVersions(actor),
+    listProposalDrafts(actor),
+    getStudentContext(actor),
+    listDestinationAnalyses(actor),
+    loadPlan(actor, {
+      destination: draft.destinationInstitutionId,
+      course: null,
+    }),
+    listDestinationInterests(actor),
+  ]);
   // Blocks whose analysis changed since (needs review), and the Motor of
   // this destination to add blocks from it.
   const analyses = analysesResult.ok ? analysesResult.analyses : [];
@@ -318,6 +327,16 @@ async function Proposal({
         </aside>
       </div>
 
+      {/* Also without courses, when there is no semester to draw. */}
+      {interests.ok &&
+      interests.interests.some(
+        (i) => i.destinationInstitutionId === draft.destinationInstitutionId,
+      ) ? (
+        <RememberDestination
+          accountId={actor.userId}
+          destinationId={draft.destinationInstitutionId}
+        />
+      ) : null}
       <ProposalCommands
         frame={frame}
         draftId={draft.id}
