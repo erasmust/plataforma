@@ -14,6 +14,8 @@ export type Question = Omit<Entities, "rest"> & {
   goesOn: boolean;
   /** Little more than a name, «en Brno»: the question before, about it. */
   onlyNames: boolean;
+  /** «¿Y qué encaja en Brno?»: it asks for all, whatever came before. */
+  asksForAll: boolean;
   /** «Esa asignatura», «¿y su guía?»: about the same course. */
   sameCourse: boolean;
   /** A button of the line that says what it is about. */
@@ -24,6 +26,9 @@ export type Question = Omit<Entities, "rest"> & {
 
 /** «¿Y en Brno?», «¿y Redes?»: the same question about something else. */
 const FOLLOW_UP = /^(y|e|o|pero|ahora)\b/;
+/** «¿Y qué más encaja en Brno?», but not «¿y encaja en Brno?». */
+const ASKS_FOR_ALL =
+  /^((y|e|o|pero|ahora) )*(que|cuales|cuantas) (?!(tal|pasa|hay de)\b)/;
 const THERE =
   /\b(alli|alla|ahi|(ese|este|dicho|mismo) (destino|sitio)|(esa|esta|misma) (universidad|ciudad))\b/;
 const THAT_COURSE =
@@ -120,6 +125,7 @@ export function understand(text: string, names: Names, last?: Ask): Question {
     ...entities,
     goesOn: FOLLOW_UP.test(plain(words(text))) || THERE.test(question),
     onlyNames: AROUND_A_NAME.test(question),
+    asksForAll: ASKS_FOR_ALL.test(plain(words(text))),
     sameCourse: same,
     also: partsOf(text, names).find((i) => i !== found.intent) ?? null,
     // «¿Bolonia o Brno?» can only be one thing; in a longer question, two

@@ -464,7 +464,9 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
   // «¿Y en Brno?» keeps the course; «¿y Redes?», the destination.
   // «¿Qué encaja en Brno?» is a whole question: it is not about that course.
   const before =
-    last?.intent === intent && (question.goesOn || question.onlyNames)
+    last?.intent === intent &&
+    !(intent === "fit" && question.asksForAll) &&
+    (question.goesOn || question.onlyNames)
       ? last
       : undefined;
   const [named] = destinations;
@@ -614,6 +616,7 @@ function fromAsk(home: StudentHome, wanted: Ask): Question {
     stranger: false,
     also: null,
     onlyNames: false,
+    asksForAll: false,
     sure: true,
   };
 }

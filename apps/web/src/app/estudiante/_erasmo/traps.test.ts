@@ -1600,6 +1600,22 @@ it.each<[keyof typeof WORLDS, string[], RegExp[]]>([
     ["encaja redes en bolonia", "y en brno?", "en bolonia"],
     [/^\{Redes I · Bolonia/, /^\{Redes I · Brno/, /^\{Redes I · Bolonia/],
   ],
+  ...[
+    "¿y qué asignaturas encajan en Brno?",
+    "¿y qué más encaja en Brno?",
+    "ahora qué encaja en Brno",
+  ].map((all): [keyof typeof WORLDS, string[], RegExp[]] => [
+    "base",
+    ["encaja redes en bolonia", all],
+    [/^\{Redes I · Bolonia/, /^\{Brno/],
+  ]),
+  ...["¿y encaja en Brno?", "¿y qué tal en Brno?"].map(
+    (same): [keyof typeof WORLDS, string[], RegExp[]] => [
+      "base",
+      ["encaja redes en bolonia", same],
+      [/^\{Redes I · Bolonia/, /^\{Redes I · Brno/],
+    ],
+  ),
   // The dates are of a destination, never of a course.
   [
     "base",
