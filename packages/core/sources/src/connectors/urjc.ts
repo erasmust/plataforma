@@ -168,7 +168,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.11.0",
+  version: "1.12.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -181,6 +181,10 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     footer: /^Vicerrectorado\s+de\s+.+$/i,
   },
   pdfUnreadTail: unreadTail,
+  pdfCellTables: {
+    from: /^IV\s*\.\s*(?:A\s*\.?\s*)?[-–—]\s*(?:contenidos?|temario|contents?)(?!\p{L})/iu,
+    to: trainingActivities,
+  },
   pdfRunningTitle: {
     excludeFromHeadings: [...outcomesHeadings, ...contentsHeadings],
     placeholderPatterns: [/^no\s+procede\.?$/i],
@@ -363,7 +367,11 @@ export const urjcPdfNormalizer: ContentNormalizer = {
 
 async function normalizeUrjcPdf(bytes: Uint8Array) {
   try {
-    const parsed = await parsePdfDocument(bytes, urjcExtractionProfile);
+    // The fingerprint keeps the visual order, so it does not depend on tables.
+    const parsed = await parsePdfDocument(bytes, {
+      ...urjcExtractionProfile,
+      pdfCellTables: undefined,
+    });
     const { document, pdfTextRanges, pdfTitles, pdfDeclarations } =
       sanitizeDocumentPii(
         parsed,

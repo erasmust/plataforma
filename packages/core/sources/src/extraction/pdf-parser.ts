@@ -4,6 +4,7 @@ import {
   getMeta,
   type StructuredTextItem,
 } from "unpdf";
+import { readPdfCells, tableCellItems } from "./pdf-tables.ts";
 import { isInlinePiiLine, matchesEmbeddedLabel } from "./pii.ts";
 import { normalizeLine } from "./text.ts";
 import type {
@@ -16,6 +17,7 @@ import type {
 
 export const MAX_PDF_BYTES = 25 * 1024 * 1024;
 export const MAX_PDF_PAGES = 200;
+const MAX_TABLE_PAGES = 10;
 
 function shouldExcludeLine(line: string, patterns?: RegExp[]): boolean {
   if (!line) return true;
@@ -432,6 +434,96 @@ function removeRepeatedMargins(
 }
 
 /**
+ * Replaces the visual rows of a drawn table with its cells. A row that mixes
+ * columns would put half a topic inside another one.
+ */
+async function readTablesByCell(
+  proxy: Awaited<ReturnType<typeof getDocumentProxy>>,
+  pages: PositionedLine[][],
+  pageItems: StructuredTextItem[][],
+  profile: ConnectorExtractionProfile,
+) {
+  const limits = profile.pdfCellTables;
+  if (!limits) return;
+  const find = (pattern: RegExp, page = 0, line = -1) => {
+    for (let at = page; at < pages.length; at++) {
+      const index = (pages[at] ?? []).findIndex(
+        ({ text }, i) => (at > page || i > line) && pattern.test(text),
+      );
+      if (index >= 0) return { page: at, line: index };
+    }
+    return null;
+  };
+  const mayNamePerson = ({ text, personalCell }: PositionedLine) =>
+    personalCell ||
+    profile.pii?.pdfLiteralEvidence?.personalRole.test(text) ||
+    shouldExcludeLine(text, profile.pii?.sectionHeadingPatterns) ||
+    isInlinePiiLine(text, profile.pii?.inlineLabelPatterns);
+  const from = find(limits.from);
+  // A heading and its subheading, each in its own frame.
+  while (
+    from &&
+    limits.from.test(pages[from.page]?.[from.line + 1]?.text ?? "")
+  )
+    from.line++;
+  const to = from && find(limits.to, from.page, from.line);
+  if (!to || to.page - from.page >= MAX_TABLE_PAGES) return;
+  for (let page = from.page; page <= to.page; page++) {
+    const lines = pages[page] ?? [];
+    const first = page === from.page ? from.line + 1 : 0;
+    const end = page === to.page ? to.line : lines.length;
+    // Without a heading on this side, the table can reach the page edge.
+    const top = lines[first - 1]?.y ?? Number.POSITIVE_INFINITY;
+    const bottom = lines[end]?.y ?? Number.NEGATIVE_INFINITY;
+    const table = tableCellItems(
+      await readPdfCells(await proxy.getPage(page + 1)),
+      rowItems(pageItems[page] ?? [], profile.pdfSignaturePair),
+      { top, bottom },
+    );
+    if (!table) continue;
+    const inTable = ({ y }: PositionedLine) =>
+      y <= table.top && y >= table.bottom;
+    const start = lines.findIndex(inTable);
+    const replaced = lines.filter(inTable);
+    if (
+      start < first ||
+      start + replaced.length > end ||
+      !lines.slice(start, start + replaced.length).every(inTable) ||
+      // Moving a row could separate a role from its name.
+      replaced.some(mayNamePerson)
+    )
+      continue;
+    let sourceIndex = replaced[0]?.sourceIndex ?? 0;
+    const cells = table.items.flatMap((items) => {
+      // An excluded row inside a cell still breaks the quote.
+      const cell = reconstructPageLines(items, profile).map((line) => ({
+        ...line,
+        sourceIndex: sourceIndex + line.sourceIndex,
+      }));
+      const last = cell.at(-1);
+      const endsExcluded =
+        !last || items.some(({ y }) => last.y - y > last.fontSize / 2);
+      sourceIndex = (last?.sourceIndex ?? sourceIndex) + (endsExcluded ? 2 : 1);
+      return cell;
+    });
+    const rest = lines.slice(start + replaced.length);
+    // An excluded row right after the table is still a break.
+    const shift = sourceIndex - 1 - (replaced.at(-1)?.sourceIndex ?? 0);
+    lines.splice(
+      start,
+      lines.length - start,
+      ...cells,
+      ...rest.map((line) => ({
+        ...line,
+        sourceIndex: line.sourceIndex + shift,
+      })),
+    );
+    // Later limits on this page moved with the new rows.
+    if (page === to.page) return;
+  }
+}
+
+/**
  * Deterministically parses a PDF into pages and structured sections using
  * `unpdf`. PDF metadata such as `/Author` is never preserved; if present, it is
  * counted in `droppedMetadataCount` and discarded.
@@ -475,6 +567,7 @@ export async function parsePdfDocument(
       skippedPiiPages.has(i + 1) ? [] : reconstructPageLines(items, profile),
     );
     removeRepeatedMargins(positioned, profile);
+    await readTablesByCell(proxy, positioned, pageItems, profile);
     const pdfRunningHeaderCandidate = detectRunningHeader(positioned, profile);
     const topicEnd = profile.pdfTopicEndPattern;
     let remainingEnds = topicEnd
