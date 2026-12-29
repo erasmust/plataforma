@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../../../../components/ui/button";
 import { Input } from "../../../../../components/ui/input";
 import { fullDay, weekday } from "../../wording";
@@ -53,6 +53,16 @@ export function TripPlanner({
   const [arrival, setArrival] = useState("");
   const [time, setTime] = useState("");
   const [housing, setHousing] = useState(housingStart ?? "");
+  const dayField = useRef<HTMLInputElement>(null);
+  const timeField = useRef<HTMLInputElement>(null);
+  const housingField = useRef<HTMLInputElement>(null);
+  // The fields keep their own value: on a slow phone they are filled in before
+  // the page is ready, and React would empty the ones it controls.
+  useEffect(() => {
+    setArrival(dayField.current?.value ?? "");
+    setTime(timeField.current?.value ?? "");
+    setHousing(housingField.current?.value ?? "");
+  }, []);
   const trip = { day: arrival, time: time || null, housing };
   const ready = isDay(arrival) && isDay(housing);
   const nights = nightsWithoutHousing(trip);
@@ -110,7 +120,8 @@ export function TripPlanner({
             id={`${id}-day`}
             type="date"
             autoComplete="off"
-            value={arrival}
+            ref={dayField}
+            defaultValue=""
             onChange={(e) => setArrival(e.target.value)}
           />
         </div>
@@ -125,7 +136,8 @@ export function TripPlanner({
             id={`${id}-time`}
             type="time"
             autoComplete="off"
-            value={time}
+            ref={timeField}
+            defaultValue=""
             onChange={(e) => setTime(e.target.value)}
           />
         </div>
@@ -138,7 +150,8 @@ export function TripPlanner({
             type="date"
             autoComplete="off"
             aria-describedby={housingStart ? `${id}-help` : undefined}
-            value={housing}
+            ref={housingField}
+            defaultValue={housingStart ?? ""}
             onChange={(e) => setHousing(e.target.value)}
           />
           {housingStart ? (

@@ -402,3 +402,23 @@ test("the journey is counted in the browser and goes to a calendar file", async 
   await expect(result).toContainText("puede que nadie te dé las llaves");
   await expect(result).not.toContainText("No te falta ninguna noche");
 });
+
+test("what is written before the page is ready is kept", async ({ page }) => {
+  const { bergen } = await seedArrival(page);
+  let release = () => {};
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    await ready;
+    await route.continue();
+  });
+  await page.goto(`${path}?destino=${bergen}`, { waitUntil: "commit" });
+  const trip = page.getByRole("region", { name: "Prueba con tu viaje" });
+  await trip.getByLabel("Día en que llegas").fill("2027-02-05");
+  await trip.getByLabel("Desde cuándo tienes habitación").fill("2027-02-09");
+  await expect(trip.getByRole("status")).toContainText("Pon el día de llegada");
+  release();
+  await expect(trip.getByRole("status")).toContainText("Te faltan 4 noches");
+  await expect(trip.getByLabel("Día en que llegas")).toHaveValue("2027-02-05");
+});
