@@ -7,7 +7,7 @@
     "databaseName": { "value": "erasmus" },
     "cronExpression": { "value": "0 3 * * *" },
     "sourceSyncTargetsJson": {
-      "value": "[{\"connector\":\"uam-sigma-html\",\"academicYear\":\"2026-27\",\"centreCode\":\"350\",\"planCode\":\"771\",\"expectedCount\":40,\"maxNewFetchesPerRun\":40,\"retryFailed\":true,\"retryUnavailable\":false},{\"connector\":\"urjc-guias-pdf\",\"academicYear\":\"2026-27\",\"planCode\":\"2034\",\"expectedCount\":40,\"maxNewFetchesPerRun\":15,\"retryFailed\":true,\"retryUnavailable\":false},{\"connector\":\"uam-eps-offer-xlsx\",\"academicYear\":\"2027-28\",\"sheetName\":\"GCID\",\"expectedRowCount\":16,\"retryFailed\":true,\"retryUnavailable\":false,\"revalidateConditional\":true}]"
+      "value": "[{\"connector\":\"uam-sigma-html\",\"academicYear\":\"2026-27\",\"centreCode\":\"350\",\"planCode\":\"771\",\"expectedCount\":40,\"maxNewFetchesPerRun\":40,\"recheckAfterDays\":30,\"retryFailed\":true,\"retryUnavailable\":false},{\"connector\":\"urjc-guias-pdf\",\"academicYear\":\"2026-27\",\"planCode\":\"2034\",\"expectedCount\":40,\"maxNewFetchesPerRun\":15,\"recheckAfterDays\":30,\"retryFailed\":true,\"retryUnavailable\":false},{\"connector\":\"uam-eps-offer-xlsx\",\"academicYear\":\"2027-28\",\"sheetName\":\"GCID\",\"expectedRowCount\":16,\"retryFailed\":true,\"retryUnavailable\":false,\"revalidateConditional\":true}]"
     }
   }
 }
