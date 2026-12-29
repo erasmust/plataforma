@@ -1386,9 +1386,12 @@ function sectionCitations(
           return null;
       }
     }
-    let end = span.rule.titleEvidence
-      ? span.end
-      : extend(section.text, span.end, limit, scope?.title);
+    // A verified field starting the next row is not a one-word unit.
+    let end =
+      span.rule.titleEvidence ||
+      (span.rule.selfLabeledCell && peers?.starts.has(span.end + 1))
+        ? span.end
+        : extend(section.text, span.end, limit, scope?.title);
     if (bound && end > span.end) {
       const bounded = bound(span.end, end);
       if (bounded === null) return null;

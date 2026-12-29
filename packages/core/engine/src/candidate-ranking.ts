@@ -29,6 +29,17 @@ export const LEXICAL_NGRAM_WEIGHT = 0.6;
 // majority when they improve the match, retaining surface evidence for
 // distinctions outside the glossary.
 const CONCEPT_WEIGHT = 0.7;
+/** How fast a title loses its concepts as fewer of its words are explained. A
+ * half-explained title keeps an eighth, less than a clear likeness in words. */
+const TITLE_STEEPNESS = 3;
+/** Credit for a concept named only inside a longer one ("psychology" in
+ * "developmental psychology"). */
+const NESTED_CREDIT = 0.75;
+/** Concepts of the syllabus count little: with `n` in common, n / (n + k). */
+const BODY_CONCEPT_WEIGHT = 0.3;
+const BODY_CONCEPT_HALF = 2;
+/** Longer than any title. It bounds the comparison of two of them. */
+const MAX_TITLE_WORDS = 40;
 const BM25_K1 = 1.2;
 const BM25_B = 0.75;
 const BM25_K3 = 1.2;
@@ -38,6 +49,8 @@ const MIN_TOKEN_LENGTH = 3;
 const STEM_LENGTH = 5;
 const NGRAM_SIZE = 4;
 const SCORE_SCALE = 1_000_000;
+/** No expression of the glossary crosses one of these. */
+const PHRASE_LIMITS = /[.,;:!?|•]+/;
 
 /**
  * Function words in the catalogue languages (es, en, de, it, fr, pt, ca).
@@ -144,6 +157,25 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   ].flatMap((words) => normalizeAcademicText(words).split(" ")),
 ]);
 
+function wordSet(...lines: string[]): ReadonlySet<string> {
+  return new Set(
+    lines.flatMap((line) => normalizeAcademicText(line).split(" ")),
+  );
+}
+
+/** Words for level, format and the plain study of a subject, and particles.
+ * A title does not need a concept to explain them. */
+const LEVEL_WORDS = wordSet(
+  "fundamentos principios elementos bases nociones conceptos básico básica básicos básicas general generales elemental intermedio intermedia avanzado avanzada avanzados avanzadas superior aplicado aplicada aplicados aplicadas moderno moderna ampliación complementos profundización tópicos temas teoría métodos técnicas prácticas práctica laboratorio seminario taller sistemas",
+  "fundamentals foundations principles elements basics basic concepts general elementary introductory intermediate advanced higher applied modern further topics theory methods techniques practice practical laboratory lab seminar workshop systems",
+  "fondamenti principi elementi base generale elementare intermedio avanzato avanzata applicato applicata moderno moderna complementi approfondimenti temi teoria metodi tecniche pratica laboratorio seminario sistemi",
+  "fondements principes éléments notions générale général élémentaire intermédiaire avancé avancée avancés avancées appliqué appliquée appliqués appliquées moderne compléments approfondissement thèmes théorie méthodes techniques pratique pratiques travaux laboratoire séminaire atelier systèmes",
+  "Grundlagen Grundzüge Grundbegriffe Prinzipien Elemente allgemeine allgemeinen elementare fortgeschrittene höhere höheren angewandte angewandten moderne Theorie Methoden Techniken Praxis Praktikum Übung Übungen Vorlesung Seminar Labor Systeme",
+  "análisis diseño estudio analysis design study analisi progettazione studio analyse conception étude Entwurf análise projeto estudo",
+  "dell nell sull dall dalla dallo dalle allo nello sullo avec using mediante",
+  "noções princípios geral intermediário avançado avançada avançados avançadas aplicado aplicada tópicos teoria técnicas prática laboratório seminário oficina",
+);
+
 export type CandidateRankingMode = "hybrid" | "lexical_only";
 
 export type RankedCandidateScore = {
@@ -192,13 +224,19 @@ export type ComputePairHybridScoreInput = {
   lexicalWeight?: number;
 };
 
+/** A content word of a title and the concepts whose expression includes it,
+ * from the longest one. */
+type TitleWord = { readonly word: string; readonly ids: readonly string[] };
+type WeightedTitleWord = TitleWord & { readonly rarity: number };
+
 type AnalyzedText = {
   /** Folded stem → weighted term frequency. */
   readonly terms: ReadonlyMap<string, number>;
   /** Character 4-gram → weighted frequency. */
   readonly grams: ReadonlyMap<string, number>;
-  /** Concept id → strongest field, counted once even across translations. */
-  readonly concepts: ReadonlyMap<string, number>;
+  /** Concepts of the whole guide, counted once even across translations. */
+  readonly concepts: ReadonlySet<string>;
+  readonly title: readonly TitleWord[];
   /** Weighted number of terms (BM25 document length). */
   readonly length: number;
 };
@@ -213,6 +251,8 @@ export type CandidateRankingCorpus = {
   readonly termDocumentFrequency: ReadonlyMap<string, number>;
   readonly conceptDocumentFrequency: ReadonlyMap<string, number>;
   readonly gramDocumentFrequency: ReadonlyMap<string, number>;
+  /** IDF for each possible document frequency, from 0 to `documentCount`. */
+  readonly inverseFrequencies: readonly number[];
 };
 
 function roundScore(value: number): number {
@@ -239,6 +279,7 @@ export function normalizeAcademicText(text: string): string {
  * programming/programacion). Applied symmetrically to both sides.
  */
 function foldToken(token: string): string {
+  if (!/[pt]h|[yk]|(.)\1/.test(token)) return token;
   return token
     .replace(/ph/g, "f")
     .replace(/th/g, "t")
@@ -260,13 +301,24 @@ function wordsOf(text: string): string[] {
   );
 }
 
+/** "künstliche Intelligenz" also as "der künstlichen Intelligenz". German
+ * nouns take a capital, so a lowercase first word is the adjective. */
+function germanCases(form: string): string[] {
+  const [, stem, noun] = /^(\p{Ll}+?)e[rs]?( .+)$/u.exec(form) ?? [];
+  if (!stem || !noun) return [form];
+  return ["e", "en", "er", "es", "em"].map((ending) => stem + ending + noun);
+}
+
 // Compile once. Look up whole words before stemming, folding or dropping
-// prepositions. Keep nested subjects ("algorithms" in "analysis of algorithms").
+// prepositions.
 function indexGlossary(): PhraseNode {
   const root: PhraseNode = { next: new Map() };
   for (const [id, translations] of Object.entries(glossary)) {
-    for (const variants of Object.values(translations)) {
-      for (const form of [variants].flat()) {
+    for (const [language, variants] of Object.entries(translations)) {
+      const forms = [variants].flat();
+      for (const form of language === "de"
+        ? forms.flatMap(germanCases)
+        : forms) {
         let node = root;
         for (const word of wordsOf(form)) {
           let child = node.next.get(word);
@@ -285,21 +337,48 @@ function indexGlossary(): PhraseNode {
 
 const phrases = indexGlossary();
 
-function collectConcepts(
-  words: readonly string[],
-  weight: number,
-  concepts: Map<string, number>,
-): void {
+type ConceptSpan = { id: string; start: number; end: number };
+
+/** Every name of the glossary in a phrase, both ends included. */
+function conceptSpans(words: readonly string[]): ConceptSpan[] {
+  const spans: ConceptSpan[] = [];
   for (let start = 0; start < words.length; start++) {
     let node = phrases;
-    for (let i = start; i < words.length; i++) {
-      const next = node.next.get(words[i] ?? "");
+    for (let end = start; end < words.length; end++) {
+      const next = node.next.get(words[end] ?? "");
       if (!next) break;
       node = next;
-      if (node.id)
-        concepts.set(node.id, Math.max(weight, concepts.get(node.id) ?? 0));
+      if (node.id !== undefined) spans.push({ id: node.id, start, end });
     }
   }
+  return spans;
+}
+
+/** Concepts that cover each word, the longest expression first and then the
+ * nested ones ("algorithms" in "analysis of algorithms"). Linear: no expression
+ * is longer than a few words. */
+function conceptsByWord(words: readonly string[]): string[][] {
+  const covers = words.map((): string[] => []);
+  const longest = words.map(() => 0);
+  for (const { id, start, end } of conceptSpans(words)) {
+    const size = end - start + 1;
+    for (let i = start; i <= end; i++) {
+      if (size > (longest[i] ?? 0)) {
+        longest[i] = size;
+        covers[i]?.unshift(id);
+      } else covers[i]?.push(id);
+    }
+  }
+  return covers;
+}
+
+function isContentWord(word: string): boolean {
+  return (
+    word.length >= MIN_TOKEN_LENGTH &&
+    !/\d|^[ivx]+$/.test(word) &&
+    !STOPWORDS.has(word) &&
+    !LEVEL_WORDS.has(word)
+  );
 }
 
 function stemToken(token: string): string {
@@ -314,33 +393,66 @@ function addCount(map: Map<string, number>, key: string, count: number): void {
   map.set(key, (map.get(key) ?? 0) + count);
 }
 
+function gramsOf(token: string): string[] {
+  const padded = `_${token}_`;
+  const grams: string[] = [];
+  for (let i = 0; i + NGRAM_SIZE <= padded.length; i += 1) {
+    grams.push(padded.slice(i, i + NGRAM_SIZE));
+  }
+  return grams;
+}
+
+type TokenParts = { stem: string; grams: string[] };
+/** Guides repeat most of their words, so one ranking splits each word once. */
+type TokenCache = Map<string, TokenParts>;
+
+function splitToken(token: string, cache: TokenCache): TokenParts {
+  let parts = cache.get(token);
+  if (!parts) {
+    parts = { stem: stemToken(token), grams: gramsOf(token) };
+    cache.set(token, parts);
+  }
+  return parts;
+}
+
 function addTokens(
+  cache: TokenCache,
   tokens: readonly string[],
   weight: number,
   terms: Map<string, number>,
   grams: Map<string, number>,
 ): number {
   for (const token of tokens) {
-    addCount(terms, stemToken(token), weight);
-    const padded = `_${token}_`;
-    for (let i = 0; i + NGRAM_SIZE <= padded.length; i += 1) {
-      addCount(grams, padded.slice(i, i + NGRAM_SIZE), weight);
-    }
+    const parts = splitToken(token, cache);
+    addCount(terms, parts.stem, weight);
+    for (const gram of parts.grams) addCount(grams, gram, weight);
   }
   return tokens.length * weight;
 }
 
-function analyzeText(title: string, ...fields: string[]): AnalyzedText {
+function analyzeText(
+  cache: TokenCache,
+  title: string,
+  ...fields: string[]
+): AnalyzedText {
   const terms = new Map<string, number>();
   const grams = new Map<string, number>();
-  const concepts = new Map<string, number>();
+  const concepts = new Set<string>();
+  const titleWords: TitleWord[] = [];
   function addField(text: string, weight: number): number {
     const tokens: string[] = [];
     let first: string | undefined;
-    for (const phrase of text.split(/[.,;:!?|]+/)) {
+    for (const phrase of text.split(PHRASE_LIMITS)) {
       const words = wordsOf(phrase);
+      for (const [i, ids] of conceptsByWord(words).entries()) {
+        const word = words[i] ?? "";
+        // One expression is one piece of evidence, whatever it contains.
+        if (ids[0] !== undefined) concepts.add(ids[0]);
+        if (weight === TITLE_REPEAT && isContentWord(word)) {
+          titleWords.push({ word: foldToken(word), ids });
+        }
+      }
       first ??= words[0];
-      collectConcepts(words, weight, concepts);
       for (const word of words) {
         if (word.length >= MIN_TOKEN_LENGTH && !STOPWORDS.has(word))
           tokens.push(foldToken(word));
@@ -355,15 +467,25 @@ function analyzeText(title: string, ...fields: string[]): AnalyzedText {
     ) {
       tokens.push(first);
     }
-    return addTokens(tokens, weight, terms, grams);
+    return addTokens(cache, tokens, weight, terms, grams);
   }
   let length = addField(title, TITLE_REPEAT);
   for (const field of fields) length += addField(field, 1);
-  return { terms, grams, concepts, length };
+  return {
+    terms,
+    grams,
+    concepts,
+    title: titleWords.slice(0, MAX_TITLE_WORDS),
+    length,
+  };
 }
 
-function analyzeEdition(edition: AnalysisEditionInput): AnalyzedText {
+function analyzeEdition(
+  edition: AnalysisEditionInput,
+  cache: TokenCache = new Map(),
+): AnalyzedText {
   return analyzeText(
+    cache,
     edition.title,
     edition.contents ?? "",
     edition.learningOutcomes ?? "",
@@ -384,23 +506,6 @@ export type AcademicMention = {
 /** Subjects of the glossary by their id, the same in every language. */
 export type AcademicEvidence = ReadonlyMap<string, AcademicMention>;
 
-type ConceptSpan = { id: string; start: number; end: number };
-
-/** Every name of the glossary in a phrase, both ends included. */
-function conceptSpans(words: readonly string[]): ConceptSpan[] {
-  const spans: ConceptSpan[] = [];
-  for (let start = 0; start < words.length; start++) {
-    let node = phrases;
-    for (let end = start; end < words.length; end++) {
-      const next = node.next.get(words[end] ?? "");
-      if (!next) break;
-      node = next;
-      if (node.id) spans.push({ id: node.id, start, end });
-    }
-  }
-  return spans;
-}
-
 type EvidenceText = Pick<
   AnalysisEditionInput,
   "editionId" | "title" | "contents" | "learningOutcomes"
@@ -420,8 +525,7 @@ function readEvidence(edition: EvidenceText): AcademicEvidence {
   const titleWords = wordsOf(edition.title);
   const read = (field: string, inTitle: boolean) => {
     let before = 0;
-    // The same limits of a phrase as the ranking.
-    for (const phrase of field.normalize("NFC").split(/[.,;:!?|]+/)) {
+    for (const phrase of field.normalize("NFC").split(PHRASE_LIMITS)) {
       const tokens = [...phrase.matchAll(/[\p{L}\p{N}\p{M}]+/gu)].flatMap(
         ({ 0: text, index }) =>
           (/^[a-z0-9]+$/i.test(text)
@@ -501,16 +605,15 @@ export function academicEvidenceOf(edition: EvidenceText): AcademicEvidence {
   return entry.evidence;
 }
 
+/** Rarity of a key, looked up by its number of documents. */
 function inverseDocumentFrequency(
   corpus: CandidateRankingCorpus | null,
-  frequencies: "term" | "gram" | "concept",
-  key: string,
-): number {
-  if (!corpus || corpus.documentCount === 0) return 1;
-  const table = corpus[`${frequencies}DocumentFrequency`];
-  const df = table.get(key) ?? 0;
-  const n = corpus.documentCount;
-  return Math.log(1 + (n - df + 0.5) / (df + 0.5));
+  field: "term" | "gram" | "concept",
+): (key: string) => number {
+  if (!corpus || corpus.documentCount === 0) return () => 1;
+  const frequencies = corpus[`${field}DocumentFrequency`];
+  const weights = corpus.inverseFrequencies;
+  return (key) => weights[frequencies.get(key) ?? 0] ?? 0;
 }
 
 function buildCorpusFromAnalyzed(
@@ -525,15 +628,19 @@ function buildCorpusFromAnalyzed(
     for (const term of document.terms.keys()) {
       addCount(termDocumentFrequency, term, 1);
     }
-    for (const id of document.concepts.keys()) {
+    for (const id of document.concepts) {
       addCount(conceptDocumentFrequency, id, 1);
     }
     for (const gram of document.grams.keys()) {
       addCount(gramDocumentFrequency, gram, 1);
     }
   }
+  const n = documents.length;
   return {
-    documentCount: documents.length,
+    documentCount: n,
+    inverseFrequencies: Array.from({ length: n + 1 }, (_, df) =>
+      Math.log(1 + (n - df + 0.5) / (df + 0.5)),
+    ),
     averageLength: documents.length > 0 ? totalLength / documents.length : 0,
     termDocumentFrequency,
     conceptDocumentFrequency,
@@ -545,7 +652,10 @@ function buildCorpusFromAnalyzed(
 export function createCandidateRankingCorpus(
   destinationEditions: readonly AnalysisEditionInput[],
 ): CandidateRankingCorpus {
-  return buildCorpusFromAnalyzed(destinationEditions.map(analyzeEdition));
+  const cache: TokenCache = new Map();
+  return buildCorpusFromAnalyzed(
+    destinationEditions.map((edition) => analyzeEdition(edition, cache)),
+  );
 }
 
 type WeightedBag = {
@@ -560,7 +670,7 @@ type WeightedText = {
   readonly grams: ReadonlyMap<string, number>;
   readonly gramNormSquared: number;
   readonly concepts: WeightedBag;
-  readonly titleConcepts: WeightedBag;
+  readonly title: readonly WeightedTitleWord[];
 };
 
 /** All IDF lookups depend only on the guide and the eligible catalogue.
@@ -569,12 +679,14 @@ function weightText(
   text: AnalyzedText,
   corpus: CandidateRankingCorpus | null,
 ): WeightedText {
+  const termIdf = inverseDocumentFrequency(corpus, "term");
+  const gramIdf = inverseDocumentFrequency(corpus, "gram");
+  const conceptIdf = inverseDocumentFrequency(corpus, "concept");
   const query = new Map<string, number>();
   let queryTotal = 0;
   for (const [term, frequency] of text.terms) {
     const weight =
-      ((frequency * (BM25_K3 + 1)) / (frequency + BM25_K3)) *
-      inverseDocumentFrequency(corpus, "term", term);
+      ((frequency * (BM25_K3 + 1)) / (frequency + BM25_K3)) * termIdf(term);
     query.set(term, weight);
     queryTotal += weight;
   }
@@ -583,26 +695,17 @@ function weightText(
   let gramNormSquared = 0;
   for (const [gram, frequency] of text.grams) {
     const weight =
-      (1 + Math.log(frequency)) *
-      inverseDocumentFrequency(corpus, "gram", gram);
+      gramIdf(gram) * (frequency === 1 ? 1 : 1 + Math.log(frequency));
     grams.set(gram, weight);
     gramNormSquared += weight * weight;
   }
 
   const concepts = new Map<string, number>();
-  const titles = new Map<string, number>();
   let conceptTotal = 0;
-  let titleTotal = 0;
-  for (const [id, fieldWeight] of text.concepts) {
-    const idf = inverseDocumentFrequency(corpus, "concept", id);
-    concepts.set(id, idf * fieldWeight);
-    conceptTotal += idf * fieldWeight;
-    if (fieldWeight === TITLE_REPEAT) {
-      // Dampen IDF in short titles so an unseen qualifier does not
-      // overwhelm the subject shared with a more general title.
-      titles.set(id, Math.sqrt(idf));
-      titleTotal += Math.sqrt(idf);
-    }
+  for (const id of text.concepts) {
+    const idf = conceptIdf(id);
+    concepts.set(id, idf);
+    conceptTotal += idf;
   }
   return {
     length: text.length,
@@ -611,7 +714,11 @@ function weightText(
     grams,
     gramNormSquared,
     concepts: { weights: concepts, total: conceptTotal },
-    titleConcepts: { weights: titles, total: titleTotal },
+    title: text.title.map(({ word, ids }) => ({
+      word,
+      ids,
+      rarity: ids[0] === undefined ? 0 : conceptIdf(ids[0]),
+    })),
   };
 }
 
@@ -667,14 +774,82 @@ function gramDot(left: WeightedText, right: WeightedText): number {
   return dot;
 }
 
-function weightedDice(left: WeightedBag, right: WeightedBag): number {
-  const total = left.total + right.total;
-  if (total === 0) return 0;
+/** Same stem or a close cognate ("nacional" and "national"). */
+function areCognates(left: string, right: string): boolean {
+  if (stemToken(left) === stemToken(right)) return true;
+  const [a, b] = [new Set(gramsOf(left)), new Set(gramsOf(right))];
   let shared = 0;
-  for (const [id, weight] of left.weights) {
-    shared += Math.min(weight, right.weights.get(id) ?? 0);
+  for (const gram of a) if (b.has(gram)) shared += 1;
+  return shared / (a.size + b.size) >= 0.15;
+}
+
+const titleConcepts = (title: readonly TitleWord[]) =>
+  new Set(title.flatMap(({ ids }) => ids));
+
+/**
+ * How much of a title the shared concepts explain, from 0 to 1. Any other word
+ * may give the concept another sense ("payroll calculus"), unless the other
+ * title has a cognate. A second subject counts by its rarity, so "signals and
+ * labour law" is mostly about the rarer one.
+ */
+function explainedTitle(
+  title: readonly WeightedTitleWord[],
+  other: readonly WeightedTitleWord[],
+  shared: ReadonlySet<string>,
+): number {
+  // A word the shared concept already covers in the other title is spent:
+  // "signs" is not a second match for "signals".
+  const spare = other.filter(({ ids }) => !ids.some((id) => shared.has(id)));
+  const rarest = Math.max(
+    ...title.map(({ ids, rarity }) =>
+      ids.some((id) => shared.has(id)) ? rarity : 0,
+    ),
+  );
+  let explained = 0;
+  let total = 0;
+  for (const { word, ids, rarity } of title) {
+    let credit = 0;
+    if (shared.has(ids[0] ?? "")) credit = 1;
+    else if (ids.some((id) => shared.has(id))) credit = NESTED_CREDIT;
+    else if (spare.some((entry) => areCognates(word, entry.word))) credit = 1;
+    explained += credit;
+    total += credit === 0 && ids.length > 0 ? Math.min(1, rarity / rarest) : 1;
   }
-  return (2 * shared) / total;
+  return (explained / total) ** TITLE_STEEPNESS;
+}
+
+/** Agreement on the subject from 0 to 1: first the titles, which can settle it,
+ * and then the other concepts, which need company to count. */
+function conceptSimilarity(
+  left: WeightedText,
+  right: WeightedText,
+  lengthFactor: number,
+): number {
+  const leftTitle = titleConcepts(left.title);
+  const rightTitle = titleConcepts(right.title);
+  const inBothTitles = new Set(
+    [...leftTitle].filter((id) => rightTitle.has(id)),
+  );
+  const title =
+    inBothTitles.size === 0
+      ? 0
+      : explainedTitle(left.title, right.title, inBothTitles) *
+        explainedTitle(right.title, left.title, inBothTitles);
+  let shared = 0;
+  let count = 0;
+  for (const [id, weight] of left.concepts.weights) {
+    if (!right.concepts.weights.has(id) || inBothTitles.has(id)) continue;
+    shared += weight;
+    count += 1;
+  }
+  if (count === 0) return title;
+  const dice = (2 * shared) / (left.concepts.total + right.concepts.total);
+  const body =
+    BODY_CONCEPT_WEIGHT *
+    lengthFactor *
+    dice *
+    (count / (count + BODY_CONCEPT_HALF));
+  return title + (1 - title) * body;
 }
 
 function lexicalSimilarity(
@@ -702,12 +877,7 @@ function lexicalSimilarity(
     Math.min(left.length, right.length) / Math.max(left.length, right.length);
   const lengthFactor = Math.min(1, Math.sqrt(4 * lengthRatio));
   const literal = surface * lengthFactor;
-  // A detailed syllabus and a title-only entry can still agree on the subject.
-  const whole = weightedDice(left.concepts, right.concepts) * lengthFactor;
-  const concepts =
-    left.titleConcepts.total + right.titleConcepts.total > 0
-      ? (weightedDice(left.titleConcepts, right.titleConcepts) + whole) / 2
-      : whole;
+  const concepts = conceptSimilarity(left, right, lengthFactor);
   const score = literal + CONCEPT_WEIGHT * Math.max(0, concepts - literal);
   return roundScore(clampUnit(score));
 }
@@ -724,8 +894,8 @@ export function computeMultilingualLexicalSimilarity(
   rightText: string,
 ): number {
   return lexicalSimilarity(
-    weightText(analyzeText("", leftText), null),
-    weightText(analyzeText("", rightText), null),
+    weightText(analyzeText(new Map(), leftText), null),
+    weightText(analyzeText(new Map(), rightText), null),
     null,
   );
 }
@@ -951,14 +1121,15 @@ export function rankCandidateEditionsWithPairScores(
   input: RankCandidateEditionsInput,
 ): RankedCandidateScoreWithPairs[] {
   const weights = resolveWeights(input.vectorWeight, input.lexicalWeight);
+  const cache: TokenCache = new Map();
   const destinations = input.destinationEditions.map((edition) => ({
     edition,
-    analyzed: analyzeEdition(edition),
+    analyzed: analyzeEdition(edition, cache),
   }));
   const corpus = buildCorpusFromAnalyzed(destinations.map((d) => d.analyzed));
   const origins = input.originEditions.map((edition) => ({
     edition,
-    analyzed: weightText(analyzeEdition(edition), corpus),
+    analyzed: weightText(analyzeEdition(edition, cache), corpus),
   }));
 
   const gramDots = indexOriginGrams(origins.map((origin) => origin.analyzed));
