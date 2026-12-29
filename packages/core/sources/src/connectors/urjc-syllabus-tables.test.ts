@@ -225,6 +225,31 @@ describe("URJC syllabus tables", () => {
     expect(topics(result.fields.contents).slice(0, 6)).toEqual(byRow);
   });
 
+  it.each<[string, number, string[]]>([
+    [
+      "between two lines",
+      686,
+      ["Triángulos y sus", "propiedades.\nTema 2. Círculos"],
+    ],
+    ["at the end", 674, ["Triángulos y sus\npropiedades.", "Tema 2. Círculos"]],
+  ])("breaks the quote at a row excluded %s of a cell", async (_, y, parts) => {
+    const items: Item[] = [
+      { text: "Tema 1. Áreas", x: 48, y: 712 },
+      { text: "Triángulos y sus", x: 210, y: 700 },
+      { text: "propiedades.", x: 210, y: y === 686 ? 674 : 688 },
+      { text: "Hash: abcdef123456", x: 210, y },
+      ...cells.slice(3),
+    ];
+    const result = await extract([[...before, ...items, ...after]], [boxes]);
+    expect(topics(result.fields.contents)).toEqual(byCell);
+    const quotes = result.fragments
+      .filter(({ field }) => field === "contents")
+      .map(({ text }) => text);
+    expect(quotes).toHaveLength(2);
+    expect(quotes[0]?.endsWith(parts[0] ?? "")).toBe(true);
+    expect(quotes[1]?.startsWith(parts[1] ?? "")).toBe(true);
+  });
+
   it("puts the topic first when the tops of a row differ slightly", async () => {
     const uneven = boxes.map(
       ([x, y, width, height]): Box =>

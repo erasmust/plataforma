@@ -494,9 +494,18 @@ async function readTablesByCell(
     )
       continue;
     let sourceIndex = replaced[0]?.sourceIndex ?? 0;
-    const cells = table.items
-      .flatMap((items) => reconstructPageLines(items, profile))
-      .map((line) => ({ ...line, sourceIndex: sourceIndex++ }));
+    const cells = table.items.flatMap((items) => {
+      // An excluded row inside a cell still breaks the quote.
+      const cell = reconstructPageLines(items, profile).map((line) => ({
+        ...line,
+        sourceIndex: sourceIndex + line.sourceIndex,
+      }));
+      const last = cell.at(-1);
+      const endsExcluded =
+        !last || items.some(({ y }) => last.y - y > last.fontSize / 2);
+      sourceIndex = (last?.sourceIndex ?? sourceIndex) + (endsExcluded ? 2 : 1);
+      return cell;
+    });
     const rest = lines.slice(start + replaced.length);
     // An excluded row right after the table is still a break.
     const shift = sourceIndex - 1 - (replaced.at(-1)?.sourceIndex ?? 0);
