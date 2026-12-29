@@ -275,10 +275,9 @@ export function retryErasmo(turn: Turn): void {
 
 export function showErasmo(): void {
   if (state.open) return;
-  opener =
-    document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
+  // Safari does not focus a button that is clicked: the body is no opener.
+  const from = document.activeElement;
+  opener = from instanceof HTMLElement && from !== document.body ? from : null;
   set({ open: true });
 }
 
