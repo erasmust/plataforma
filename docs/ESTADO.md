@@ -171,7 +171,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 29/12/2026 · I1-17. Las filas de tutorías sin nombre de los apartados finales, que no se leen, ya no mandan a revisión todas las guías de la URJC. Los nombres se siguen retirando igual.
+- 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
 - 29/12/2026 · I1-17. Las guías de la URJC con la plantilla de 2026/27 vuelven a leerse: antes, una fila de tutorías podía dejar vacía la guía entera. En la UAM, un título pegado por el docente ya no corta el temario.
 - 29/12/2026 · M6-30. Erasmo responde a las preguntas del estudiante con sus datos y las citas, sin IA, desde un botón presente en todas sus pantallas, salvo la bienvenida. Falta probarlo con estudiantes.
 - 29/12/2026 · M6-03, M6-21 y M6-24. Inicio, el menú y Tu semestre hablan del mismo destino, el último que se abrió. La propuesta y el perfil preguntan antes de salir sin guardar, y un análisis anterior a un cambio lo dice y se puede repetir ahí mismo.
