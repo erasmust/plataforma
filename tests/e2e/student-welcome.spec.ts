@@ -805,7 +805,8 @@ test("a second click on «Continuar» does not answer the next screen", async ({
     await page.waitForTimeout(1000);
   };
   for (const wait of [60, 200, 450]) {
-    await page.goto("/estudiante");
+    // By its own address: the plain one goes on where the student was.
+    await page.goto("/estudiante?paso=universidad");
     await page.waitForLoadState("networkidle");
     await chooseNeighbour(page);
     await clickTwice(wait);
