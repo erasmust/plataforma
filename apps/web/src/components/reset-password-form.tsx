@@ -139,6 +139,7 @@ export function ResetPasswordForm({
       description={t("ResetPassword.description")}
     >
       <form
+        method="post"
         onSubmit={onSubmit}
         noValidate
         className="flex flex-col gap-5"

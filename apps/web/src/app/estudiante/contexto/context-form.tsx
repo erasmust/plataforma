@@ -561,6 +561,7 @@ export function StudentContextForm({
               </p>
 
               <form
+                method="post"
                 ref={stageFormRef}
                 onSubmit={handleStepSubmit}
                 noValidate

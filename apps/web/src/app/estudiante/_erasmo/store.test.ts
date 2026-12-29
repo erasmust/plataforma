@@ -127,3 +127,16 @@ it("speaks of what has been opened since, not of the last destination", async ()
   await vi.waitFor(() => expect(saved().turns[2].answer).toBeTruthy());
   expect(body().last).toEqual({ intent: "why" });
 });
+
+it("moves the focus when it is opened, not when it was already open", async () => {
+  store.showErasmo();
+  expect([store.takeCall(), store.takeCall()]).toEqual([true, false]);
+  // Drawn again on another page with the focus inside.
+  store.keepCall();
+  expect(store.takeCall()).toBe(true);
+  vi.resetModules();
+  const next: Store = await import("./store");
+  next.startErasmo("ana", true);
+  expect(saved().open).toBe(true);
+  expect(next.takeCall()).toBe(false);
+});

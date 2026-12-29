@@ -78,6 +78,7 @@ export function DeleteAccountSection({ team }: { team: boolean }) {
           </p>
         ) : null}
         <form
+          method="post"
           onSubmit={onSubmit}
           noValidate
           className="flex max-w-md flex-col items-start gap-5"

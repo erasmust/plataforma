@@ -105,6 +105,9 @@ test("answers beside the page, with its quotes, and survives a change of page", 
   await expect(column(page).getByText(WHY)).toBeVisible();
   await page.reload();
   await expect(column(page).getByText(WHY)).toBeVisible();
+  // Open since before: what is typed in the page stays in the page.
+  await page.waitForLoadState("networkidle");
+  await expect(field(page)).not.toBeFocused();
 
   await column(page).getByRole("button", { name: "Empezar de nuevo" }).click();
   await expect(column(page).getByText(WHY)).toHaveCount(0);
@@ -114,6 +117,19 @@ test("answers beside the page, with its quotes, and survives a change of page", 
   await expect(opener(page)).toHaveAttribute("aria-expanded", "false");
   // Also after the reload, which forgot what had opened it.
   await expect(opener(page)).toBeFocused();
+});
+
+test("keeps the focus when the next page draws it again", async ({ page }) => {
+  await demoStudent(page);
+  await page.goto("/estudiante");
+  await opener(page).click();
+  await field(page).fill("donde cambio la contraseña");
+  await page.keyboard.press("Enter");
+  const link = column(page).getByRole("link", { name: /Ajustes/ });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expectPath(page, "/cuenta/seguridad");
+  await expect(field(page)).toBeFocused();
 });
 
 test("the search passes a question on, and stays a search for the rest", async ({
@@ -241,7 +257,10 @@ const kept = (page: Page) =>
   page.evaluate(() => sessionStorage.getItem("erasmust-erasmo"));
 
 async function askDeadlines(page: Page) {
+  // Later, a session that has just ended would close the page on its answer.
+  const visit = page.waitForResponse("**/api/estudiante/inicio/visita");
   await page.goto("/estudiante");
+  await visit;
   await opener(page).click();
   await field(page).fill("que plazos tengo");
   await page.keyboard.press("Enter");
