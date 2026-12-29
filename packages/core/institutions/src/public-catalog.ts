@@ -46,7 +46,7 @@ export function listStudyPlanLabels(
 
 export async function listPublicInstitutions() {
   return getDb()
-    .select(institutionFields)
+    .select({ ...institutionFields, country: institution.country })
     .from(institution)
     .orderBy(asc(institution.name), asc(institution.id));
 }
