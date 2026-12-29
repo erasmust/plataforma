@@ -1,6 +1,8 @@
 import { recordAuditEvent } from "@ea/audit";
-import { getDb } from "@ea/db";
+import { listCourseSummariesByIds } from "@ea/catalog";
+import { type DbTransaction, getDb } from "@ea/db";
 import { type Actor, authorize, lockAccountForWrite } from "@ea/identity";
+import { getPublicDegree } from "@ea/institutions";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { knownIsoDate } from "./iso-date.ts";
 import {
@@ -23,6 +25,7 @@ import {
   type ProposalBlock,
   type ProposalSnapshot,
   type ProposalSnapshotAnalysisRef,
+  type ProposalSnapshotContext,
   type ProposalSnapshotEdition,
   type ProposalSnapshotFragment,
   type ProposalSnapshotInstitution,
@@ -104,9 +107,65 @@ function matchesDraftId(
   );
 }
 
+/**
+ * The degree and the chosen courses that the version leaves out, read from the
+ * profile of its owner in the transaction that saves it. Nothing comes from
+ * the request, and only this is kept of the profile.
+ */
+async function readSnapshotContext(
+  tx: DbTransaction,
+  profile: typeof studentContext.$inferSelect | undefined,
+  draft: typeof proposalDraft.$inferSelect,
+  resolved: ResolvedProposalReferences,
+): Promise<ProposalSnapshotContext> {
+  // The profile may be of another university since the draft was made.
+  if (profile?.institutionId !== draft.originInstitutionId)
+    return { degree: null, outside: null };
+  const degree = await getPublicDegree(
+    profile.institutionId,
+    profile.degreeId,
+    tx,
+  );
+  const chosen = await listCourseSummariesByIds(
+    profile.institutionId,
+    profile.originCourseIds,
+    profile.academicYear,
+    tx,
+  );
+  const joined = draft.blocks.flatMap(
+    (block) => catalogBlockItems(block, resolved, "version").originItems,
+  );
+  const known =
+    chosen.length > 0 &&
+    chosen.length === new Set(profile.originCourseIds).size;
+  return {
+    degree: degree?.name ?? null,
+    // Without the whole selection nobody can say what is left out of it.
+    outside: known
+      ? chosen
+          .filter(
+            (course) =>
+              !joined.some((item) =>
+                // One joined by hand only has the code that was written.
+                item.courseId
+                  ? item.courseId === course.courseId
+                  : item.code === course.code,
+              ),
+          )
+          .map(({ code, title, creditsValue, creditsSystem }) => ({
+            code,
+            title,
+            creditsValue,
+            creditsSystem,
+          }))
+      : null,
+  };
+}
+
 function buildProposalSnapshot(
   draft: typeof proposalDraft.$inferSelect,
   resolved: ResolvedProposalReferences,
+  context: ProposalSnapshotContext,
   now: Date,
 ): ProposalSnapshot {
   const analysisBlocks = new Map<string, string[]>();
@@ -201,7 +260,7 @@ function buildProposalSnapshot(
     .map(([analysisId, blockIds]) => ({ analysisId, blockIds }));
 
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     unofficialMark: PROPOSAL_UNOFFICIAL_MARK,
     notice: PROPOSAL_RECOMMENDATION_NOTICE,
     savedAt: now.toISOString(),
@@ -218,6 +277,7 @@ function buildProposalSnapshot(
     analyses: snapshotAnalyses,
     fragments: snapshotFragments,
     doubts: draft.doubts.map((d) => ({ ...d })),
+    context,
   };
 }
 
@@ -485,8 +545,8 @@ export async function saveProposalVersion(
       // The draft may have been saved or deleted while this waited: freeze only
       // the row locked here. Like every other write, take the account first,
       // then the context, which the attribution reads, and the draft last.
-      await tx
-        .select({ id: studentContext.id })
+      const [profile] = await tx
+        .select()
         .from(studentContext)
         .where(eq(studentContext.userId, actor.userId))
         .for("share");
@@ -521,9 +581,11 @@ export async function saveProposalVersion(
         return resolved;
       }
 
+      const frozen = { ...draft, blocks };
       const snapshot = buildProposalSnapshot(
-        { ...draft, blocks },
+        frozen,
         resolved,
+        await readSnapshotContext(tx, profile, frozen, resolved),
         now,
       );
 
