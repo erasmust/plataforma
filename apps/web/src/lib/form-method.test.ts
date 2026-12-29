@@ -30,8 +30,10 @@ function openings(source: string): string[] {
     let depth = 0;
     for (let at = index; at < source.length; at++) {
       // A quoted value of the tag itself: its braces are only text.
-      if (source[at] === '"' && depth === 0) at = source.indexOf('"', at + 1);
-      else if (source[at] === "{") depth++;
+      if (depth === 0 && /["']/.test(source.charAt(at))) {
+        at = source.indexOf(source.charAt(at), at + 1);
+        if (at < 0) break;
+      } else if (source[at] === "{") depth++;
       else if (source[at] === "}") depth--;
       else if (source[at] === ">" && depth === 0)
         return source.slice(index, at + 1);
@@ -90,6 +92,7 @@ describe("forms", () => {
     ['<form method="post" onSubmit={send}>', true],
     ['<form onSubmit={(event) => send(event)} method="post">', true],
     ['<form method="post" title="{">', true],
+    [`<form method="post" title='say "hello'>`, true],
     ["<form onSubmit={send}>", false],
     ["<form action={send}>", false],
     ['<form method="get">', false],
