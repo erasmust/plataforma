@@ -6,7 +6,7 @@ import { forgetErasmo } from "../app/estudiante/_erasmo/store";
 import { requestExit } from "../app/estudiante/shell/exit-guard";
 import { authClient } from "../lib/auth-client";
 import { isSignedOut } from "../lib/session-ended";
-import { tellSignedOut } from "../lib/session-watch";
+import { tellSignedOut, whoIsIn } from "../lib/session-watch";
 import { Button } from "./ui/button";
 
 /** With `className` it is a plain row, for the menu of the student area. */
@@ -26,8 +26,11 @@ export function SignOutButton({
     setFailed(false);
     const { error } = await authClient.signOut();
     // Another answer can say first that the session is closed. That drops every
-    // request of the page, also this one, which had already done its work.
-    if (error && !isSignedOut()) {
+    // request of the page, also this one, which may have done its work or not:
+    // the server says.
+    const closed =
+      !error || (isSignedOut() && (await whoIsIn(null)) === "nobody");
+    if (!closed) {
       // Leaving now would look signed out with the session still open.
       setPending(false);
       setFailed(true);

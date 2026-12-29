@@ -79,7 +79,7 @@ export function isSessionEnded(): boolean {
   return interruption !== null;
 }
 
-/** Whether the server has already said that nobody is signed in. */
+/** Whether an answer, or another tab, has said that nobody is signed in. */
 export function isSignedOut(): boolean {
   return interruption?.reason === "ended";
 }
