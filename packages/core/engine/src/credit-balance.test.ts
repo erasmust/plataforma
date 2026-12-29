@@ -372,6 +372,25 @@ describe("combinations that bring the totals closer", () => {
     });
   });
 
+  it("what only names a subject does not take the place of what is about it", () => {
+    const many: Subject[] = ["graphs", "networks", "kernels", "vision"];
+    const input = semester(
+      { o1: { about: ["graphs"] }, o2: { about: ["ethics"] } },
+      {
+        d1: { credits: "6", about: ["graphs"] },
+        d2: { credits: "6", about: many },
+        d3: { credits: "6", about: ["ethics"] },
+      },
+      [
+        [["o1"], ["d1", "d2"]],
+        [["o2"], ["d3"]],
+      ],
+    );
+    // 18 for 12. Without «d1» they match, and «o1» is left with a mention.
+    expect(propose(input).map(names)).not.toContainEqual(["quitar d1"]);
+    expect(propose(input).flatMap(names)).toContain("quitar d2");
+  });
+
   it("never takes out a lot of the student's to win a little", () => {
     const pairs = { o1: "graphs", o2: "networks", o3: "ethics" } as const;
     const input = semester(
@@ -887,6 +906,16 @@ describe("the smallest matches", () => {
         },
       ),
     ).toHaveLength(2);
+  });
+
+  it("a mention is not enough to make a match of its own", () => {
+    const many: Subject[] = ["ethics", "networks", "kernels", "vision"];
+    expect(
+      split(
+        { o1: { about: ["graphs"] }, o2: { about: ["ethics"] } },
+        { d1: { about: ["graphs"] }, d2: { about: [...many, "inference"] } },
+      ),
+    ).toEqual(["o2", "d2"]);
   });
 
   it("one for several cannot be smaller, nor what nothing says how", () => {
