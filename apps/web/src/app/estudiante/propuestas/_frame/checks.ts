@@ -8,6 +8,7 @@ import {
   evaluateRules,
   type RuleEvaluationInput,
   type RuleRecord,
+  type RuleVerdict,
 } from "@ea/institutions";
 import type { ProposalBlock, ProposalDoubt } from "@ea/mobility";
 import { isVisibleIdentifier } from "../../placement";
@@ -44,6 +45,14 @@ type SelectionCheck = {
     }
 );
 
+/** One rule that a block does not meet, or that cannot be checked in it. */
+export type FailedRule = {
+  /** Position of the destination course; null when it is of the whole block. */
+  course: number | null;
+  verdict: Exclude<Verdict, "cumple">;
+  source: { quote: string; url: string } | null;
+};
+
 export type DraftCheck =
   | SelectionCheck
   | { kind: "doble_conteo"; verdict: Verdict; repeated: string[] }
@@ -54,7 +63,7 @@ export type DraftCheck =
       /** No rule of the centre with a source applies. */
       noRule: boolean;
       /** Blocks (from 1) whose verdict is not «cumple». */
-      blocks: { number: number; verdict: Verdict }[];
+      blocks: { number: number; verdict: Verdict; failed: FailedRule[] }[];
       checked: number;
       sources: { quote: string; url: string }[];
     }
@@ -109,6 +118,36 @@ function sideCredits(items: readonly Item[]) {
     if (error instanceof ExactCreditError) return null;
     throw error;
   }
+}
+
+/**
+ * Each course once: in two matches it is still taken once. Null when its
+ * editions differ in credits, because none can be chosen.
+ */
+export function coursesOnce<
+  T extends Pick<
+    Item,
+    | "courseId"
+    | "editionId"
+    | "code"
+    | "title"
+    | "creditsValue"
+    | "creditsSystem"
+  >,
+>(items: readonly T[]): T[] | null {
+  const courses = new Map<string, T>();
+  for (const item of items) {
+    const key = item.courseId ?? item.editionId ?? `${item.code}:${item.title}`;
+    const seen = courses.get(key);
+    if (
+      seen &&
+      (seen.creditsSystem !== item.creditsSystem ||
+        Number(seen.creditsValue) !== Number(item.creditsValue))
+    )
+      return null;
+    courses.set(key, item);
+  }
+  return [...courses.values()];
 }
 
 type SelectedEdition = { courseId: string; title: string; units: bigint };
@@ -217,7 +256,10 @@ function worst(verdicts: readonly Verdict[]): Verdict {
 
 function ruleCheck(
   type: RuleCheckType,
-  perBlock: { number: number; verdicts: ReturnType<typeof evaluateRules> }[],
+  perBlock: {
+    number: number;
+    verdicts: (RuleVerdict & { course?: number })[];
+  }[],
 ): DraftCheck {
   const all = perBlock.flatMap((b) => b.verdicts);
   const sourced = all.filter((v) => v.ruleId !== null);
@@ -229,6 +271,20 @@ function ruleCheck(
     .map((b) => ({
       number: b.number,
       verdict: worst(b.verdicts.map((v) => v.verdict)),
+      failed: b.verdicts.flatMap((v): FailedRule[] =>
+        v.verdict === "cumple"
+          ? []
+          : [
+              {
+                course: v.course ?? null,
+                verdict: v.verdict,
+                source:
+                  v.sourceUrl && v.sourceQuote
+                    ? { quote: v.sourceQuote, url: v.sourceUrl }
+                    : null,
+              },
+            ],
+      ),
     }))
     .filter((b) => b.verdict !== "cumple");
   return {
@@ -246,6 +302,7 @@ function ruleCheck(
 }
 
 export function draftChecks(input: DraftChecksInput): DraftCheck[] {
+  const planned = coursesOnce(input.blocks.flatMap((b) => b.destinationItems));
   const base = { asOf: input.asOf, scope: input.scope };
   const checks: DraftCheck[] = [selectionCheck(input)];
 
@@ -291,7 +348,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
         "period",
         numbered.map(({ b, number }) => ({
           number,
-          verdicts: b.destinationItems.flatMap((item) =>
+          verdicts: b.destinationItems.flatMap((item, course) =>
             evaluateRules(
               input.rules,
               {
@@ -299,7 +356,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
                 periods: { mobility: input.period, teaching: item.period },
               },
               ["period"],
-            ),
+            ).map((v) => ({ ...v, course })),
           ),
         })),
       ),
@@ -307,7 +364,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
         "language",
         numbered.map(({ b, number }) => ({
           number,
-          verdicts: b.destinationItems.flatMap((item) =>
+          verdicts: b.destinationItems.flatMap((item, course) =>
             evaluateRules(
               input.rules,
               {
@@ -320,7 +377,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
                 },
               },
               ["language"],
-            ),
+            ).map((v) => ({ ...v, course })),
           ),
         })),
       ),
@@ -332,9 +389,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
             {
               ...base,
               proposal: {
-                planned: sideCredits(
-                  input.blocks.flatMap((b) => b.destinationItems),
-                ),
+                planned: planned && sideCredits(planned),
               },
             },
             ["minimum_load"],

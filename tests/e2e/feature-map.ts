@@ -321,6 +321,14 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
       "student creates, edits, saves with conflict handling, versions, exports and deletes a proposal draft with WCAG 2.1 AA, and another student is refused",
   },
   {
+    route: "/estudiante/propuestas/versiones/[versionId]",
+    actor: "student",
+    status: "covered",
+    spec: "student-coordination-brief.spec.ts",
+    testName:
+      "the student takes one sheet to coordination and copies the questions already written (M6-34)",
+  },
+  {
     route: "/recuperar-contrasena",
     actor: "visitor",
     status: "covered",

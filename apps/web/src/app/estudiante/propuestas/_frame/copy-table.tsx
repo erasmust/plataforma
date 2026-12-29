@@ -9,11 +9,14 @@ export function CopyTable({
   text,
   html,
   label,
+  done,
 }: {
   text: string;
   /** Also as a real table, for a document. */
   html?: string;
   label?: string;
+  /** What is said once copied, when it is not a table. */
+  done?: string;
 }) {
   const t = useTranslations("StudentProposalPaper");
   const [state, setState] = useState<"idle" | "done" | "error">("idle");
@@ -42,7 +45,11 @@ export function CopyTable({
         {label ?? t("copy")}
       </button>{" "}
       <span role="status">
-        {state === "idle" ? null : t(state === "done" ? "copied" : "copyError")}
+        {state === "idle"
+          ? null
+          : state === "done"
+            ? (done ?? t("copied"))
+            : t("copyError")}
       </span>
     </>
   );
