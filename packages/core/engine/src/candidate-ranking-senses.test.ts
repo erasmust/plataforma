@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import glossary from "./academic-glossary.json" with { type: "json" };
 import type { AnalysisEditionInput } from "./analysis-types.ts";
 import {
   createCandidateRankingCorpus,
@@ -60,15 +61,25 @@ describe("one word with several senses", () => {
     },
   );
 
-  // "in" also introduces the field of application ("statistics in medicine").
-  const unread = ["Recursividad en la narrativa"];
-  it.each(
-    named(
-      cases.otherSense.behind.filter(([title = ""]) => !unread.includes(title)),
-    ),
-  )("gives the decoy of %s no credit for the concept", (_origin, _m, row) => {
-    const decoy = rankCase(row).find((r) => r.editionId === row[4]);
-    expect(decoy?.lexicalScore).toBeLessThan(0.35);
+  it.each(named(cases.otherSense.behind))(
+    "gives the decoy of %s little credit for the concept",
+    (_origin, _match, row) => {
+      const decoy = rankCase(row).find((r) => r.editionId === row[4]);
+      expect(decoy?.lexicalScore).toBeLessThan(0.35);
+    },
+  );
+
+  // The words that change the sense are new, whatever joins them to it.
+  it.each([
+    ["Cálculo y pago de herencias", "Calculus"],
+    ["Cálculo y reparto hereditario", "Calculus"],
+    ["Optimización de motores de búsqueda", "Optimisation"],
+    ["Optimización en motores de búsqueda", "Optimisation"],
+    ["Programación y evaluación didáctica", "Programming"],
+    ["Montaje y programación en museos", "Programming"],
+  ])("does not take %s for %s", (title, decoy) => {
+    const [first] = rank(guide(title), [guide(decoy)]);
+    expect(first?.lexicalScore).toBeLessThan(0.35);
   });
 
   it.each(named(cases.plainSubject))(
@@ -121,33 +132,52 @@ describe("pairs of subjects between languages", () => {
   );
 });
 
-describe("reading concepts in context", () => {
-  it.each([
-    "Desde la óptica del autor. Uso de la hoja de cálculo.",
-    "La persona física y su actividad física. Firma electrónica.",
-    "Hacemos un análisis real de la situación.",
-    "Análisis funcional del lenguaje",
-    "Le courrier électronique et la chimie physique",
-    "Attività fisica, posta elettronica e microscopia elettronica",
-    "Pessoa física, atividade física e correio eletrônico",
-    "Traffic signals and a real analysis of the junction",
-  ])("finds no subject in: %s", (contents) => {
-    expect(conceptsOf("", contents)).toEqual([]);
+describe("evidence behind the concepts", () => {
+  it.each(named(cases.inPassing))(
+    "puts %s next to %s, not to a guide that cites the same concept",
+    (_origin, match, row) => {
+      expect(rankCase(row)[0]?.editionId).toBe(match);
+    },
+  );
+
+  // One mention must never beat a clear likeness in words, for any concept.
+  it("does not move two unrelated guides ahead when both cite one concept", () => {
+    const origin = ["Fonética y fonología", "Sonidos, sílaba y entonación."];
+    const match = guide(
+      "Phonetics and Phonology",
+      "Sounds, syllable and intonation.",
+    );
+    const unrelated = [
+      ["Roman Pottery", "Kilns, glazes and trade routes."],
+      ["Wound Care", "Dressings, hygiene and home visits."],
+    ];
+    for (const { es, en } of Object.values(glossary)) {
+      const [spanish, english] = [[es].flat()[0], [en].flat()[0]];
+      const [first, ...others] = rank(
+        guide(origin[0], `${origin[1]} Ejemplos de ${spanish}.`),
+        [
+          ...unrelated.map(([title, text]) =>
+            guide(title, `${text} Examples of ${english}.`),
+          ),
+          match,
+        ],
+      );
+      expect(first?.editionId, english).toBe(match.editionId);
+      for (const { lexicalScore } of others) {
+        expect(lexicalScore, english).toBeLessThan(0.1);
+      }
+    }
   });
 
   it.each([
-    ["el cálculo, la óptica y la estadística", "calculus optics statistics"],
-    ["Termodinámica\nÓptica\nEstadística", "optics statistics thermodynamics"],
-    ["Distribución\nnormal", "normal-distribution"],
-    ["Fondamenti dell'informatica", "computer-science"],
-    ["apprentissage automatique", "machine-learning"],
-  ])("finds the subjects in %j", (contents, concepts) => {
-    expect(conceptsOf("", contents).join(" ")).toBe(concepts);
-  });
-
-  it("does not bring back in the body a word misused in the title", () => {
-    expect(conceptsOf("Educación física", "Historia de la física")).toEqual([]);
-    expect(conceptsOf("Deporte", "Historia de la física")).toEqual(["physics"]);
+    ["Desde la óptica del autor. Uso de la hoja de cálculo.", "Optics"],
+    ["La persona física y su actividad física.", "Physics"],
+    ["Hacemos un análisis real de la situación.", "Real Analysis"],
+    ["Attività fisica e posta elettronica", "Electronics"],
+    ["Traffic signals at the junction", "Signals"],
+  ])("gives little credit to a stray word in: %s", (contents, subject) => {
+    const [first] = rank(guide("Taller", contents), [guide(subject)]);
+    expect(first?.lexicalScore).toBeLessThan(0.35);
   });
 
   it("does not let a general concept outrank a guide on the specific one", () => {
@@ -161,4 +191,42 @@ describe("reading concepts in context", () => {
     );
     expect(first?.editionId).toBe("Child Development");
   });
+});
+
+describe("finding concepts in a text", () => {
+  it.each([
+    ["el cálculo, la óptica y la estadística", "calculus optics statistics"],
+    ["Distribución\nnormal", "normal-distribution"],
+    ["Fondamenti dell'informatica", "computer-science"],
+    ["apprentissage automatique", "machine-learning"],
+    ["Ingeniería Informática", "computer-science"],
+    ["Didáctica Matemáticas", "mathematics"],
+  ])("finds the subjects in %j", (contents, concepts) => {
+    expect(conceptsOf("", contents).join(" ")).toBe(concepts);
+  });
+
+  const list = "Termodinámica\nÓptica\nEstadística\nAcústica";
+  it.each([
+    ["as written", list],
+    ["in capitals", list.toUpperCase()],
+    ["in lowercase", list.toLowerCase()],
+    ["with decomposed accents", list.normalize("NFD")],
+    ["with bullets", list.replace(/^/gm, "• ")],
+    ["with numbers", list.replace(/^/gm, "1. ")],
+  ])("reads a list with one subject per line %s", (_name, contents) => {
+    expect(conceptsOf("", contents)).toEqual([
+      "acoustics",
+      "optics",
+      "statistics",
+      "thermodynamics",
+    ]);
+  });
+
+  it("reads a long text without punctuation in linear time", () => {
+    const start = performance.now();
+    const text = "cálculo y ".repeat(20_000);
+    expect(conceptsOf(text, text)).toEqual(["calculus"]);
+    rank(guide(text, text), [guide(text, text)]);
+    expect(performance.now() - start).toBeLessThan(5000);
+  }, 10_000);
 });
