@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 29/12/2026 · M6-30. Erasmo responde a las preguntas del estudiante con sus datos y las citas, sin IA, desde un botón presente en todas las pantallas. Falta probarlo con estudiantes.
 - 29/12/2026 · M6-03, M6-21 y M6-24. Inicio, el menú y Tu semestre hablan del mismo destino, el último que se abrió. La propuesta y el perfil preguntan antes de salir sin guardar, y un análisis anterior a un cambio lo dice y se puede repetir ahí mismo.
 - 29/12/2026 · M6-13 y M6-26. La interfaz del estudiante se pule en móvil, tableta y teclado: áreas táctiles de 44 px, foco visible y tabla de Comparar que cabe. Reintentar en la bienvenida nunca guarda sin asignaturas, y Documentos avisa de una versión atrasada.
 - 28/12/2026 · M6-13, M6-21 e I2-06a. Las pantallas del estudiante distinguen si falta la guía, si no tenemos la asignatura en su plan o si el plan no se puede comprobar. Los análisis que se quedaron sin trabajo se revisan en una sola pasada.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · M6-18. Si la sesión termina, la página se oculta y conserva lo escrito hasta volver a entrar con la misma cuenta. Una página abierta con una cuenta no puede guardar en otra.
 - 28/12/2026 · I1-01. Si PostgreSQL no contesta, la web deja de esperar a los 25 segundos y recupera la conexión. El worker vuelve a encolar cada día los análisis recientes que se quedaron sin trabajo.
 - 28/12/2026 · I2-10. El PDF de las versiones nuevas incluye las citas de las dos universidades, usa la tipografía de la marca y avisa de lo que no puede mostrar. Una propuesta que no cabe en un PDF se rechaza al guardar la versión, con el motivo.
-- 28/12/2026 · I1-07. En la mesa del equipo, dos personas ya no se sobrescriben al editar, los formularios conservan lo escrito tras un error y solo se publica la extracción que se ha leído.
