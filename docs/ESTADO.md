@@ -1,16 +1,18 @@
 # Estado del proyecto
 
-**Actualizado:** 28/12/2026
+**Actualizado:** 29/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
 ## Siguiente paso
 
-**Interfaz del estudiante (M6-23 a M6-25, #541).** La interfaz del estudiante se integró en #578 y está en pruebas. Contrastar con estudiantes si entienden que unir una asignatura a mano la deja sin evaluar. El rediseño de la portada queda para después (#197). En Fuentes (#582), comprobar en móvil que los dominios largos se leen completos sin tapar los créditos.
+**Recorrido de la UAM (D52).** Es lo primero. Completar en pruebas, con Ciencia e Ingeniería de Datos y dos destinos, el camino desde el perfil hasta la propuesta. Falta elegir los dos destinos y repartir el trabajo. Después se decide dónde se abre el piloto con estudiantes.
+
+**Interfaz del estudiante (M6-23 a M6-25, #541).** La interfaz del estudiante se integró en #578 y está en pruebas. Contrastar con estudiantes si entienden que unir una asignatura a mano la deja sin evaluar. En Fuentes (#582), comprobar en móvil que los dominios largos se leen completos sin tapar los créditos.
 
 **Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada. Al salir con cambios (#580), comprobar en dispositivos móviles la confirmación de recarga y la vuelta del foco desde la paleta. Revisar por separado las salidas a otras secciones y el botón Atrás.
 
-**Portada (M6-06, #489).** Vigilar en CI la carga de las tres fotos al cambiar de escena. Se mantiene la pausa de cambios de portada y la revisión de textos sigue en #197.
+**Portada (M6-06, #197).** Rediseñada con la identidad MA-06. Probar con estudiantes si entienden qué pueden hacer hoy y quién decide, y contrastar los dos titulares propuestos en #197.
 
 **Propuesta y seguimiento (D43 a D45).** Los ensayos de propuesta (#460 y #461) esperan a #416 y a las validaciones de #411 para pasar a #417. En el ensayo de dos estancias en memoria (#320 a #322), comprobar con estudiantes si al retomar una incidencia o el regreso distinguen qué tarea han completado, qué queda por confirmar con el centro y qué canal pueden consultar si el enlace funciona pero falta el fragmento que respalda la cita. Los ensayos de seguimiento y caducidad por finalidad no activan servicios ni modifican los límites vigentes. Los plazos definitivos esperan a Q-06 y #56.
 
@@ -146,7 +148,7 @@ El trabajo de desarrollo está en [PLAN.md](PLAN.md), con una issue por paquete 
 | M6-03b | Datos de demostración del Inicio: `pnpm seed:demo` con capturas sintéticas por `@ea/sources` (solo en local, nunca en producción) | Juan | Hecho (#156) |
 | M6-04 | Interfaz del Inicio, por bloques revisados uno a uno: 1 titular y próximo paso · 2 avisos · 3 destinos y balanza · 4 matriz y evidencia · 5 propuesta y plazos · 6 primera visita y móvil | Juan | Hecho: bloques 1 (#159), 2 (#162), 3 (#163), 4 (#164), 5 (#166) y 6 (#170), con el aspecto del artboard «Inicio» (`Main.dc.html`) del canvas (#165), y pulido (#167) |
 | M6-05 | «Añadir a mi propuesta» desde la evidencia (PLAN.md, apartado 7.3) | Juan | Hecho (#171) |
-| M6-06 | Portada pública editorial en `/` (#152, #180, PLAN.md apartado 7.3): estética en papel crema con tokens `MA-03`, cabecera fotográfica de campus europeos a sangre sin banda crema ni paneles, marco propio en `SiteChrome`, vista previa interactiva genérica y demostración ficticia en `/#presentacion` (#185), animaciones editoriales universales con controles de pausa (`WCAG 2.2 Nivel A`), diseño responsive a medida para escritorio, tablet y móvil y fotografías europeas con licencia libre verificada (`ATTRIBUTION.md`) | Fernán | Portada base hecha (PR #153 / #158); cabecera de campus integrada (#182). Titular en el tercio superior con entrada de telón (#183). Presentación integrada (#187). Foco, movimiento reducido y ritmo del carrusel verificados en pruebas (#188). Recorrido del estudiante en cuatro pasos (#196). Fernán prepara la nueva portada. Los dos bloques de Plataforma (vista del espacio del estudiante y explicación de sus funciones) quedan pendientes del dashboard de Juan y Fernán. Después se revisarán «Rigor y método» y «Guías y accesos» junto con el cierre ([estudio de la portada](https://github.com/erasmust/plataforma/issues/197)). |
+| M6-06 | Portada pública en `/` (#152, #197, PLAN.md apartado 7.3) con la identidad MA-06: presentación, ejemplo ficticio con una asignatura en dos destinos, recorrido en cuatro pasos y cierre | Fernán y Juan | Rediseño encargado por Juan el 29/12/2026. Sustituye las fotografías, el vídeo y las animaciones anteriores. Pendiente de contrastar los textos con estudiantes ([estudio de la portada](https://github.com/erasmust/plataforma/issues/197)). |
 | M6-07 | Paleta de órdenes ⌘K local en el área del estudiante (#168, PLAN.md apartado 7.3) | Juan | Hecho (#172) |
 | M6-08 | «Desde tu última visita» en el Inicio (#169, PLAN.md apartado 7.3; cambio crítico D09) | Juan | Hecho (#173); migración `0017` aplicada en «pruebas» por el despliegue automático |
 | M6-09 | Motor con el aspecto del canvas (#175, PLAN.md apartado 7.3), por bloques según su ficha | Juan | Hecho: los cinco bloques de la ficha (#176, #181, #179, #207, #208 y #209, lista, móvil y paleta). El Inicio aplica la misma regla de total que el Motor |
@@ -171,6 +173,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 29/12/2026 · M6-06. La portada usa la identidad MA-06: ilustraciones propias, un ejemplo ficticio con una asignatura en dos destinos y cuatro pasos. Desaparecen las fotografías, el vídeo y las animaciones.
 - 29/12/2026 · M6-30. Un formulario enviado antes de que cargue la página ya no pone la contraseña en la dirección, y Erasmo, si ya estaba abierto, no se lleva lo que se escribe en la página.
 - 29/12/2026 · I1-17. Las guías ya leídas se vuelven a comprobar cada 30 días, 5 por plan y ejecución. Si el texto cambia, entra otra captura en la cola de revisión (D51).
 - 29/12/2026 · M6-24. Cerrar sesión lleva a la entrada y avisa a las demás pestañas aunque otra respuesta diga antes que ya no hay sesión.
@@ -180,4 +183,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
 - 29/12/2026 · I1-17. Las guías de la URJC con la plantilla de 2026/27 vuelven a leerse: antes, una fila de tutorías podía dejar vacía la guía entera. En la UAM, un título pegado por el docente ya no corta el temario.
 - 29/12/2026 · M6-30. Erasmo responde a las preguntas del estudiante con sus datos y las citas, sin IA, desde un botón presente en todas sus pantallas, salvo la bienvenida. Falta probarlo con estudiantes.
-- 29/12/2026 · M6-03, M6-21 y M6-24. Inicio, el menú y Tu semestre hablan del mismo destino, el último que se abrió. La propuesta y el perfil preguntan antes de salir sin guardar, y un análisis anterior a un cambio lo dice y se puede repetir ahí mismo.
