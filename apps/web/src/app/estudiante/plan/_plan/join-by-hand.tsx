@@ -78,8 +78,8 @@ export function JoinByHand({
     const text = normalizeSearchText(`${c.code} ${c.title}`);
     return words.every((word) => text.includes(word));
   });
-  const busy = (c: HandCourse) => taken.includes(itemKey(c));
-  const away = (c: HandCourse) =>
+  const busy = (c: ProposalBlockItem) => taken.includes(itemKey(c));
+  const away = (c: ProposalBlockItem) =>
     (stay === "S1" && c.period === "S2") ||
     (stay === "S2" && c.period === "S1");
   // What is free and is taught during the stay comes first.
@@ -125,7 +125,8 @@ export function JoinByHand({
           })}
         </p>
         <ul className="flex flex-col">
-          {found.slice(0, SHOWN).map((course) => (
+          {/* The draft stores the course alone: it refuses anything else. */}
+          {found.slice(0, SHOWN).map(({ languages, ...course }) => (
             <li key={itemKey(course)}>
               <button
                 type="button"
@@ -145,7 +146,7 @@ export function JoinByHand({
                     })}
                     <span className="block">
                       {t("period", { value: course.period })},{" "}
-                      {course.languages || t("languageUnknown")}
+                      {languages || t("languageUnknown")}
                       {away(course) ? `. ${t("otherSemester")}` : null}
                     </span>
                     {busy(course) ? (
