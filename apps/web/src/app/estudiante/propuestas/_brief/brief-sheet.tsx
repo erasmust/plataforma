@@ -15,11 +15,14 @@ const link =
 export async function BriefSheet({
   brief,
   today,
+  state,
   mark,
   notice,
 }: {
   brief: Brief;
   today: string;
+  /** `stateText` of the version, in one line. */
+  state: string;
   mark: string;
   notice: string;
 }) {
@@ -59,6 +62,7 @@ export async function BriefSheet({
         origin: total(brief.totals.origin),
       }),
     ],
+    [t("state"), state],
   ];
 
   const course = (c: BriefCourse, side: "origen" | "destino") => (

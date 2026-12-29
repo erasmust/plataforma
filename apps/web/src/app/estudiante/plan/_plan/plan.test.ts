@@ -338,7 +338,6 @@ describe("planView, what no longer holds", () => {
     // «Comprobaciones» of the proposal says the same of this draft.
     const [selection] = draftChecks({
       blocks: joined,
-      doubts: [],
       period: "S1",
       rules: [],
       scope: {

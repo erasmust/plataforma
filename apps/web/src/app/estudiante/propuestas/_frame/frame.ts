@@ -1,14 +1,13 @@
-import { sumExactCredits } from "@ea/engine";
 import type { ProposalBlock } from "@ea/mobility";
-import { exactDifference, type Sign } from "../../_home/destinations";
 import { formatAcademicYear } from "../../_home/hero";
 import { type PdfVersion, proposalPdfFilename } from "../pdf-filename";
+import { type CreditTotal, proposalTotal } from "./state";
 
 /**
  * Frame of «Mis propuestas» (M6-11, block 1; ficha sections 2 and 3, canvas
  * `Propuestas.dc.html`): route, title, one tab per destination, where the
- * draft stands against its last immutable version, and the exact balance of
- * origin and destination credits. Pure: everything comes from the student's
+ * draft stands against its last immutable version, and the exact credits of
+ * origin and destination. Pure: everything comes from the student's
  * own drafts and versions, already authorised.
  */
 
@@ -61,15 +60,13 @@ export type DraftState =
   | { kind: "guardado"; version: number };
 
 export type ProposalBalance =
+  /** Null when a side cannot be added up: it has several systems, or a course
+   * with two amounts. */
   | {
-      kind: "exacto";
-      origin: string;
-      destination: string;
-      difference: { sign: Sign; value: string };
-      system: string;
+      kind: "totales";
+      origin: CreditTotal | null;
+      destination: CreditTotal | null;
     }
-  /** Credits in more than one system: no sum across them. */
-  | { kind: "sistemas_mezclados" }
   | { kind: "vacio" };
 
 export type ProposalFrame = {
@@ -89,24 +86,11 @@ export type ProposalFrame = {
 const draftHref = (id: string) => `/estudiante/propuestas/${id}`;
 
 function balanceOf(blocks: Draft["blocks"]): ProposalBalance {
-  const origin = blocks.flatMap((b) => b.originItems);
-  const destination = blocks.flatMap((b) => b.destinationItems);
-  if (origin.length === 0 && destination.length === 0) return { kind: "vacio" };
-  const systems = new Set(
-    [...origin, ...destination].map((i) => i.creditsSystem),
-  );
-  const [system] = [...systems];
-  if (systems.size !== 1 || !system) return { kind: "sistemas_mezclados" };
-  const sum = (items: typeof origin) =>
-    items.length ? sumExactCredits(items.map((i) => i.creditsValue)) : "0";
-  const o = sum(origin);
-  const d = sum(destination);
+  if (blocks.length === 0) return { kind: "vacio" };
   return {
-    kind: "exacto",
-    origin: o,
-    destination: d,
-    difference: exactDifference(d, o),
-    system,
+    kind: "totales",
+    origin: proposalTotal(blocks.flatMap((b) => b.originItems)),
+    destination: proposalTotal(blocks.flatMap((b) => b.destinationItems)),
   };
 }
 

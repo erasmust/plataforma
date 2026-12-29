@@ -6,6 +6,7 @@ import { joinCourses, StatusDot } from "../../analisis/_motor/motor-header";
 import { CopyTable } from "./copy-table";
 import type { ProposalFrame } from "./frame";
 import type { Paper, PaperCourse } from "./paper";
+import type { CreditTotal } from "./state";
 
 const day = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",
@@ -61,17 +62,20 @@ export async function ProposalPaper({
   const tp = await getTranslations("StudentProposals");
   const newTab = <span className="sr-only"> {t("newTab")}</span>;
   const balance = frame.balance;
+  const total = (value: CreditTotal | null) =>
+    value
+      ? `${formatCredits(value.value)} ${value.system}`
+      : tf("creditsUnknown");
   const facts: [string, string][] = [
     ...(degree ? [[t("degree"), degree] as [string, string]] : []),
     [
       t("credits"),
-      balance.kind === "exacto"
-        ? t("creditsValue", {
-            destination: formatCredits(balance.destination),
-            origin: formatCredits(balance.origin),
-            system: balance.system,
-          })
-        : tf(balance.kind === "vacio" ? "balanceEmpty" : "balanceMixed"),
+      balance.kind === "vacio"
+        ? tf("balanceEmpty")
+        : tf("creditsTotal", {
+            destination: total(balance.destination),
+            origin: total(balance.origin),
+          }),
     ],
     ...(erasmusCode
       ? [[t("erasmusCode"), erasmusCode] as [string, string]]

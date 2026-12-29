@@ -795,6 +795,11 @@ export function ProposalDraftEditor({
           <p role="status" className="text-sm text-foreground">
             {statusMessage || (dirty ? t("unsavedChanges") : "")}
           </p>
+          {statusMessage && !dirty && !saveError ? (
+            <a href="#balance" className={TEXT_ACTION}>
+              {t("goToSaveVersion")}
+            </a>
+          ) : null}
         </div>
       </div>
 

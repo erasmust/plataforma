@@ -205,7 +205,6 @@ export const realChecks = (
 ) =>
   draftChecks({
     blocks: snapshot.blocks,
-    doubts: snapshot.doubts,
     period: snapshot.period,
     rules,
     scope: SCOPE,

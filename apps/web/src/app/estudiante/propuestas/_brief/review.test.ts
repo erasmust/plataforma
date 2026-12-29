@@ -62,6 +62,7 @@ const copy = (brief: Brief) =>
     mark: "NO OFICIAL",
     notice: "Aviso.",
     today: "2026-12-29T10:00:00.000Z",
+    state: "Con dudas abiertas.",
   }).text;
 const write = (brief: Brief, lang: Lang, stay: string | null = "2027-28") =>
   groupMessages(briefQuestions(brief), {})

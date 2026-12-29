@@ -48,6 +48,7 @@ const { text, html } = copiedBrief(semester(), t, {
   mark: PROPOSAL_UNOFFICIAL_MARK,
   notice: PROPOSAL_RECOMMENDATION_NOTICE,
   today: "2026-12-29T10:00:00.000Z",
+  state: "Con dudas abiertas.",
 });
 
 describe("copiedBrief (M6-34)", () => {

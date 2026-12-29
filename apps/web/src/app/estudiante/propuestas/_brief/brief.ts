@@ -1,16 +1,11 @@
-import { ExactCreditError, sumExactCredits } from "@ea/engine";
 import type {
   ProposalBlock,
   ProposalBlockItem,
   ProposalSnapshot,
 } from "@ea/mobility";
-import {
-  coursesOnce,
-  type DraftCheck,
-  type FailedRule,
-  type RuleCheckType,
-} from "../_frame/checks";
+import type { DraftCheck, FailedRule, RuleCheckType } from "../_frame/checks";
 import { knownDate } from "../_frame/paper";
+import { proposalState, proposalTotal, repeatedOrigins } from "../_frame/state";
 import { safeSourceHref } from "../proposal-ui";
 import { type EditionChange, guideHref } from "./edition-change";
 import {
@@ -45,24 +40,6 @@ export type BriefInput = {
   /** By the id of the cited edition. */
   changes: ReadonlyMap<string, EditionChange>;
 };
-
-function total(items: readonly ProposalBlockItem[]): Amount | null {
-  const systems = new Set(items.map((i) => i.creditsSystem));
-  const [system] = [...systems];
-  if (!system || systems.size !== 1) return null;
-  try {
-    return { value: sumExactCredits(items.map((i) => i.creditsValue)), system };
-  } catch (error) {
-    if (error instanceof ExactCreditError) return null;
-    throw error;
-  }
-}
-
-/** A course in two equivalences counts once; with two amounts, none is chosen. */
-function wholeTotal(items: readonly ProposalBlockItem[]): Amount | null {
-  const courses = coursesOnce(items);
-  return courses && total(courses);
-}
 
 const only = <T>(items: readonly T[]): T | null =>
   items.length === 1 ? (items[0] ?? null) : null;
@@ -167,8 +144,8 @@ export function proposalBrief(input: BriefInput): Brief {
     const number = index + 1;
     const origin = block.originItems.map(course);
     const destination = block.destinationItems.map(course);
-    const originCredits = total(block.originItems);
-    const destinationCredits = total(block.destinationItems);
+    const originCredits = proposalTotal(block.originItems);
+    const destinationCredits = proposalTotal(block.destinationItems);
     const quotes = quotesOf(block, {
       destino: destination,
       origen: origin,
@@ -311,20 +288,25 @@ export function proposalBrief(input: BriefInput): Brief {
     erasmusCode: i.erasmusCode,
     website: safeSourceHref(i.website),
   });
-  const repeated = checks.find((c) => c.kind === "doble_conteo");
   const open = (row: BriefRow) => row.points.filter(isOpen);
   return {
     versionNumber: input.versionNumber,
     savedAt: snapshot.savedAt,
     academicYear: snapshot.academicYear,
     period: snapshot.period,
+    state: proposalState({
+      doubts: snapshot.doubts,
+      blocks: snapshot.blocks.map((b) =>
+        input.outdated.includes(b.id) ? { ...b, status: "sin_evaluar" } : b,
+      ),
+    }),
     origin: institution(snapshot.originInstitution),
     destination: institution(snapshot.destinationInstitution),
     totals: {
-      destination: wholeTotal(
+      destination: proposalTotal(
         snapshot.blocks.flatMap((b) => b.destinationItems),
       ),
-      origin: wholeTotal(snapshot.blocks.flatMap((b) => b.originItems)),
+      origin: proposalTotal(snapshot.blocks.flatMap((b) => b.originItems)),
     },
     decide: rows.filter((r) => open(r).some(forHome)),
     ask: rows.filter((r) => open(r).length > 0 && !open(r).some(forHome)),
@@ -351,6 +333,6 @@ export function proposalBrief(input: BriefInput): Brief {
         href: safeSourceHref(d.sourceUrl),
       })),
     otherYears,
-    repeated: repeated?.kind === "doble_conteo" ? repeated.repeated : [],
+    repeated: repeatedOrigins(snapshot.blocks),
   };
 }

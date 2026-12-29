@@ -10,7 +10,7 @@ export async function ProposalOutside({ courses }: { courses: PlanOrigin[] }) {
   const t = await getTranslations("StudentProposalPaper");
   return (
     <section aria-labelledby="fuera">
-      <h2 id="fuera" className="text-base font-semibold">
+      <h2 id="fuera" className="scroll-mt-24 text-base font-semibold">
         {t("outside")}
       </h2>
       <ul className="mt-1 flex flex-col divide-y">

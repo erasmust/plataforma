@@ -184,7 +184,6 @@ export async function loadBrief(
 
   const checks = draftChecks({
     blocks: snapshot.blocks,
-    doubts: snapshot.doubts,
     period: snapshot.period,
     rules,
     scope: {

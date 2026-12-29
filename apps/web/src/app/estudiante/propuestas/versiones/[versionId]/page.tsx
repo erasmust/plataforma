@@ -21,6 +21,7 @@ import { briefQuestions } from "../../_brief/questions";
 import { speaker } from "../../_brief/say";
 import { WrittenQuestions } from "../../_brief/written-questions";
 import { CopyTable } from "../../_frame/copy-table";
+import { stateText } from "../../_frame/state";
 import { TEXT_ACTION } from "../../proposal-ui";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -49,10 +50,16 @@ export default async function ProposalBriefPage({
   const questions = briefQuestions(brief);
   const empty =
     brief.decide.length + brief.ask.length + brief.ready.length === 0;
+  const stands = stateText(
+    await getTranslations("StudentProposalState"),
+    brief.state,
+  );
+  const state = `${stands.name}. ${stands.why}`;
   const copied = copiedBrief(brief, t, {
     mark: PROPOSAL_UNOFFICIAL_MARK,
     notice: PROPOSAL_RECOMMENDATION_NOTICE,
     today,
+    state,
   });
   const newTab = <span className="sr-only"> {t("newTab")}</span>;
 
@@ -116,6 +123,7 @@ export default async function ProposalBriefPage({
         <BriefSheet
           brief={brief}
           today={today}
+          state={state}
           mark={PROPOSAL_UNOFFICIAL_MARK}
           notice={PROPOSAL_RECOMMENDATION_NOTICE}
         />

@@ -3,7 +3,9 @@ import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { agreementTables, copiedTable } from "./agreement";
 import { CopyTable } from "./copy-table";
+import type { ProposalBalance } from "./frame";
 import type { Paper, PaperCourse } from "./paper";
+import { type ProposalState, stateText } from "./state";
 
 /** Tables A and B of the learning agreement, to copy into its form (M6-31). */
 export async function AgreementTables({
@@ -11,14 +13,30 @@ export async function AgreementTables({
   academicYear,
   origin,
   destination,
+  balance,
+  state,
 }: {
   paper: Paper;
   academicYear: string | null;
+  balance: ProposalBalance;
+  state: ProposalState;
   origin: string;
   destination: string;
 }) {
   const t = await getTranslations("StudentAgreementTables");
   const tp = await getTranslations("StudentProposals");
+  const tf = await getTranslations("StudentProposalFrame");
+  const stands = stateText(
+    await getTranslations("StudentProposalState"),
+    state,
+  );
+  const stateLine = `${t("state")}: ${stands.name}. ${stands.why}`;
+  const total = (side: "origin" | "destination") => {
+    const value = balance.kind === "totales" ? balance[side] : null;
+    return value
+      ? `${formatCredits(value.value)} ${value.system}`
+      : tf("creditsUnknown");
+  };
   const { a, b, open } = agreementTables(paper);
   if (a.length === 0) return null;
 
@@ -49,8 +67,18 @@ export async function AgreementTables({
       : []),
   ];
   const tables = [
-    { key: "a", title: t("titleA", { institution: destination }), courses: a },
-    { key: "b", title: t("titleB", { institution: origin }), courses: b },
+    {
+      key: "a",
+      title: t("titleA", { institution: destination }),
+      courses: a,
+      sum: total("destination"),
+    },
+    {
+      key: "b",
+      title: t("titleB", { institution: origin }),
+      courses: b,
+      sum: total("origin"),
+    },
   ] as const;
 
   return (
@@ -76,18 +104,20 @@ export async function AgreementTables({
           {" · "}
           {t("decides")}
         </p>
+        <p className="text-sm text-pretty">{stateLine}</p>
         {warnings.map((text) => (
           <p key={text} className="text-sm text-pretty">
             {text}
           </p>
         ))}
-        {tables.map(({ key, title, courses }) => {
+        {tables.map(({ key, title, courses, sum }) => {
           const copied = copiedTable({
             mark: `${tp("unofficialMark")} · ${t("decides")}`,
             title,
             header,
-            rows: courses.map(cells),
+            rows: [...courses.map(cells), [t("total"), "", "", sum]],
             notes: [
+              stateLine,
               ...warnings,
               ...(openNotes.length > 0
                 ? [`${t("openTitle", { count: openNotes.length })}:`]
@@ -159,6 +189,20 @@ export async function AgreementTables({
                     );
                   })}
                 </tbody>
+                <tfoot>
+                  <tr className="font-semibold max-sm:flex max-sm:justify-between max-sm:gap-4 max-sm:py-3">
+                    <th
+                      scope="row"
+                      colSpan={3}
+                      className="font-semibold sm:py-2.5"
+                    >
+                      {t("total")}
+                    </th>
+                    <td className="text-right text-sm tabular-nums sm:py-2.5">
+                      {sum}
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             </section>
           );

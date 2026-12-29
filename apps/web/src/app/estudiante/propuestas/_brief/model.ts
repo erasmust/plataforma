@@ -1,5 +1,6 @@
 import type { ProposalBlockItem, ProposalSnapshot } from "@ea/mobility";
 import type { RuleCheckType, Verdict } from "../_frame/checks";
+import type { ProposalState } from "../_frame/state";
 import type { Amount, EditionChange } from "./edition-change";
 
 /**
@@ -96,6 +97,8 @@ export type Brief = {
   savedAt: string;
   academicYear: string | null;
   period: ProposalSnapshot["period"];
+  /** The same as in the page of the proposal and in its PDF. */
+  state: ProposalState;
   origin: { name: string; erasmusCode: string | null; website: string | null };
   destination: Brief["origin"];
   totals: { destination: Amount | null; origin: Amount | null };

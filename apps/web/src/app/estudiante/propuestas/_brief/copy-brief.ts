@@ -18,7 +18,13 @@ const escaped = (value: string) =>
 export function copiedBrief(
   brief: Brief,
   t: BriefCopy,
-  words: { mark: string; notice: string; today: string },
+  words: {
+    mark: string;
+    notice: string;
+    today: string;
+    /** `stateText` of the version, in one line. */
+    state: string;
+  },
 ): { text: string; html: string } {
   const say = speaker(t, "es");
   const stay = say.stayPeriod(brief.period);
@@ -90,6 +96,7 @@ export function copiedBrief(
       origin: total(brief.totals.origin),
     })}`,
   );
+  add(1, `${t("state")}: ${words.state}`);
   section(t("decideTitle"), brief.decide);
   section(t("askTitle"), brief.ask);
   section(t("readyTitle"), brief.ready);

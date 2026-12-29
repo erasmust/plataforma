@@ -1568,6 +1568,7 @@
     "figureLabel": "recomendados"
   },
   "StudentProposals": {
+    "goToSaveVersion": "Ir a guardar una versión",
     "metaTitle": "Propuestas de asignaturas",
     "editorMetaTitle": "Borrador de propuesta",
     "disclaimer": "Esto es una recomendación. Decide tu universidad.",
@@ -1689,6 +1690,17 @@
     "loading": "Cargando la propuesta…",
     "newLede": "Una propuesta por destino. Podrás cambiarla cuando quieras."
   },
+  "StudentProposalState": {
+    "name": "{value, select, vacia {Sin asignaturas unidas} con_dudas {Con dudas abiertas} other {Lo unido está evaluado}}",
+    "open": "Queda por resolver: {items}.",
+    "unevaluated": "{count, plural, one {# equivalencia sin evaluar} other {# equivalencias sin evaluar}}",
+    "conditional": "{count, plural, one {# equivalencia condicional} other {# equivalencias condicionales}}",
+    "written": "{count, plural, one {# duda apuntada} other {# dudas apuntadas}}",
+    "repeated": "{count, plural, one {# asignatura de origen repetida} other {# asignaturas de origen repetidas}}",
+    "unsummed": "créditos que no se pueden sumar",
+    "empty": "No hay ninguna equivalencia.",
+    "evaluated": "{count, plural, one {La equivalencia está evaluada} other {Las # equivalencias están evaluadas}} y no hay dudas apuntadas."
+  },
   "StudentProposalFrame": {
     "tabsLabel": "Propuestas por destino",
     "tabVersions": "{count, plural, =0 {sin versiones} other {última versión: v#}}",
@@ -1697,12 +1709,7 @@
     "state": "{kind, select, sin_versiones {Borrador · sin versiones guardadas} sin_guardar {Borrador · última versión: v{number}} other {Borrador · guardado como v{number}}}",
     "basedOn": "Has cambiado el borrador después de guardar la v{number}.",
     "statusesChanged": "Ha cambiado el estado de alguna equivalencia desde la v{number}. Guarda otra versión para que el PDF lo recoja.",
-    "origin": "Aquí",
-    "destination": "En destino",
-    "difference": "Diferencia",
-    "credits": "{value} {system}",
     "balanceEmpty": "Todavía no has añadido equivalencias.",
-    "balanceMixed": "Las equivalencias usan sistemas de créditos distintos, así que no se suman ni se restan.",
     "saveVersion": "Guardar como versión",
     "saving": "Guardando…",
     "saveDirty": "Guarda primero los cambios del borrador.",
@@ -1716,26 +1723,27 @@
     "saveTooLarge": "La propuesta tiene demasiado texto para un solo PDF, así que no se ha guardado la versión. Tu borrador sigue igual. Quita alguna asignatura y vuelve a guardarla.",
     "saveForbiddenMore": "otras más",
     "saveForbiddenWording": "No se ha guardado la versión porque en el título, una nota o una duda {count, plural, =0 {hay palabras que se pueden leer} one {aparece {words}, que se puede leer} other {aparecen {words}, que se pueden leer}} como un visto bueno, y eso lo decide tu universidad. Vale también para las preguntas. Tu borrador sigue igual. Cambia {count, plural, one {esa palabra} other {esas palabras}} y vuelve a guardarla.",
-    "pdfNeedsVersion": "El PDF «NO OFICIAL» sale de una versión guardada.",
+    "pdfNeedsVersion": "El PDF «NO OFICIAL» que llevas a coordinación sale de una versión guardada.",
     "deletedVersions": "Propuestas borradas · {count, plural, one {# versión} other {# versiones}}",
     "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo sin especificar}}",
     "saveDirtyLink": "Ir a guardar",
-    "pdfTitle": "El PDF",
-    "pdfBody": "No oficial. {doubts, plural, =0 {Sin dudas abiertas.} one {Lleva una duda abierta.} other {Lleva # dudas abiertas.}} Lo descargas tú y lo llevas a coordinación."
+    "creditsTotal": "{destination} en destino por {origin} en origen",
+    "creditsUnknown": "una suma que no se puede comprobar",
+    "joined": "{joined, select, all {Has unido los {total} {system} que elegiste.} other {Has unido {inBlocks} de los {total} {system} que elegiste.}}",
+    "joinedUnknown": "No se puede comprobar cuántos créditos de los que elegiste están unidos.",
+    "leftOut": "{count, plural, one {Queda fuera {courses}.} other {Quedan fuera {courses}.}}",
+    "leftOutLink": "Ver lo que queda fuera",
+    "unmet": "{count, plural, one {Una comprobación no se cumple.} other {# comprobaciones no se cumplen.}}",
+    "unmetLink": "Ver las comprobaciones",
+    "doubtsLink": "Ver las dudas"
   },
   "StudentProposalChecks": {
     "title": "Comprobaciones",
     "note": "Se calculan sobre el borrador guardado con las normas vigentes de tu centro. Sin una norma con fuente, la respuesta es «No se puede comprobar».",
     "verdictSr": "Resultado: {verdict, select, cumple {cumple} no_cumple {no cumple} other {no se puede comprobar}}.",
-    "selectionLabel": "Créditos de tu selección:",
-    "selection": "{inBlocks} de {total} {system} incluidos en tu borrador{count, plural, =0 {. Todas tus asignaturas están incluidas.} one {. Falta por unir: {missing}.} other {. Faltan por unir: {missing}.}}",
-    "selectionUnknown": "no se puede comprobar cuántos créditos de tu selección están en las equivalencias.",
     "doubleLabel": "{verdict, select, cumple {Sin doble conteo:} other {Doble conteo:}}",
     "doubleNone": "ninguna asignatura de origen aparece en dos equivalencias.",
     "double": "{courses} {count, plural, one {aparece} other {aparecen}} en más de una equivalencia.",
-    "doubtsLabel": "Dudas abiertas:",
-    "doubts": "{count, plural, =0 {ninguna.} one {# por resolver.} other {# por resolver.}}",
-    "doubtsLink": "Ver las dudas",
     "ruleLabel": "{type, select, block_credits {Créditos por equivalencia:} period {Periodo:} language {Idioma:} other {Carga mínima:}}",
     "ruleNone": "no se puede comprobar. No disponemos de una norma aplicable con fuente para este caso.",
     "ruleAll": "cumple en {count, plural, one {la equivalencia} other {las # equivalencias}}.",
@@ -1743,7 +1751,9 @@
     "ruleBlocks": "{verdict, select, no_cumple {no cumple} other {no se puede comprobar}} en {count, plural, one {la equivalencia {blocks}} other {las equivalencias {blocks}}}.",
     "ruleQuote": "{count, plural, one {Leer la norma} other {Leer las normas}}",
     "ruleSource": "Ver la norma",
-    "summary": "{value, select, vacia {Todavía no has unido nada} pendiente {Casi lista} sin_comprobar {Lista, con normas sin comprobar} other {Lista}}"
+    "ruleNoneLoad": "no consta una norma con fuente, así que no se dice si falta o sobra carga.",
+    "met": "{count, plural, one {# comprobación que se cumple} other {# comprobaciones que se cumplen}}",
+    "empty": "Aparecerán cuando unas la primera asignatura."
   },
   "StudentProposalVersions": {
     "title": "Versiones",
@@ -2430,7 +2440,9 @@
     "outdated": "Desactualizada",
     "openTitle": "{count, plural, one {Una equivalencia sin recomendación vigente} other {# equivalencias sin recomendación vigente}}",
     "otherYears": "La propuesta es para {year} y hay guías de {guides}. El semestre y los créditos pueden cambiar.",
-    "openRow": "{origin} por {destination}: {status}."
+    "openRow": "{origin} por {destination}: {status}.",
+    "state": "Estado",
+    "total": "Total"
   },
   "StudentBrief": {
     "metaTitle": "Resumen para coordinación",
@@ -2590,17 +2602,15 @@
     "es_pointOtherYear": "La guía de {course} es de {year}, no del curso de la estancia.",
     "en_pointOtherYear": "The guide for {course} is from {year}, not from the year of the stay.",
     "es_editionDetail": "{also, select, true {Cambia también, de la primera guía a la segunda: {differences}.} other {Cambia esto, de la primera guía a la segunda: {differences}.}}",
-    "en_editionDetail": "{also, select, true {This also changes, from the first guide to the second: {differences}.} other {This changes, from the first guide to the second: {differences}.}}"
+    "en_editionDetail": "{also, select, true {This also changes, from the first guide to the second: {differences}.} other {This changes, from the first guide to the second: {differences}.}}",
+    "state": "Estado"
   },
   "StudentProposalPaper": {
     "label": "Tu propuesta",
     "aside": "Estado de la propuesta",
-    "before": "Antes de descargarla",
-    "beforeNote": "{count, plural, =0 {Ver las comprobaciones} one {# comprobación sin cumplir} other {# comprobaciones sin cumplir}}",
     "kicker": "{kind, select, guardado {Propuesta de asignaturas · guardada como v{number}} sin_guardar {Borrador de propuesta · última versión: v{number}} other {Borrador de propuesta · sin versiones}}",
     "degree": "Titulación",
     "credits": "Créditos",
-    "creditsValue": "{destination} {system} en destino por {origin} aquí",
     "erasmusCode": "Código Erasmus",
     "year": "Curso",
     "periodLabel": "Periodo",
@@ -2621,7 +2631,7 @@
     "sourceLine": "Guías docentes de {institution}, curso {year}{read, select, no {} uno {, consultadas el {from}} other {, consultadas entre el {from} y el {to}}}:",
     "unsourced": "Sin una guía pública que citar: {courses}.",
     "otherYears": "La propuesta es para {year} y hay guías de {guides}. El temario puede cambiar.",
-    "doubts": "Dudas abiertas",
+    "doubts": "Dudas apuntadas",
     "builtFrom": "Se monta sola con lo que unes en tu plan.",
     "openPlan": "Cambiarlo en tu semestre",
     "copy": "Copiar la tabla",
@@ -2639,8 +2649,7 @@
     "outsideTaken": "Lo que propone el análisis comparte asignatura con otra unión",
     "outsideUnknown": "Sin un resultado al día para ella",
     "outsideAction": "{offer, select, true {Unir {course}} other {Ver {course} en tu semestre}}",
-    "outsideShort": "{offer, select, true {Unir} other {Ver}}",
-    "notOfficialProcess": "No es el trámite oficial. La universidad decide por su canal."
+    "outsideShort": "{offer, select, true {Unir} other {Ver}}"
   },
   "StudentGuides": {
     "title": "Guías",

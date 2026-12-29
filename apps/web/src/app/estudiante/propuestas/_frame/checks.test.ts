@@ -51,7 +51,6 @@ function input(over: Partial<DraftChecksInput> = {}): DraftChecksInput {
         destinationItems: [item("reti", "4")],
       },
     ],
-    doubts: [{ resolved: false }, { resolved: true }],
     period: "S2",
     rules: [
       rule("r-credits", "block_credits", { system: "ECTS", tolerance: "1" }),
@@ -362,7 +361,7 @@ describe("draftChecks (M6-11, block 3)", () => {
     });
   });
 
-  it("finds a course counted twice and the open doubts", () => {
+  it("finds a course counted twice", () => {
     const twice = input({
       blocks: [
         {
@@ -377,11 +376,6 @@ describe("draftChecks (M6-11, block 3)", () => {
       kind: "doble_conteo",
       verdict: "no_cumple",
       repeated: ["Asignatura est"],
-    });
-    expect(find(checks, "dudas")).toEqual({
-      kind: "dudas",
-      verdict: "no_se_puede_comprobar",
-      open: 1,
     });
   });
 
@@ -410,10 +404,6 @@ describe("draftChecks (M6-11, block 3)", () => {
     });
     // An empty draft has nothing for the rules to evaluate.
     const empty = draftChecks(input({ blocks: [] }));
-    expect(empty.map((c) => c.kind)).toEqual([
-      "seleccion",
-      "doble_conteo",
-      "dudas",
-    ]);
+    expect(empty.map((c) => c.kind)).toEqual(["seleccion", "doble_conteo"]);
   });
 });

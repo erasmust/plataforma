@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { latestDraftId, type ProposalFrameInput, proposalFrame } from "./frame";
 
+let made = 0;
+/** Each one is another course: the same one would count once. */
 const item = (credits: string, system = "ECTS") => ({
   editionId: null,
   courseId: null,
-  code: "X",
+  code: `X${made++}`,
   title: "X",
   creditsValue: credits,
   creditsSystem: system,
@@ -94,13 +96,10 @@ describe("proposalFrame (M6-11, block 1)", () => {
         latestVersionNumber: 1,
       },
     ]);
-    // 12 origin and 12.5 destination: +0.5, exact.
     expect(f.balance).toEqual({
-      kind: "exacto",
-      origin: "12",
-      destination: "12.5",
-      difference: { sign: "positive", value: "0.5" },
-      system: "ECTS",
+      kind: "totales",
+      origin: { value: "12", system: "ECTS" },
+      destination: { value: "12.5", system: "ECTS" },
     });
   });
 
@@ -147,7 +146,21 @@ describe("proposalFrame (M6-11, block 1)", () => {
       blocks: [block(["6"], ["6"]), block(["6"], ["5"], "CFU")],
     });
     expect(proposalFrame(input({ draft: mixed })).balance).toEqual({
-      kind: "sistemas_mezclados",
+      kind: "totales",
+      origin: null,
+      destination: null,
+    });
+    // A side that can be added up says so, as the brief and the PDF do.
+    const oneSide = draft("d-bo", "bo", {
+      blocks: [
+        block(["6"], ["6"]),
+        { ...block(["6"], []), destinationItems: [item("5", "CFU")] },
+      ],
+    });
+    expect(proposalFrame(input({ draft: oneSide })).balance).toEqual({
+      kind: "totales",
+      origin: { value: "12", system: "ECTS" },
+      destination: null,
     });
     const empty = draft("d-bo", "bo", { blocks: [] });
     expect(proposalFrame(input({ draft: empty })).balance).toEqual({

@@ -10,8 +10,9 @@ import {
   type RuleRecord,
   type RuleVerdict,
 } from "@ea/institutions";
-import type { ProposalBlock, ProposalDoubt } from "@ea/mobility";
+import type { ProposalBlock } from "@ea/mobility";
 import { isVisibleIdentifier } from "../../placement";
+import { coursesOnce, repeatedOrigins } from "./state";
 
 /**
  * «Comprobaciones» of «Mis propuestas» (M6-11, block 3; decision 5 of the
@@ -66,14 +67,12 @@ export type DraftCheck =
       blocks: { number: number; verdict: Verdict; failed: FailedRule[] }[];
       checked: number;
       sources: { quote: string; url: string }[];
-    }
-  | { kind: "dudas"; verdict: Verdict; open: number };
+    };
 
 type Item = ProposalBlock["originItems"][number];
 
 export type DraftChecksInput = {
   blocks: readonly Pick<ProposalBlock, "originItems" | "destinationItems">[];
-  doubts: readonly Pick<ProposalDoubt, "resolved">[];
   period: string;
   rules: readonly RuleRecord[];
   scope: RuleEvaluationInput["scope"];
@@ -118,36 +117,6 @@ function sideCredits(items: readonly Item[]) {
     if (error instanceof ExactCreditError) return null;
     throw error;
   }
-}
-
-/**
- * Each course once: in two matches it is still taken once. Null when its
- * editions differ in credits, because none can be chosen.
- */
-export function coursesOnce<
-  T extends Pick<
-    Item,
-    | "courseId"
-    | "editionId"
-    | "code"
-    | "title"
-    | "creditsValue"
-    | "creditsSystem"
-  >,
->(items: readonly T[]): T[] | null {
-  const courses = new Map<string, T>();
-  for (const item of items) {
-    const key = item.courseId ?? item.editionId ?? `${item.code}:${item.title}`;
-    const seen = courses.get(key);
-    if (
-      seen &&
-      (seen.creditsSystem !== item.creditsSystem ||
-        Number(seen.creditsValue) !== Number(item.creditsValue))
-    )
-      return null;
-    courses.set(key, item);
-  }
-  return [...courses.values()];
 }
 
 type SelectedEdition = { courseId: string; title: string; units: bigint };
@@ -307,17 +276,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
   const checks: DraftCheck[] = [selectionCheck(input)];
 
   // The same origin course or edition in two blocks.
-  const seen = new Map<string, number>();
-  const titles = new Map<string, string>();
-  for (const b of input.blocks)
-    for (const i of b.originItems) {
-      const key = i.courseId ?? i.editionId ?? `${i.code}:${i.title}`;
-      seen.set(key, (seen.get(key) ?? 0) + 1);
-      titles.set(key, i.title);
-    }
-  const repeated = [...seen.entries()]
-    .filter(([, n]) => n > 1)
-    .map(([key]) => titles.get(key) ?? key);
+  const repeated = repeatedOrigins(input.blocks);
   checks.push({
     kind: "doble_conteo",
     verdict: repeated.length ? "no_cumple" : "cumple",
@@ -398,12 +357,5 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
       ]),
     );
   }
-
-  const open = input.doubts.filter((d) => !d.resolved).length;
-  checks.push({
-    kind: "dudas",
-    verdict: open > 0 ? "no_se_puede_comprobar" : "cumple",
-    open,
-  });
   return checks;
 }
