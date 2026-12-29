@@ -29,36 +29,39 @@ export function copiedBrief(
   const row = (r: BriefRow) => {
     add(
       1,
-      `${r.number}. ${say.courses(r.destination)} ${t("for")} ${say.courses(r.origin)}`,
+      `${t("number", { number: r.number })}. ${say.courses(r.destination)} ${t("for")} ${say.courses(r.origin)}`,
     );
     for (const p of r.points) {
       if (p.kind === "edicion" && p.ask)
         add(2, say.editionLead(p, brief.academicYear));
-      add(2, say.point(p, r, stay));
+      const said = say.point(p, r, stay);
+      if (said) add(2, said);
       if (p.kind === "norma" && p.source)
         add(2, `«${shortQuote(p.source.quote, 240)}»`, p.source.url);
+      if (p.kind === "edicion")
+        for (const { text, href } of say.editionLinks(p)) add(2, text, href);
     }
-    for (const q of r.quotes)
-      add(
-        2,
-        `${say.guideLine(q.side, q)}: «${shortQuote(q.text)}»`,
-        q.plainHref,
-      );
     for (const [side, courses] of [
       ["destino", r.destination],
       ["origen", r.origin],
     ] as const)
       for (const c of courses) {
-        const cited =
-          r.quotes.some((q) => q.side === side) && courses.length === 1;
-        const semester = say.stayPeriod(c.period);
-        add(
-          2,
-          cited
-            ? `${c.title}: ${semester}`
-            : `${c.title}: ${semester}. ${c.href ? say.guideLine(side, c) : t("noGuide")}`,
-          cited ? null : c.href,
+        const quote = r.quotes.find(
+          (q) => q.side === side && q.course.key === c.key,
         );
+        const fact = `${c.title}: ${say.stayPeriod(c.period)}.`;
+        if (quote)
+          add(
+            2,
+            `${fact} ${say.guideLine(side, quote)}: «${shortQuote(quote.text)}»`,
+            quote.plainHref,
+          );
+        else
+          add(
+            2,
+            `${fact} ${c.href ? say.guideLine(side, c) : t("noGuide")}`,
+            c.href,
+          );
       }
   };
   const section = (title: string, rows: readonly BriefRow[]) => {

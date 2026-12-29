@@ -2,11 +2,13 @@
 
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
+import { flushSync } from "react-dom";
 import { CopyTable } from "../_frame/copy-table";
 import { SELECT_CLASS, TEXT_ACTION } from "../proposal-ui";
 import {
   firstQuestion,
   groupMessages,
+  orderQuestions,
   type Question,
   type Recipient,
   type Target,
@@ -58,7 +60,14 @@ export function WrittenQuestions({
   const [languages, setLanguages] = useState<Record<string, Lang>>({});
   const say = speaker(t, "es");
   const messages = groupMessages(questions, targets);
-  const asked = questions.filter((q) => targets[q.id] !== "nadie");
+  const asked = orderQuestions(
+    questions.filter((q) => targets[q.id] !== "nadie"),
+  );
+  // One left out stays where it was, so it can be asked again.
+  const shown = [...asked];
+  questions.forEach((q, i) => {
+    if (targets[q.id] === "nadie") shown.splice(i, 0, q);
+  });
   const priority = firstQuestion(asked);
 
   return (
@@ -90,7 +99,7 @@ export function WrittenQuestions({
           aria-label={t("orderLabel")}
           className="mt-2 flex flex-col divide-y border-y"
         >
-          {questions.map((q) => {
+          {shown.map((q) => {
             const lead = say.lead(q, trip.academicYear);
             return (
               <li
@@ -114,12 +123,15 @@ export function WrittenQuestions({
                   <select
                     aria-label={t("targetFor", { question: lead })}
                     value={targets[q.id] ?? q.to}
-                    onChange={(e) =>
-                      setTargets({
-                        ...targets,
-                        [q.id]: e.target.value as Target,
-                      })
-                    }
+                    onChange={(e) => {
+                      const select = e.currentTarget;
+                      const value = select.value as Target;
+                      // The new order may move it, and that loses the focus.
+                      flushSync(() =>
+                        setTargets({ ...targets, [q.id]: value }),
+                      );
+                      select.focus();
+                    }}
                     className={`${SELECT_CLASS} text-foreground`}
                   >
                     {[...q.options, "nadie" as const].map((value) => (

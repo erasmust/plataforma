@@ -67,7 +67,7 @@ describe("proposalBrief (M6-34)", () => {
     expect(
       brief.decide
         .map((r) => r.points[0])
-        .map((p) => p && "status" in p && p.status),
+        .map((p) => (p && "status" in p ? p.status : p?.kind)),
     ).toEqual(["condicional", "sin_evaluar", "desactualizada", "sin_cita"]);
   });
 

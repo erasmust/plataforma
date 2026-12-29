@@ -166,7 +166,7 @@ describe("writeMessage (M6-34)", () => {
     );
     expect(lines[3]).toBe(`- «${RULE.quote}» ${RULE.url}`);
     expect(lines[4]).toMatch(
-      /^- Guía de destino 2027\/28, leída el 2 dic 2026: «Temario de Statistics.*» https:/,
+      /^- Guía de destino 2027\/28, leída el 2 dic 2026, Statistics: «Temario de Statistics.*» https:/,
     );
     expect(body).toContain("- Duda apuntada: La guía no menciona prácticas.");
   });
@@ -235,13 +235,13 @@ describe("writeMessage (M6-34)", () => {
     const { body, subject } = writeMessage(t, "es", trip, message);
     expect(subject).toMatch(/pregunta sobre Estadística II$/);
     expect(body).toContain(
-      "¿Qué créditos cuentan para Estadística II (EST) en 2027/28: 6 ECTS, como en la guía de 2025/26, o 4 ECTS, como en la de 2026/27?",
+      "¿Qué créditos cuentan para Estadística II (EST) en 2027/28: 6 ECTS, como en la guía de 2025/26, o 4 ECTS, como en la guía de 2026/27?",
     );
     expect(body).toContain(
-      "La guía de Estadística II cambia entre 2025/26 y 2026/27: créditos, de 6 ECTS a 4 ECTS y prácticas, de 40 a 20 horas.",
+      "Cambia también, de la primera guía a la segunda: prácticas, de 40 a 20 horas.",
     );
     expect(body).toContain(
-      "Guía de origen 2025/26: https://guias.example.test/a\n",
+      "La guía de 2025/26: https://guias.example.test/a\n",
     );
     expect(body).toContain("https://guias.example.test/b#page=2");
   });

@@ -1,5 +1,11 @@
 import type { ProposalBlock, ProposalSnapshot } from "@ea/mobility";
-import type { DraftCheck, RuleCheckType, Verdict } from "../_frame/checks";
+import {
+  type DraftCheck,
+  type DraftChecksInput,
+  draftChecks,
+  type RuleCheckType,
+  type Verdict,
+} from "../_frame/checks";
 
 /** Fictional version for the tests of the brief (M6-34). */
 
@@ -137,11 +143,76 @@ export const ruleChecks = (
       type,
       verdict: byType[type]?.verdict ?? "no_se_puede_comprobar",
       noRule: !byType[type],
-      blocks: (byType[type]?.blocks ?? []).map(([number, verdict]) => ({
-        number,
-        verdict,
-      })),
+      blocks: (
+        byType[type]?.blocks ??
+        (type === "minimum_load" && byType[type]
+          ? [[0, byType[type].verdict] as [number, Verdict]]
+          : [])
+      ).flatMap(([number, verdict]) =>
+        verdict === "cumple"
+          ? []
+          : [
+              {
+                number,
+                verdict,
+                failed: [
+                  {
+                    course: type === "period" || type === "language" ? 0 : null,
+                    verdict,
+                    source: RULE,
+                  },
+                ],
+              },
+            ],
+      ),
       checked: 1,
       sources: byType[type] ? [RULE] : [],
     }),
   );
+
+const SCOPE = {
+  institutionId: "11111111-1111-4111-8111-111111111111",
+  centreId: null,
+  degreeId: null,
+  studyPlanId: null,
+};
+
+/** A published rule, for the evaluator the page uses. */
+export const rule = (
+  id: string,
+  type: RuleCheckType,
+  params: object,
+  sourceQuote: string,
+) =>
+  ({
+    ...SCOPE,
+    id,
+    type,
+    params,
+    previousId: null,
+    status: "published",
+    validFrom: "2020-01-01",
+    validUntil: null,
+    sourceUrl: `https://origen.example.test/${id}`,
+    sourceQuote,
+  }) as unknown as DraftChecksInput["rules"][number];
+
+/** The checks of the page itself on a version, not made up ones. */
+export const realChecks = (
+  snapshot: ProposalSnapshot,
+  rules: DraftChecksInput["rules"],
+  declaredLanguages: string[] = ["Inglés"],
+) =>
+  draftChecks({
+    blocks: snapshot.blocks,
+    doubts: snapshot.doubts,
+    period: snapshot.period,
+    rules,
+    scope: SCOPE,
+    asOf: "2026-12-29",
+    declaredLanguages,
+    editionLanguages: new Map(
+      snapshot.editions.map((e) => [e.editionId, e.languages]),
+    ),
+    selection: [],
+  });

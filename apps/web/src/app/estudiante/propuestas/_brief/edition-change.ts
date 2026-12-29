@@ -1,3 +1,4 @@
+import { languageCodes } from "../../languages";
 import { safeSourceHref } from "../proposal-ui";
 
 /**
@@ -44,7 +45,13 @@ export type EditionDifference =
   | { kind: "creditos"; from: Amount; to: Amount }
   | { kind: "practicas"; from: string; to: string }
   | { kind: "semestre"; from: string; to: string }
-  | { kind: "idioma"; from: string; to: string };
+  | {
+      kind: "idioma";
+      /** As the guides write them. */
+      from: string;
+      to: string;
+      english: { from: string; to: string };
+    };
 
 export type EditionChange = {
   older: GuideRef;
@@ -55,33 +62,45 @@ export type EditionChange = {
 
 const PRACTICE =
   /\b(pr[aá]cticas?|laboratorios?|practicals?|laborator(?:y|ies)|labs?)\b/iu;
-const HOURS = /(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:horas?|hours?|hrs?|h)\b/giu;
+/** «Practical work: 20 hours» and nothing else in the line. */
+const ONLY_HOURS =
+  /^(?:[-•*·–]\s*)?((?:(?:clases|sesiones)\s+(?:de\s+)?)?(?:pr[aá]cticas?|laboratorios?|practicals?|laborator(?:y|ies)|labs?)(?:\s+(?:de\s+)?(?:laboratorio|ordenador|aula|work|classes|sessions?))?)\s*[:,]?\s*(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:horas?|hours?|hrs?|h)\.?$/iu;
+const WEEKLY =
+  /seman(?:al|ales)\b|(?:por|a la|cada|\/)\s*sem|\bweekly\b|(?:per|a|each|\/)\s*week/iu;
 
 /**
  * Hours of practical work, only when the guide gives one single figure for
- * them. Two different ones may be two different things: nothing is compared.
+ * them in a line of its own. A total with other work, a range, a week or
+ * another figure near may be something else: then nothing is said.
  */
 export function practiceHours(
   texts: readonly GuideText[],
-): { hours: string; text: GuideText; quote: string } | null {
-  const found = new Map<string, { text: GuideText; quote: string }>();
-  for (const text of texts)
-    for (const line of text.text.split(/\n|;|(?<=\D)\.\s/)) {
-      if (!PRACTICE.test(line)) continue;
-      const hours = [...line.matchAll(HOURS)].map((m) =>
-        (m[1] ?? "").replace(",", ".").replace(/\.0+$/, ""),
-      );
-      // «Teoría 30 h, prácticas 20 h» does not say which one is which.
-      if (hours.length !== 1 || !hours[0]) {
-        if (hours.length > 1) return null;
-        continue;
-      }
-      if (!found.has(hours[0]))
-        found.set(hours[0], { text, quote: line.trim() });
+): { hours: string; label: string; text: GuideText; quote: string } | null {
+  const found = new Map<
+    string,
+    { hours: string; label: string; text: GuideText; quote: string }
+  >();
+  for (const text of texts) {
+    const lines = text.text
+      .split(/\n|;|(?<=\D)\.\s/)
+      .map((line) => line.trim())
+      .filter((line) => PRACTICE.test(line) && /\d\s*h/iu.test(line));
+    if (lines.length > 0 && WEEKLY.test(`${text.place.section} ${text.text}`))
+      return null;
+    for (const line of lines) {
+      const [, name, figure] = ONLY_HOURS.exec(line) ?? [];
+      if (!name || !figure) return null;
+      const label = name.toLowerCase().replace(/\s+/g, " ");
+      const hours = figure.replace(",", ".").replace(/\.0+$/, "");
+      const key = `${label}|${hours}`;
+      if (!found.has(key)) found.set(key, { hours, label, text, quote: line });
     }
-  const [only, ...others] = [...found];
-  return only && others.length === 0 ? { hours: only[0], ...only[1] } : null;
+  }
+  return only([...found.values()]);
 }
+
+const only = <T>(items: readonly T[]): T | null =>
+  items.length === 1 ? (items[0] ?? null) : null;
 
 /**
  * The guide opened at the page or, on a web page, at the words quoted. A
@@ -101,6 +120,11 @@ export function guideHref(
     ? `${href}#:~:text=${encodeURIComponent(words).replaceAll("-", "%2D")}`
     : href;
 }
+
+const inEnglish = (codes: readonly string[]) => {
+  const names = new Intl.DisplayNames("en", { type: "language" });
+  return codes.map((code) => names.of(code) ?? code).join(", ");
+};
 
 const amount = (e: EditionFacts): Amount => ({
   value: e.creditsValue,
@@ -156,7 +180,12 @@ export function editionChange(
     });
   const before = practiceHours(older.texts);
   const after = practiceHours(newer.texts);
-  if (before && after && before.hours !== after.hours)
+  if (
+    before &&
+    after &&
+    before.label === after.label &&
+    before.hours !== after.hours
+  )
     differences.push({
       kind: "practicas",
       from: before.hours,
@@ -171,16 +200,14 @@ export function editionChange(
       from: older.period,
       to: newer.period,
     });
-  const languages = (e: EditionFacts) => [...e.languages].sort().join(", ");
-  if (
-    languages(older) &&
-    languages(newer) &&
-    languages(older).toLowerCase() !== languages(newer).toLowerCase()
-  )
+  // «Castellano» and «español» are the same; what is not understood may be.
+  const [from, to] = [older, newer].map((e) => languageCodes(e.languages));
+  if (from && to && from.join() !== to.join())
     differences.push({
       kind: "idioma",
-      from: languages(older),
-      to: languages(newer),
+      from: older.languages.join(", "),
+      to: newer.languages.join(", "),
+      english: { from: inEnglish(from), to: inEnglish(to) },
     });
   const [first] = differences;
   if (!first) return null;

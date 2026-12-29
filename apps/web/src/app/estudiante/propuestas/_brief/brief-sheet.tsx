@@ -70,7 +70,10 @@ export async function BriefSheet({
       <span className="block text-sm print:text-[11px]">
         {c.href ? external(c.href, say.guideLine(side, c)) : t("noGuide")}
       </span>
-      {c.year && brief.academicYear && c.year !== brief.academicYear ? (
+      {side === "origen" &&
+      c.year &&
+      brief.academicYear &&
+      c.year !== brief.academicYear ? (
         <span className="block text-sm print:text-[11px] font-medium text-status-conditional">
           {t("otherYear")}
         </span>
@@ -94,14 +97,11 @@ export async function BriefSheet({
         </>
       ) : null}
       {p.kind === "edicion"
-        ? [p.change.older, p.change.newer].map((g, at) =>
-            g.href ? (
-              <span key={g.year + (at ? "new" : "old")}>
-                {" "}
-                {external(g.href, t("olderGuide", { year: say.year(g.year) }))}
-              </span>
-            ) : null,
-          )
+        ? say.editionLinks(p).map(({ text, href }) => (
+            <span key={href + text} className="block">
+              {external(href, text)}
+            </span>
+          ))
         : null}
     </li>
   );
@@ -112,62 +112,58 @@ export async function BriefSheet({
         <li
           key={row.id}
           data-brief-row
-          className="flex gap-3 py-4 break-inside-avoid sm:gap-4 print:py-2.5"
+          className="flex min-w-0 flex-col gap-2.5 py-4 break-inside-avoid print:gap-1.5 print:py-2.5"
         >
-          <span
-            aria-hidden="true"
-            className="w-5 shrink-0 font-semibold tabular-nums text-muted-foreground"
-          >
-            {row.number}
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5 print:gap-1.5">
-            <h3 className="sr-only">{t("number", { number: row.number })}</h3>
-            <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 print:grid-cols-2">
-              {(
-                [
-                  ["hostCourse", "destino", row.destination],
-                  ["homeCourse", "origen", row.origin],
-                ] as const
-              ).map(([label, side, courses]) => (
-                <div key={side} className="min-w-0">
-                  <p className="text-xs text-muted-foreground print:text-[11px]">
-                    {t(label)}
-                  </p>
-                  <ul className="flex flex-col gap-2">
-                    {courses.map((c) => course(c, side))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-            {row.points.length > 0 ? (
-              <ul className="flex list-disc flex-col gap-1 pl-5 text-pretty marker:text-status-conditional">
-                {row.points.map((p, i) => point(p, row, i))}
-              </ul>
-            ) : null}
-            {row.quotes.length > 0 ? (
-              <div className="flex flex-col gap-1 text-sm print:text-[11px] text-pretty text-muted-foreground">
-                {row.quotes.map((q) => (
-                  <p key={q.side} className="wrap-break-word">
-                    {t(q.side === "destino" ? "hostCourse" : "homeCourse")}: «
-                    {shortQuote(q.text)}»{" "}
-                    {q.href ? external(q.href, t("openQuote")) : null}
-                  </p>
-                ))}
-                {row.moreQuotes > 0 ? (
-                  <p>
-                    {t("moreQuotes", {
-                      count: row.moreQuotes,
-                      number: brief.versionNumber,
-                    })}
-                  </p>
-                ) : null}
+          <h3 className="font-semibold">
+            {t("number", { number: row.number })}
+          </h3>
+          <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 print:grid-cols-2">
+            {(
+              [
+                ["hostCourse", "destino", row.destination],
+                ["homeCourse", "origen", row.origin],
+              ] as const
+            ).map(([label, side, courses]) => (
+              <div key={side} className="min-w-0">
+                <p className="text-xs text-muted-foreground print:text-[11px]">
+                  {t(label)}
+                </p>
+                <ul className="flex flex-col gap-2">
+                  {courses.map((c) => course(c, side))}
+                </ul>
               </div>
-            ) : (
-              <p className="text-sm print:text-[11px] text-muted-foreground">
-                {t("noQuotes")}
-              </p>
-            )}
+            ))}
           </div>
+          {row.points.length > 0 ? (
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-pretty marker:text-status-conditional">
+              {row.points.map((p, i) => point(p, row, i))}
+            </ul>
+          ) : null}
+          {row.quotes.length > 0 ? (
+            <div className="flex flex-col gap-1 text-sm print:text-[11px] text-pretty text-muted-foreground">
+              {row.quotes.map((q) => (
+                <p
+                  key={`${q.side}:${q.course.key}`}
+                  className="wrap-break-word"
+                >
+                  {q.course.title}: «{shortQuote(q.text)}»{" "}
+                  {q.href ? external(q.href, t("openQuote")) : null}
+                </p>
+              ))}
+              {row.moreQuotes > 0 ? (
+                <p>
+                  {t("moreQuotes", {
+                    count: row.moreQuotes,
+                    number: brief.versionNumber,
+                  })}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-sm print:text-[11px] text-muted-foreground">
+              {t("noQuotes")}
+            </p>
+          )}
         </li>
       ))}
     </ol>

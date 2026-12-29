@@ -4,7 +4,7 @@ import type {
   ProposalBlockItem,
   ProposalSnapshot,
 } from "@ea/mobility";
-import type { DraftCheck, RuleCheckType } from "../_frame/checks";
+import type { DraftCheck, FailedRule, RuleCheckType } from "../_frame/checks";
 import { knownDate } from "../_frame/paper";
 import { safeSourceHref } from "../proposal-ui";
 import { type EditionChange, guideHref } from "./edition-change";
@@ -53,6 +53,27 @@ function total(items: readonly ProposalBlockItem[]): Amount | null {
   }
 }
 
+/** A course in two equivalences counts once; with two amounts, none is chosen. */
+function wholeTotal(items: readonly ProposalBlockItem[]): Amount | null {
+  const courses = new Map<string, ProposalBlockItem>();
+  for (const item of items) {
+    const key = item.courseId ?? item.editionId ?? `${item.code}:${item.title}`;
+    const seen = courses.get(key);
+    if (seen && !same(total([seen]), total([item]))) return null;
+    courses.set(key, item);
+  }
+  return total([...courses.values()]);
+}
+
+const only = <T>(items: readonly T[]): T | null =>
+  items.length === 1 ? (items[0] ?? null) : null;
+
+/** The rule to quote: one that is not met before one that is not known. */
+function worstOf(failed: readonly FailedRule[]) {
+  const worst = failed.find((f) => f.verdict === "no_cumple") ?? failed[0];
+  return worst ? { verdict: worst.verdict, source: worst.source } : null;
+}
+
 /**
  * The analysis notes the minimum load as a doubt of the proposal. The brief
  * already says it with the check of today, so it is not asked twice.
@@ -88,20 +109,33 @@ export function proposalBrief(input: BriefInput): Brief {
 
   const otherYears: Brief["otherYears"] = [];
 
-  const quotesOf = (block: ProposalBlock) => {
+  /** The first quote of each course: every one has to have its own. */
+  const quotesOf = (
+    block: ProposalBlock,
+    courses: Record<BriefQuote["side"], BriefCourse[]>,
+  ) => {
+    const sides = [
+      ["destino", block.destinationItems],
+      ["origen", block.originItems],
+    ] as const;
     const chosen = new Map<string, BriefQuote>();
     for (const c of block.citations) {
       const fragment = c.fragmentId ? fragments.get(c.fragmentId) : undefined;
-      const comesFrom = (i: ProposalBlockItem) =>
-        fragment && i.extractionId
-          ? i.extractionId === fragment.extractionId
-          : i.sourceUrl === c.sourceUrl;
-      const own = block.originItems.find(comesFrom);
-      const other = block.destinationItems.find(comesFrom);
-      const item = other ?? own;
-      if (!item) continue;
-      const side = other ? "destino" : "origen";
-      if (chosen.has(side)) continue;
+      const from = sides.flatMap(([side, items]) =>
+        items.flatMap((item, i) => {
+          const course = courses[side][i];
+          const own =
+            fragment && item.extractionId
+              ? item.extractionId === fragment.extractionId
+              : item.sourceUrl === c.sourceUrl;
+          return own && course ? [{ side, item, course }] : [];
+        }),
+      );
+      // A page with several courses does not say of which one it speaks.
+      const [found] = from;
+      if (!found || from.length > 1) continue;
+      const { side, item, course } = found;
+      if (chosen.has(`${side}:${course.key}`)) continue;
       const locator = fragment?.locator as
         | { page?: number | null; section?: string | null }
         | undefined;
@@ -109,8 +143,9 @@ export function proposalBrief(input: BriefInput): Brief {
         page: typeof locator?.page === "number" ? locator.page : null,
         section: null,
       };
-      chosen.set(side, {
+      chosen.set(`${side}:${course.key}`, {
         side,
+        course,
         text: c.quote,
         href: guideHref(c.sourceUrl, place, c.quote),
         plainHref: guideHref(c.sourceUrl, place),
@@ -118,7 +153,9 @@ export function proposalBrief(input: BriefInput): Brief {
         readOn: knownDate(c.capturedAt) ?? knownDate(item.sourceDate),
       });
     }
-    return ["destino", "origen"].flatMap((side) => chosen.get(side) ?? []);
+    return sides.flatMap(([side]) =>
+      courses[side].flatMap((c) => chosen.get(`${side}:${c.key}`) ?? []),
+    );
   };
 
   const rows = snapshot.blocks.map((block, index): BriefRow => {
@@ -127,35 +164,45 @@ export function proposalBrief(input: BriefInput): Brief {
     const destination = block.destinationItems.map(course);
     const originCredits = total(block.originItems);
     const destinationCredits = total(block.destinationItems);
-    const quotes = quotesOf(block);
+    const quotes = quotesOf(block, {
+      destino: destination,
+      origen: origin,
+    });
     const points: BriefPoint[] = [];
 
     if (input.outdated.includes(block.id))
       points.push({ kind: "estado", status: "desactualizada" });
     else if (block.status !== "recomendada")
       points.push({ kind: "estado", status: block.status });
-    else if (quotes.length === 0)
-      points.push({ kind: "estado", status: "sin_cita" });
+    else {
+      const missing = [...destination, ...origin].filter(
+        (c) => !quotes.some((q) => q.course === c),
+      );
+      if (missing.length > 0)
+        points.push({ kind: "sin_cita", courses: missing.map((c) => c.title) });
+    }
 
-    const verdictOf = (type: RuleCheckType) => {
-      const check = rule(type);
-      if (!check || check.noRule) return null;
-      const verdict = check.blocks.find((b) => b.number === number)?.verdict;
-      return {
-        verdict: verdict ?? ("cumple" as const),
-        source: check.sources[0] ?? null,
-      };
+    const noLanguage = (item: ProposalBlockItem | undefined) =>
+      (item?.editionId ? editions.get(item.editionId) : undefined)?.languages
+        .length === 0;
+    /** The guide leaves the fact out, and that is already asked. */
+    const explained = (type: RuleCheckType, course: number | null) => {
+      const item = course === null ? undefined : block.destinationItems[course];
+      return type === "period"
+        ? snapshot.period !== "desconocido" && item?.period === "desconocido"
+        : type === "language" && noLanguage(item);
     };
+    /** False when no rule with a source applies. */
     const byRule = (type: "block_credits" | "period" | "language") => {
-      const found = verdictOf(type);
-      if (found && found.verdict !== "cumple")
-        points.push({
-          kind: "norma",
-          type,
-          verdict: found.verdict,
-          source: found.source,
-        });
-      return found !== null;
+      const check = rule(type);
+      if (!check || check.noRule) return false;
+      const failed = worstOf(
+        (check.blocks.find((b) => b.number === number)?.failed ?? []).filter(
+          (f) => f.verdict === "no_cumple" || !explained(type, f.course),
+        ),
+      );
+      if (failed) points.push({ kind: "norma", type, ...failed });
+      return true;
     };
     const unknownRule = (type: "block_credits" | "period") =>
       points.push({
@@ -172,26 +219,28 @@ export function proposalBrief(input: BriefInput): Brief {
     block.destinationItems.forEach((item, i) => {
       const c = destination[i];
       if (!c) return;
-      const edition = item.editionId ? editions.get(item.editionId) : undefined;
       if (item.period === "desconocido")
         points.push({
           kind: "sin_semestre",
           course: c,
-          says: edition?.periodRaw?.trim() || null,
+          says:
+            (item.editionId
+              ? editions.get(item.editionId)?.periodRaw?.trim()
+              : null) || null,
         });
-      if (edition && edition.languages.length === 0)
-        points.push({ kind: "sin_idioma", course: c });
+      if (noLanguage(item)) points.push({ kind: "sin_idioma", course: c });
     });
-    const semesters = destination.map((c) => c.period);
+    const stay = snapshot.period;
     if (
-      snapshot.period !== "desconocido" &&
-      !semesters.includes("desconocido") &&
       !byRule("period") &&
-      semesters.some((p) => p !== snapshot.period && p !== "anual") &&
-      snapshot.period !== "anual"
+      stay !== "desconocido" &&
+      stay !== "anual" &&
+      destination.some(
+        ({ period }) => ![stay, "anual", "desconocido"].includes(period),
+      )
     )
       unknownRule("period");
-    if (!points.some((p) => p.kind === "sin_idioma")) byRule("language");
+    byRule("language");
 
     for (const [side, items, courses] of [
       ["destino", block.destinationItems, destination],
@@ -206,6 +255,8 @@ export function proposalBrief(input: BriefInput): Brief {
           snapshot.academicYear !== null &&
           c.year !== snapshot.academicYear;
         if (another) otherYears.push({ side, course: c });
+        if (another && side === "destino")
+          points.push({ kind: "otro_curso", course: c });
         const change = item.editionId
           ? input.changes.get(item.editionId)
           : undefined;
@@ -230,7 +281,7 @@ export function proposalBrief(input: BriefInput): Brief {
           id: doubt.id,
           text: doubt.text,
           href,
-          course: destination.find((c) => href && c.href === href) ?? null,
+          course: only(destination.filter((c) => href && c.href === href)),
         });
       else points.push({ kind: "nota", id: doubt.id, text: doubt.text, href });
     }
@@ -265,15 +316,21 @@ export function proposalBrief(input: BriefInput): Brief {
     origin: institution(snapshot.originInstitution),
     destination: institution(snapshot.destinationInstitution),
     totals: {
-      destination: total(snapshot.blocks.flatMap((b) => b.destinationItems)),
-      origin: total(snapshot.blocks.flatMap((b) => b.originItems)),
+      destination: wholeTotal(
+        snapshot.blocks.flatMap((b) => b.destinationItems),
+      ),
+      origin: wholeTotal(snapshot.blocks.flatMap((b) => b.originItems)),
     },
     decide: rows.filter((r) => open(r).some(forHome)),
     ask: rows.filter((r) => open(r).length > 0 && !open(r).some(forHome)),
     ready: rows.filter((r) => open(r).length === 0),
     load:
       load && load.verdict !== "cumple"
-        ? { verdict: load.verdict, source: load.sources[0] ?? null }
+        ? {
+            verdict: load.verdict,
+            source:
+              worstOf(load.blocks.flatMap((b) => b.failed))?.source ?? null,
+          }
         : null,
     doubts: snapshot.doubts
       .filter(

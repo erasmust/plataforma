@@ -23,6 +23,8 @@ export type BriefCourse = {
 
 export type BriefQuote = {
   side: "origen" | "destino";
+  /** The course whose guide says it. */
+  course: BriefCourse;
   text: string;
   /** Opens the guide at the quote when the browser can. */
   href: string | null;
@@ -39,8 +41,10 @@ export type BriefPoint =
   // For the home university.
   | {
       kind: "estado";
-      status: "condicional" | "sin_evaluar" | "desactualizada" | "sin_cita";
+      status: "condicional" | "sin_evaluar" | "desactualizada";
     }
+  /** Courses of which no guide is quoted. */
+  | { kind: "sin_cita"; courses: string[] }
   | {
       kind: "norma";
       type: Exclude<RuleCheckType, "minimum_load">;
@@ -51,6 +55,8 @@ export type BriefPoint =
   // For the destination.
   | { kind: "sin_semestre"; course: BriefCourse; says: string | null }
   | { kind: "sin_idioma"; course: BriefCourse }
+  /** Its guide is not the one of the stay: asked once for all of them. */
+  | { kind: "otro_curso"; course: BriefCourse }
   // For the side of the course.
   | { kind: "sin_guia"; side: "origen" | "destino"; course: BriefCourse }
   | {
@@ -79,7 +85,7 @@ export type BriefRow = {
   /** Null when the credits of a side are of several systems. */
   originCredits: Amount | null;
   destinationCredits: Amount | null;
-  /** At most one of each guide. */
+  /** At most one of each course. */
   quotes: BriefQuote[];
   moreQuotes: number;
   points: BriefPoint[];
@@ -111,16 +117,22 @@ export type Brief = {
   repeated: string[];
 };
 
+/** The address without the place that is opened in it. */
+export const addressOf = (href: string) =>
+  href.replace(/#(?:page=\d+|:~:text=.*)$/, "");
+
 export const isQuestion = (text: string) => /[¿?]/.test(text);
 
 export function forHome(point: BriefPoint): boolean {
   switch (point.kind) {
     case "estado":
+    case "sin_cita":
     case "norma":
     case "nota":
       return true;
     case "sin_semestre":
     case "sin_idioma":
+    case "otro_curso":
       return false;
     case "sin_guia":
       return point.side === "origen";

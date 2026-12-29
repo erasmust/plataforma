@@ -49,7 +49,10 @@ export type Question = {
   | {
       kind: "asignatura";
       course: BriefCourse;
-      asks: Exclude<BriefPoint["kind"], "estado" | "norma" | "nota" | "duda">[];
+      asks: Exclude<
+        BriefPoint["kind"],
+        "estado" | "sin_cita" | "norma" | "nota" | "duda" | "otro_curso"
+      >[];
       says: string | null;
     }
   | { kind: "duda"; text: string; href: string | null; about: string | null }
@@ -161,24 +164,30 @@ function units(amount: Amount): bigint {
 }
 
 /**
- * Every question, the one that unlocks most credits first. Equal ones keep
- * the order of the proposal, with the facts of the destination before the
- * decision that needs them. Those about the whole proposal go last. Credits of
- * different systems cannot be compared, so then only the proposal orders.
+ * The question that unlocks most credits first. Equal ones keep the order of
+ * the proposal, with the facts of the destination before the decision that
+ * needs them. Those about the whole proposal go last. Credits of different
+ * systems cannot be compared, so then only the proposal orders. It is asked
+ * again when one is left out: the rest may be comparable.
  */
+export function orderQuestions(questions: readonly Question[]): Question[] {
+  const rows = questions.filter((q) => q.unlocks.length > 0);
+  const systems = new Set(rows.map((q) => q.credits?.system ?? null));
+  if (systems.size === 1 && !systems.has(null))
+    rows.sort((a, b) => {
+      if (!a.credits || !b.credits) return 0;
+      const difference = units(b.credits) - units(a.credits);
+      return difference > 0n ? 1 : difference < 0n ? -1 : 0;
+    });
+  return [...rows, ...questions.filter((q) => q.unlocks.length === 0)];
+}
+
+/** Every open question of the brief, in the order to ask them. */
 export function briefQuestions(brief: Brief): Question[] {
   const rows = [...brief.decide, ...brief.ask, ...brief.ready].sort(
     (a, b) => a.number - b.number,
   );
   const questions = rows.flatMap(rowQuestions);
-  const systems = new Set(questions.map((q) => q.credits?.system ?? null));
-  if (systems.size === 1 && !systems.has(null))
-    questions.sort((a, b) => {
-      if (!a.credits || !b.credits) return 0;
-      const difference = units(b.credits) - units(a.credits);
-      return difference > 0n ? 1 : difference < 0n ? -1 : 0;
-    });
-
   const whole = { unlocks: [], credits: null, teacherOf: null };
   if (brief.load)
     questions.push({
@@ -213,7 +222,7 @@ export function briefQuestions(brief: Brief): Question[] {
       options: ["oficina", "coordinacion"],
       courses,
     });
-  return questions;
+  return orderQuestions(questions);
 }
 
 export type Priority =
@@ -261,9 +270,9 @@ export function groupMessages(
   targets: Readonly<Record<string, Target>>,
 ): MessageDraft[] {
   const messages = new Map<string, MessageDraft>();
-  for (const question of questions) {
-    const to = targets[question.id] ?? question.to;
-    if (to === "nadie") continue;
+  const asked = questions.filter((q) => targets[q.id] !== "nadie");
+  for (const question of orderQuestions(asked)) {
+    const to = (targets[question.id] ?? question.to) as Recipient;
     const teacherOf = to === "profesorado" ? question.teacherOf : null;
     const key = teacherOf ? `${to}:${teacherOf.title}` : to;
     const message = messages.get(key) ?? { key, to, teacherOf, questions: [] };

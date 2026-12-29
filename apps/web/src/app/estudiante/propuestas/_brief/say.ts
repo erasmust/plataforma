@@ -1,8 +1,9 @@
 import type { useTranslations } from "next-intl";
 import { formatAcademicYear, formatCredits } from "../../_home/hero";
-import type { GuideRef } from "./edition-change";
+import type { EditionDifference } from "./edition-change";
 import {
   type Amount,
+  addressOf,
   type Brief,
   type BriefCourse,
   type BriefPoint,
@@ -55,42 +56,78 @@ export function speaker(t: BriefCopy, lang: Lang) {
   const courses = (items: readonly BriefCourse[]) =>
     list.format(items.map(course));
 
-  const value = (kind: string, of: string | Amount) =>
-    typeof of !== "string"
-      ? amount(of)
-      : kind === "semestre"
-        ? t(`${lang}_period`, { value: of })
-        : kind === "practicas"
-          ? number(of)
-          : of;
-  const difference = (d: Edition) =>
-    list.format(
-      d.change.differences.map((x) =>
-        t(`${lang}_difference`, {
-          kind: x.kind,
-          from: value(x.kind, x.from),
-          to: value(x.kind, x.to),
-        }),
-      ),
-    );
-  /** «2025/26», with the day it was read when both are of the same year. */
-  const guideName = (ref: GuideRef, other: GuideRef) =>
-    ref.year === other.year && ref.readOn
+  const difference = (x: EditionDifference) => {
+    const [from, to] =
+      x.kind === "creditos"
+        ? [amount(x.from), amount(x.to)]
+        : x.kind === "practicas"
+          ? [number(x.from), number(x.to)]
+          : x.kind === "semestre"
+            ? [
+                t(`${lang}_period`, { value: x.from }),
+                t(`${lang}_period`, { value: x.to }),
+              ]
+            : lang === "en"
+              ? [x.english.from, x.english.to]
+              : [x.from, x.to];
+    return t(`${lang}_difference`, { kind: x.kind, from, to });
+  };
+  /**
+   * What tells one guide from the other: its year, the day it was read or, when
+   * both are the same, which of the two the proposal uses.
+   */
+  const guideName = ({ change }: Edition, which: "older" | "newer") => {
+    const { [which]: ref, older, newer } = change;
+    if (older.year !== newer.year)
+      return t(`${lang}_guideOf`, { year: year(ref.year) });
+    const [a, b] = [day(older.readOn), day(newer.readOn)];
+    return a && b && a !== b
       ? t(`${lang}_guideReadOn`, {
           year: year(ref.year),
-          date: day(ref.readOn) ?? "",
+          date: (which === "older" ? a : b) ?? "",
         })
-      : year(ref.year);
+      : t(`${lang}_guideRole`, {
+          role: change.cited === which ? "cited" : "other",
+        });
+  };
+  /** The two guides of a change, or one line when they share the address. */
+  function editionLinks(p: Edition): { text: string; href: string }[] {
+    const { older, newer } = p.change;
+    if (older.href && newer.href) {
+      const address = addressOf(newer.href);
+      if (addressOf(older.href) === address)
+        return [{ text: t(`${lang}_sameAddress`), href: address }];
+    }
+    return (["older", "newer"] as const).flatMap((which) => {
+      const { href } = p.change[which];
+      const name = guideName(p, which);
+      return href
+        ? [
+            {
+              text: name.charAt(0).toLocaleUpperCase(locale) + name.slice(1),
+              href,
+            },
+          ]
+        : [];
+    });
+  }
 
   /** What is known about one open point, without its quote. */
   function point(
     p: BriefPoint,
     row: Pick<BriefRow, "originCredits" | "destinationCredits">,
     stay: string,
-  ): string {
+  ): string | null {
     switch (p.kind) {
       case "estado":
         return t(`${lang}_pointStatus`, { value: p.status });
+      case "sin_cita":
+        return t(`${lang}_pointQuote`, { courses: list.format(p.courses) });
+      case "otro_curso":
+        return t(`${lang}_pointOtherYear`, {
+          course: p.course.title,
+          year: year(p.course.year),
+        });
       case "norma": {
         const known =
           p.type === "block_credits" &&
@@ -120,34 +157,45 @@ export function speaker(t: BriefCopy, lang: Lang) {
         return t(`${lang}_pointLanguage`, { course: p.course.title });
       case "sin_guia":
         return t(`${lang}_pointGuide`, { course: p.course.title });
-      case "edicion":
-        return t(`${lang}_pointEdition`, {
-          course: p.course.title,
-          older: guideName(p.change.older, p.change.newer),
-          newer: guideName(p.change.newer, p.change.older),
-          differences: difference(p),
-        });
+      case "edicion": {
+        const { differences } = p.change;
+        if (!p.ask)
+          return t(`${lang}_pointEdition`, {
+            course: p.course.title,
+            older: guideName(p, "older"),
+            newer: guideName(p, "newer"),
+            differences: list.format(differences.map(difference)),
+          });
+        // The question already says the credits and names the two guides.
+        const rest = differences.filter((d) => d.kind !== "creditos");
+        return rest.length > 0
+          ? t(`${lang}_editionDetail`, {
+              also: rest.length < differences.length ? "true" : "false",
+              differences: list.format(rest.map(difference)),
+            })
+          : null;
+      }
     }
   }
 
   /** Which of the two guides counts, with the credits when they change. */
   function editionLead(p: Edition, stay: string | null): string {
-    const { older, newer, differences } = p.change;
+    const { differences } = p.change;
     const credits = differences.find((d) => d.kind === "creditos");
     return credits
       ? t(`${lang}_leadEditionCredits`, {
           course: `${p.course.title} (${p.course.code})`,
           year: year(stay),
           from: amount(credits.from),
-          older: guideName(older, newer),
+          older: guideName(p, "older"),
           to: amount(credits.to),
-          newer: guideName(newer, older),
+          newer: guideName(p, "newer"),
         })
       : t(`${lang}_leadEdition`, {
           course: `${p.course.title} (${p.course.code})`,
           year: year(stay),
-          older: guideName(older, newer),
-          newer: guideName(newer, older),
+          older: guideName(p, "older"),
+          newer: guideName(p, "newer"),
         });
   }
 
@@ -197,10 +245,13 @@ export function speaker(t: BriefCopy, lang: Lang) {
   ) =>
     t(`${lang}_guide`, {
       side,
-      year: year(guide.year),
+      known: guide.year ? "true" : "false",
+      year: guide.year ? formatAcademicYear(guide.year) : "",
       read: guide.readOn ? "true" : "false",
       date: day(guide.readOn) ?? "",
     });
+
+  const lines = (text: string | null) => (text ? [text] : []);
 
   /** The evidence below a question, one line each. */
   function evidence(q: Question, stay: string): string[] {
@@ -208,20 +259,23 @@ export function speaker(t: BriefCopy, lang: Lang) {
       source ? [`«${shortQuote(source.quote, 240)}» ${source.url}`] : [];
     switch (q.kind) {
       case "equivalencia": {
-        const guides = (["destino", "origen"] as const).flatMap((side) => {
-          const quote = q.quotes.find((x) => x.side === side);
-          const items = side === "destino" ? q.destination : q.origin;
-          return quote
-            ? [
-                `${guideLine(side, quote)}: «${shortQuote(quote.text)}» ${quote.plainHref ?? ""}`.trimEnd(),
-              ]
-            : items.flatMap((c) =>
-                c.href ? [`${guideLine(side, c)}, ${c.title}: ${c.href}`] : [],
-              );
-        });
+        const guides = (["destino", "origen"] as const).flatMap((side) =>
+          (side === "destino" ? q.destination : q.origin).flatMap((c) => {
+            const quote = q.quotes.find(
+              (x) => x.side === side && x.course.key === c.key,
+            );
+            return quote
+              ? [
+                  `${guideLine(side, quote)}, ${c.title}: «${shortQuote(quote.text)}» ${quote.plainHref ?? ""}`.trimEnd(),
+                ]
+              : c.href
+                ? [`${guideLine(side, c)}, ${c.title}: ${c.href}`]
+                : [];
+          }),
+        );
         return [
           ...q.points.flatMap((p) => [
-            point(p, q, stay),
+            ...lines(point(p, q, stay)),
             ...(p.kind === "norma" ? rule(p.source) : []),
           ]),
           ...guides,
@@ -229,14 +283,16 @@ export function speaker(t: BriefCopy, lang: Lang) {
       }
       case "edicion":
         return [
-          point(q.point, { originCredits: null, destinationCredits: null }, ""),
-          ...[q.point.change.older, q.point.change.newer].flatMap((g) =>
-            g.href
-              ? // The words of the link are for a browser, not for an email.
-                [
-                  `${guideLine(q.point.side, g)}: ${g.href.replace(/#:~:text=.*$/, "")}`,
-                ]
-              : [],
+          ...lines(
+            point(
+              q.point,
+              { originCredits: null, destinationCredits: null },
+              "",
+            ),
+          ),
+          ...editionLinks(q.point).map(
+            // The words of the link are for a browser, not for an email.
+            ({ text, href }) => `${text}: ${href.replace(/#:~:text=.*$/, "")}`,
           ),
         ];
       case "asignatura":
@@ -274,6 +330,7 @@ export function speaker(t: BriefCopy, lang: Lang) {
     courses,
     day,
     editionLead,
+    editionLinks,
     evidence,
     guideLine,
     lead,
