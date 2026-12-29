@@ -6,8 +6,6 @@
 
 ## Siguiente paso
 
-**Recorrido de la UAM (D52).** Es lo primero. El 29/12/2026 se ensayó en local, con guías públicas reales y la IA apagada, el camino entero hacia Bergen: perfil, 40 asignaturas de la UAM, 40 de Bergen, análisis, unión a mano y versión de la propuesta con su descarga. Queda por resolver, en este orden: el parecido sin IA apenas cruza idiomas (en 3 de 18 asignaturas la esperada sale primera); el Explorador oculta los convenios que empiezan después de hoy, aunque valgan para el curso elegido; las guías que se imparten en dos semestres quedan con periodo desconocido; y la carga nocturna no trae destinos. Como segundo destino se propone AGH con su catálogo de intercambio en inglés («AGH UST International Courses»), que está en el mismo portal y trae 240 asignaturas. El plan de estudios corriente no sirve, porque es de docencia en polaco. Antes hay que leer bien sus créditos. Pázmány no se puede publicar, porque reúne todas sus asignaturas en un PDF.
-
 **Interfaz del estudiante (M6-23 a M6-25, #541).** La interfaz del estudiante se integró en #578 y está en pruebas. Contrastar con estudiantes si entienden que unir una asignatura a mano la deja sin evaluar. El rediseño de la portada queda para después (#197). En Fuentes (#582), comprobar en móvil que los dominios largos se leen completos sin tapar los créditos.
 
 **Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada. Al salir con cambios (#580), comprobar en dispositivos móviles la confirmación de recarga y la vuelta del foco desde la paleta. Revisar por separado las salidas a otras secciones y el botón Atrás.
@@ -175,6 +173,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 29/12/2026 · M6-33. «Plan B» enseña qué pasa si se cae una asignatura del destino y qué otras tratan la materia. Probado en local con guías de la UAM, Bergen y AGH. Falta aprobar sus cuatro fuentes.
 - 29/12/2026 · I2-05a. El glosario local de 500 conceptos coloca primero el título traducido en 12 de 12 comparaciones ficticias con distractores largos. Antes quedaba por detrás en las 12 (D53). En un ensayo local con guías públicas de la UAM y Bergen, la asignatura esperada pasa a salir primera en 14 de 18 casos, cuando antes lo hacía en 3. Con AGH Cracovia pasa de 8 a 12 de 18.
 - 29/12/2026 · I1-17. Se retiran los correos escritos con «[punto]» o con palabras y, en la UAM, el resto de un nombre que sigue en el párrafo siguiente.
 - 29/12/2026 · I1-11. En las pruebas de AGH, el lector distingue los créditos de las horas de la celda vecina y conserva ambas citas cuando dos declaraciones discrepan.
@@ -184,4 +183,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 29/12/2026 · M6-31. La propuesta ofrece las tablas A y B del acuerdo de aprendizaje para copiarlas, con lo que falta por cerrar.
 - 29/12/2026 · I1-17. FU-01 `1.12.0` lee por celdas las tablas del temario. Solo acepta el nuevo orden si las palabras, el resto de los datos y los avisos no cambian. En el piloto ordena 7 de las 11 guías con tabla. Las otras 4 se leen como antes.
 - 29/12/2026 · I1-21. Entra en el plan recoger requisitos previos y evaluación en las guías de destino, con cita y solo como información (D49).
-- 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
