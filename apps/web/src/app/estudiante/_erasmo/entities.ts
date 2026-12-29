@@ -299,6 +299,11 @@ const AGAINST =
 /** Or after it: «Bolonia no me convence». */
 const AGAINST_AFTER =
   /^(no (me )?(convence|gusta|interesa|la quiero|lo quiero)|descartad[oa])\b/;
+/** «Ni Bolonia ni Brno», but not «¿no encaja ni en Bolonia ni en Brno?». */
+const NEITHER =
+  /^((y|pero|pues|entonces|vale) )*(no (me )?(quiero|quisiera|interesan?|gustan?|convencen?|voy|ire|iria)( ir| irme)?( a| en)? )?ni( a| en| con| de)?$/;
+/** «Cambio Bolonia por Brno»: the first one goes out. */
+const SWAP = /\b(cambi\w+|sustitu\w+|reemplaz\w+)( \w+){0,2}$/;
 /** «Bolonia no, Brno» and «Brno, no Bolonia», read with their commas. */
 const ruledOut = (flat: string, word: string, among: boolean) =>
   !/\bpor que\b/.test(flat) &&
@@ -513,10 +518,23 @@ export function entitiesIn(text: string, names: Names): Entities {
       against.includes(before) &&
       JOINED.test(tokens.slice(Math.max(...before.at) + 1, start).join(" "));
     const after = tokens.slice(Math.max(...h.at) + 1).join(" ");
+    const lead = tokens.slice(0, start).join(" ");
+    const next = guessed[n + 1];
+    const swapped =
+      next !== undefined &&
+      SWAP.test(lead) &&
+      /^por( (la|el))?$/.test(
+        tokens
+          .slice(Math.max(...h.at) + 1, Math.min(...next.at))
+          .filter((w) => !EMPTY.has(w) || w === "por")
+          .join(" "),
+      );
     if (
       joined ||
+      swapped ||
+      NEITHER.test(lead) ||
       ruledOut(flat, tokens[start] ?? "", guessed.length > 1) ||
-      AGAINST.test(tokens.slice(0, start).join(" ")) ||
+      AGAINST.test(lead) ||
       AGAINST_AFTER.test(after)
     )
       against.push(h);

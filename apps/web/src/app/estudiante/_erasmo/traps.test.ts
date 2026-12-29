@@ -98,6 +98,53 @@ type Trap = [
  * answer fails.
  */
 const TRAPS: Trap[] = [
+  [
+    "base",
+    "Ni Bolonia ni Brno, qué encaja",
+    ["fit"],
+    /otros destinos\?.*Łódź.*Dresde/,
+    /Bolonia|Brno/,
+  ],
+  [
+    "base",
+    "no quiero ir ni a bolonia ni a brno, que plazos tengo",
+    ["deadlines"],
+    /otros destinos\?.*Łódź.*Dresde/,
+    /Bolonia|Brno/,
+  ],
+  [
+    "base",
+    "redes no encaja ni en bolonia ni en brno, por que",
+    ["why"],
+    /^\{Redes I · Bolonia/,
+  ],
+  [
+    "base",
+    "cambio Bolonia por Brno",
+    ["fit"],
+    /^\{Brno \(demostración\)\}/,
+    /Bolonia/,
+  ],
+  [
+    "base",
+    "cambio Bolonia por Brno, que plazos tengo",
+    ["deadlines"],
+    /^\{Brno \(demostración\)\}/,
+    /Bolonia/,
+  ],
+  [
+    "base",
+    "sistemas abiertos en Brno",
+    ["fit"],
+    /¿Te refieres a…\?.*Sistemas Operativos/,
+    /no propone/,
+  ],
+  [
+    "base",
+    "plazos abiertos en bolonia",
+    ["deadlines"],
+    /^\{Bolonia.*Learning Agreement/,
+  ],
   ["base", "Hola Erasmo, qué puedo preguntarte", ["abilities"], /Soy Erasmo/],
   ["base", "que cosas puedo preguntarte", ["abilities"], /Soy Erasmo/],
   ["base", "¿qué te puedo preguntar?", ["abilities"], /Soy Erasmo/],

@@ -188,7 +188,8 @@ export const SUBJECTS = new Set(
   dinero precios clima mapas practicas maquina maquinas humano humana humanos
   humanas cuentas costes robot robots digital digitales real reales moderna
   moderno actual nueva nuevas programa programas salud vida arte artes ciencia
-  ciencias`
+  ciencias abierto abierta abiertos abiertas cerrado cerrada cerrados cerradas
+  especial especiales`
     .trim()
     .split(/\s+/),
 );

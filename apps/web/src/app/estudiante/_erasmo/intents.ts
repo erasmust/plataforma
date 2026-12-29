@@ -397,7 +397,7 @@ export const taskIn = (text: string): Task | undefined =>
   TASK_RULES.find(([, pattern]) => pattern.test(text))?.[0];
 
 const WHERE =
-  /\b(donde (esta|estan|veo|encuentro|puedo|se|miro|busco|consulto|aparece|aparecen|salen|sale|tengo|cambio|edito|guardo|descargo|elijo|pongo)|en que (parte|pagina|apartado|sitio|seccion|pantalla)|como (llego|voy|entro|accedo|encuentro)|llevame|abre(me)?|abrir|^(quiero )?ir a|ensename|muestrame|no encuentro|quiero (ver|ir|entrar))\b/;
+  /\b(donde (esta|estan|veo|encuentro|puedo|se|miro|busco|consulto|aparece|aparecen|salen|sale|tengo|cambio|edito|guardo|descargo|elijo|pongo)|en que (parte|pagina|apartado|sitio|seccion|pantalla)|como (llego|voy|entro|accedo|encuentro)|llevame|abre(me)?|abrir|^(quiero )?ir a|ensename|muestrame|no encuentro|(?<!\bno )quiero (ver|ir|entrar))\b/;
 
 const GREETING =
   /^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|ey|hi|hello|que tal|como estas|gracias|muchas gracias|mil gracias|vale|ok|okey|perfecto|genial|adios|hasta luego|hasta manana|chao|chau|bien|eso es todo|nada mas|era eso|grax|listo|entendido)( (erasmo|gracias|eso es todo|es todo|ya esta|nada mas|era eso|de momento|por ahora|hola|que tal|buenas|muchas|por todo|por la ayuda|crack|tio|tia|a todos|como estas|vale|ok|perfecto|genial|adios|grax|me (ha servido|has ayudado|sirve)|un monton|mucho|de nuevo|hasta luego|chao|eres de (gran|mucha) ayuda|eres genial))*$/;
