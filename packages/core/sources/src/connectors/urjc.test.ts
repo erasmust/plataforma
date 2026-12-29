@@ -296,6 +296,13 @@ describe("English teaching guides (I1-17)", () => {
       },
     );
 
+    it("keeps the review when a closing heading repeats on the same page", async () => {
+      const heading = "IV.B.-Actividades formativas";
+      const result = await read([...topics, heading, "Presas", heading]);
+      expect(result.fields.contents).not.toContain("Presas");
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
     it("keeps the review for a label right after an unnamed row", async () => {
       const result = await read(
         [...topics, "Persona Reservada"],

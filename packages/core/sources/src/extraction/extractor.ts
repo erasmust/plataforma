@@ -1663,11 +1663,14 @@ function ambiguousOnlyInUnreadTail(
   )
     return false;
   let last = 0;
-  for (const section of sections.slice(start)) {
+  let page = sections[start]?.page;
+  for (const section of sections.slice(start + 1)) {
     const next = position(section);
     // A heading repeats only when its section continues on another page.
-    if (next !== last && next !== last + 1) return false;
+    const follows = next === last ? section.page !== page : next === last + 1;
+    if (!follows) return false;
     last = next;
+    page = section.page;
   }
   if (last < tail.headings.length - 2) return false;
   if (
