@@ -392,6 +392,99 @@ describe("the minimum of the rule", () => {
   });
 });
 
+describe("the totals of the agreement", () => {
+  const RULE = { maximum: "1", system: "ECTS" };
+  /** 6 at home for `credits` abroad, twice, and one free course. */
+  const plan = (
+    credits: string,
+    free: string,
+    balance: SemesterFallbackInput["balance"] = RULE,
+    system = "ECTS",
+  ) =>
+    lose(
+      semester(
+        { o1: { subject: "graphs" }, o2: { subject: "networks" } },
+        {
+          d1: { subject: "graphs", credits, system },
+          d2: { subject: "networks", credits: "6", system },
+          x: { subject: "graphs", credits: free, system },
+        },
+        [
+          [["o1"], ["d1"]],
+          [["o2"], ["d2"]],
+        ],
+        { balance },
+      ),
+      "d1",
+    );
+  const totals = (f: CourseFallback) =>
+    f.alternatives[0]?.doubts.find((d) => d.code === "totales");
+
+  it("10 abroad for 6 at home is a question, not a refusal", () => {
+    const f = plan("6", "10");
+    expect(totals(f)).toEqual({
+      code: "totales",
+      balance: {
+        destination: ects("16"),
+        origin: ects("12"),
+        difference: ects("4"),
+        state: "fuera",
+      },
+    });
+    // It is still a whole replacement, kept for the course.
+    expect(f.alternatives[0]?.strength).toBe("completa");
+    expect(f.level).toBe("propio");
+    expect(f.discarded).toEqual([]);
+  });
+
+  it.each([
+    ["6", undefined],
+    ["6.5", "excepcion"],
+    ["7", "excepcion"],
+    ["7.01", "fuera"],
+    ["5", "excepcion"],
+    ["4.99", "fuera"],
+  ])("a replacement of %s credits: %s", (free, state) => {
+    const doubt = totals(plan("6", free));
+    expect(doubt?.code === "totales" ? doubt.balance.state : undefined).toBe(
+      state,
+    );
+  });
+
+  it("looks at the whole agreement, not at each match", () => {
+    // 7 for 6 and 5 for 6: no match is even and the total is.
+    const f = lose(
+      semester(
+        { o1: { subject: "graphs" }, o2: { subject: "networks" } },
+        {
+          d1: { subject: "graphs", credits: "7" },
+          d2: { subject: "networks", credits: "5" },
+          x: { subject: "graphs", credits: "7" },
+        },
+        [
+          [["o1"], ["d1"]],
+          [["o2"], ["d2"]],
+        ],
+        { balance: RULE },
+      ),
+      "d1",
+    );
+    expect(totals(f)).toBeUndefined();
+    expect(f.balance.before?.state).toBe("igual");
+    expect(f.balance.after).toMatchObject({
+      difference: ects("1"),
+      state: "excepcion",
+    });
+  });
+
+  it("says nothing without a rule or in another credit system", () => {
+    for (const f of [plan("6", "10", null), plan("6", "10", RULE, "CATS")]) {
+      expect(totals(f)).toBeUndefined();
+      expect(f.balance.after).toBeNull();
+    }
+  });
+});
+
 describe("what can take its place", () => {
   it("offers a free course with words in common, always as not evaluated", () => {
     const f = lose(

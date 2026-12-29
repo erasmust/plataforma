@@ -181,7 +181,7 @@ function replacements(
     scope: {
       institutionId: "origin",
       centreId: null,
-      degreeId: null,
+      degreeId: "degree",
       studyPlanId: null,
     },
     mobilityPeriod: "S1",

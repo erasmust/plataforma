@@ -151,6 +151,8 @@ export {
   evaluatePeriodCompatibility,
 } from "./compatibility.ts";
 export {
+  type Balance,
+  type BalanceRule,
   type CourseFallback,
   type EvaluatedBlock,
   type FallbackAlternative,

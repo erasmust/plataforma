@@ -77,6 +77,23 @@ export type SemesterFallbackInput = {
   /** Whether the student speaks one of them; null when it is not known. */
   speaks: (languages: readonly string[]) => boolean | null;
   vectorsByEditionId?: ReadonlyMap<string, readonly number[]>;
+  /** Null when no sourced rule on the totals covers this student. */
+  balance?: BalanceRule | null;
+};
+
+/**
+ * A rule that asks for the same total on both sides of the agreement and
+ * lets the coordinator accept a difference, up to a maximum. It is about the
+ * whole agreement, not about each match.
+ */
+export type BalanceRule = { maximum: string; system: string };
+
+export type Balance = {
+  destination: AnalysisCreditAmount;
+  origin: AnalysisCreditAmount;
+  difference: AnalysisCreditAmount;
+  /** `excepcion`: only if the coordinator sees fit. */
+  state: "igual" | "excepcion" | "fuera";
 };
 
 /** Known and unknown facts of an alternative that the student has to settle. */
@@ -95,6 +112,7 @@ export type FallbackDoubt =
   | { code: "deja_origen"; courses: string[] }
   | { code: "suelta_destino"; courses: string[] }
   | { code: "semestre_con_menos"; missing: AnalysisCreditAmount }
+  | { code: "totales"; balance: Balance }
   | { code: "norma"; verdict: AnalysisRuleVerdict };
 
 export type SharedWord = {
@@ -195,6 +213,8 @@ export type CourseFallback = {
   /** Origin credits in complete matches. */
   originCredits: CreditChange;
   minimum: { before: MinimumLoad[]; after: MinimumLoad[] };
+  /** Null without a rule, or when the totals cannot be compared. */
+  balance: { before: Balance | null; after: Balance | null };
   alternatives: FallbackAlternative[];
   discarded: FallbackDiscard[];
   /** Free guides that were looked at. */
@@ -313,6 +333,37 @@ function minimumLoad(input: SemesterFallbackInput, load: Load): MinimumLoad[] {
       },
     ];
   });
+}
+
+/** A question for the coordinator, never a reason to leave anything out. */
+function balanceOf(input: SemesterFallbackInput, load: Load): Balance | null {
+  const { balance: rule } = input;
+  const { destination, origin } = load;
+  if (
+    !rule ||
+    !destination ||
+    !origin ||
+    destination.system !== rule.system ||
+    origin.system !== rule.system
+  )
+    return null;
+  const units =
+    parseExactDecimalUnits(destination.amount) -
+    parseExactDecimalUnits(origin.amount);
+  const difference = {
+    amount: formatExactDecimalUnits(units < 0n ? -units : units),
+    system: rule.system,
+  };
+  return {
+    destination,
+    origin,
+    difference,
+    state: isZero(difference)
+      ? "igual"
+      : compareExactCredits(difference.amount, rule.maximum) > 0
+        ? "fuera"
+        : "excepcion",
+  };
 }
 
 function creditRule(
@@ -654,6 +705,9 @@ function alternativeOf(
     if (verdict.verdict !== "cumple") doubts.push({ code: "norma", verdict });
   if (lost && !isZero(lost))
     doubts.push({ code: "semestre_con_menos", missing: lost });
+  const balance = balanceOf(input, semester);
+  if (balance && balance.state !== "igual")
+    doubts.push({ code: "totales", balance });
   doubts.push(...guideDoubts(input, loss, courses));
 
   const words: SharedWord[] = [];
@@ -981,6 +1035,16 @@ function fallbackOf(
     ),
     destinationCredits,
     originCredits,
+    balance: {
+      before: balanceOf(input, {
+        destination: destinationCredits.before,
+        origin: originCredits.before,
+      }),
+      after: balanceOf(input, {
+        destination: destinationCredits.after,
+        origin: originCredits.after,
+      }),
+    },
     minimum: {
       before: minimumLoad(input, {
         destination: destinationCredits.before,
