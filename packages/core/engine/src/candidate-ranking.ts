@@ -282,6 +282,37 @@ function analyzeEdition(edition: AnalysisEditionInput): AnalyzedText {
   );
 }
 
+/**
+ * Words of a guide by the folded stem that the ranking compares, as they are
+ * written: the first of each in the title, then in the syllabus. They let a
+ * reader check with their own eyes what two guides have in common. It takes
+ * no part in any score.
+ */
+export function academicWordsByStem(
+  edition: Pick<
+    AnalysisEditionInput,
+    "title" | "contents" | "learningOutcomes"
+  >,
+): Map<string, { word: string; inTitle: boolean }> {
+  const result = new Map<string, { word: string; inTitle: boolean }>();
+  const add = (text: string, inTitle: boolean) => {
+    for (const word of text.normalize("NFC").split(/[^\p{L}\p{N}\p{M}]+/gu)) {
+      const tokens = tokenize(word);
+      const [token] = tokens;
+      // A number or a word the ranking would split names no subject.
+      if (!token || tokens.length > 1 || /\d/.test(word)) continue;
+      const stem = stemToken(token);
+      if (!result.has(stem)) result.set(stem, { word, inTitle });
+    }
+  };
+  add(edition.title, true);
+  add(
+    [edition.contents ?? "", edition.learningOutcomes ?? ""].join(" "),
+    false,
+  );
+  return result;
+}
+
 function inverseDocumentFrequency(
   corpus: CandidateRankingCorpus | null,
   frequencies: "term" | "gram",
