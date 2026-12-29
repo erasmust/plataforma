@@ -257,7 +257,10 @@ const kept = (page: Page) =>
   page.evaluate(() => sessionStorage.getItem("erasmust-erasmo"));
 
 async function askDeadlines(page: Page) {
+  // Later, a session that has just ended would close the page on its answer.
+  const visit = page.waitForResponse("**/api/estudiante/inicio/visita");
   await page.goto("/estudiante");
+  await visit;
   await opener(page).click();
   await field(page).fill("que plazos tengo");
   await page.keyboard.press("Enter");
