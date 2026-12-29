@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 29/12/2026 · M6-13 y M6-26. La interfaz del estudiante se pule en móvil, tableta y teclado: áreas táctiles de 44 px, foco visible y tabla de Comparar que cabe. Reintentar en la bienvenida nunca guarda sin asignaturas, y Documentos avisa de una versión atrasada.
 - 28/12/2026 · M6-13, M6-21 e I2-06a. Las pantallas del estudiante distinguen si falta la guía, si no tenemos la asignatura en su plan o si el plan no se puede comprobar. Los análisis que se quedaron sin trabajo se revisan en una sola pasada.
 - 28/12/2026 · S-07. La baja no deja nada escrito mientras se tramita y la pantalla dice qué se conserva. Los registros de errores guardan solo la clase y el código. Un borrador ocupa como máximo 1,5 MiB.
 - 28/12/2026 · M6-20. En Destinos, deshacer repone la nota, el puesto y la oferta confirmados por el servidor, los finalistas no comparten puesto y «Sin docencia en inglés» solo aparece si se entienden todas las guías.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · I2-10. El PDF de las versiones nuevas incluye las citas de las dos universidades, usa la tipografía de la marca y avisa de lo que no puede mostrar. Una propuesta que no cabe en un PDF se rechaza al guardar la versión, con el motivo.
 - 28/12/2026 · I1-07. En la mesa del equipo, dos personas ya no se sobrescriben al editar, los formularios conservan lo escrito tras un error y solo se publica la extracción que se ha leído.
 - 28/12/2026 · I2-06a (#30). Un análisis interrumpido se cierra o se reintenta sin quedarse «Analizando…», y pedir dos veces el mismo no lo duplica. Un bloque con varias asignaturas toma el peor resultado de sus normas.
-- 28/12/2026 · I2-10. Eliminar un borrador o guardar una versión exige la revisión que ha visto el estudiante. Una evaluación que ya no está al día se guarda en la versión como «Sin evaluar»; las versiones anteriores no cambian.

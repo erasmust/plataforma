@@ -81,7 +81,7 @@ export async function MotorProposalChecks({
           <Button
             asChild
             variant="outline"
-            className="min-h-11 bg-surface md:min-h-9"
+            className="min-h-11 bg-surface md:pointer-fine:min-h-9"
           >
             <Link href={proposal.href}>
               {tm(

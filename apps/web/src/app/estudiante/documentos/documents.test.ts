@@ -55,6 +55,45 @@ const recent = version("new", "west", 1, "2026-03-20T01:00:00Z");
 const index = documentIndex([old, recent]);
 
 describe("M6-15 · immutable proposal index", () => {
+  it("says when a version is not what the student has today", () => {
+    const of = (id: string, number: number, draftId: string | null) => ({
+      ...version(id, "east", number, "2026-03-19T10:00:00Z"),
+      draftId,
+      createdAt: new Date("2026-03-19T10:00:00Z"),
+    });
+    const drafts = (hour: number) => [
+      { id: "d", updatedAt: new Date(Date.UTC(2026, 2, 19, hour)) },
+    ];
+    const behind = (hour: number) =>
+      Object.fromEntries(
+        documentIndex(
+          [
+            of("v1", 1, "d"),
+            of("v2", 2, "d"),
+            { ...of("lost", 1, null), destinationInstitutionId: "west" },
+          ],
+          drafts(hour),
+        ).documents.map((d) => [d.id, d.behind]),
+      );
+    expect(behind(9)).toEqual({
+      v1: { kind: "newer", number: 2 },
+      v2: null,
+      lost: null,
+    });
+    expect(behind(11).v2).toEqual({ kind: "changed" });
+
+    // Deleted and made again: the version of the first draft is behind too.
+    expect(
+      documentIndex([of("v1", 1, null), of("v0", 2, "gone"), of("v3", 3, "d")])
+        .documents.map((d) => [d.id, d.behind])
+        .sort(),
+    ).toEqual([
+      ["v0", { kind: "newer", number: 3 }],
+      ["v1", { kind: "newer", number: 3 }],
+      ["v3", null],
+    ]);
+  });
+
   it("sorts by the saved instant across destinations, with a deterministic tie break", () => {
     const a = version("a", "north", 1, recent.snapshot.savedAt);
     expect(documentIndex([recent, old, a]).documents.map((d) => d.id)).toEqual([

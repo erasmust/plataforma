@@ -19,12 +19,15 @@ export type DestinationOption = {
 
 export function AnalysisRequestForm({
   destinations,
+  suggested,
 }: {
   destinations: readonly DestinationOption[];
+  /** The one already chosen: never one that has its analysis above. */
+  suggested: string | undefined;
 }) {
   const router = useRouter();
   const t = useTranslations("StudentAnalysis");
-  const [destinationId, setDestinationId] = useState(destinations[0]?.id ?? "");
+  const [destinationId, setDestinationId] = useState(suggested ?? "");
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<FormErrors | null>(null);
 

@@ -331,6 +331,11 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       page.locator("section[aria-labelledby=balanza] time"),
     ).toHaveText(/^Analizado /);
 
+    // Three of the four saved destinations are here; the rest, one step away.
+    await expect(
+      page.getByRole("link", { name: "Ver los 4 guardados" }),
+    ).toHaveAttribute("href", "/estudiante/comparar/guardados");
+
     // The main piece (M6-19): demonstrable credits, one primary button and
     // the phases of the mobility.
     await expect(
@@ -874,6 +879,17 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       "section[aria-labelledby=balanza] a[data-sheet]",
     );
     await expect(courses).toHaveCount(5);
+    // The other destinations and the sources of a date are full targets.
+    for (const target of [
+      ...(await page
+        .getByRole("navigation", { name: "Cambiar de destino" })
+        .getByRole("link")
+        .all()),
+      page.getByText("Fuente", { exact: true }).first(),
+    ]) {
+      await expect(target).toBeVisible();
+      expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
     const sheet = page.getByRole("dialog", {
       name: "Redes I frente a Reti di Calcolatori",
     });

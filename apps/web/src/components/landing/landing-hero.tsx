@@ -243,7 +243,7 @@ export function LandingHero() {
             />
             <Link
               href="#plataforma"
-              className="rounded-sm border-b border-foreground/65 pb-0.5 text-xs font-medium text-foreground transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              className="relative rounded-sm border-b after:absolute after:inset-x-0 after:-inset-y-3 border-foreground/65 pb-0.5 text-xs font-medium text-foreground transition-colors hover:border-accent-text hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
               {t("heroSecondaryCta")}
             </Link>
@@ -253,7 +253,7 @@ export function LandingHero() {
           <div className="pointer-events-auto order-3 flex flex-col gap-2.5 pt-1 md:order-none md:col-span-5 md:col-start-8 md:row-start-1 md:items-end md:self-end md:pt-0 md:text-right lg:col-span-4 lg:col-start-1 lg:items-start lg:text-left">
             <div className="flex items-center justify-between gap-3 md:flex-col md:items-end md:gap-2.5 lg:items-start">
               <div className="order-2 flex items-center gap-2.5 md:order-1">
-                <span className="font-data text-xs tracking-[0.12em] text-foreground">
+                <span className="font-data text-xs whitespace-nowrap tracking-[0.12em] text-foreground">
                   {activeSlide.index} / 03
                 </span>
                 <button
@@ -268,7 +268,7 @@ export function LandingHero() {
                       : t("heroPauseAutoplay")
                   }
                   aria-pressed={playbackOff}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-foreground/65 bg-background/40 text-foreground transition-colors hover:border-foreground hover:bg-background/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="relative inline-flex h-8 w-8 after:absolute after:-inset-1.5 cursor-pointer items-center justify-center rounded-full border border-foreground/65 bg-background/40 text-foreground transition-colors hover:border-foreground hover:bg-background/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {playbackOff ? (
                     <svg
@@ -309,7 +309,7 @@ export function LandingHero() {
                       })}
                       onClick={() => selectSlide(idx)}
                       className={cn(
-                        "group relative h-9 w-14 shrink-0 cursor-pointer overflow-hidden border bg-background transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-10 lg:w-16",
+                        "group relative h-9 w-14 pointer-coarse:h-11 shrink-0 cursor-pointer overflow-hidden border bg-background transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-10 lg:w-16",
                         isActive
                           ? "border-foreground opacity-100"
                           : "border-foreground/45 opacity-75 hover:opacity-100",

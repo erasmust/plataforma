@@ -18,10 +18,10 @@ export const SELECT_CLASS = `h-12 w-full min-w-0 rounded-md border border-input 
 export const TEXTAREA_CLASS = `min-h-20 w-full rounded-md border border-input bg-surface px-3.5 py-2.5 text-base placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
 
 /** A quiet action on its own line: a full touch target on phones. */
-export const TEXT_ACTION = `inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-50 md:min-h-6 ${FOCUS}`;
+export const TEXT_ACTION = `inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover disabled:cursor-not-allowed disabled:opacity-50 md:pointer-fine:min-h-6 ${FOCUS}`;
 
 /** Summary of a folded part, with its own chevron. */
-export const SUMMARY = `flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm md:min-h-8 [&::-webkit-details-marker]:hidden ${FOCUS}`;
+export const SUMMARY = `flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden ${FOCUS}`;
 
 /** Only http(s) URLs are rendered as links to an original source. */
 export function safeSourceHref(url: string | null): string | null {

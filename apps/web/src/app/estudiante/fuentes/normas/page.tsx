@@ -155,7 +155,7 @@ async function Sheet({ sheet: s }: { sheet: RuleSheet }) {
             </p>
             <Link
               href="/estudiante/plan"
-              className={`mt-2 inline-flex min-h-11 items-center text-sm lg:min-h-8 ${LINK}`}
+              className={`mt-2 inline-flex min-h-11 items-center text-sm lg:pointer-fine:min-h-8 ${LINK}`}
             >
               {t("openPlan")}
             </Link>

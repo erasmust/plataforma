@@ -25,6 +25,8 @@ export type FitCell = {
   href: string | null;
   /** Courses of the destination in the block. */
   titles: string[];
+  /** Other chosen courses in the same block: one equivalence, not several. */
+  sharedWith: string[];
   /** Questions for coordination, never counted without evaluation. */
   doubts: number;
   /** Those questions, as the analysis words them. */
@@ -95,6 +97,7 @@ export const unknownCell = (courseId: string): FitCell => ({
   status: "sin_analisis",
   href: null,
   titles: [],
+  sharedWith: [],
   doubts: 0,
   questions: [],
   needsReview: false,
@@ -187,6 +190,7 @@ export function courseFit(input: CourseFitInput): CourseFit {
       courseId,
       href: null,
       titles: [],
+      sharedWith: [],
       doubts: 0,
       questions: [],
       needsReview: false,
@@ -215,14 +219,25 @@ export function courseFit(input: CourseFitInput): CourseFit {
         };
       case "bloque": {
         const { block } = result;
+        const status = a.isPartial ? "sin_evaluar" : block.status;
         const open = a.isPartial ? [] : block.doubts.filter(isOpenQuestion);
         return {
           ...base,
-          status: a.isPartial ? "sin_evaluar" : block.status,
+          status,
           href: motor(block.id),
           titles: block.destinationCourseEditionIds.flatMap(
             (id) => editions.get(id)?.title || [],
           ),
+          // Not evaluated is not an equivalence, of one course or of several.
+          sharedWith:
+            status === "sin_evaluar"
+              ? []
+              : block.originCourseEditionIds.flatMap((id) => {
+                  const other = editions.get(id);
+                  return other && other.courseId !== courseId
+                    ? other.title?.trim() || other.code || []
+                    : [];
+                }),
           doubts: open.length,
           questions: open.map((d) => d.message),
           needsReview,

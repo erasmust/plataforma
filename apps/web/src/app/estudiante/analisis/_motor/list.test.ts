@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type AnalysisListInput, analysisList } from "./list";
+import {
+  type AnalysisListInput,
+  analysisList,
+  suggestedDestination,
+} from "./list";
 
 const at = (iso: string) => new Date(iso);
 
@@ -117,5 +121,14 @@ describe("analysisList (M6-09, block 5)", () => {
         (r) => r.destinationId === "bo",
       ),
     ).toHaveLength(1);
+  });
+
+  it("first offers a destination that has no analysis yet", () => {
+    const options = [{ id: "bo" }, { id: "br" }];
+    const done = (id: string) => ({ destinationInstitutionId: id });
+    expect(suggestedDestination(options, [done("bo")])).toBe("br");
+    expect(
+      suggestedDestination(options, [done("bo"), done("br")]),
+    ).toBeUndefined();
   });
 });

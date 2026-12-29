@@ -673,7 +673,6 @@ export function CoursesStep({
   removed,
   unchecked,
   onToggle,
-  onRetry,
 }: {
   heading: ReactNode;
   state: "loading" | "ready" | "failed";
@@ -688,7 +687,6 @@ export function CoursesStep({
   /** Chosen before, while the catalogue has not said if it offers them. */
   unchecked: number;
   onToggle: (courseId: string, on: boolean) => void;
-  onRetry: () => void;
 }) {
   const t = useTranslations("StudentWelcome");
   const tCourses = useTranslations("StudentCourses");
@@ -721,9 +719,6 @@ export function CoursesStep({
               ? t("coursesFailedWithSelection", { count: unchecked })
               : t("coursesFailedBody")}
           </p>
-          <button type="button" onClick={onRetry} className={TEXT_ACTION}>
-            {t("coursesRetry")}
-          </button>
         </div>
       ) : null}
       {state === "ready" && courses.length === 0 ? (

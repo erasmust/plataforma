@@ -2,6 +2,9 @@ import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 
 /** What the browser also needs of the plan: no server module here. */
 
+/** Title of the course in view, which takes the focus its button lost. */
+export const PLAN_COURSE_ID = "asignatura-elegida";
+
 /** Solid when recommended; hatched while something is open. */
 export const STATUS_BAR: Record<
   ProposalBlock["status"] | "desactualizada",

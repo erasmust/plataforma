@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { requireAccess } from "../../../../lib/access";
+import { countryName } from "../../_home/country";
 import { DestinationArt } from "../../_home/destination-art";
 import { formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
@@ -44,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const CHIP = `inline-flex min-h-11 max-w-full shrink-0 items-center gap-1.5 rounded-[7px] px-[11px] text-sm text-foreground md:min-h-[34px] ${FOCUS}`;
+const CHIP = `inline-flex min-h-11 max-w-full shrink-0 items-center gap-1.5 rounded-[7px] px-[11px] text-sm text-foreground md:pointer-fine:min-h-[34px] ${FOCUS}`;
 const CHIP_OFF = "border border-border-strong bg-surface hover:bg-soft";
 const CHIP_ON = "border-[1.5px] border-accent-text bg-accent-soft";
 /** The two filters of the Explorer that make sense on a map. */
@@ -58,6 +59,7 @@ function Dot({ status }: { status: MapStatus }) {
   return (
     <span
       aria-hidden="true"
+      data-swatch=""
       className={`size-[9px] shrink-0 rounded-full ${STATUS_DOT[status]}`}
     />
   );
@@ -149,7 +151,7 @@ async function CountryCard({
         <Link
           href={closeHref}
           scroll={false}
-          className={`flex size-11 items-center justify-center rounded-md text-foreground hover:bg-soft md:size-9 ${FOCUS}`}
+          className={`flex size-11 items-center justify-center rounded-md text-foreground hover:bg-soft md:pointer-fine:size-9 ${FOCUS}`}
         >
           <Icon name="close" size={16} strokeWidth={1.8} />
           <span className="sr-only">{t("close")}</span>
@@ -268,12 +270,15 @@ async function MapScreen({
     c.title || c.code || t("course");
 
   return (
-    <div className="flex flex-col bg-surface lg:grid lg:h-dvh lg:grid-cols-[minmax(360px,0.72fr)_minmax(0,1fr)]">
-      <div className="contents lg:block lg:overflow-x-hidden lg:overflow-y-auto lg:pt-6 lg:pr-6 lg:pb-10 lg:pl-7">
-        <header className="order-0 px-4 pt-[18px] pb-3.5 sm:px-7 lg:p-0 lg:pb-3.5">
+    // The map is between the filters and the list, as seen on a phone, so the
+    // keyboard follows the same order; from 1024 px it stays on the right, out
+    // of the column that scrolls.
+    <div className="bg-surface lg:relative lg:h-dvh">
+      <div className="lg:h-full lg:w-[max(360px,42%)] lg:overflow-x-hidden lg:overflow-y-auto lg:pt-6 lg:pr-6 lg:pb-10 lg:pl-7">
+        <header className="px-4 pt-[18px] pb-3.5 sm:px-7 lg:p-0 lg:pb-3.5">
           <h1
             tabIndex={-1}
-            className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="text-[20px] leading-[1.3] font-semibold tracking-[-0.02em] text-balance text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {course ? t("title") : t("titleEmpty")}
           </h1>
@@ -303,7 +308,7 @@ async function MapScreen({
                         aria-current={
                           c.courseId === course.courseId ? "true" : undefined
                         }
-                        className={`flex min-h-11 items-center justify-between gap-3 rounded-md px-2.5 text-foreground hover:bg-stone aria-current:font-semibold md:min-h-9 ${FOCUS}`}
+                        className={`flex min-h-11 items-center justify-between gap-3 rounded-md px-2.5 text-foreground hover:bg-stone aria-current:font-semibold md:pointer-fine:min-h-9 ${FOCUS}`}
                       >
                         {nameOf(c)}
                         {c.courseId === course.courseId ? (
@@ -379,7 +384,42 @@ async function MapScreen({
           ) : null}
         </header>
 
-        <div className="order-2 px-4 pt-5 pb-28 sm:px-7 lg:p-0">
+        <MapPane
+          // Other countries on the map, another frame.
+          key={map.countries.map((c) => c.code).join()}
+          closeHref={href()}
+          className="h-[56dvh] min-h-[340px] lg:absolute lg:inset-y-0 lg:right-0 lg:left-[max(360px,42%)] lg:h-full"
+          pins={map.countries.map((c) => ({
+            code: c.code,
+            name: c.name,
+            count: c.destinations.length,
+            status: c.status,
+            statuses: statusCounts(c),
+            x: c.x,
+            y: c.y,
+            href: c.code === open?.code ? href() : href({ country: c.code }),
+          }))}
+          origin={origin ? { ...origin, name: countryName(origin.code) } : null}
+          frame={mapFrame([...map.countries, ...(origin ? [origin] : [])])}
+          selected={open?.code ?? null}
+          legend={
+            <ul
+              aria-label={t("legend")}
+              className="flex flex-wrap gap-x-3 gap-y-0.5 rounded-[8px] bg-surface/95 px-2.5 py-1.5 text-xs lg:gap-x-4 lg:px-3 lg:py-2 lg:text-[13px] text-muted-foreground"
+            >
+              {MAP_STATUSES.map((status) => (
+                <li key={status} className="flex items-center gap-1.5">
+                  <Dot status={status} />
+                  {t("status", { status })}
+                </li>
+              ))}
+            </ul>
+          }
+        >
+          {open ? <CountryCard country={open} closeHref={href()} /> : null}
+        </MapPane>
+
+        <div className="px-4 pt-5 pb-28 sm:px-7 lg:p-0">
           {map.destinations.length ? (
             <ul
               aria-label={t("listLabel")}
@@ -425,43 +465,6 @@ async function MapScreen({
           </div>
         </div>
       </div>
-
-      <MapPane
-        // Other countries on the map, another frame.
-        key={map.countries.map((c) => c.code).join()}
-        closeHref={href()}
-        className="order-1 h-[56dvh] min-h-[340px] lg:h-full"
-        pins={map.countries.map((c) => ({
-          code: c.code,
-          name: c.name,
-          count: c.destinations.length,
-          status: c.status,
-          statuses: statusCounts(c),
-          x: c.x,
-          y: c.y,
-          href: c.code === open?.code ? href() : href({ country: c.code }),
-        }))}
-        origin={
-          origin ? { ...origin, name: data.originCountry ?? origin.code } : null
-        }
-        frame={mapFrame([...map.countries, ...(origin ? [origin] : [])])}
-        selected={open?.code ?? null}
-        legend={
-          <ul
-            aria-label={t("legend")}
-            className="flex flex-wrap gap-x-3 gap-y-0.5 rounded-[8px] bg-surface/95 px-2.5 py-1.5 text-xs lg:gap-x-4 lg:px-3 lg:py-2 lg:text-[13px] text-muted-foreground"
-          >
-            {MAP_STATUSES.map((status) => (
-              <li key={status} className="flex items-center gap-1.5">
-                <Dot status={status} />
-                {t("status", { status })}
-              </li>
-            ))}
-          </ul>
-        }
-      >
-        {open ? <CountryCard country={open} closeHref={href()} /> : null}
-      </MapPane>
     </div>
   );
 }

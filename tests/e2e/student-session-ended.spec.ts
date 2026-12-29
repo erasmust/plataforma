@@ -181,12 +181,15 @@ test("undoing can still be done after the session comes back", async ({
   await page.goto("/estudiante/comparar/guardados");
   const cards = main(page).locator("[data-saved]");
   const saved = cards.filter({
-    has: page.getByRole("button", { name: /^Quitar(?! de finalistas)/ }),
+    has: page.getByRole("button", {
+      name: /^Guardar .+ en estudio$/,
+      pressed: true,
+    }),
   });
   const before = await saved.count();
   await saved
     .first()
-    .getByRole("button", { name: /^Quitar(?! de finalistas)/ })
+    .getByRole("button", { name: /^Guardar .+ en estudio$/, pressed: true })
     .click();
   await expect(undo).toBeEnabled();
   await expect(saved).toHaveCount(before - 1);
@@ -201,7 +204,7 @@ test("a removal cut off by the end of the session is not left without a word", a
   await demoStudent(page);
   await page.goto("/estudiante/comparar/guardados");
   const remove = main(page)
-    .getByRole("button", { name: /^Quitar(?! de finalistas)/ })
+    .getByRole("button", { name: /^Guardar .+ en estudio$/, pressed: true })
     .first();
   // It is done, but the session ends before its answer arrives.
   const sent = Promise.withResolvers<void>();

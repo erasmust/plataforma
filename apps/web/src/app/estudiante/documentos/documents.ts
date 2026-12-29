@@ -10,7 +10,12 @@ type Course = {
 };
 type Saved = Pick<
   ProposalVersionRecord,
-  "id" | "versionNumber" | "destinationInstitutionId" | "snapshot"
+  | "id"
+  | "draftId"
+  | "versionNumber"
+  | "destinationInstitutionId"
+  | "createdAt"
+  | "snapshot"
 >;
 
 function course(
@@ -30,49 +35,73 @@ function course(
  * Only this projection crosses the server boundary. The original snapshot
  * includes notes, evidence, analysis references and resolved doubts.
  */
-export function documentIndex(versions: readonly Saved[]) {
-  const entries = versions.map(
-    ({ id, versionNumber, destinationInstitutionId, snapshot: s }) => {
-      const { name, code } = s.destinationInstitution;
-      const blocks = s.blocks.map((b) => ({
-        id: b.id,
-        origin: b.originItems.map(course),
-        destination: b.destinationItems.map(course),
-      }));
-      const searchable = normalizeText(
-        [
-          name,
-          code,
-          s.title,
-          `v${versionNumber}`,
-          ...blocks.flatMap((b) =>
-            [...b.origin, ...b.destination].flatMap((c) => [c.title, c.code]),
-          ),
-        ].join(" "),
-      );
-      return {
-        filename: proposalPdfFilename({
-          destinationInstitutionId,
-          versionNumber,
-          snapshot: s,
-        }),
-        id,
-        number: versionNumber,
-        destinationId: destinationInstitutionId,
+/** Why a saved version is not what the student has today. */
+type Behind = { kind: "newer"; number: number } | { kind: "changed" } | null;
+
+export function documentIndex(
+  versions: readonly Saved[],
+  drafts: readonly { id: string; updatedAt: Date }[] = [],
+) {
+  // The numbers go on when a draft is deleted and made again: the newest one
+  // is that of the destination, whatever draft it came from.
+  const last = new Map<string, number>();
+  for (const { destinationInstitutionId: id, versionNumber } of versions)
+    last.set(id, Math.max(versionNumber, last.get(id) ?? 0));
+  const edited = new Map(drafts.map((d) => [d.id, d.updatedAt]));
+  const behind = (v: Saved): Behind => {
+    const number = last.get(v.destinationInstitutionId) ?? v.versionNumber;
+    if (number > v.versionNumber) return { kind: "newer", number };
+    // As Inicio and Mis propuestas tell it.
+    const at = v.draftId ? edited.get(v.draftId) : undefined;
+    return at && at > v.createdAt ? { kind: "changed" } : null;
+  };
+  const entries = versions.map((version) => {
+    const {
+      id,
+      versionNumber,
+      destinationInstitutionId,
+      snapshot: s,
+    } = version;
+    const { name, code } = s.destinationInstitution;
+    const blocks = s.blocks.map((b) => ({
+      id: b.id,
+      origin: b.originItems.map(course),
+      destination: b.destinationItems.map(course),
+    }));
+    const searchable = normalizeText(
+      [
         name,
         code,
-        title: s.title,
-        savedAt: s.savedAt,
-        year: s.academicYear,
-        period: s.period,
-        blocks,
-        questions: s.doubts
-          .filter((d) => !d.resolved)
-          .map(({ id, text }) => ({ id, text })),
-        searchable,
-      };
-    },
-  );
+        s.title,
+        `v${versionNumber}`,
+        ...blocks.flatMap((b) =>
+          [...b.origin, ...b.destination].flatMap((c) => [c.title, c.code]),
+        ),
+      ].join(" "),
+    );
+    return {
+      filename: proposalPdfFilename({
+        destinationInstitutionId,
+        versionNumber,
+        snapshot: s,
+      }),
+      id,
+      behind: behind(version),
+      number: versionNumber,
+      destinationId: destinationInstitutionId,
+      name,
+      code,
+      title: s.title,
+      savedAt: s.savedAt,
+      year: s.academicYear,
+      period: s.period,
+      blocks,
+      questions: s.doubts
+        .filter((d) => !d.resolved)
+        .map(({ id, text }) => ({ id, text })),
+      searchable,
+    };
+  });
   entries.sort(
     (a, b) =>
       Date.parse(b.savedAt) - Date.parse(a.savedAt) ||

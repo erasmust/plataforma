@@ -111,6 +111,41 @@ describe("courseFit (M6-20)", () => {
     ]);
   });
 
+  it("names the other courses of an equivalence shared by several", () => {
+    const shared = analysis({
+      blocks: [block({ originCourseEditionIds: ["o-net", "o-os"] })],
+    });
+    expect(
+      run({ analyses: [shared] })
+        .byDestination.get("bo")
+        ?.map((cell) => cell.sharedWith),
+    ).toEqual([["Sistemas"], ["Redes I"], []]);
+  });
+
+  it("says no shared equivalence of what was not evaluated, nor an empty name", () => {
+    const blocks = [block({ originCourseEditionIds: ["o-net", "o-os"] })];
+    const sharedWith = (
+      over: Partial<CourseFitInput["analyses"][number]>,
+      title = "Sistemas",
+      code = "O1",
+    ) =>
+      run({
+        analyses: [analysis({ blocks, ...over })],
+        editions: [
+          { editionId: "o-net", courseId: "net", code: "N1", title: "Redes I" },
+          { editionId: "o-os", courseId: "os", code, title },
+        ],
+      }).byDestination.get("bo")?.[0]?.sharedWith;
+    expect(sharedWith({ isPartial: true })).toEqual([]);
+    expect(
+      sharedWith({
+        blocks: blocks.map((b) => ({ ...b, status: "sin_evaluar" })),
+      }),
+    ).toEqual([]);
+    expect(sharedWith({}, " ")).toEqual(["O1"]);
+    expect(sharedWith({}, "", "")).toEqual([]);
+  });
+
   it("never presents a result of another selection as the current fit", () => {
     const saved = {
       id: "ctx",

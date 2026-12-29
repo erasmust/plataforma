@@ -89,6 +89,17 @@ export function MenuPopover({
             style.bottom = `${window.innerHeight - box.top + 6}px`;
           else style.top = `${box.bottom + 6}px`;
         }}
+        // Tab goes on with the page: the panel does not stay over it.
+        onBlur={(event) => {
+          const to = event.relatedTarget;
+          if (
+            to instanceof Node &&
+            to !== trigger.current &&
+            !event.currentTarget.contains(to) &&
+            event.currentTarget.matches(":popover-open")
+          )
+            event.currentTarget.hidePopover();
+        }}
         onToggle={(event) => {
           const { currentTarget } = event;
           // A field inside may already have it.

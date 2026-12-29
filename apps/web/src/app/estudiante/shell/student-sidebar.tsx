@@ -149,7 +149,7 @@ function AccountMenu({
   const t = useTranslations("StudentShell");
   const securityActive = isNavItemActive(pathname, ACCOUNT_SECURITY_PATH);
   const profileActive = isNavItemActive(pathname, STUDENT_CONTEXT_PATH);
-  const row = "min-h-11 lg:min-h-[38px]";
+  const row = "min-h-11 lg:pointer-fine:min-h-[38px]";
   return (
     <MenuPopover
       label={t("account")}
@@ -298,7 +298,9 @@ function SidebarContent({
         title={slim ? t(item.key) : undefined}
         className={cn(
           rowClass(active || (slim && open)),
-          item.parent ? "min-h-11 lg:min-h-[31px]" : "min-h-11 lg:min-h-[34px]",
+          item.parent
+            ? "min-h-11 lg:pointer-fine:min-h-[31px]"
+            : "min-h-11 lg:pointer-fine:min-h-[34px]",
           slim && "relative justify-center px-0",
           !active && open && "font-semibold text-foreground",
         )}
@@ -443,14 +445,16 @@ function SidebarContent({
         <Suspense fallback={null}>
           <ProposalCard live={live} slim={slim} onNavigate={onClose} />
         </Suspense>
-        <Suspense fallback={<div className="min-h-11 lg:min-h-[34px]" />}>
+        <Suspense
+          fallback={<div className="min-h-11 lg:pointer-fine:min-h-[34px]" />}
+        >
           <Notices
             live={live}
             slim={slim}
             onNavigate={onClose}
             rowClass={cn(
               rowClass(false),
-              "min-h-11 lg:min-h-[34px]",
+              "min-h-11 lg:pointer-fine:min-h-[34px]",
               slim && "justify-center px-0",
             )}
           />
@@ -666,7 +670,10 @@ export function StudentSidebar(props: SidebarProps) {
 
   return (
     <>
-      <div className="sticky top-0 z-30 flex items-center gap-3 border-b bg-surface px-4 py-[3px] lg:hidden">
+      <div
+        data-student-top=""
+        className="sticky top-0 z-30 flex items-center gap-3 border-b bg-surface px-4 py-[3px] lg:hidden"
+      >
         {title ? (
           <p className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.02em]">
             {title}

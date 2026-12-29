@@ -53,7 +53,7 @@ const LAND: Record<MapStatus, string> = {
   sin_analizar: "fill-surface",
 };
 const CONTROL =
-  "flex size-11 items-center justify-center text-foreground hover:bg-soft disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:size-[38px]";
+  "flex size-11 items-center justify-center text-foreground hover:bg-soft disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring md:pointer-fine:size-[38px]";
 
 export function MapPane({
   pins,
@@ -362,10 +362,11 @@ export function MapPane({
                     draggable={false}
                     data-map-pin={pin.code}
                     aria-current={open ? "true" : undefined}
-                    className="group/pin relative flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring md:size-7"
+                    className="group/pin relative flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring md:pointer-fine:size-7"
                   >
                     <span
                       data-map-solid=""
+                      data-swatch=""
                       className={cn(
                         "block rounded-full shadow-sm ring-2 ring-surface transition-transform group-hover/pin:scale-125 motion-reduce:transition-none",
                         good ? "size-3.5" : "size-2.5",
@@ -451,7 +452,7 @@ export function MapPane({
               router.push(closeHref, { scroll: false });
           }}
           className={cn(
-            "rounded-[10px] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
             "absolute inset-x-3 bottom-3 z-40 flex max-h-[calc(100%-1.5rem)] md:inset-x-auto md:top-4 md:bottom-auto md:max-h-[calc(100%-6rem)] md:w-[300px]",
             // On the other side of the country it talks about.
             openPin && openPin.x < frame.cx ? "md:right-[70px]" : "md:left-4",

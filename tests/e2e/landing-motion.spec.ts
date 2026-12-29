@@ -67,6 +67,20 @@ for (const dynamic of [false, true]) {
   });
 }
 
+test("the principles wait too when less motion is asked for", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", {
+      name: "Reanudar cambio automático de principios",
+    }),
+  ).toHaveAttribute("aria-pressed", "true");
+  // What takes the focus does not end under the fixed header.
+  await expect(page.locator("html")).toHaveCSS("scroll-padding-top", "88px");
+});
+
 for (const [width, height] of [
   [320, 568],
   [390, 844],
