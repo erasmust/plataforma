@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { Isotipo } from "../../../components/brand/isotipo";
 import { cn } from "../../../lib/utils";
+import { Icon } from "../_home/icons";
 import { askErasmo, hideErasmo, showErasmo, useErasmo } from "./store";
 import type { Suggestion } from "./types";
 
@@ -26,7 +27,7 @@ export function ErasmoButton({
   return (
     <button
       type="button"
-      aria-label={t("open")}
+      aria-label={look === "bar" ? t("name") : t("open")}
       title={look === "row" ? undefined : t("open")}
       {...(look === "bar"
         ? { "aria-haspopup": "dialog" as const }
@@ -45,14 +46,14 @@ export function ErasmoButton({
     >
       <span
         aria-hidden="true"
-        className={
-          look === "bar"
-            ? // A speech bubble: the same symbol beside it goes to the home.
-              "flex size-[34px] items-center justify-center rounded-[12px] rounded-br-[4px] border border-border-strong bg-accent-soft"
-            : "flex w-[18px] shrink-0 justify-center"
-        }
+        className="flex w-[18px] shrink-0 justify-center"
       >
-        <Isotipo label="" size={20} />
+        {look === "bar" ? (
+          // In the bar of a phone the brand stands beside it, without words.
+          <Icon name="chat" size={18} className="shrink-0" />
+        ) : (
+          <Isotipo label="" size={20} />
+        )}
       </span>
       {look === "row" ? <span className="grow">{t("name")}</span> : null}
     </button>

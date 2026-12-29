@@ -35,6 +35,10 @@ const field = (page: Page) =>
 const opener = (page: Page) =>
   page.getByRole("button", { name: "Preguntar a Erasmo", exact: true });
 
+/** The same button in the bar of a phone, where it is only an icon. */
+const bubble = (page: Page) =>
+  page.getByRole("button", { name: "Erasmo", exact: true });
+
 /** `after`: what is taken from the scenario, with the student as $1. */
 async function demoStudent(page: Page, after: string[] = []) {
   const email = newEmail();
@@ -451,12 +455,36 @@ test("says what failed and keeps the question", async ({ page, context }) => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
+  test("has its own icon beside the brand", async ({ page }) => {
+    await demoStudent(page);
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/estudiante");
+      const brand = page
+        .getByRole("link", { name: "Erasmust" })
+        .filter({ visible: true });
+      const drawing = (of: ReturnType<typeof bubble>) =>
+        of.locator("svg").innerHTML();
+      expect(await drawing(bubble(page))).not.toBe(await drawing(brand));
+      const [a, b] = [
+        await bubble(page).boundingBox(),
+        await brand.boundingBox(),
+      ];
+      expect(a).toMatchObject({ width: 44, height: 44 });
+      expect((a?.x ?? width) + 44).toBeLessThanOrEqual(b?.x ?? 0);
+      expect((b?.x ?? width) + (b?.width ?? 0)).toBeLessThanOrEqual(width);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    }
+  });
+
   test("covers the page and leaves it to show the place", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await demoStudent(page);
     await page.goto("/estudiante");
     await accessible(page);
-    await opener(page).click();
+    await bubble(page).click();
     await expect(sheet(page)).toBeVisible();
     await accessible(page);
     await field(page).fill(WHY);
@@ -484,15 +512,15 @@ test.describe("on a phone", () => {
     await expect(detail).toContainText("Redes I");
     await page.keyboard.press("Escape");
     await expect(detail).toHaveCount(0);
-    await opener(page).click();
+    await bubble(page).click();
     await accessible(page);
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toBeHidden();
-    await expect(opener(page)).toBeFocused();
+    await expect(bubble(page)).toBeFocused();
     // Never open on its own over a page that has just loaded.
-    await opener(page).click();
+    await bubble(page).click();
     await page.reload();
-    await expect(opener(page)).toBeVisible();
+    await expect(bubble(page)).toBeVisible();
     await expect(sheet(page)).toBeHidden();
   });
 });
