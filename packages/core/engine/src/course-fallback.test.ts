@@ -4,6 +4,7 @@ import { compareExactCredits, sumExactCredits } from "./analysis-credits.ts";
 import type { AnalysisEditionInput } from "./analysis-types.ts";
 import {
   type CourseFallback,
+  MAX_REPLACEMENTS,
   type SemesterBlock,
   type SemesterCourse,
   type SemesterFallbackInput,
@@ -16,19 +17,20 @@ const HOME = "10000000-0000-4000-8000-000000000001";
 const AWAY = "20000000-0000-4000-8000-000000000002";
 const DEGREE = "30000000-0000-4000-8000-000000000003";
 
-/** Words that only the guides of one subject have. */
+/** Subjects of the glossary that only the guides of one kind have. */
 const SUBJECT = {
-  graphs: "Dijkstra matroids spanning flows coloring",
-  networks: "routers congestion ethernet multicast handshake",
-  kernels: "semaphores paging schedulers mutexes interrupts",
-  inference: "likelihood estimators bootstrap priors regression",
-  vision: "segmentation convolution keypoints stereo textures",
-  ethics: "utilitarian deontology accountability consent dignity",
+  graphs: "shortest path, spanning trees, combinatorics, graph theory",
+  networks: "routing, congestion control, packet switching, modulation",
+  kernels: "scheduling, virtual memory, file systems, memory management",
+  inference:
+    "maximum likelihood, confidence intervals, covariance, regression analysis",
+  vision: "image processing, pattern recognition, convolution, virtual reality",
+  ethics: "human rights, data protection, copyright, fundamental rights",
 } as const;
 type Subject = keyof typeof SUBJECT;
 
 type Guide = {
-  subject?: Subject | null;
+  subject?: Subject | readonly Subject[] | null;
   credits?: string;
   system?: string;
   period?: AnalysisEditionInput["periodNormalized"];
@@ -62,7 +64,12 @@ function guide(
     periodRaw: null,
     periodNormalized: period,
     languages,
-    contents: subject ? SUBJECT[subject] : null,
+    contents: subject
+      ? [subject]
+          .flat()
+          .map((s) => SUBJECT[s])
+          .join(". ")
+      : null,
     learningOutcomes: null,
     extractionId: `extraction-${key}`,
     fieldFragmentRefs: {},
@@ -517,7 +524,7 @@ describe("what can take its place", () => {
   it("compares with the lost course too, whatever the language of the origin", () => {
     const f = lose(
       semester(
-        { o1: { subject: null, title: "Teoría de grafos" } },
+        { o1: { subject: null, title: "Unidad de grafos" } },
         { d1: { subject: "graphs" }, x: { subject: "graphs" } },
         [[["o1"], ["d1"]]],
       ),
@@ -527,6 +534,12 @@ describe("what can take its place", () => {
     expect(f.alternatives[0]?.words.every((w) => w.with === "destino")).toBe(
       true,
     );
+    // Like the one that falls, but nothing of it is seen in the origin guide.
+    expect(f.alternatives[0]).toMatchObject({ strength: "parcial" });
+    expect(f.alternatives[0]?.doubts).toContainEqual({
+      code: "sin_comun",
+      courses: ["Unidad de grafos"],
+    });
   });
 
   it("10 credits for 6 is the usual case: more is not a shortfall", () => {
@@ -596,6 +609,98 @@ describe("what can take its place", () => {
     expect(f.alternatives.filter((a) => a.strength === "parcial")).toHaveLength(
       3,
     );
+  });
+
+  it("credits alone do not cover an origin course", () => {
+    // 2:1. The free one is about one of the two.
+    const two = lose(
+      semester(
+        { o1: { subject: "graphs" }, o2: { subject: "ethics" } },
+        {
+          d1: { subject: ["graphs", "ethics"], credits: "10" },
+          x: { subject: "graphs", credits: "10" },
+        },
+        [[["o1", "o2"], ["d1"]]],
+      ),
+      "d1",
+    );
+    expect(two.level).toBe("parcial");
+    expect(two.reserve).toBeNull();
+    expect(two.alternatives[0]).toMatchObject({
+      strength: "parcial",
+      keepsSemesterCredits: true,
+    });
+    expect(two.alternatives[0]?.doubts).toContainEqual({
+      code: "sin_comun",
+      courses: ["Unidad o2"],
+    });
+
+    // 3:2. What stays may talk about some of them, if the lost one did not.
+    const three = (d2: Subject[]) =>
+      lose(
+        semester(
+          {
+            o1: { subject: "graphs" },
+            o2: { subject: "ethics" },
+            o3: { subject: "kernels" },
+          },
+          {
+            d1: { subject: "kernels", credits: "10" },
+            d2: { subject: d2, credits: "10" },
+            x: { subject: "kernels", credits: "10" },
+          },
+          [
+            [
+              ["o1", "o2", "o3"],
+              ["d1", "d2"],
+            ],
+          ],
+        ),
+        "d1",
+      );
+    expect(three(["graphs", "ethics"]).alternatives[0]?.strength).toBe(
+      "completa",
+    );
+    const missing = three(["graphs"]);
+    expect(missing.level).toBe("parcial");
+    expect(missing.alternatives[0]?.doubts).toContainEqual({
+      code: "sin_comun",
+      courses: ["Unidad o2"],
+    });
+  });
+
+  it("an origin course without a guide is unknown, not covered", () => {
+    const input = semester(
+      { o1: { subject: "graphs" } },
+      { d1: { subject: "graphs" }, x: { subject: "graphs" } },
+      [[["o1"], ["d1"]]],
+    );
+    const f = lose({ ...input, originEditions: [] }, "d1");
+    expect(f.alternatives[0]?.strength).toBe("por_comprobar");
+    expect(f.alternatives[0]?.doubts).toContainEqual({
+      code: "origen_sin_guia",
+      courses: ["Unidad o1"],
+    });
+  });
+
+  it("compares and shows no more than a few of a large catalogue", () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 60 }, (_, i): [string, Guide] => [
+        `x${i}`,
+        // In the title, a subject counts however many guides have it.
+        { title: `Graph theory ${"abcdefghij"[i % 10]}` },
+      ]),
+    );
+    const f = lose(
+      semester(
+        { o1: { title: "Teoría de grafos" } },
+        { d1: { title: "Graph theory" }, ...many },
+        [[["o1"], ["d1"]]],
+      ),
+      "d1",
+    );
+    expect(f.alternatives).toHaveLength(MAX_REPLACEMENTS);
+    expect(f).toMatchObject({ level: "propio", looked: 60, unrelated: 0 });
   });
 
   it("only replaces the part that fell of a 1:2", () => {
@@ -670,9 +775,11 @@ describe("what can take its place", () => {
       ),
       "d1",
     );
-    expect(options(f).sort()).toEqual(["unknown", "year"]);
-    expect(f.discarded).toEqual([
-      expect.objectContaining({ reason: "otro_periodo" }),
+    // A whole year does not fit in a stay of one semester.
+    expect(options(f)).toEqual(["unknown"]);
+    expect(f.discarded.map((d) => [d.course.courseId, d.reason])).toEqual([
+      ["other", "otro_periodo"],
+      ["year", "otro_periodo"],
     ]);
     const doubts = (id: string) =>
       f.alternatives.find((a) => a.id === `edition-${id}`)?.doubts;
@@ -680,10 +787,6 @@ describe("what can take its place", () => {
     expect(doubts("unknown")).toContainEqual({
       code: "periodo_desconocido",
       courses: ["Unidad unknown"],
-    });
-    expect(doubts("year")).toContainEqual({
-      code: "anual",
-      courses: ["Unidad year"],
     });
   });
 
@@ -753,6 +856,25 @@ describe("what can take its place", () => {
       "d1",
     );
     expect(options(chosen)).toContain("norwegian");
+    // Offered, but never without saying it: a bilingual guide is enough.
+    const bilingual = lose(
+      semester(
+        { o1: { subject: "graphs" } },
+        {
+          d1: { subject: "graphs", languages: ["Inglés", "Noruego"] },
+          norwegian: { subject: "graphs", languages: ["Noruego"] },
+        },
+        joined,
+      ),
+      "d1",
+    );
+    for (const f of [chosen, bilingual])
+      expect(
+        f.alternatives.find((a) => a.id === "edition-norwegian")?.doubts,
+      ).toContainEqual({
+        code: "idioma_fuera",
+        courses: ["Unidad norwegian"],
+      });
   });
 
   it("says when the guide is of another year", () => {
@@ -826,9 +948,9 @@ describe("what an analysis already evaluated", () => {
         o3: { subject: "kernels" },
       },
       {
-        d1: { subject: "graphs", credits: "12" },
+        d1: { subject: ["graphs", "networks"], credits: "12" },
         d3: { subject: "kernels" },
-        x: { subject: "graphs", credits: "12" },
+        x: { subject: ["graphs", "networks"], credits: "12" },
         y: { subject: "vision" },
       },
       [
@@ -882,6 +1004,41 @@ describe("what an analysis already evaluated", () => {
     expect(keys(y?.changes.origin.out ?? [])).toEqual(["o2"]);
     expect(keys(y?.changes.destination.out ?? [])).toEqual(["d1"]);
     expect(keys(y?.changes.destination.in ?? [])).toEqual(["y"]);
+  });
+
+  it("is not offered once more as not evaluated, alone or in the same pair", () => {
+    // It only read it for o1: it is not a whole one for o1 and o2.
+    const f = lose(plan([{ ...offer, originKeys: ["o1"] }]), "d1");
+    expect(f.alternatives).toHaveLength(1);
+    expect(f.alternatives[0]).toMatchObject({
+      strength: "parcial",
+      evaluated: { blockId: "a1" },
+    });
+    expect(f.level).toBe("parcial");
+    const pair = lose(
+      semester(
+        { o1: { subject: "graphs" } },
+        {
+          d1: { subject: "graphs" },
+          x: { subject: "graphs", credits: "3" },
+          y: { subject: "graphs", credits: "3" },
+        },
+        [[["o1"], ["d1"]]],
+        {
+          evaluated: [
+            {
+              ...offer,
+              status: "recomendada",
+              originKeys: ["o1"],
+              destinationKeys: ["x", "y"],
+            },
+          ],
+        },
+      ),
+      "d1",
+    );
+    expect(options(pair)).toEqual(["x+y"]);
+    expect(pair.alternatives[0]?.evaluated?.status).toBe("recomendada");
   });
 
   it("is not offered if it would break another match", () => {
@@ -949,6 +1106,38 @@ describe("a replacement for each course, prepared beforehand", () => {
     expect(courses.map(options)).toEqual([["x"], ["x"]]);
   });
 
+  it("keeps first the one that leaves the totals even, however close another is", () => {
+    const plan = (free: Record<string, string>) =>
+      lose(
+        semester(
+          { o1: { subject: "graphs" }, o2: { credits: "24" } },
+          {
+            d1: { subject: "graphs" },
+            d2: { credits: "24" },
+            // Closer by its title too.
+            ...Object.fromEntries(
+              Object.entries(free).map(([key, credits]) => [
+                key,
+                key === "near"
+                  ? { subject: "graphs" as const, credits, title: "Unidad o1" }
+                  : { subject: "graphs" as const, credits, title: "Otra" },
+              ]),
+            ),
+          },
+          [
+            [["o1"], ["d1"]],
+            [["o2"], ["d2"]],
+          ],
+          { balance: { maximum: "1", system: "ECTS" } },
+        ),
+        "d1",
+      ).reserve?.id;
+    expect(plan({ near: "10", even: "6" })).toBe("edition-even");
+    expect(plan({ near: "10", one: "7" })).toBe("edition-one");
+    expect(plan({ near: "7", even: "6" })).toBe("edition-even");
+    expect(plan({ near: "10" })).toBe("edition-near");
+  });
+
   it("gives up a first choice so that another course has one", () => {
     const { courses } = semesterFallback(
       semester(
@@ -956,7 +1145,7 @@ describe("a replacement for each course, prepared beforehand", () => {
         {
           d1: { subject: "graphs" },
           d2: { subject: "networks" },
-          x: { title: `${SUBJECT.graphs} routers congestion ethernet` },
+          x: { subject: ["graphs", "networks"] },
           y: { subject: "graphs" },
         },
         [
@@ -983,11 +1172,11 @@ describe("a whole semester of 30 ECTS, one course less each time", () => {
       o5: { subject: "vision" },
     },
     {
-      d1: { subject: "graphs", credits: "10" },
+      d1: { subject: ["graphs", "networks"], credits: "10" },
       d2: { subject: "kernels", credits: "10" },
       d3: { subject: "inference", credits: "6" },
       d4: { subject: "vision", credits: "4" },
-      x1: { subject: "graphs", credits: "10" },
+      x1: { subject: ["graphs", "networks"], credits: "10" },
       x2: { subject: "kernels", credits: "7.5" },
       x4: { subject: "vision", credits: "5" },
       x5: { subject: "ethics", credits: "10" },
@@ -1039,6 +1228,36 @@ describe("a whole semester of 30 ECTS, one course less each time", () => {
       kept: 2,
       unknown: 0,
     });
+  });
+
+  it("does not count as kept what still has something in the way", () => {
+    const one = (x: Guide, extra: Partial<SemesterFallbackInput> = {}) =>
+      semesterResilience(
+        semesterFallback(
+          semester(
+            { o1: { subject: "graphs" } },
+            { d1: { subject: "graphs" }, x: { subject: "graphs", ...x } },
+            [[["o1"], ["d1"]]],
+            extra,
+          ),
+        ),
+      );
+    expect(one({})).toMatchObject({ kept: 1, unknown: 0 });
+    const unknown = { kept: 0, unknown: 1 };
+    expect(one({ period: "desconocido" })).toMatchObject(unknown);
+    expect(one({ languages: [] })).toMatchObject(unknown);
+    expect(one({}, { mobilityPeriod: "desconocido" })).toMatchObject(unknown);
+    expect(one({ period: "anual" })).toMatchObject({ kept: 0, unknown: 0 });
+    const balance = { maximum: "1", system: "ECTS" };
+    expect(one({ credits: "10" }, { balance })).toMatchObject(unknown);
+    // One of difference is inside the margin of the rule.
+    expect(one({ credits: "7" }, { balance })).toMatchObject({ kept: 1 });
+    // A rule in another credit system: it cannot be checked.
+    const other = rule("creditos", "block_credits", {
+      system: "CATS",
+      tolerance: "1",
+    });
+    expect(one({}, { rules: [other] })).toMatchObject(unknown);
   });
 
   it("does not count as lost what could not be checked", () => {
@@ -1115,7 +1334,8 @@ describe("in any semester", () => {
             expect(keys(f.remaining)).not.toContain(key);
             expect(key).not.toBe(f.course.key);
           }
-          for (const c of a.courses) expect(c.periodNormalized).not.toBe("S2");
+          for (const c of a.courses)
+            expect(["S1", "desconocido"]).toContain(c.periodNormalized);
           expect(a.semester.destination?.amount).toBe(
             sumExactCredits([...rest, ...a.courses.map((c) => c.creditsValue)]),
           );

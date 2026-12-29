@@ -372,107 +372,124 @@ function analyzeEdition(edition: AnalysisEditionInput): AnalyzedText {
 
 /** What a guide says of one subject, in its own words. */
 export type AcademicMention = {
-  /** As it is written: the first in the title, or else in the syllabus. */
+  /** As it is written in the guide. */
   text: string;
   inTitle: boolean;
-  /** Only ever said inside a longer name: «algebra» of «linear algebra». */
-  partial: boolean;
+  /** One word names many things: «física» is also in «educación física». */
+  oneWord: boolean;
+  /** Words of the title, normalized, that this subject leaves out. */
+  besides: readonly string[];
 };
 
-export type AcademicEvidence = {
-  /** Subjects of the glossary by their id, the same in every language. */
-  concepts: ReadonlyMap<string, AcademicMention>;
-  /** Other words by the folded stem that the ranking compares. */
-  words: ReadonlyMap<string, AcademicMention>;
-};
+/** Subjects of the glossary by their id, the same in every language. */
+export type AcademicEvidence = ReadonlyMap<string, AcademicMention>;
 
-/**
- * What a guide talks about, with the literal words that say it, so that a
- * reader can look them up in both guides. It takes no part in any score.
- */
-export function academicEvidenceOf(
-  edition: Pick<
-    AnalysisEditionInput,
-    "title" | "contents" | "learningOutcomes"
-  >,
-): AcademicEvidence {
-  const concepts = new Map<string, AcademicMention>();
-  const words = new Map<string, AcademicMention>();
-  const add = (
-    map: Map<string, AcademicMention>,
-    key: string,
-    text: string,
-    inTitle: boolean,
-    partial: boolean,
-  ) => {
-    const known = map.get(key);
-    // The title is read first. A mention on its own says more than a part.
-    if (!known) map.set(key, { text, inTitle, partial });
-    else if (known.partial && !partial && known.inTitle === inTitle)
-      map.set(key, { text, inTitle, partial });
-    else if (known.partial && !partial) known.partial = false;
-  };
+type ConceptSpan = { id: string; start: number; end: number };
+
+/** Every name of the glossary in a phrase, both ends included. */
+function conceptSpans(words: readonly string[]): ConceptSpan[] {
+  const spans: ConceptSpan[] = [];
+  for (let start = 0; start < words.length; start++) {
+    let node = phrases;
+    for (let end = start; end < words.length; end++) {
+      const next = node.next.get(words[end] ?? "");
+      if (!next) break;
+      node = next;
+      if (node.id) spans.push({ id: node.id, start, end });
+    }
+  }
+  return spans;
+}
+
+type EvidenceText = Pick<
+  AnalysisEditionInput,
+  "editionId" | "title" | "contents" | "learningOutcomes"
+>;
+
+function readEvidence(edition: EvidenceText): AcademicEvidence {
+  const found = new Map<string, AcademicMention>();
+  const titleWords = wordsOf(edition.title);
   const read = (field: string, inTitle: boolean) => {
+    let before = 0;
     // The same limits of a phrase as the ranking.
     for (const phrase of field.normalize("NFC").split(/[.,;:!?|]+/)) {
       const tokens = [...phrase.matchAll(/[\p{L}\p{N}\p{M}]+/gu)].flatMap(
         ({ 0: text, index }) =>
-          wordsOf(text).map((word) => ({
-            word,
-            text,
-            from: index,
-            to: index + text.length,
-          })),
+          (/^[a-z0-9]+$/i.test(text)
+            ? [text.toLowerCase()]
+            : wordsOf(text)
+          ).map((word) => ({ word, from: index, to: index + text.length })),
       );
-      const spans: { id: string; first: number; last: number }[] = [];
-      for (let first = 0; first < tokens.length; first++) {
-        let node = phrases;
-        for (let last = first; last < tokens.length; last++) {
-          const next = node.next.get(tokens[last]?.word ?? "");
-          if (!next) break;
-          node = next;
-          if (node.id) spans.push({ id: node.id, first, last });
-        }
-      }
-      const longer = (first: number, last: number) =>
-        spans.some(
-          (s) =>
-            s.first <= first &&
-            s.last >= last &&
-            s.last - s.first > last - first,
-        );
-      for (const { id, first, last } of spans)
-        add(
-          concepts,
-          id,
-          phrase
-            .slice(tokens[first]?.from, tokens[last]?.to)
-            .replace(/\s+/g, " "),
-          inTitle,
-          longer(first, last),
-        );
-      for (const [i, { word, text }] of tokens.entries()) {
-        // A number or a word of any syllabus names no subject.
+      const spans = conceptSpans(tokens.map((t) => t.word));
+      for (const { id, start, end } of spans) {
+        // The title is read first. Inside a longer name it is another
+        // subject: «programming» of «linear programming».
         if (
-          word.length < MIN_TOKEN_LENGTH ||
-          /\d/.test(word) ||
-          STOPWORDS.has(word)
+          found.has(id) ||
+          spans.some(
+            (s) =>
+              s.start <= start && s.end >= end && s.end - s.start > end - start,
+          )
         )
           continue;
-        add(
-          words,
-          stemToken(foldToken(word)),
-          text,
+        found.set(id, {
+          text: phrase
+            .slice(tokens[start]?.from, tokens[end]?.to)
+            .replace(/\s+/g, " "),
           inTitle,
-          spans.some((s) => s.first <= i && s.last >= i),
-        );
+          oneWord: start === end,
+          besides: inTitle
+            ? titleWords.filter(
+                (word, i) =>
+                  (i < before + start || i > before + end) &&
+                  word.length >= MIN_TOKEN_LENGTH &&
+                  !/\d|^[ivx]+$/.test(word) &&
+                  !STOPWORDS.has(word),
+              )
+            : [],
+        });
       }
+      before += tokens.length;
     }
   };
   read(edition.title, true);
   read(edition.contents ?? "", false);
   read(edition.learningOutcomes ?? "", false);
-  return { concepts, words };
+  return found;
+}
+
+/** Room for two large catalogues; the oldest guides go first. */
+export const EVIDENCE_CACHE_SIZE = 2000;
+const evidenceCache = new Map<
+  string,
+  { edition: EvidenceText; evidence: AcademicEvidence }
+>();
+
+/**
+ * What a guide talks about, with the literal words that say it, so that a
+ * reader can look them up in both guides. It takes no part in any score.
+ * Reading a catalogue takes time and its guides hardly change, so it is kept
+ * in memory while the texts are the same.
+ */
+export function academicEvidenceOf(edition: EvidenceText): AcademicEvidence {
+  const { editionId, title, contents, learningOutcomes } = edition;
+  const known = evidenceCache.get(editionId);
+  evidenceCache.delete(editionId);
+  const entry =
+    known &&
+    known.edition.title === title &&
+    known.edition.contents === contents &&
+    known.edition.learningOutcomes === learningOutcomes
+      ? known
+      : {
+          edition: { editionId, title, contents, learningOutcomes },
+          evidence: readEvidence(edition),
+        };
+  evidenceCache.set(editionId, entry);
+  const [oldest] = evidenceCache.keys();
+  if (evidenceCache.size > EVIDENCE_CACHE_SIZE && oldest !== undefined)
+    evidenceCache.delete(oldest);
+  return entry.evidence;
 }
 
 function inverseDocumentFrequency(

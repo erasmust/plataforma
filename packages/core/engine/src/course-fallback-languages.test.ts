@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AnalysisEditionInput } from "./analysis-types.ts";
+import {
+  academicEvidenceOf,
+  EVIDENCE_CACHE_SIZE,
+} from "./candidate-ranking.ts";
 import { semesterFallback } from "./course-fallback.ts";
 
 /**
@@ -150,7 +154,7 @@ const guide = (
 
 /**
  * The course that falls has nothing to compare with, so that only the origin
- * guide, in the other language, can find a replacement.
+ * guide, in the other language, can find a replacement. Also the partial ones.
  */
 function replacements(
   origin: Text,
@@ -200,6 +204,115 @@ const catalogue = (language: "es" | "en"): Record<string, Text> => ({
     names.map((name) => [name, SUBJECTS[name]?.[language] ?? ["", ""]]),
   ),
   ...Object.fromEntries(DISTRACTORS.map((text, i) => [`distractor${i}`, text])),
+});
+
+/** Sentences that the guides of any subject have. */
+const FILLING = [
+  "Students work in small groups and write a report",
+  "The course discusses current debates and historical background",
+  "After the course the student can explain central terms and compare different approaches",
+  "The candidate can plan an experiment and present the results in oral and written form",
+  "Emphasis is placed on critical reflection",
+  "The course gives insight into environmental impact and sustainability",
+  "Previous experience is an advantage but not required",
+  "The candidate is able to identify risks and discuss safety",
+  "The student can carry out independent studies under supervision",
+  "Ethical aspects and the legal framework are considered",
+  "The course explores behaviour, change and society",
+  "The candidate can document and justify choices",
+  "The course deals with production, resources and planning",
+  "Guest speakers from public institutions",
+  "The course combines theory with relevant examples from professional life",
+];
+const filled = (own: string, i: number) =>
+  `${own} ${Array.from({ length: 9 }, (_, k) => FILLING[(i + k * (1 + (i % 4))) % FILLING.length]).join(". ")}.`;
+
+/** Four subjects with nothing in common but the way a guide is written. */
+const APART: Text[] = [
+  [
+    "Organic Chemistry",
+    "Structure and reactivity of organic compounds. Alkanes, aromatic rings and stereochemistry. The student can explain the behaviour of molecules.",
+  ],
+  [
+    "Corporate Finance",
+    "Valuation of companies, capital structure and dividends. The student can explain the behaviour of investors and compare decisions.",
+  ],
+  [
+    "Roman History",
+    "The republic and the empire, society, religion and the army. The course discusses the behaviour of elites.",
+  ],
+  [
+    "Nursing Ethics",
+    "Autonomy, consent, dignity and care of the patient. After the course the student can compare positions.",
+  ],
+];
+
+describe("everyday words", () => {
+  it.each([10, 40, 100, 300])(
+    "do not make a replacement among %i guides of other subjects",
+    (size) => {
+      for (const [i, [title, own]] of APART.entries()) {
+        const others = APART.filter((_, k) => k !== i);
+        const guides = Object.fromEntries(
+          Array.from({ length: size }, (_, k): [string, Text] => {
+            const [name, text] = others[k % 3] ?? ["", ""];
+            return [`g${k}`, [`${name} ${k}`, filled(text, k)]];
+          }),
+        );
+        expect(replacements([title, filled(own, i)], guides)).toEqual([]);
+        // Neither like the one that falls.
+        expect(
+          replacements(["Zzz", ""], guides, [title, filled(own, i + 1)]),
+        ).toEqual([]);
+      }
+    },
+  );
+});
+
+describe("two titles with a word in common", () => {
+  it.each([
+    ["Transportes", "Translation studies"],
+    ["Materiales", "Maternal care"],
+    ["Programación", "Programación lineal"],
+    ["Cálculo", "Cálculo de estructuras"],
+    ["Ética y legislación", "Ética animal"],
+    ["Computer networks", "Social networks"],
+    ["Bases de datos", "Bases neurobiológicas de la conducta"],
+    ["Contabilidad", "Contaminación atmosférica"],
+    ["Lógica", "Logistics"],
+  ])("«%s» and «%s» are not the same subject", (a, b) => {
+    expect(replacements([a, ""], { x: [b, ""] })).toEqual([]);
+    expect(replacements([b, ""], { x: [a, ""] })).toEqual([]);
+  });
+
+  it.each([
+    ["Microeconomía avanzada", "Advanced Microeconomics"],
+    ["Estadística II", "Statistics"],
+    ["Fundamentos de termodinámica", "Thermodynamics"],
+    ["Visión artificial", "Computer Vision for Robots"],
+  ])("«%s» and «%s» are", (a, b) => {
+    expect(replacements([a, ""], { x: [b, ""] })).toHaveLength(1);
+    expect(replacements([b, ""], { x: [a, ""] })).toHaveLength(1);
+  });
+});
+
+describe("what is kept in memory of a guide", () => {
+  const e = guide("cached", ["Linear Algebra", "Vector spaces."], "x");
+
+  it("is read once while its texts are the same", () => {
+    const first = academicEvidenceOf(e);
+    expect(academicEvidenceOf({ ...e })).toBe(first);
+    const other = academicEvidenceOf({ ...e, contents: "Entropy." });
+    expect([...other.keys()]).toEqual(["linear-algebra", "entropy"]);
+  });
+
+  it("has a limit", () => {
+    const first = academicEvidenceOf(e);
+    for (let i = 0; i < EVIDENCE_CACHE_SIZE; i++)
+      academicEvidenceOf({ ...e, editionId: `other-${i}`, contents: null });
+    expect(academicEvidenceOf(e)).not.toBe(first);
+    expect(academicEvidenceOf(e)).toEqual(first);
+  });
 });
 
 describe("a replacement in another language", () => {

@@ -105,6 +105,10 @@ export type FallbackDoubt =
   | { code: "anual"; courses: string[] }
   | { code: "otro_semestre"; courses: string[] }
   | { code: "idioma_desconocido"; courses: string[] }
+  | { code: "idioma_fuera"; courses: string[] }
+  /** Origin courses that the new ones do not seem to talk about. */
+  | { code: "sin_comun"; courses: string[] }
+  | { code: "origen_sin_guia"; courses: string[] }
   | { code: "sin_temario"; courses: string[] }
   | { code: "guia_otro_curso"; courses: string[]; years: string[] }
   | { code: "faltan_creditos"; missing: AnalysisCreditAmount }
@@ -125,9 +129,9 @@ export type SharedWord = {
 };
 
 export type FallbackStrength =
-  /** Covers every origin course without losing credits. */
+  /** Something in common with every origin course, and enough credits. */
   | "completa"
-  /** It may, but the credits of both guides cannot be compared. */
+  /** It may, but the credits or a guide cannot be compared. */
   | "por_comprobar"
   | "parcial";
 
@@ -219,7 +223,7 @@ export type CourseFallback = {
   discarded: FallbackDiscard[];
   /** Free guides that were looked at. */
   looked: number;
-  /** Free guides without words in common with the lost course or its origin. */
+  /** Free guides without a subject in common with the course or its origin. */
   unrelated: number;
   level: FallbackLevel;
   /** The replacement kept for this course, shared with no other. */
@@ -240,6 +244,8 @@ export type SemesterFallback = {
 /** Courses that are combined in pairs when none is enough alone. */
 const PAIR_POOL = 8;
 const MAX_PAIRS = 3;
+/** Replacements of one course that are compared and shown. */
+export const MAX_REPLACEMENTS = 20;
 const MAX_WORDS = 5;
 
 type Item = Pick<SemesterCourse, "key" | "creditsValue" | "creditsSystem">;
@@ -382,51 +388,41 @@ function creditRule(
   ).filter((v) => v.ruleId !== null);
 }
 
-/**
- * Words of any guide, in Spanish and English: they need another beside them
- * to name a subject, so two courses called «Proyecto de…» have nothing in
- * common yet. Language data only.
- */
-const ANY_GUIDE = new Set(
-  academicEvidenceOf({
-    title: "",
-    contents: `
-      avanzado advanced fundamentos fundamentals foundations grundlagen
-      fondamenti básico basic principios principles general conceptos concepts
-      topics unidad unit chapter capítulo parte part sección section
-      seminario seminar proyecto project taller workshop laboratorio
-      laboratory prácticas practical ejercicios exercises trabajo work
-      alumno profesor teacher lecture lecciones clases aprender
-      skills capacidad ability conocimientos knowledge conocer know
-      comprender understand understanding entender aplicar apply applied
-      aplicaciones applications application utilizar using use uso
-      desarrollar develop desarrollo development realizar perform
-      analizar analyse analyze análisis analysis métodos methods
-      técnicas techniques herramientas tools problemas problems
-      resolver solve solución solution ejemplos examples casos cases
-      examen exam teoría theory teórico theoretical
-      diferentes different principales main important study nivel level
-      sistema system datos data modelo model control proceso process
-      información information diseño design estructura structure
-      ciencia science ingeniería engineering gestión management
-      tecnología technology digital moderno modern internacional
-      international función function investigación research
-      historia history introductory group grupo team equipo tiempo time
-      number número simple complejo complex special especial selected
-    `,
-    learningOutcomes: null,
-  }).words.keys(),
+/** Words of a title that do not change its subject. Language data only. */
+const LEVEL_WORDS = new Set(
+  `avanzado avanzada advanced intermediate intermedio fundamentos fundamentals
+  foundations grundlagen fondamenti basico basica basic principios principles
+  general conceptos concepts elementos elements topics temas nociones moderno
+  moderna modern aplicado aplicada applied taller workshop seminario seminar
+  laboratorio laboratory lab practicas teoria theory metodos methods tecnicas
+  techniques aplicaciones applications ampliacion`.split(/\s+/),
 );
 
-/** What two guides need in common: once in both titles, or adding up. */
+/**
+ * Whole disciplines. A syllabus that names one often uses it, as «statistics
+ * for the lab», so by itself it does not say what the course is about.
+ */
+const DISCIPLINES = new Set(
+  `mathematics physics statistics probability programming computer-science
+  algorithms software-engineering economics psychology sociology linguistics
+  geography accounting marketing logistics electronics data-analysis
+  data-science project-management optimization mathematical-modeling
+  qualitative-research quantitative-research business-ethics`.split(/\s+/),
+);
+
+/** What two guides need in common to be worth showing. */
 const ENOUGH = 3;
 
+type SharedSubject = { word: SharedWord; weight: number; in: number };
+
 /**
- * What the guide of a candidate and another one both talk about, or nothing
- * when it is too little. A subject in both titles is enough. In a title and
- * in the other syllabus it counts two, and in both syllabi one. A subject
- * that many guides of the destination have says nothing. It decides what is
- * worth showing, not what matches: nobody has evaluated it.
+ * The subjects of the glossary that two guides have in common, or nothing
+ * when it is too little. One in both titles is enough, unless it is a single
+ * word beside other subjects: «física» and «educación física». In one title
+ * and the other syllabus it needs one more, and in both syllabi there must be
+ * three. A subject of many syllabi of the destination says nothing. Everyday
+ * words never count, however many there are. It decides what is worth
+ * showing, not what matches: nobody has evaluated it.
  */
 function shared(
   candidate: AcademicEvidence,
@@ -434,75 +430,30 @@ function shared(
   side: SharedWord["with"],
   guidesWith: ReadonlyMap<string, number>,
   common: number,
-): SharedWord[] {
-  const found: { word: SharedWord; weight: number; in: number }[] = [];
-  const add = (
-    key: string,
-    own: AcademicMention,
-    theirs: AcademicMention,
-    weight: number,
-  ) => {
-    const count = guidesWith.get(key) ?? 0;
-    if (count > common) return;
-    found.push({
-      word: { word: own.text, other: theirs.text, with: side },
-      weight,
-      in: count,
-    });
-  };
-  for (const [id, own] of candidate.concepts) {
-    const theirs = other.concepts.get(id);
-    // «Linear algebra» and «abstract algebra»: the whole names differ.
-    if (!theirs || (own.partial && theirs.partial)) continue;
+): SharedSubject[] {
+  const found: SharedSubject[] = [];
+  const alone = (m: AcademicMention) =>
+    m.besides.every((word) => LEVEL_WORDS.has(word));
+  for (const [id, own] of candidate) {
+    const theirs = other.get(id);
+    if (!theirs) continue;
     const titles = Number(own.inTitle) + Number(theirs.inTitle);
-    add(`concept:${id}`, own, theirs, titles === 2 ? ENOUGH : 1 + titles);
+    const count = guidesWith.get(id) ?? 0;
+    if (titles < 2 && count > common) continue;
+    const same =
+      titles === 2 &&
+      (!(own.oneWord || theirs.oneWord) || (alone(own) && alone(theirs)));
+    const weight = same
+      ? ENOUGH
+      : Math.min(2, 1 + titles) - Number(titles < 2 && DISCIPLINES.has(id));
+    if (weight > 0)
+      found.push({
+        word: { word: own.text, other: theirs.text, with: side },
+        weight,
+        in: count,
+      });
   }
-  for (const [stem, own] of candidate.words) {
-    const theirs = other.words.get(stem);
-    // Inside a name of the glossary on both sides, that name decides.
-    if (!theirs || ANY_GUIDE.has(stem) || (own.partial && theirs.partial))
-      continue;
-    const whole = !own.partial && !theirs.partial;
-    add(
-      `word:${stem}`,
-      own,
-      theirs,
-      whole && own.inTitle && theirs.inTitle ? ENOUGH : 1,
-    );
-  }
-  if (found.reduce((n, f) => n + f.weight, 0) < ENOUGH) return [];
-  return found
-    .sort(
-      (a, b) =>
-        b.weight - a.weight ||
-        a.in - b.in ||
-        (a.word.word < b.word.word ? -1 : Number(a.word.word > b.word.word)),
-    )
-    .map((f) => f.word);
-}
-
-/**
- * The best of what a candidate shares with each guide, never added up: a word
- * here and another there make no subject. The origin courses go first, since
- * they are what has to be covered.
- */
-function sharedWords(
-  candidate: AcademicEvidence,
-  against: readonly { evidence: AcademicEvidence; side: SharedWord["with"] }[],
-  guidesWith: ReadonlyMap<string, number>,
-  guides: number,
-): SharedWord[] {
-  const common = Math.max(5, Math.floor(guides / 12));
-  const seen = new Set<string>();
-  const words: SharedWord[] = [];
-  for (const { evidence, side } of against)
-    for (const word of shared(candidate, evidence, side, guidesWith, common)) {
-      const key = word.word.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      words.push(word);
-    }
-  return words.slice(0, MAX_WORDS);
+  return found.reduce((n, f) => n + f.weight, 0) < ENOUGH ? [] : found;
 }
 
 const verdictOf = (
@@ -516,7 +467,10 @@ const verdictOf = (
         ? "no_se_puede_comprobar"
         : "cumple";
 
-/** Taught when the student is not there, by both dates and no rule against. */
+/**
+ * Taught, at least in part, when the student is not there, by both dates and
+ * without a sourced rule that admits it.
+ */
 function isOtherPeriod(
   candidate: BaseLayerCandidate,
   mobility: MobilityPeriod,
@@ -525,8 +479,8 @@ function isOtherPeriod(
   const sourced = candidate.periodVerdicts.filter((v) => v.ruleId !== null);
   return (
     verdictOf(sourced) !== "cumple" &&
-    ((mobility === "S1" && teaching === "S2") ||
-      (mobility === "S2" && teaching === "S1"))
+    ((mobility === "S1" && (teaching === "S2" || teaching === "anual")) ||
+      (mobility === "S2" && (teaching === "S1" || teaching === "anual")))
   );
 }
 
@@ -537,10 +491,18 @@ type Loss = {
   others: SemesterBlock[];
 };
 
-type Ranked = {
-  candidate: BaseLayerCandidate;
+/** Origin courses that what stays talks about and the lost course did not. */
+type Carried = ReadonlySet<string>;
+
+/** What a guide of the destination has in common with a course that falls. */
+type Related = {
   words: SharedWord[];
+  weight: number;
+  /** Origin courses of the match that it seems to talk about. */
+  origins: ReadonlySet<string>;
 };
+
+type Ranked = Related & { candidate: BaseLayerCandidate };
 
 const toItem = (e: AnalysisEditionInput): SemesterCourse => ({
   key: e.courseId,
@@ -565,6 +527,7 @@ function guideDoubts(
       | "anual"
       | "otro_semestre"
       | "idioma_desconocido"
+      | "idioma_fuera"
       | "sin_temario",
     list: string[],
   ) => {
@@ -594,6 +557,10 @@ function guideDoubts(
   named(
     "idioma_desconocido",
     titles((e) => input.speaks(e.languages) === null),
+  );
+  named(
+    "idioma_fuera",
+    titles((e) => input.speaks(e.languages) === false),
   );
   named(
     "sin_temario",
@@ -634,6 +601,7 @@ function alternativeOf(
   loss: Loss,
   added: readonly Ranked[],
   evaluated: EvaluatedBlock | null,
+  carried: Carried,
 ): FallbackAlternative {
   const courses = added.map((a) => a.candidate);
   const { block, others } = loss;
@@ -666,12 +634,24 @@ function alternativeOf(
   const [smallest] = [...gaps].sort((a, b) =>
     compareExactCredits(a.amount, b.amount),
   );
+  // An analysis read both guides. Otherwise each origin course needs a new one
+  // that talks about it: credits alone cover nothing.
+  const unseen = evaluated
+    ? []
+    : block.origin.filter(
+        (c) => !carried.has(c.key) && !added.some((a) => a.origins.has(c.key)),
+      );
+  const hasGuide = (c: SemesterCourse) =>
+    input.originEditions.some((e) => e.courseId === c.key);
+  const apart = unseen.filter(hasGuide);
+  const noGuide = unseen.filter((c) => !hasGuide(c));
   const strength: FallbackStrength =
     left.length > 0 ||
+    apart.length > 0 ||
     rule === "no_cumple" ||
     (rule !== "cumple" && enough === false)
       ? "parcial"
-      : rule === "cumple" || enough
+      : noGuide.length === 0 && (rule === "cumple" || enough)
         ? "completa"
         : "por_comprobar";
 
@@ -691,6 +671,13 @@ function alternativeOf(
   if (!evaluated) doubts.push({ code: "sin_evaluar" });
   for (const doubt of evaluated?.doubts ?? [])
     doubts.push({ code: "analisis", ...doubt });
+  if (apart.length > 0)
+    doubts.push({ code: "sin_comun", courses: apart.map((c) => c.title) });
+  if (noGuide.length > 0)
+    doubts.push({
+      code: "origen_sin_guia",
+      courses: noGuide.map((c) => c.title),
+    });
   if (left.length > 0)
     doubts.push({ code: "deja_origen", courses: left.map((c) => c.title) });
   if (released.length > 0)
@@ -743,12 +730,36 @@ type Known = {
   excludedByRule: ReturnType<
     typeof selectBaseLayerCandidates
   >["excludedByRule"];
-  /** Per course that falls: what it and its origin share with each guide. */
-  words: Map<string, Map<string, SharedWord[]>>;
-  /** Per candidate, how close it is to each guide of the semester. */
-  scores: Map<string, BaseLayerCandidate["pairScoresByOriginEditionId"]>;
+  /** Per course that falls and guide, what they have in common. */
+  related: Map<string, Map<string, Related>>;
+  carried: Map<string, Carried>;
   originOf: (block: SemesterBlock) => AnalysisEditionInput[];
 };
+
+const rulesOf = (input: SemesterFallbackInput) => ({
+  rules: input.rules,
+  asOf: input.asOf,
+  scope: input.scope,
+  mobilityPeriod: input.mobilityPeriod,
+  studentLanguages: input.studentLanguages,
+  vectorsByEditionId: input.vectorsByEditionId,
+});
+
+/** First what says most, each word of the alternative once. */
+function wordsToShow(found: readonly SharedSubject[]): SharedWord[] {
+  const words = new Map<string, SharedWord>();
+  for (const { word } of [...found].sort(
+    (a, b) =>
+      Number(b.word.with === "origen") - Number(a.word.with === "origen") ||
+      b.weight - a.weight ||
+      a.in - b.in ||
+      (a.word.word < b.word.word ? -1 : Number(a.word.word > b.word.word)),
+  )) {
+    const key = word.word.toLowerCase();
+    if (!words.has(key)) words.set(key, word);
+  }
+  return [...words.values()].slice(0, MAX_WORDS);
+}
 
 /** What every loss needs, worked out once for the whole semester. */
 function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
@@ -758,19 +769,11 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
   );
   const originOf = (block: SemesterBlock) =>
     block.origin.map((c) => origin.get(c.key)).filter((e) => e !== undefined);
-  const common = {
-    rules: input.rules,
-    asOf: input.asOf,
-    scope: input.scope,
-    mobilityPeriod: input.mobilityPeriod,
-    studentLanguages: input.studentLanguages,
-    vectorsByEditionId: input.vectorsByEditionId,
-  };
   const readable = input.destinationEditions.filter(hasRepresentableCredits);
   // The rules, for every guide. Nothing is compared yet, so it goes without
   // the texts, whose analysis is what takes time.
   const { allCandidates, excludedByRule } = selectBaseLayerCandidates({
-    ...common,
+    ...rulesOf(input),
     originEditions: [],
     destinationEditions: readable.map((e) => ({
       ...e,
@@ -780,69 +783,66 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
     })),
   });
 
-  const evidence = new Map(
-    [...input.originEditions, ...input.destinationEditions].map((e) => [
-      e.editionId,
-      academicEvidenceOf(e),
-    ]),
-  );
-  const evidenceOf = (e: AnalysisEditionInput) =>
-    evidence.get(e.editionId) ?? { concepts: new Map(), words: new Map() };
   const guidesWith = new Map<string, number>();
   for (const e of input.destinationEditions)
-    for (const [kind, found] of [
-      ["concept", evidenceOf(e).concepts],
-      ["word", evidenceOf(e).words],
-    ] as const)
-      for (const key of found.keys())
-        guidesWith.set(
-          `${kind}:${key}`,
-          (guidesWith.get(`${kind}:${key}`) ?? 0) + 1,
-        );
-  const related = new Set(input.evaluated.flatMap((e) => e.destinationKeys));
-  const words: Known["words"] = new Map();
-  for (const { course, block } of losses) {
+    for (const id of academicEvidenceOf(e).keys())
+      guidesWith.set(id, (guidesWith.get(id) ?? 0) + 1);
+  const common = Math.max(5, Math.floor(input.destinationEditions.length / 12));
+  const between = (
+    e: AnalysisEditionInput,
+    other: AnalysisEditionInput,
+    side: SharedWord["with"],
+  ) =>
+    shared(
+      academicEvidenceOf(e),
+      academicEvidenceOf(other),
+      side,
+      guidesWith,
+      common,
+    );
+  const related: Known["related"] = new Map();
+  const carried: Known["carried"] = new Map();
+  for (const { course, block, remaining } of losses) {
     const lost = destination.get(course.key);
-    const against = [
-      ...originOf(block).map((e) => ({
-        evidence: evidenceOf(e),
-        side: "origen" as const,
-      })),
-      ...(lost
-        ? [{ evidence: evidenceOf(lost), side: "destino" as const }]
-        : []),
-    ];
-    const found = new Map<string, SharedWord[]>();
+    const origins = originOf(block);
+    const found = new Map<string, Related>();
     for (const e of input.destinationEditions) {
-      const words = sharedWords(
-        evidenceOf(e),
-        against,
-        guidesWith,
-        input.destinationEditions.length,
-      );
-      if (words.length === 0) continue;
-      found.set(e.editionId, words);
-      related.add(e.courseId);
+      const withOrigin = origins.map((o) => between(e, o, "origen"));
+      // Each guide by itself: a bit of one and a bit of another are not a
+      // subject. The origin goes first: it is what has to be covered.
+      const all = [
+        ...withOrigin.flat(),
+        ...(lost ? between(e, lost, "destino") : []),
+      ];
+      if (all.length > 0)
+        found.set(e.editionId, {
+          words: wordsToShow(all),
+          weight: all.reduce((n, f) => n + f.weight, 0),
+          origins: new Set(
+            origins.flatMap((o, i) =>
+              withOrigin[i]?.length ? [o.courseId] : [],
+            ),
+          ),
+        });
     }
-    words.set(course.key, found);
+    related.set(course.key, found);
+    carried.set(
+      course.key,
+      new Set(
+        origins
+          .filter(
+            (o) =>
+              lost &&
+              between(lost, o, "origen").length === 0 &&
+              remaining.some((c) => {
+                const stays = destination.get(c.key);
+                return stays && between(stays, o, "origen").length > 0;
+              }),
+          )
+          .map((o) => o.courseId),
+      ),
+    );
   }
-
-  // Only what may be shown is compared: a catalogue can have a thousand. A
-  // course that falls is also compared with: another of its university often
-  // shares its language.
-  const semester = losses
-    .flatMap(({ course, block }) => [
-      destination.get(course.key),
-      ...originOf(block),
-    ])
-    .filter((e) => e !== undefined);
-  const { allCandidates: compared } = selectBaseLayerCandidates({
-    ...common,
-    originEditions: [
-      ...new Map(semester.map((e) => [e.editionId, e])).values(),
-    ],
-    destinationEditions: readable.filter((e) => related.has(e.courseId)),
-  });
   return {
     destination,
     candidates: allCandidates.map((c) => ({
@@ -850,48 +850,47 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
       edition: destination.get(c.edition.courseId) ?? c.edition,
     })),
     excludedByRule,
-    words,
-    scores: new Map(
-      compared.map((c) => [c.edition.editionId, c.pairScoresByOriginEditionId]),
-    ),
+    related,
+    carried,
     originOf,
   };
 }
 
-function fallbackOf(
-  input: SemesterFallbackInput,
-  loss: Loss,
-  known: Known,
-): CourseFallback {
-  const { course, block, remaining, others } = loss;
-  const lostEdition = known.destination.get(course.key);
-  const originEditions = known.originOf(block);
-  const wordsOf = (edition: AnalysisEditionInput) =>
-    known.words.get(course.key)?.get(edition.editionId) ?? [];
-  // As close to the lost course as to the origin ones, whichever its words.
-  const closeness = (candidate: BaseLayerCandidate) => {
-    const pair = (id: string) =>
-      known.scores.get(candidate.edition.editionId)?.get(id) ?? 0;
-    const origins = originEditions.map((e) => pair(e.editionId));
-    return (
-      (lostEdition ? pair(lostEdition.editionId) : 0) +
-      origins.reduce((n, score) => n + score, 0) / Math.max(1, origins.length)
-    );
-  };
+/** How far the totals of the agreement are from what the rule asks. */
+function totalsTier(a: FallbackAlternative): 0 | 1 | 2 {
+  const doubt = a.doubts.find((d) => d.code === "totales");
+  if (doubt?.code !== "totales") return 0;
+  return doubt.balance.state === "fuera" ? 2 : 1;
+}
 
+/** What the student could go on with first; `sort` keeps the rest as it was. */
+const byUse = (a: FallbackAlternative, b: FallbackAlternative) =>
+  STRENGTH[a.strength] - STRENGTH[b.strength] ||
+  totalsTier(a) - totalsTier(b) ||
+  Number(!a.keepsSemesterCredits) - Number(!b.keepsSemesterCredits);
+
+type Single = { entry: Ranked; alternative: FallbackAlternative };
+
+type Sifted = {
+  loss: Loss;
+  discarded: FallbackDiscard[];
+  fromAnalysis: FallbackAlternative[];
+  /** No more than can be shown, and still without comparing the texts. */
+  singles: Single[];
+  looked: number;
+  unrelated: number;
+};
+
+/** What is free, what is not and why, for one course that falls. */
+function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
+  const { course, block, remaining, others } = loss;
+  const carried = known.carried.get(course.key) ?? new Set<string>();
+  const relatedOf = (edition: AnalysisEditionInput) =>
+    known.related.get(course.key)?.get(edition.editionId);
   const usedBy = new Map(
     others.flatMap((b) => b.destination.map((c) => [c.key, b.id] as const)),
   );
   const own = new Set(block.destination.map((c) => c.key));
-  const ranked = known.candidates
-    .filter((c) => !own.has(c.edition.courseId))
-    .map((candidate) => ({
-      candidate,
-      words: wordsOf(candidate.edition),
-      score: closeness(candidate),
-    }))
-    // The input order, already total, settles the ties.
-    .sort((a, b) => b.score - a.score);
 
   const discarded: FallbackDiscard[] = [];
   const free: Ranked[] = [];
@@ -906,10 +905,11 @@ function fallbackOf(
       ),
     ),
   );
-  for (const entry of ranked) {
-    const { edition } = entry.candidate;
+  for (const candidate of known.candidates) {
+    const { edition } = candidate;
+    if (own.has(edition.courseId)) continue;
     const usedIn = usedBy.get(edition.courseId);
-    const related = entry.words.length > 0;
+    const related = relatedOf(edition);
     if (usedIn !== undefined) {
       if (related)
         discarded.push({
@@ -920,7 +920,7 @@ function fallbackOf(
       continue;
     }
     looked++;
-    const reason = isOtherPeriod(entry.candidate, input.mobilityPeriod)
+    const reason = isOtherPeriod(candidate, input.mobilityPeriod)
       ? ("otro_periodo" as const)
       : input.speaks(edition.languages) === false &&
           !edition.languages.some((l) => chosen.has(l))
@@ -930,6 +930,10 @@ function fallbackOf(
       if (related) discarded.push({ course: edition, reason });
       continue;
     }
+    const entry: Ranked = {
+      candidate,
+      ...(related ?? { words: [], weight: 0, origins: new Set() }),
+    };
     usable.set(edition.courseId, entry);
     if (related) free.push(entry);
     else unrelated++;
@@ -941,7 +945,7 @@ function fallbackOf(
     if (!edition || own.has(edition.courseId) || usedBy.has(edition.courseId))
       continue;
     looked++;
-    if (wordsOf(edition).length > 0)
+    if (relatedOf(edition))
       discarded.push({
         course: edition,
         reason: "norma",
@@ -955,52 +959,157 @@ function fallbackOf(
   const busyOrigins = new Set(
     others.flatMap((b) => b.origin.map((c) => c.key)),
   );
+  // What an analysis read for these origin courses is not offered once more
+  // as if nobody had looked at it.
+  const evaluated = new Set<string>();
   const fromAnalysis = input.evaluated.flatMap((e) => {
     const added = e.destinationKeys.filter(
       (key) => !remaining.some((c) => c.key === key),
     );
     const entries = added.flatMap((key) => usable.get(key) ?? []);
-    return added.length > 0 &&
-      entries.length === added.length &&
-      e.originKeys.some((key) => block.origin.some((c) => c.key === key)) &&
-      !e.originKeys.some((key) => busyOrigins.has(key))
-      ? [alternativeOf(input, loss, entries, e)]
-      : [];
+    if (
+      added.length === 0 ||
+      entries.length !== added.length ||
+      !e.originKeys.some((key) => block.origin.some((c) => c.key === key)) ||
+      e.originKeys.some((key) => busyOrigins.has(key))
+    )
+      return [];
+    for (const key of added) evaluated.add(key);
+    return [alternativeOf(input, loss, entries, e, carried)];
   });
-  const evaluatedAlone = new Set(
-    fromAnalysis.flatMap((a) =>
-      a.strength !== "parcial" && a.courses.length === 1 && a.courses[0]
-        ? [a.courses[0].editionId]
-        : [],
+  const singles = free
+    .filter((f) => !evaluated.has(f.candidate.edition.courseId))
+    .map((entry) => ({
+      entry,
+      alternative: alternativeOf(input, loss, [entry], null, carried),
+    }))
+    .sort(
+      (a, b) =>
+        byUse(a.alternative, b.alternative) || b.entry.weight - a.entry.weight,
+    );
+  // For the pairs, some of each origin course have to be among them.
+  const first = new Set(
+    block.origin.flatMap((c) =>
+      singles
+        .filter(
+          (x) =>
+            x.alternative.strength === "parcial" && x.entry.origins.has(c.key),
+        )
+        .slice(0, Math.ceil(PAIR_POOL / block.origin.length)),
     ),
   );
-  const singles = free
-    .filter((f) => !evaluatedAlone.has(f.candidate.edition.editionId))
-    .map((f) => alternativeOf(input, loss, [f], null));
+  const whole = singles.filter((x) => x.alternative.strength !== "parcial");
+  return {
+    loss,
+    discarded,
+    fromAnalysis,
+    singles: [
+      ...whole,
+      ...first,
+      ...singles.filter(
+        (x) => x.alternative.strength === "parcial" && !first.has(x),
+      ),
+    ].slice(0, MAX_REPLACEMENTS),
+    looked,
+    unrelated,
+  };
+}
+
+/**
+ * How close each guide that may be shown is to those of the semester. Only
+ * these are compared: a catalogue can have a thousand.
+ */
+function compare(
+  input: SemesterFallbackInput,
+  sifted: readonly Sifted[],
+  known: Known,
+): (loss: Loss, candidate: BaseLayerCandidate) => number {
+  const semester = sifted
+    .flatMap(({ loss: { course, block } }) => [
+      known.destination.get(course.key),
+      ...known.originOf(block),
+    ])
+    .filter((e) => e !== undefined);
+  const shown = new Map(
+    sifted.flatMap(({ singles }) =>
+      singles.map(({ entry: { candidate } }) => [
+        candidate.edition.editionId,
+        candidate.edition,
+      ]),
+    ),
+  );
+  const scores = new Map(
+    shown.size === 0
+      ? []
+      : selectBaseLayerCandidates({
+          ...rulesOf(input),
+          originEditions: [
+            ...new Map(semester.map((e) => [e.editionId, e])).values(),
+          ],
+          destinationEditions: [...shown.values()],
+        }).allCandidates.map((c) => [
+          c.edition.editionId,
+          c.pairScoresByOriginEditionId,
+        ]),
+  );
+  // As close to the lost course as to the origin ones, whichever its words.
+  return ({ course, block }, candidate) => {
+    const pair = (e: AnalysisEditionInput) =>
+      scores.get(candidate.edition.editionId)?.get(e.editionId) ?? 0;
+    const lost = known.destination.get(course.key);
+    const origins = known.originOf(block).map(pair);
+    return (
+      (lost ? pair(lost) : 0) +
+      origins.reduce((n, score) => n + score, 0) / Math.max(1, origins.length)
+    );
+  };
+}
+
+function fallbackOf(
+  input: SemesterFallbackInput,
+  { loss, discarded, fromAnalysis, singles, looked, unrelated }: Sifted,
+  known: Known,
+  closeness: ReturnType<typeof compare>,
+): CourseFallback {
+  const { course, block, remaining, others } = loss;
+  const lostEdition = known.destination.get(course.key);
+  const originEditions = known.originOf(block);
+  const carried = known.carried.get(course.key) ?? new Set<string>();
+  const ranked = singles
+    .map((x) => ({ ...x, score: closeness(loss, x.entry.candidate) }))
+    .sort((a, b) => b.score - a.score);
   const pairs: FallbackAlternative[] = [];
-  const short = free
-    .filter((_, i) => singles[i]?.strength === "parcial")
-    .slice(0, PAIR_POOL);
-  if (evaluatedAlone.size === 0)
-    for (const [i, first] of short.entries())
-      for (const second of short.slice(i + 1)) {
-        const pair = alternativeOf(input, loss, [first, second], null);
+  const short = ranked.filter((x) => x.alternative.strength === "parcial");
+  const pool = [
+    ...new Set(
+      block.origin.flatMap((c) =>
+        short
+          .filter((x) => x.entry.origins.has(c.key))
+          .slice(0, Math.ceil(PAIR_POOL / block.origin.length)),
+      ),
+    ),
+  ];
+  if (!fromAnalysis.some((a) => a.strength !== "parcial"))
+    for (const [i, first] of pool.entries())
+      for (const second of pool.slice(i + 1)) {
+        const pair = alternativeOf(
+          input,
+          loss,
+          [first.entry, second.entry],
+          null,
+          carried,
+        );
         if (pair.strength === "completa") pairs.push(pair);
       }
-  // First what the student could go on with: evaluated, then without losing
-  // credits. `sort` is stable, so the order of closeness stays inside each.
-  const keeps = (a: FallbackAlternative) => Number(!a.keepsSemesterCredits);
+  // First evaluated, then alone, then in pairs, and inside each the closest.
   const alternatives = [
     ...fromAnalysis.sort(
       (a, b) =>
         EVALUATED[a.evaluated?.status ?? "condicional"] -
         EVALUATED[b.evaluated?.status ?? "condicional"],
     ),
-    ...singles
-      .filter((a) => a.strength !== "parcial")
-      .sort((a, b) => keeps(a) - keeps(b)),
-    ...pairs.sort((a, b) => keeps(a) - keeps(b)).slice(0, MAX_PAIRS),
-    ...singles.filter((a) => a.strength === "parcial"),
+    ...ranked.map((x) => x.alternative).sort(byUse),
+    ...pairs.sort(byUse).slice(0, MAX_PAIRS),
   ].sort((a, b) => STRENGTH[a.strength] - STRENGTH[b.strength]);
 
   const everything = input.blocks.flatMap((b) => b.destination);
@@ -1073,11 +1182,15 @@ function fallbackOf(
 /**
  * One replacement for each course, and no course for two: if two fall, both
  * plans still hold. It gives a reserve to as many courses as single
- * replacements allow (augmenting paths), and only then tries the pairs.
+ * replacements allow (augmenting paths), and only then tries the pairs. Those
+ * that leave the totals of the agreement as the rule asks go first, however
+ * close the others are.
  */
 function keepReserves(courses: readonly CourseFallback[]): CourseFallback[] {
   const options = courses.map((c) =>
-    c.alternatives.filter((a) => a.strength !== "parcial"),
+    c.alternatives
+      .filter((a) => a.strength !== "parcial")
+      .sort((a, b) => totalsTier(a) - totalsTier(b)),
   );
   const single = options.map((list) =>
     list.filter((a) => a.courses.length === 1),
@@ -1085,13 +1198,13 @@ function keepReserves(courses: readonly CourseFallback[]): CourseFallback[] {
   const holder = new Map<string, number>();
   const given = new Map<number, FallbackAlternative>();
   const keysOf = (a: FallbackAlternative) => a.courses.map((c) => c.courseId);
-  const assign = (index: number, tried: Set<string>): boolean => {
+  const assign = (index: number, tier: number, tried: Set<string>): boolean => {
     for (const option of single[index] ?? []) {
       const [key] = keysOf(option);
-      if (!key || tried.has(key)) continue;
+      if (!key || tried.has(key) || totalsTier(option) > tier) continue;
       tried.add(key);
       const other = holder.get(key);
-      if (other !== undefined && !assign(other, tried)) continue;
+      if (other !== undefined && !assign(other, tier, tried)) continue;
       holder.set(key, index);
       given.set(index, option);
       return true;
@@ -1105,7 +1218,9 @@ function keepReserves(courses: readonly CourseFallback[]): CourseFallback[] {
       n: single[index]?.length ?? 0,
     }))
     .sort((a, b) => a.n - b.n || (a.key < b.key ? -1 : Number(a.key > b.key)));
-  for (const { index } of order) assign(index, new Set());
+  for (const tier of [0, 1, 2])
+    for (const { index } of order)
+      if (!given.has(index)) assign(index, tier, new Set());
   for (const { index } of order) {
     if (given.has(index)) continue;
     const pair = options[index]?.find(
@@ -1153,8 +1268,12 @@ export function semesterFallback(
   if (losses.length === 0)
     return { courses: [], repeated: [...repeated.values()] };
   const known = prepare(input, losses);
+  const sifted = losses.map((loss) => sift(input, loss, known));
+  const closeness = compare(input, sifted, known);
   return {
-    courses: keepReserves(losses.map((loss) => fallbackOf(input, loss, known))),
+    courses: keepReserves(
+      sifted.map((s) => fallbackOf(input, s, known, closeness)),
+    ),
     repeated: [...repeated.values()],
   };
 }
@@ -1164,11 +1283,24 @@ export type SemesterResilience = {
   credits: AnalysisCreditAmount;
   /** Courses that were taken away, one at a time. */
   cases: number;
-  /** Cases with a complete replacement that keeps those credits. */
+  /** Cases with a whole replacement that keeps them and nothing in the way. */
   kept: number;
   /** Cases that could not be checked: neither kept nor lost. */
   unknown: number;
 };
+
+/** Doubts that may leave the replacement out: it cannot be counted on yet. */
+const OPEN = new Set<FallbackDoubt["code"]>([
+  "periodo_desconocido",
+  "tu_periodo_desconocido",
+  "otro_semestre",
+  "anual",
+  "idioma_desconocido",
+  "idioma_fuera",
+  "norma",
+]);
+const isOpen = (a: FallbackAlternative) =>
+  totalsTier(a) === 2 || a.doubts.some((d) => OPEN.has(d.code));
 
 /**
  * «Conserva 30 ECTS en 4 de 5 casos»: a count of the cases that were checked,
@@ -1184,14 +1316,13 @@ export function semesterResilience(
   let kept = 0;
   let unknown = 0;
   for (const { alternatives, level } of fallback.courses) {
-    if (
-      alternatives.some(
-        (a) => a.strength === "completa" && a.keepsSemesterCredits === true,
-      )
-    )
-      kept++;
+    const keeping = alternatives.filter(
+      (a) => a.strength === "completa" && a.keepsSemesterCredits === true,
+    );
+    if (keeping.some((a) => !isOpen(a))) kept++;
     else if (
       level === "no_se_puede_comprobar" ||
+      keeping.length > 0 ||
       alternatives.some((a) => a.strength === "por_comprobar")
     )
       unknown++;
