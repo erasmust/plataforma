@@ -4,6 +4,7 @@ import {
   buildSyntheticPdf,
   type SyntheticPdfInput,
 } from "../extraction/test-pdf.ts";
+import type { ExtractionOutput } from "../extraction/types.ts";
 import { urjcExtractionProfile, urjcPdfNormalizer } from "./urjc.ts";
 
 type Box = [number, number, number, number];
@@ -81,22 +82,28 @@ function extract(
 const topics = (contents: string | null) =>
   (contents ?? "").split("\n").filter((line) => line && !line.startsWith("IV"));
 
+function expectLiteralQuotes(result: ExtractionOutput, pages: number[]) {
+  const quotes = result.fragments.filter(({ field }) => field === "contents");
+  expect([...new Set(quotes.map(({ locator }) => locator.page))]).toEqual(
+    pages,
+  );
+  for (const { text, locator } of quotes) {
+    expect(
+      result.document.sections.some(
+        (section) =>
+          section.page === locator.page &&
+          section.heading === locator.section &&
+          section.text.slice(locator.startOffset, locator.endOffset) === text,
+      ),
+    ).toBe(true);
+  }
+}
+
 describe("URJC syllabus tables", () => {
   it("reads each topic next to its own description", async () => {
     const result = await extract([[...before, ...cells, ...after]], [boxes]);
     expect(topics(result.fields.contents)).toEqual(byCell);
-    const quotes = result.fragments.filter(({ field }) => field === "contents");
-    expect(quotes.length).toBeGreaterThan(0);
-    for (const { text, locator } of quotes) {
-      expect(
-        result.document.sections.some(
-          (section) =>
-            section.page === locator.page &&
-            section.heading === locator.section &&
-            section.text.slice(locator.startOffset, locator.endOffset) === text,
-        ),
-      ).toBe(true);
-    }
+    expectLiteralQuotes(result, [3]);
   });
 
   it("reads the same table inside an outer frame", async () => {
@@ -119,6 +126,7 @@ describe("URJC syllabus tables", () => {
       [boxes.slice(0, 2), boxes.slice(2)],
     );
     expect(topics(result.fields.contents)).toEqual(byCell);
+    expectLiteralQuotes(result, [3, 4]);
   });
 
   it.each<[string, Box[], Item[]]>([
@@ -167,6 +175,16 @@ describe("URJC syllabus tables", () => {
       /Zulema|Quirogax/,
     ],
     [
+      "a personal label right above the table",
+      [
+        { text: "Nombre y apellidos:", x: 48, y: 726 },
+        { text: "Zulema Quirogax", x: 48, y: 693 },
+        { text: "Trazado", x: 210, y: 700 },
+        ...cells.slice(3),
+      ],
+      /Zulema|Quirogax/,
+    ],
+    [
       "a numbered cell like a later heading",
       table(["Bloque 5"], ["V.- Vectores"]),
       null,
@@ -194,6 +212,17 @@ describe("URJC syllabus tables", () => {
     ]);
     expect(now).toEqual(previous);
     if (personal) expect(JSON.stringify(now)).not.toMatch(personal);
+  });
+
+  it("keeps the visual order when the syllabus takes too many pages", async () => {
+    const filler = Array.from({ length: 9 }, (_, page) => [
+      { text: `Repaso de trazado ${page + 1}.`, x: 48, y: 700 },
+    ]);
+    const result = await extract(
+      [[...before, ...cells], ...filler, after],
+      [boxes],
+    );
+    expect(topics(result.fields.contents).slice(0, 6)).toEqual(byRow);
   });
 
   it("puts the topic first when the tops of a row differ slightly", async () => {
