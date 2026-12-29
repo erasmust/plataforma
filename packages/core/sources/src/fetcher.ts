@@ -475,12 +475,16 @@ export async function recoverCaptureOriginal(
 
 // Old projections do not say whether redaction hid academic material.
 // Recheck only a retained, intact original and never persist its transient text.
-async function confirmsHistoricalText(
+/**
+ * Hash of the kept original read with the current normalizer. Null if the
+ * original is gone, damaged or can no longer be read.
+ */
+async function currentTextOfOriginal(
   db: Db,
   files: FileStore,
   latest: CaptureRecord,
   normalizer: ContentNormalizer,
-): Promise<boolean> {
+): Promise<string | null> {
   const { fileKey, fileSha256, fileSizeBytes } = latest;
   if (
     !fileKey ||
@@ -491,7 +495,7 @@ async function confirmsHistoricalText(
     fileSizeBytes <= 0 ||
     fileSizeBytes > MAX_FILE_BYTES
   )
-    return false;
+    return null;
   const bytes = await db.transaction(
     async (tx) => {
       await lockCaptureOriginal(tx, fileKey);
@@ -511,15 +515,14 @@ async function confirmsHistoricalText(
     bytes.byteLength !== fileSizeBytes ||
     sha256Hex(bytes) !== fileSha256
   )
-    return false;
+    return null;
   const projection = await computeFingerprints(
     { bytes, contentType: latest.contentType, url: latest.sourceUrl },
     normalizer,
   );
-  return (
-    projection.normalizerVersion === normalizer.version &&
-    projection.normalizedTextSha256 === latest.normalizedTextSha256
-  );
+  return projection.normalizerVersion === normalizer.version
+    ? projection.normalizedTextSha256
+    : null;
 }
 
 async function fetchRegisteredSource(
@@ -1097,20 +1100,58 @@ async function fetchRegisteredSource(
       return emptyResult("failed", attempt, response.status);
     }
 
+    // A page without the guide, such as a maintenance notice, must not take the
+    // place of a reading that had it.
+    if (
+      normalizer.version !== RAW_BYTES_NORMALIZER_VERSION &&
+      latest?.normalizerVersion &&
+      latest.normalizerVersion !== RAW_BYTES_NORMALIZER_VERSION &&
+      fingerprints.normalizerVersion === RAW_BYTES_NORMALIZER_VERSION
+    ) {
+      await insertAttempt(db, {
+        sourceId: src.id,
+        targetUrl: attemptUrl(currentUrl),
+        host: finalHost,
+        outcome: "failed",
+        httpStatus: response.status,
+        attemptNumber: attempt,
+        errorCode: "GUIDE_TEXT_MISSING",
+        durationMs: now() - attemptStart,
+      });
+      return emptyResult("failed", attempt, response.status);
+    }
+
+    // The last reading may come from an earlier version of the connector. Its
+    // original, read again now, says whether the guide itself has changed.
+    const sameTextToday =
+      latest !== null &&
+      latest.normalizedTextSha256 !== fingerprints.normalizedTextSha256 &&
+      latest.normalizerVersion !== normalizer.version &&
+      latest.normalizerVersion !== null &&
+      // It had no guide text yet: this is its first real reading.
+      latest.normalizerVersion !== RAW_BYTES_NORMALIZER_VERSION &&
+      !isPartialNormalizer(latest.normalizerVersion) &&
+      fingerprints.normalizerVersion === normalizer.version &&
+      (await currentTextOfOriginal(db, files, latest, normalizer)) ===
+        fingerprints.normalizedTextSha256;
+
     if (
       latest &&
-      latest.normalizedTextSha256 === fingerprints.normalizedTextSha256
+      (sameTextToday ||
+        latest.normalizedTextSha256 === fingerprints.normalizedTextSha256)
     ) {
       // The visible text may be identical because a private boundary
       // obscured the changed passage. Record the uncertainty without
       // claiming freshness or keeping another copy of the same projection.
       if (
-        isPartialNormalizer(fingerprints.normalizerVersion) ||
-        isPartialNormalizer(latest.normalizerVersion) ||
-        (normalizer.normalizeForCapture &&
-          latest.normalizerVersion !== normalizer.version &&
-          latest.fileSha256 !== fingerprints.fileSha256 &&
-          !(await confirmsHistoricalText(db, files, latest, normalizer)))
+        !sameTextToday &&
+        (isPartialNormalizer(fingerprints.normalizerVersion) ||
+          isPartialNormalizer(latest.normalizerVersion) ||
+          (normalizer.normalizeForCapture &&
+            latest.normalizerVersion !== normalizer.version &&
+            latest.fileSha256 !== fingerprints.fileSha256 &&
+            (await currentTextOfOriginal(db, files, latest, normalizer)) !==
+              latest.normalizedTextSha256))
       ) {
         await insertAttempt(db, {
           sourceId: src.id,
