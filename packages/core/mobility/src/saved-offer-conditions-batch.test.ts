@@ -13,6 +13,10 @@ import {
   scope,
 } from "../../../../tests/fixtures/offer-conditions.ts";
 import {
+  assignmentDigests,
+  createInMemorySavedOfferStore,
+} from "../../../../tests/fixtures/saved-offer-exact-instants.ts";
+import {
   createOfferConditionsVerifier,
   type OfferConditionReview,
 } from "./offer-conditions.ts";
@@ -271,11 +275,8 @@ it("projects only the eight D39 scope fields from an extended row", async () => 
   expect(original.original).toStrictEqual(reference);
   const row = rows[0];
   if (!row) throw Error("missing selection");
-  if (!("deadlineBaseRevision" in row))
-    Object.assign(row, {
-      deadlineBaseRevision: reference.revision,
-      deadlineAssignmentsV1: "d".repeat(64),
-    });
+  expect(row.deadlineBaseRevision).toBe(reference.revision);
+  expect(row.deadlineAssignmentsV1).toBe(assignmentDigests.application);
   Object.assign(row, { futureInternalColumn: "private" });
   await check(full, original, null);
 });
@@ -290,11 +291,23 @@ it.each([application, identified])(
     await check(partial, complete, "unknown_deadline_relation");
     await check(full, complete, null);
     expect(rows[0]?.revision).toBe(reference.revision);
+    await check(
+      readers(deadline).partial,
+      complete,
+      "unknown_deadline_relation",
+    );
+    await check(readers(deadline).full, complete, null);
 
     storage();
     const limited = await save(partial);
     await check(full, limited, "unknown_saved_deadline_relation");
     await check(partial, limited, null);
+    await check(
+      readers(deadline).full,
+      limited,
+      "unknown_saved_deadline_relation",
+    );
+    await check(readers(deadline).partial, limited, null);
   },
 );
 
@@ -320,19 +333,50 @@ it("preserves both directions of reassignment and gives current expiry priority"
     original,
     "changed",
   );
-  // A new trial sees the persisted row only. Even a matching assignment
-  // cannot recreate the evidence of the original insertion.
-  await check(
-    readers(application).full,
-    original,
-    "unknown_saved_deadline_relation",
-  );
-  await check(
-    readers(independent).full,
-    original,
-    "unknown_saved_deadline_relation",
-  );
+  // Reopen with separate readers and only the persisted values.
+  storage(structuredClone(first));
+  await check(readers(application).full, original, null);
+  await check(readers(independent).full, original, "changed");
   await check(binding.full, original, null);
+});
+
+it("keeps the committed assignment when the save reply is lost, only until removal", async () => {
+  const other = { ...owner, userId: "other" };
+  const store = createInMemorySavedOfferStore({
+    [owner.userId]: profile,
+    [other.userId]: profile,
+  });
+  mocks.listOffers.mockResolvedValue([snapshot]);
+  const lost = new Error("reply lost after commit");
+  mocks.getDb.mockReturnValue(store.db).mockReturnValueOnce({
+    async transaction(run: (tx: unknown) => Promise<unknown>) {
+      await store.db.transaction(run);
+      throw lost;
+    },
+  });
+  const initial = readers(application);
+  await expect(initial.full.save(owner, selector, before)).rejects.toBe(lost);
+  expect(store.rows).toHaveLength(1);
+  const row = store.rows[0];
+  if (!row) throw Error("missing selection");
+  const original = { id: row.id, original: initial.reference };
+  const theirs = await save(readers(independent).full, other);
+  await check(readers(independent).full, original, "changed");
+  await check(readers(application).full, original, null);
+  expect(store.rows).toHaveLength(2);
+  expect(
+    await readers(independent).full.remove(owner, row.id, before),
+  ).toStrictEqual({
+    ok: true,
+    id: row.id,
+  });
+  expect(store.rows.map((r) => r.id)).toEqual([theirs.id]);
+  const next = await save(readers(independent).full);
+  expect(next.id).not.toBe(row.id);
+  expect(next.original).toStrictEqual(original.original);
+  await check(initial.full, next, "changed");
+  await check(readers(independent).full, next, null);
+  await check(readers(independent).full, theirs, null, before, other);
 });
 
 it("does not backfill a historical relation from a matching citation or new identity", async () => {
@@ -342,6 +386,8 @@ it("does not backfill a historical relation from a matching citation or new iden
     {
       ...selector,
       revision: reference.revision,
+      deadlineBaseRevision: null,
+      deadlineAssignmentsV1: null,
       userId: owner.userId,
       id,
       createdAt: before,
@@ -385,6 +431,8 @@ it("still compares historical procedure identities when D39 recorded them", asyn
     {
       ...selector,
       revision: reference.revision,
+      deadlineBaseRevision: null,
+      deadlineAssignmentsV1: null,
       userId: owner.userId,
       id,
       createdAt: before,
@@ -587,6 +635,8 @@ it.each(["conditions", "claims"])(
       userId: owner.userId,
       id,
       revision: original.revision,
+      deadlineBaseRevision: null,
+      deadlineAssignmentsV1: null,
       createdAt: before,
     };
     storage([stored], active);

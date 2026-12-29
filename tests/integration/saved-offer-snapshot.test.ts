@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { closeDb } from "@ea/db";
+import { closeDb, getDb } from "@ea/db";
 import type { Actor } from "@ea/identity";
 import pg from "pg";
 import { afterAll, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import {
   createSavedOfferService,
   createSavedOfferTrial,
 } from "../../packages/core/mobility/src/saved-offer.ts";
+import { savedOffer } from "../../packages/core/mobility/src/schema.ts";
 import {
   newProgramme,
   savedOfferScenario,
@@ -144,9 +145,39 @@ it.each(["get", "list"] as const)(
   },
 );
 
-it("cannot recover an unidentified deadline assignment after reopening a 0022 save", async () => {
-  const { owner, centre, initial, reassigned } = await savedOfferScenario();
-  const first = await save(createSavedOfferService(initial), owner, centre);
+it("never infers or backfills the assignment of a historical D39 row", async () => {
+  const {
+    owner,
+    other,
+    centre,
+    campus,
+    second,
+    initial,
+    reassigned,
+    identified,
+  } = await savedOfferScenario();
+  const trial = createSavedOfferTrial();
+  const service = trial(initial);
+  const theirs = await save(service, other, centre);
+  // Seed the pre-migration shape. Equal D39 revisions alone cannot prove
+  // which relation the original reader saw.
+  const first = { ...theirs, id: randomUUID() };
+  await getDb()
+    .insert(savedOffer)
+    .values({
+      id: first.id,
+      userId: owner.userId,
+      ...centre,
+      revision: first.original.revision,
+      createdAt: now,
+    });
+  const sibling = await save(trial(identified), owner, campus);
+  expect(
+    await createSavedOfferService(identified).get(owner, sibling.id, now),
+  ).toStrictEqual({
+    ok: true,
+    selection: sibling,
+  });
   const reopened = createSavedOfferService(reassigned);
   const unknown = { ...first, reason: "unknown_saved_deadline_relation" };
   expect(
@@ -160,38 +191,20 @@ it("cannot recover an unidentified deadline assignment after reopening a 0022 sa
     ok: true,
     selection: unknown,
   });
-});
-
-it("retains D39 across trials, sites, semesters and owners", async () => {
-  const {
-    owner,
-    other,
-    centre,
-    campus,
-    second,
-    initial,
-    reassigned,
-    identified,
-  } = await savedOfferScenario();
-  const trial = createSavedOfferTrial();
-  const service = trial(initial);
-  const first = await save(service, owner, centre);
-  const sibling = await save(trial(identified), owner, campus);
-  const theirs = await save(service, other, centre);
-  expect(await save(service, owner, centre)).toStrictEqual(first);
-  expect(await trial(reassigned).get(owner, first.id, now)).toStrictEqual({
+  expect(await service.save(owner, centre, now)).toStrictEqual({
     ok: true,
-    selection: { ...first, reason: "changed" },
+    selection: unknown,
   });
-  // An explicit procedure participates in the persisted revision. A fresh
-  // reader can still verify it without the original trial's in-memory map.
   expect(
-    await createSavedOfferService(identified).get(owner, sibling.id, now),
-  ).toStrictEqual({
-    ok: true,
-    selection: sibling,
-  });
-  const reopened = createSavedOfferService(reassigned);
+    (
+      await sql().query(
+        "SELECT deadline_base_revision, deadline_assignments_v1 FROM mobility.saved_offer WHERE id = $1",
+        [first.id],
+      )
+    ).rows,
+  ).toStrictEqual([
+    { deadline_base_revision: null, deadline_assignments_v1: null },
+  ]);
   expect(
     await reopened.get(owner, first.id, new Date("2026-10-01T12:00:00Z")),
   ).toStrictEqual({
@@ -223,4 +236,104 @@ it("retains D39 across trials, sites, semesters and owners", async () => {
     ok: true,
     selections: [theirs],
   });
+});
+
+it("reopens unidentified assignments by owner and site until withdrawal", async () => {
+  const { owner, other, centre, campus, initial, reassigned } =
+    await savedOfferScenario();
+  const first = await save(createSavedOfferService(initial), owner, centre);
+  const sibling = await save(
+    createSavedOfferService(reassigned),
+    owner,
+    campus,
+  );
+  const theirs = await save(createSavedOfferService(reassigned), other, centre);
+  expect(theirs.original).toStrictEqual(first.original);
+  expect(
+    await save(createSavedOfferService(initial), owner, centre),
+  ).toStrictEqual(first);
+  await closeDb();
+
+  const same = createSavedOfferService(initial);
+  const changed = createSavedOfferService(reassigned);
+  const warning = { ...first, reason: "changed" };
+  expect(await same.get(owner, first.id, now)).toStrictEqual({
+    ok: true,
+    selection: first,
+  });
+  expect(await changed.get(owner, first.id, now)).toStrictEqual({
+    ok: true,
+    selection: warning,
+  });
+  expect(await changed.save(owner, centre, now)).toStrictEqual({
+    ok: true,
+    selection: warning,
+  });
+  expect(await changed.list(owner, now)).toStrictEqual({
+    ok: true,
+    selections: [warning, sibling].sort((a, b) => a.id.localeCompare(b.id)),
+  });
+  expect(await changed.list(other, now)).toStrictEqual({
+    ok: true,
+    selections: [theirs],
+  });
+  expect(await changed.get(other, first.id, now)).toStrictEqual(denied);
+  expect(await changed.remove(other, first.id, now)).toStrictEqual(denied);
+  expect(await same.list(owner, now)).toStrictEqual({
+    ok: true,
+    selections: [first, { ...sibling, reason: "changed" }].sort((a, b) =>
+      a.id.localeCompare(b.id),
+    ),
+  });
+  expect(await save(same, owner, centre)).toStrictEqual(first);
+  expect(await changed.remove(owner, first.id, now)).toStrictEqual({
+    ok: true,
+    id: first.id,
+  });
+  expect(await same.get(owner, first.id, now)).toStrictEqual(denied);
+  const replacement = await save(changed, owner, centre);
+  expect(replacement.id).not.toBe(first.id);
+  expect(replacement.original).toStrictEqual(first.original);
+  await closeDb();
+  const reopened = createSavedOfferService(reassigned);
+  expect(await reopened.list(owner, now)).toStrictEqual({
+    ok: true,
+    selections: [replacement, sibling].sort((a, b) => a.id.localeCompare(b.id)),
+  });
+  expect(await reopened.list(other, now)).toStrictEqual({
+    ok: true,
+    selections: [theirs],
+  });
+  expect(
+    await createSavedOfferService(initial).get(owner, replacement.id, now),
+  ).toStrictEqual({
+    ok: true,
+    selection: { ...replacement, reason: "changed" },
+  });
+});
+
+it("rejects orphaned, malformed or inconsistent deadline evidence", async () => {
+  const { owner, centre } = await savedOfferScenario();
+  const revision = "a".repeat(64);
+  const digest = "b".repeat(64);
+  for (const [deadlineBaseRevision, deadlineAssignmentsV1] of [
+    [null, digest],
+    ["invalid", digest],
+    [revision, "invalid"],
+    [digest, null],
+  ] as const) {
+    await expect(
+      getDb()
+        .insert(savedOffer)
+        .values({
+          ...centre,
+          userId: owner.userId,
+          revision,
+          deadlineBaseRevision,
+          deadlineAssignmentsV1,
+        }),
+    ).rejects.toMatchObject({
+      cause: { code: "23514", constraint: "saved_offer_deadline_evidence" },
+    });
+  }
 });
