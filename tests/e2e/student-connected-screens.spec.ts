@@ -468,7 +468,7 @@ test("a link pressed as soon as the semester opens is followed", async ({
   await openDemo(page);
   for (let i = 0; i < 3; i++) {
     await page.goto("/estudiante");
-    const menu = page.getByRole("navigation", { name: "Área del estudiante" });
+    const menu = page.getByRole("navigation", { name: "Principal" });
     await menu.getByRole("link", { name: /^Plan de estudios/ }).click();
     await menu.getByRole("link", { name: "Asignaturas" }).click();
     await expectPath(page, "/estudiante/asignaturas");
