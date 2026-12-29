@@ -45,6 +45,15 @@ export function matchDestination(
 export const isCurrent = (data: ArrivalData, fact: Fact, today: string) =>
   today <= (data.sources[fact.source]?.reviewBy ?? "");
 
+/** The sources that have to be read again by a day, with where they are. */
+export const sourcesToReread = (data: ArrivalData, by: string) =>
+  Object.entries(data.sources)
+    .filter(([, source]) => source.reviewBy < by)
+    .map(
+      ([key, { reviewBy, publisher, url }]) =>
+        `- ${key}: vale hasta el ${reviewBy}. ${publisher}, ${url}`,
+    );
+
 export type SemesterChoice =
   | { state: "published"; semester: Semester }
   /** Another year, only to get an idea: no window comes out of it. */
