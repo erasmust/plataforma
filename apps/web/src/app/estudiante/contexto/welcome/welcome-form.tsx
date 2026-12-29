@@ -529,6 +529,7 @@ function WelcomeQuestions({
         </div>
 
         <form
+          method="post"
           ref={formRef}
           onSubmit={handleSubmit}
           noValidate

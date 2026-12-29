@@ -98,7 +98,7 @@ export function AnalysisRequestForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+    <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-3">
       <FormErrorSummary id="analysis-request-errors" errors={errors} />
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-2">

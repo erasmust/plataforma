@@ -92,6 +92,7 @@ export function SignInForm({
   return (
     <AuthPanel title={t("SignIn.title")} description={t("SignIn.description")}>
       <form
+        method="post"
         onSubmit={onSubmit}
         noValidate
         className="flex flex-col gap-5"

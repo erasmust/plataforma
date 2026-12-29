@@ -221,3 +221,25 @@ test("an older browser signs in, writes, sees a lost connection and signs out", 
   await expect(page.locator("main").getByRole("heading").first()).toBeVisible();
   await signOut(page);
 });
+
+// Before the page is ready the browser sends the form by itself.
+test("a form sent before the page is ready keeps the password out of the address", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  for (const path of ["/entrar", "/registro"]) {
+    await page.goto(path);
+    await page.locator('input[name="email"]').fill("ficticia@example.test");
+    await page.locator('input[name="password"]').fill(PASSWORD);
+    const sent = page.waitForRequest(
+      (request) => request.isNavigationRequest() && request.method() === "POST",
+    );
+    await page.locator('form button[type="submit"]').click();
+    await sent;
+    await expect(page.locator('input[name="password"]')).toHaveValue("");
+    const url = new URL(page.url());
+    expect([url.pathname, url.search]).toEqual([path, ""]);
+  }
+  await context.close();
+});

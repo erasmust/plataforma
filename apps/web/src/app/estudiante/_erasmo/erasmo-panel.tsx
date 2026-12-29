@@ -145,6 +145,7 @@ function Composer({ pending }: { pending: boolean }) {
   return (
     <>
       <form
+        method="post"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
