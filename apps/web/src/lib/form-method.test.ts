@@ -14,20 +14,37 @@ const SEARCHES = [
 ];
 
 /**
- * POST, or a function of the same file: React sends it itself, also before the
- * page is ready. A spread could change either of them.
+ * Their `action` is a function, which React sends itself, also before the page
+ * is ready. Before adding one here, check that it is not an address.
  */
-function safe(attributes: string, source: string): boolean {
-  if (attributes.includes("{...")) return false;
-  const methods = attributes.match(/\smethod=\S+/g) ?? [];
-  if (methods.length > 0)
-    return methods.every((method) => method.trim() === 'method="post"');
-  const action = attributes.match(/\saction=\{(\w+)\}/)?.[1];
+const FUNCTION_ACTIONS = [
+  "app/equipo/instituciones/entry-form.tsx",
+  "app/equipo/normas/rule-form.tsx",
+  "app/equipo/revision/review-forms.tsx",
+  "app/equipo/revision/review-forms.tsx",
+];
+
+/** The opening tag of every form, up to the `>` that is not inside a value. */
+function openings(source: string): string[] {
+  return [...source.matchAll(/<[fF]orm(?=[\s>])/g)].map(({ index }) => {
+    let depth = 0;
+    for (let at = index; at < source.length; at++) {
+      if (source[at] === "{") depth++;
+      else if (source[at] === "}") depth--;
+      else if (source[at] === ">" && depth === 0)
+        return source.slice(index, at + 1);
+    }
+    throw new Error("Unclosed form");
+  });
+}
+
+/** Written as `method="post"`, once, and with nothing that could replace it. */
+function posts(opening: string): boolean {
+  const methods = opening.match(/\smethod\s*=\s*\S+/gi) ?? [];
   return (
-    action !== undefined &&
-    new RegExp(
-      `function ${action}\\(|const \\{[^}]*\\b${action}\\b[^}]*\\} = useKeptForm\\(`,
-    ).test(source)
+    methods.length === 1 &&
+    /^\smethod="post">?$/.test(methods[0]) &&
+    !/\{\s*\.\.\./.test(opening)
   );
 }
 
@@ -37,20 +54,20 @@ function safe(attributes: string, source: string): boolean {
  * password, which then stays in the history and in the server logs.
  */
 describe("forms", () => {
-  it("only put their fields in the address to search", () => {
-    const forms = files.flatMap((file) => {
-      const source = readFileSync(join(root, file), "utf8");
-      return [...source.matchAll(/<[fF]orm\b((?:[^>]|=>)*)>/g)].map(
-        ([, attributes = ""]) => ({ file, safe: safe(attributes, source) }),
-      );
-    });
+  it("are sent by POST unless they search or their action is a function", () => {
+    const forms = files.flatMap((file) =>
+      openings(readFileSync(join(root, file), "utf8")).map((opening) => ({
+        file,
+        opening,
+      })),
+    );
     expect(forms.length).toBeGreaterThan(10);
     expect(
       forms
-        .filter((form) => !form.safe)
+        .filter(({ opening }) => !posts(opening))
         .map(({ file }) => file)
         .sort(),
-    ).toEqual(SEARCHES);
+    ).toEqual([...SEARCHES, ...FUNCTION_ACTIONS].sort());
   });
 
   it("never let a button change how its form is sent", () => {
@@ -64,15 +81,17 @@ describe("forms", () => {
   });
 
   it.each([
-    ['method="post" onSubmit={send}', true],
-    ["action={send}", true],
-    ["onSubmit={send}", false],
-    ['method="get" action={send}', false],
-    ['method="post" {...props}', false],
-    ["action={path}", false],
-    ['action={"/entrar"}', false],
-  ])("reads %s", (attributes, expected) => {
-    const source = "async function send() {}\nconst path = '/entrar';";
-    expect(safe(` ${attributes}`, source)).toBe(expected);
+    ['<form method="post" onSubmit={send}>', true],
+    ['<form onSubmit={(event) => send(event)} method="post">', true],
+    ["<form onSubmit={send}>", false],
+    ["<form action={send}>", false],
+    ['<form method="get">', false],
+    ['<form method="post" {...props}>', false],
+    ['<form method="post" { ...{ method: "get" } }>', false],
+    ['<form method="post" method="get">', false],
+  ])("reads %s", (source, expected) => {
+    expect(openings(`${source}<p>text</p></form>`).map(posts)).toEqual([
+      expected,
+    ]);
   });
 });
