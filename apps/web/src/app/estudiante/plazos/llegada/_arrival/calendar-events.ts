@@ -113,7 +113,7 @@ export function tripDeadlines(t: Copy, a: KnownArrival): TripDeadline[] {
         ? [
             {
               id: `${a.destination.id}-formality-${i}`,
-              title: `${t(f.topic)} (${t(f.audience === "nonEu" ? "nonEu" : "eu")})`,
+              title: `${t(f.topic)} (${t(f.audience === "nonEu" ? "nonEuCase" : "euCase")})`,
               ...described(t, f),
               due: f.due,
             },

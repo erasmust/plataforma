@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
-import { type ReactNode, Suspense } from "react";
+import type { ReactNode } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { pageAddress } from "../../../../lib/return-path";
 import { publicSourceLink } from "../../../equipo/source-link";
@@ -16,10 +16,14 @@ import { arrivalData } from "./_arrival/arrival-data";
 import { calendarEvents, tripDeadlines } from "./_arrival/calendar-events";
 import { type LoadedArrival, loadArrival } from "./_arrival/load-arrival";
 import { ARRIVAL_PATH, arrivalHref } from "./_arrival/path";
+import { SectionNav } from "./_arrival/section-nav";
 import {
   CommonFacts,
+  DatesSection,
   Fraud,
+  HealthSection,
   HousingSection,
+  NextDate,
   PaperworkSection,
   PaySection,
   PeopleSection,
@@ -209,29 +213,19 @@ async function Arrival({
     <>
       {remember}
       <Header a={a} city={a.destination.city} />
-      <nav
-        aria-label={t("sections")}
-        className="mt-5 flex flex-wrap gap-x-5 border-y py-1 text-sm"
-      >
-        {(
-          [
-            ["cuando", "navWhen"],
-            ["pagar", "navPay"],
-            ["alojamiento", "navHousing"],
-            ["tramites", "navPaperwork"],
-            ["gente", "navPeople"],
-          ] as const
-        ).map(([id, key]) => (
-          <a
-            key={id}
-            href={`#${id}`}
-            className={`inline-flex min-h-11 items-center sm:pointer-fine:min-h-9 ${link}`}
-          >
-            {t(key)}
-          </a>
-        ))}
-      </nav>
-      <div className="mt-7 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <SectionNav
+        label={t("sections")}
+        linkClass={link}
+        sections={[
+          { id: "pagar", name: t("navPay") },
+          { id: "fechas", name: t("navDates") },
+          { id: "alojamiento", name: t("housing") },
+          { id: "tramites", name: t("paperwork") },
+          { id: "salud", name: t("healthPhone") },
+          { id: "gente", name: t("navPeople") },
+        ]}
+      />
+      <div className="mt-5 grid gap-x-10 gap-y-6 lg:mt-7 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr]">
         <div className="min-w-0">
           <WhenSection a={a} />
         </div>
@@ -250,11 +244,16 @@ async function Arrival({
             />
           </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-11">
+        <div className="flex min-w-0 flex-col gap-7 lg:gap-9">
+          <NextDate a={a} />
           <PaySection a={a} />
-          <HousingSection a={a} />
-          <PaperworkSection a={a} />
-          <PeopleSection a={a} />
+          <div>
+            <DatesSection a={a} />
+            <HousingSection a={a} />
+            <PaperworkSection a={a} />
+            <HealthSection a={a} />
+            <PeopleSection a={a} />
+          </div>
         </div>
       </div>
     </>
@@ -266,29 +265,10 @@ export default async function ArrivalPage({
 }: {
   searchParams: Params;
 }) {
-  // Access is decided before anything is streamed.
   const actor = await requireAccess(
     "student.area.enter",
     pageAddress(ARRIVAL_PATH, await searchParams),
   );
-  const t = await getTranslations("StudentArrival");
-  return (
-    <Suspense
-      fallback={
-        <div role="status">
-          <span className="sr-only">{t("loading")}</span>
-          <div
-            aria-hidden="true"
-            className="flex animate-pulse flex-col gap-4 motion-reduce:animate-none"
-          >
-            <div className="h-14 max-w-md rounded-lg bg-stone" />
-            <div className="h-24 rounded-lg bg-stone" />
-            <div className="h-72 rounded-lg bg-soft" />
-          </div>
-        </div>
-      }
-    >
-      <Arrival actor={actor} searchParams={searchParams} />
-    </Suspense>
-  );
+  // Not streamed: a browser without scripts would never leave the placeholder.
+  return <Arrival actor={actor} searchParams={searchParams} />;
 }

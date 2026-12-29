@@ -1,9 +1,11 @@
 import {
   type ArrivalData,
   type ArrivalPeriod,
+  type Country,
   type Destination,
   erasmusCodeKey,
   type Fact,
+  type Formality,
   type HousingCancellation,
   type HousingContract,
   type HousingWindow,
@@ -247,6 +249,80 @@ export function bookingToday(dates: HousingDates): BookingToday {
   return c.past
     ? { kind: "bound", since: c.date, after: c.after }
     : { kind: "conditional", until: c.date, before: c.before, after: c.after };
+}
+
+/** The nearest day with something to do: the residence or the enrolment. */
+export type NextDay = {
+  kind: "opens" | "closes" | "confirm" | "cancel" | "enrolment";
+  day: string;
+  fact: Fact;
+  /** The source gives the day of every year, without naming one. */
+  yearless: boolean;
+};
+
+export function nextDay({
+  choice,
+  data,
+  housing,
+  today,
+}: {
+  choice: SemesterChoice;
+  data: ArrivalData;
+  housing: HousingDates;
+  today: string;
+}): NextDay | null {
+  const { apply, confirm, cancellation } = housing;
+  const of = (
+    kind: NextDay["kind"],
+    day: string,
+    fact: Fact,
+    term: { academicYear?: string },
+  ): NextDay => ({ kind, day, fact, yearless: !term.academicYear });
+  const days = [
+    ...(apply
+      ? [
+          of("opens", apply.from, apply, apply),
+          of("closes", apply.to, apply, apply),
+        ]
+      : []),
+    ...(confirm ? [of("confirm", confirm.to, confirm, confirm)] : []),
+    ...(cancellation
+      ? [of("cancel", cancellation.date, cancellation.after, cancellation)]
+      : []),
+    ...(choice.state === "published"
+      ? choice.semester.milestones.flatMap((m) =>
+          m.kind === "enrolment" && m.from && isCurrent(data, m, today)
+            ? [of("enrolment", m.from, m, choice.semester)]
+            : [],
+        )
+      : []),
+  ];
+  return (
+    days
+      .filter((d) => d.day >= today)
+      .sort((a, b) => a.day.localeCompare(b.day))[0] ?? null
+  );
+}
+
+/**
+ * The formalities of a country, each in one group only. `planned` is the
+ * number of semesters of the profile, or null when it does not say: then
+ * nothing is left aside. The nationality is not known, so both cases are given.
+ */
+export function formalityGroups(country: Country, planned: 1 | 2 | null) {
+  const groups: Record<"yours" | "longer" | "shorter" | "nonEu", Formality[]> =
+    { yours: [], longer: [], shorter: [], nonEu: [] };
+  for (const f of country.formalities)
+    groups[
+      f.audience === "nonEu"
+        ? "nonEu"
+        : !planned || !f.semesters || f.semesters === planned
+          ? "yours"
+          : f.semesters > planned
+            ? "longer"
+            : "shorter"
+    ].push(f);
+  return groups;
 }
 
 /** Address of a portal, with the stay only where the portal understands it. */

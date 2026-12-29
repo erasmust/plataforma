@@ -4,9 +4,11 @@ import {
   arrivalWindow,
   bookingToday,
   chooseSemester,
+  formalityGroups,
   housingDates,
   keyDates,
   matchDestination,
+  nextDay,
   portalHref,
 } from "./arrival";
 import {
@@ -354,7 +356,63 @@ describe("M6-35 · what booking today would mean", () => {
   });
 });
 
+describe("M6-35 · the nearest day", () => {
+  const next = (
+    destination: Destination,
+    year: string,
+    period: "S1" | "S2",
+    today: string,
+  ) => {
+    const found = nextDay({
+      choice: chooseSemester(destination, year, period),
+      data: arrivalData,
+      housing: housingDates(arrivalData, destination, year, period, today),
+      today,
+    });
+    return found && [found.kind, found.day, found.yearless];
+  };
+
+  it("goes from asking for a room to the enrolment as the days pass", () => {
+    const spring = (today: string) => next(bergen, "2026-27", "S2", today);
+    expect(spring("2026-09-20")).toEqual(["opens", "2026-10-01", true]);
+    expect(spring("2026-10-15")).toEqual(["closes", "2026-11-01", true]);
+    expect(spring("2026-11-02")).toEqual(["cancel", "2026-11-30", true]);
+    expect(spring(TODAY)).toEqual(["enrolment", "2027-02-01", false]);
+    expect(spring("2027-02-02")).toBeNull();
+  });
+
+  it("never takes a day from another course", () => {
+    expect(next(bergen, "2027-28", "S1", TODAY)).toEqual([
+      "opens",
+      "2027-04-01",
+      true,
+    ]);
+    expect(next(krakow, "2027-28", "S1", TODAY)).toBeNull();
+  });
+});
+
 describe("M6-35 · portals and formalities", () => {
+  it("puts each formality in one group, by the stay of the profile", () => {
+    for (const country of Object.values(arrivalData.countries))
+      for (const planned of [1, 2, null] as const) {
+        const groups = formalityGroups(country, planned);
+        const all = Object.values(groups).flat();
+        expect(all).toHaveLength(country.formalities.length);
+        expect(new Set(all)).toEqual(new Set(country.formalities));
+        // The need of a visa is never hidden among the other cases.
+        expect(groups.nonEu.some((f) => f.topic === "visa")).toBe(true);
+      }
+    const norway = arrivalData.countries.NO;
+    if (!norway) throw new Error("no country");
+    const stays = (planned: 1 | 2 | null) => {
+      const { yours, longer, shorter } = formalityGroups(norway, planned);
+      return [yours, longer, shorter].map((g) => g.map((f) => f.semesters));
+    };
+    expect(stays(1)).toEqual([[1, undefined, undefined], [2, 3], []]);
+    expect(stays(2)).toEqual([[2, undefined, undefined], [3], [1]]);
+    expect(stays(null)).toEqual([[1, 2, undefined, 3, undefined], [], []]);
+  });
+
   it("only sends dates to a portal that filters by them", () => {
     const stay = { start: "2027-09-10", end: "2028-02-04" };
     const [ha] = krakow.portals;

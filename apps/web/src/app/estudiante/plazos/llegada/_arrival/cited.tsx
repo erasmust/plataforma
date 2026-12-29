@@ -27,16 +27,16 @@ export function Citation({
           {t("expired", { date: fullDay(source.reviewBy) })}
         </p>
       ) : null}
-      <details className="group">
+      <details className="group print:details-content:[content-visibility:visible]">
         <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden">
           <Chevron />
           {t("source", { publisher: source.publisher })}
         </summary>
         <div className="mt-1 mb-2 border-l-2 border-art pl-3.5 text-sm">
-          {facts.map((fact) => (
-            <blockquote key={fact.quote} className="mb-1.5">
+          {[...new Set(facts.map((fact) => fact.quote))].map((quote) => (
+            <blockquote key={quote} className="mb-1.5">
               <q className="leading-relaxed text-ink-quote [quotes:'«'_'»']">
-                {fact.quote}
+                {quote}
               </q>
             </blockquote>
           ))}
@@ -60,24 +60,6 @@ export function Citation({
           ) : null}
         </div>
       </details>
-    </>
-  );
-}
-
-export function Cited({
-  fact,
-  today,
-  lead,
-}: {
-  fact: Fact;
-  today: string;
-  lead?: ReactNode;
-}) {
-  return (
-    <>
-      {lead}
-      <p className="text-pretty">{fact.text}</p>
-      <Citation facts={[fact]} today={today} />
     </>
   );
 }
@@ -106,6 +88,55 @@ export function FactList({
           <Citation facts={said} today={today} />
         </div>
       ))}
+    </div>
+  );
+}
+
+export type SourcedRow = { key: string; facts: Fact[]; children: ReactNode };
+
+/** Rows of any shape: the ones in a row from the same page share its source. */
+export function SourcedRows({
+  rows,
+  today,
+}: {
+  rows: readonly SourcedRow[];
+  today: string;
+}) {
+  const groups: { pages: string; rows: SourcedRow[] }[] = [];
+  for (const row of rows) {
+    const pages = [...new Set(row.facts.map((f) => f.source))].join(" ");
+    const last = groups.at(-1);
+    if (last && pages && last.pages === pages) last.rows.push(row);
+    else groups.push({ pages, rows: [row] });
+  }
+  return (
+    <div className="divide-y border-y">
+      {groups.map((group) => {
+        const facts = group.rows.flatMap((row) => row.facts);
+        return (
+          <div
+            key={group.rows[0]?.key}
+            className={`pt-2.5 ${group.pages ? "pb-1" : "pb-2.5"}`}
+          >
+            <ul className="flex flex-col gap-2.5">
+              {group.rows.map((row) => (
+                <li key={row.key}>{row.children}</li>
+              ))}
+            </ul>
+            {group.pages
+              ? group.pages
+                  .split(" ")
+                  .map((page) => (
+                    <Citation
+                      key={page}
+                      facts={facts.filter((f) => f.source === page)}
+                      today={today}
+                    />
+                  ))
+              : null}
+          </div>
+        );
+      })}
     </div>
   );
 }

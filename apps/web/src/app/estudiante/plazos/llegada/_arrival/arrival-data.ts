@@ -100,7 +100,8 @@ export type Formality = Fact & {
   topic: "registration" | "idNumber" | "visa";
   audience: "eu" | "nonEu" | "any";
   stay: string;
-  semesters?: 1 | 2;
+  /** Only for a stay of one semester, of two, or longer than two (3). */
+  semesters?: 1 | 2 | 3;
   due?: { days: number } | { months: number };
 };
 
@@ -227,7 +228,7 @@ export function arrivalDataProblems(input: unknown): string[] {
       oneOf(`${at}.topic`, f.topic, ["registration", "idNumber", "visa"]);
       oneOf(`${at}.audience`, f.audience, ["eu", "nonEu", "any"]);
       if (f.semesters !== undefined)
-        oneOf(`${at}.semesters`, f.semesters, [1, 2]);
+        oneOf(`${at}.semesters`, f.semesters, [1, 2, 3]);
       if (f.due) {
         const amount = "days" in f.due ? f.due.days : f.due.months;
         if (!Number.isInteger(amount) || amount < 1) fail(at, "wrong deadline");

@@ -5,14 +5,22 @@ import { publicSourceLink } from "../../../../equipo/source-link";
 import { link } from "../../event-detail";
 import { daysBetween } from "../../timeline";
 import { fullDay, weekday } from "../../wording";
-import { portalHref } from "./arrival";
+import { formalityGroups, isCurrent, portalHref } from "./arrival";
 import {
   arrivalData,
+  type Fact,
   type Formality,
   type Milestone,
   type Portal,
 } from "./arrival-data";
-import { Citation, Cited, FactList, Missing } from "./cited";
+import {
+  Citation,
+  FactList,
+  Missing,
+  type SourcedRow,
+  SourcedRows,
+} from "./cited";
+import { Fold } from "./fold";
 import type { KnownArrival, LoadedArrival } from "./load-arrival";
 
 const dayMonth = new Intl.DateTimeFormat("es-ES", {
@@ -21,6 +29,8 @@ const dayMonth = new Intl.DateTimeFormat("es-ES", {
   timeZone: "UTC",
 });
 const dayAndMonth = (iso: string) => dayMonth.format(new Date(iso));
+const list = new Intl.ListFormat("es", { type: "conjunction" });
+const course = (year: string) => year.replace("-", "/");
 const dated = (iso: string) => `${weekday(iso)} ${fullDay(iso)}`;
 
 export function Section({
@@ -35,15 +45,12 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-titulo`}
-      className="flex scroll-mt-4 flex-col gap-4"
-    >
+    <section aria-labelledby={id} className="flex flex-col gap-4">
       <div>
         <h2
-          id={`${id}-titulo`}
-          className="font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-balance"
+          id={id}
+          tabIndex={-1}
+          className="scroll-mt-4 rounded-sm font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-balance focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {title}
         </h2>
@@ -77,51 +84,36 @@ function Outside({ href, children }: { href: string; children: ReactNode }) {
 
 function useMilestoneDay() {
   const t = useTranslations("StudentArrival");
-  return (m: Milestone) =>
+  /** When it begins; with its last day too where the whole period matters. */
+  return (m: Milestone, whole = false) =>
     !m.from
       ? t("noDay")
-      : m.time
-        ? t("atTime", { date: dated(m.from), time: m.time })
-        : dated(m.from);
+      : whole && m.to
+        ? t("to", { from: fullDay(m.from), to: fullDay(m.to) })
+        : m.time
+          ? t("atTime", { date: dated(m.from), time: m.time })
+          : dated(m.from);
 }
 
-/** One of the three dates: its day, or what is known in its place. */
+/** One date: its day and what it is, or what is known in its place. */
 function DateRow({
   label,
-  milestone,
-  none,
-  today,
-  proof,
+  day,
+  children,
 }: {
   label: string;
-  milestone: Milestone | null;
-  none: string;
-  today: string;
-  /** Shows the words that make it mandatory or optional. */
-  proof?: boolean;
+  day?: string;
+  children: ReactNode;
 }) {
-  const dayOf = useMilestoneDay();
   return (
-    <div className="grid gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[210px_minmax(0,1fr)]">
-      <dt className="font-semibold">{label}</dt>
-      <dd>
-        {milestone ? (
-          <>
-            <p className="font-medium first-letter:uppercase">
-              {dayOf(milestone)}
-            </p>
-            <p className="text-pretty text-muted-foreground">
-              {milestone.text}
-            </p>
-            <Citation facts={[milestone]} today={today} />
-            {proof && milestone.attendanceFact ? (
-              <Cited fact={milestone.attendanceFact} today={today} />
-            ) : null}
-          </>
-        ) : (
-          <p className="text-pretty text-muted-foreground">{none}</p>
-        )}
-      </dd>
+    <div className="grid gap-x-6 gap-y-0.5 sm:grid-cols-[210px_minmax(0,1fr)]">
+      <p className="font-semibold">{label}</p>
+      <div>
+        {day ? (
+          <p className="font-medium first-letter:uppercase">{day}</p>
+        ) : null}
+        <p className="text-pretty text-muted-foreground">{children}</p>
+      </div>
     </div>
   );
 }
@@ -133,9 +125,12 @@ function WindowAnswer({ a }: { a: KnownArrival }) {
     <div
       className={`rounded-lg px-4 py-4 sm:px-5 ${warn ? "border border-status-conditional-border bg-status-conditional-bg text-status-conditional" : "bg-accent-soft"}`}
     >
-      <h3 className="font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-balance sm:text-2xl">
+      <h2
+        id="cuando"
+        className="font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-balance sm:text-2xl"
+      >
         {title}
-      </h3>
+      </h2>
       <p className="mt-1.5 max-w-[62ch] text-pretty">{why}</p>
     </div>
   );
@@ -144,7 +139,7 @@ function WindowAnswer({ a }: { a: KnownArrival }) {
       return box(
         t("unknown"),
         t("unknownWhy", {
-          year: a.academicYear.replace("-", "/"),
+          year: course(a.academicYear),
           city: a.destination.city,
         }),
         true,
@@ -186,84 +181,148 @@ function WindowAnswer({ a }: { a: KnownArrival }) {
 
 export function WhenSection({ a }: { a: KnownArrival }) {
   const t = useTranslations("StudentArrival");
+  return (
+    <section aria-label={t("when")}>
+      <WindowAnswer a={a} />
+    </section>
+  );
+}
+
+/** The nearest day of the residence or the enrolment, or that there is none. */
+export function NextDate({ a }: { a: KnownArrival }) {
+  const t = useTranslations("StudentArrival");
+  const { next, today } = a;
+  const { name } = a.destination.housing;
+  return (
+    <section
+      aria-labelledby="proximo"
+      className="rounded-lg border px-4 pt-3.5 pb-2 sm:px-5"
+    >
+      <h2 id="proximo" className="text-sm font-semibold text-muted-foreground">
+        {t("next")}
+      </h2>
+      {next ? (
+        <>
+          <p className="font-display text-lg font-semibold first-letter:uppercase">
+            {t("nextDay", {
+              date: fullDay(next.day),
+              days: daysBetween(today, next.day),
+            })}
+          </p>
+          <p className="text-pretty">
+            {next.kind === "enrolment"
+              ? next.fact.text
+              : `${t(`${next.kind}Next`, { name })}.`}
+            {next.yearless ? (
+              <span className="text-muted-foreground"> {t("yearless")}</span>
+            ) : null}
+          </p>
+          <Citation facts={[next.fact]} today={today} />
+        </>
+      ) : (
+        <p className="pb-1.5 text-pretty">{t("nextNone")}</p>
+      )}
+    </section>
+  );
+}
+
+export function DatesSection({ a }: { a: KnownArrival }) {
+  const t = useTranslations("StudentArrival");
   const dayOf = useMilestoneDay();
   const { choice, dates, today, destination } = a;
-  const shown = [dates?.officialStart, dates?.firstActivity];
-  const others =
-    choice.state === "none"
-      ? []
-      : choice.semester.milestones.filter((m) => !shown.includes(m));
-  return (
-    <Section id="cuando" title={t("when")}>
-      <WindowAnswer a={a} />
-      {choice.state !== "none" && dates ? (
-        <div>
-          <h3 className="text-base font-semibold">{t("dates")}</h3>
-          {choice.state === "reference" ? (
-            <p className="mt-0.5 max-w-[62ch] text-sm text-pretty text-status-conditional">
-              {t("reference", {
-                year: choice.semester.academicYear.replace("-", "/"),
-              })}
-            </p>
-          ) : null}
-          <dl className="mt-2 divide-y border-y">
-            <DateRow
-              label={t("officialStart")}
-              milestone={dates.officialStart}
-              none={t("noOfficialStart")}
-              today={today}
-            />
-            <DateRow
-              label={t("firstActivity")}
-              milestone={dates.firstActivity}
-              none={t("noActivity")}
-              today={today}
-              proof={dates.firstActivity?.attendance === "optional"}
-            />
-            <DateRow
-              label={t("firstMandatory")}
-              milestone={dates.firstMandatory}
-              none={t(
-                dates.firstActivity?.attendance === "optional"
+  if (choice.state === "none" || !dates)
+    return destination.missing.length ? (
+      <Fold id="fechas" title={t("dates")} line={t("noDates")}>
+        <Missing items={destination.missing} />
+      </Fold>
+    ) : null;
+  const { officialStart, firstActivity, firstMandatory } = dates;
+  const proof = firstActivity?.attendanceFact;
+  const rows: SourcedRow[] = [
+    {
+      key: "officialStart",
+      facts: officialStart ? [officialStart] : [],
+      children: (
+        <DateRow
+          label={t("officialStart")}
+          {...(officialStart ? { day: dayOf(officialStart) } : {})}
+        >
+          {officialStart?.text ?? t("noOfficialStart")}
+        </DateRow>
+      ),
+    },
+    {
+      key: "firstActivity",
+      facts: firstActivity ? [firstActivity, ...(proof ? [proof] : [])] : [],
+      children: (
+        <DateRow
+          label={t("firstActivity")}
+          {...(firstActivity ? { day: dayOf(firstActivity) } : {})}
+        >
+          {firstActivity?.text ?? t("noActivity")} {proof?.text}
+        </DateRow>
+      ),
+    },
+    {
+      key: "firstMandatory",
+      facts: firstMandatory?.attendanceFact
+        ? [firstMandatory, firstMandatory.attendanceFact]
+        : [],
+      children: (
+        <DateRow
+          label={t("firstMandatory")}
+          {...(firstMandatory ? { day: dayOf(firstMandatory) } : {})}
+        >
+          {firstMandatory
+            ? `${firstMandatory.text} ${firstMandatory.attendanceFact?.text ?? ""}`
+            : t(
+                firstActivity?.attendance === "optional"
                   ? "noMandatoryOptional"
                   : "noMandatory",
               )}
-              today={today}
-              proof
-            />
-          </dl>
-          {others.length ? (
-            <>
-              <h3 className="mt-5 text-base font-semibold">
-                {t("otherDates")}
-              </h3>
-              <ul className="mt-2 divide-y border-y">
-                {others.map((m) => (
-                  <li
-                    key={`${m.kind}-${m.from}`}
-                    className="grid gap-x-6 pt-2.5 pb-1 sm:grid-cols-[210px_minmax(0,1fr)]"
-                  >
-                    <p className="font-medium">{t(m.kind)}</p>
-                    <div>
-                      <p className="font-medium first-letter:uppercase">
-                        {m.from && m.to
-                          ? t("to", {
-                              from: fullDay(m.from),
-                              to: fullDay(m.to),
-                            })
-                          : dayOf(m)}
-                      </p>
-                      <Cited fact={m} today={today} />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </div>
+        </DateRow>
+      ),
+    },
+    ...choice.semester.milestones
+      .filter((m) => m !== officialStart && m !== firstActivity)
+      .map((m) => ({
+        key: `${m.kind}-${m.from}`,
+        facts: [m],
+        children: (
+          <DateRow label={t(m.kind)} day={dayOf(m, true)}>
+            {m.text}
+          </DateRow>
+        ),
+      })),
+  ];
+  const year = course(choice.semester.academicYear);
+  return (
+    <Fold
+      id="fechas"
+      title={t("dates")}
+      line={
+        choice.state === "reference"
+          ? t("datesReference", { year, planned: course(a.academicYear) })
+          : [
+              firstActivity?.from
+                ? t("datesActivity", { date: dayAndMonth(firstActivity.from) })
+                : t("noActivity"),
+              firstMandatory?.from
+                ? t("datesMandatory", {
+                    date: dayAndMonth(firstMandatory.from),
+                  })
+                : t("datesNoMandatory"),
+            ].join(" ")
+      }
+    >
+      {choice.state === "reference" ? (
+        <p className="max-w-[62ch] text-pretty text-status-conditional">
+          {t("reference", { year })}
+        </p>
       ) : null}
+      <SourcedRows rows={rows} today={today} />
       <Missing items={destination.missing} />
-    </Section>
+    </Fold>
   );
 }
 
@@ -280,95 +339,112 @@ function Decisions({ a }: { a: LoadedArrival }) {
               : d.kind === "noProposal"
                 ? t("noProposal")
                 : t("openBlocks", { open: d.open, total: d.total })}
+          {d.kind === "noProposal" || d.kind === "openBlocks" ? (
+            <>
+              {" "}
+              <Link className={link} href="/estudiante/propuestas">
+                {t("openProposal")}
+              </Link>
+            </>
+          ) : null}
         </li>
       ))}
     </ul>
   );
 }
 
-function BookingAnswer({ a }: { a: KnownArrival }) {
+/** What booking today would mean, then what the residence binds one to. */
+function useBookingRows(a: KnownArrival): SourcedRow[] {
   const t = useTranslations("StudentArrival");
-  const { booking: b, today } = a;
-  const { name } = a.destination.housing;
-  const strong = "text-base font-semibold";
-  switch (b.kind) {
-    case "notYet":
-      return (
-        <>
-          <p className={strong}>{t("notYet")}</p>
-          <p>{t("notYetWhy", { name, date: fullDay(b.opens) })}</p>
-          {a.housing.apply ? (
-            <Citation facts={[a.housing.apply]} today={today} />
-          ) : null}
-        </>
-      );
-    case "conditional":
-      return (
-        <>
-          <p className={strong}>
-            {t("conditional", { date: fullDay(b.until) })}
+  const { booking: b } = a;
+  const { name, commitments } = a.destination.housing;
+  const row = (
+    key: string,
+    facts: Fact[],
+    title: string,
+    ...text: string[]
+  ): SourcedRow => ({
+    key,
+    facts,
+    children: (
+      <>
+        <p className="font-semibold">{title}</p>
+        {text.map((line) => (
+          <p key={line} className="text-pretty">
+            {line}
           </p>
-          <Cited fact={b.before} today={today} />
-          <p className={`mt-2 ${strong}`}>{t("afterThat")}</p>
-          <Cited fact={b.after} today={today} />
-        </>
-      );
-    case "bound":
-      return (
-        <>
-          <p className={strong}>{t("bound")}</p>
-          <p>{t("boundWhy", { date: fullDay(b.since) })}</p>
-          <Cited fact={b.after} today={today} />
-        </>
-      );
-    case "unknown":
-      return (
-        <>
-          <p className={strong}>{t("terms")}</p>
-          <p>{t("termsWhy")}</p>
-        </>
-      );
-  }
+        ))}
+      </>
+    ),
+  });
+  const plain = (fact: Fact): SourcedRow => ({
+    key: fact.text,
+    facts: [fact],
+    children: <p className="text-pretty">{fact.text}</p>,
+  });
+  const rows =
+    b.kind === "notYet"
+      ? [
+          row(
+            "notYet",
+            a.housing.apply ? [a.housing.apply] : [],
+            t("notYet"),
+            t("notYetWhy", { name, date: fullDay(b.opens) }),
+          ),
+        ]
+      : b.kind === "conditional"
+        ? [
+            row(
+              "before",
+              [b.before],
+              t("conditional", { date: fullDay(b.until) }),
+              b.before.text,
+            ),
+            row("after", [b.after], t("afterThat"), b.after.text),
+          ]
+        : b.kind === "bound"
+          ? [
+              row(
+                "after",
+                [b.after],
+                t("bound", { date: fullDay(b.since) }),
+                t("boundWhy"),
+                b.after.text,
+              ),
+            ]
+          : [row("terms", [], t("terms"), t("termsWhy"))];
+  const later = b.kind === "notYet" ? a.housing.cancellation : null;
+  return [
+    ...rows,
+    ...commitments.map(plain),
+    ...(later
+      ? [
+          row(
+            "later",
+            [later.after],
+            t("ifNotCancelled", { date: fullDay(later.date) }),
+            later.after.text,
+          ),
+        ]
+      : []),
+  ];
 }
 
 export function PaySection({ a }: { a: KnownArrival }) {
   const t = useTranslations("StudentArrival");
-  const { commitments } = a.destination.housing;
-  const { cancellation } = a.housing;
+  const rows = useBookingRows(a);
   return (
     <Section id="pagar" title={t("pay")}>
-      <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
+      <div className="grid gap-x-8 gap-y-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div>
           <h3 className="text-base font-semibold">{t("openDecisions")}</h3>
           <Decisions a={a} />
-          <Link
-            className={`mt-1 inline-flex min-h-11 items-center gap-1.5 sm:pointer-fine:min-h-8 ${link}`}
-            href="/estudiante/propuestas"
-          >
-            {t("openProposal")} <span aria-hidden="true">→</span>
-          </Link>
         </div>
         <div>
-          <h3 className="text-base font-semibold">{t("ifToday")}</h3>
-          <div className="mt-2 rounded-lg border px-4 pt-3 pb-2">
-            <BookingAnswer a={a} />
-          </div>
+          <h3 className="mb-2 text-base font-semibold">{t("ifToday")}</h3>
+          <SourcedRows rows={rows} today={a.today} />
         </div>
       </div>
-      {commitments.length || (a.booking.kind === "notYet" && cancellation) ? (
-        <div>
-          <h3 className="mb-2 text-base font-semibold">{t("alsoKnow")}</h3>
-          <FactList
-            facts={[
-              ...commitments,
-              ...(a.booking.kind === "notYet" && cancellation
-                ? [cancellation.after]
-                : []),
-            ]}
-            today={a.today}
-          />
-        </div>
-      ) : null}
       <Advice>{t("payAdvice")}</Advice>
     </Section>
   );
@@ -384,35 +460,30 @@ function Advice({ children }: { children: ReactNode }) {
   );
 }
 
-function PortalCard({
+function PortalRow({
   portal,
   stay,
-  today,
 }: {
   portal: Portal;
   stay: { start: string; end: string } | null;
-  today: string;
 }) {
   const t = useTranslations("StudentArrival");
   const byDates = portal.filters.includes("dates");
   return (
-    <li className="pt-3 pb-1.5">
-      <h4 className="font-semibold">{portal.name}</h4>
-      <p className="text-sm text-muted-foreground">
-        {t(byDates ? (stay ? "cityDates" : "cityNoDates") : "city")}
+    <>
+      <p className="flex flex-wrap gap-x-2">
+        <strong className="font-semibold">{portal.name}</strong>
+        <span className="text-muted-foreground">
+          {t(byDates ? (stay ? "cityDates" : "cityNoDates") : "city")}
+        </span>
       </p>
-      <div className="mt-1.5">
-        {portal.cost ? (
-          <Cited fact={portal.cost} today={today} />
-        ) : (
-          <p className="text-pretty">{t("costUnknown")}</p>
-        )}
-        {portal.note ? <Cited fact={portal.note} today={today} /> : null}
-      </div>
+      <p className="text-pretty">
+        {portal.cost?.text ?? t("costUnknown")} {portal.note?.text}
+      </p>
       <Outside href={portalHref(portal, stay)}>
         {t("goPortal", { name: portal.name })}
       </Outside>
-    </li>
+    </>
   );
 }
 
@@ -436,62 +507,84 @@ export function HousingSection({ a }: { a: KnownArrival }) {
   const start =
     a.window.state === "window" ? (a.window.earliest ?? a.window.latest) : null;
   const stay = start && end ? { start, end } : null;
+  const year = course(a.academicYear);
+  const applying: SourcedRow = {
+    key: "apply",
+    facts: apply ? [apply] : reference ? [reference.fact] : [],
+    children: apply ? (
+      <>
+        <p>
+          {t("applyBetween", {
+            from: fullDay(apply.from),
+            to: fullDay(apply.to),
+          })}
+          .{" "}
+          <strong className="font-semibold">{t(`${apply.state}State`)}.</strong>
+        </p>
+        {apply.academicYear ? null : (
+          <p className="text-sm text-muted-foreground">{t("yearless")}</p>
+        )}
+      </>
+    ) : (
+      <p className="text-pretty">
+        {reference
+          ? t("applyReference", {
+              year,
+              last: course(reference.academicYear),
+              from: fullDay(reference.from),
+              to: fullDay(reference.to),
+            })
+          : t("noWindow")}
+      </p>
+    ),
+  };
   return (
-    <Section id="alojamiento" title={t("housing")}>
+    <Fold
+      id="alojamiento"
+      title={t("housing")}
+      line={
+        apply
+          ? `${t("applyLine", {
+              name: h.name,
+              from: dayAndMonth(apply.from),
+              to: dayAndMonth(apply.to),
+            })} ${t(`${apply.state}State`)}.`
+          : t("noApplyLine", { name: h.name, year })
+      }
+    >
       <div>
-        <h3 className="text-base font-semibold">{t("official")}</h3>
-        <div className="mt-2 rounded-lg border px-4 pt-3.5 pb-2">
-          <h4 className="font-display text-lg font-semibold">{h.name}</h4>
-          {apply ? (
-            <>
-              <p className="mt-0.5">
-                {t("applyBetween", {
-                  from: fullDay(apply.from),
-                  to: fullDay(apply.to),
-                })}
-                .{" "}
-                <strong className="font-semibold">
-                  {t(`${apply.state}State`)}.
-                </strong>
-              </p>
-              {apply.academicYear ? null : (
-                <p className="text-sm text-muted-foreground">{t("yearless")}</p>
-              )}
-              <Citation facts={[apply]} today={today} />
-            </>
-          ) : reference ? (
-            <>
-              <p className="mt-0.5 text-pretty">
-                {t("applyReference", {
-                  year: a.academicYear.replace("-", "/"),
-                  last: reference.academicYear.replace("-", "/"),
-                  from: fullDay(reference.from),
-                  to: fullDay(reference.to),
-                })}
-              </p>
-              <Citation facts={[reference.fact]} today={today} />
-            </>
-          ) : (
-            <p className="mt-0.5">{t("noWindow")}</p>
-          )}
-          {confirm ? (
-            <Cited
-              fact={confirm}
-              today={today}
-              lead={
-                <p className="font-medium">
-                  {t("confirmBy", { date: fullDay(confirm.to) })}
-                </p>
-              }
-            />
-          ) : null}
-          <Outside href={h.url}>{t("goHousing")}</Outside>
-        </div>
+        <h3 className="mb-2 text-base font-semibold">
+          {t("official", { name: h.name })}
+        </h3>
+        <SourcedRows
+          today={today}
+          rows={[
+            applying,
+            ...(confirm
+              ? [
+                  {
+                    key: "confirm",
+                    facts: [confirm],
+                    children: (
+                      <>
+                        <p className="font-medium">
+                          {t("confirmBy", { date: fullDay(confirm.to) })}
+                        </p>
+                        <p className="text-pretty">{confirm.text}</p>
+                      </>
+                    ),
+                  },
+                ]
+              : []),
+            ...[...(contract ? [contract] : []), ...h.about].map((fact) => ({
+              key: fact.text,
+              facts: [fact],
+              children: <p className="text-pretty">{fact.text}</p>,
+            })),
+          ]}
+        />
+        <Outside href={h.url}>{t("goHousing")}</Outside>
       </div>
-      <FactList
-        facts={[...(contract ? [contract] : []), ...h.about]}
-        today={today}
-      />
       {h.arrival.length ? (
         <div>
           <h3 className="mb-2 text-base font-semibold">{t("keys")}</h3>
@@ -502,14 +595,17 @@ export function HousingSection({ a }: { a: KnownArrival }) {
       {destination.portals.length ? (
         <div>
           <h3 className="text-base font-semibold">{t("portals")}</h3>
-          <p className="mt-0.5 text-pretty text-muted-foreground">
+          <p className="mt-0.5 mb-2 text-pretty text-muted-foreground">
             {t("portalsLead")}
           </p>
-          <ul className="mt-2 divide-y border-y">
-            {destination.portals.map((p) => (
-              <PortalCard key={p.name} portal={p} stay={stay} today={today} />
-            ))}
-          </ul>
+          <SourcedRows
+            today={today}
+            rows={destination.portals.map((p) => ({
+              key: p.name,
+              facts: [p.cost, p.note].filter((f) => f !== null),
+              children: <PortalRow portal={p} stay={stay} />,
+            }))}
+          />
         </div>
       ) : null}
       {destination.privateRental.length ? (
@@ -519,7 +615,7 @@ export function HousingSection({ a }: { a: KnownArrival }) {
         </div>
       ) : null}
       <Fraud today={today} />
-    </Section>
+    </Fold>
   );
 }
 
@@ -538,40 +634,45 @@ export function Fraud({ today }: { today: string }) {
 
 function Formalities({
   title,
+  note,
   items,
-  a,
+  today,
 }: {
   title: string;
+  note?: string;
   items: Formality[];
-  a: KnownArrival;
+  today: string;
 }) {
   const t = useTranslations("StudentArrival");
   if (!items.length) return null;
-  const planned = a.wholeYear ? 2 : 1;
   return (
     <div>
-      <h3 className="mb-2 text-base font-semibold">{title}</h3>
-      <ul className="divide-y border-y">
-        {items.map((f) => (
-          <li key={f.text} className="pt-2.5 pb-1">
-            <Cited
-              fact={f}
-              today={a.today}
-              lead={
+      <h3 className="text-base font-semibold">{title}</h3>
+      {note ? (
+        <p className="mt-0.5 text-pretty text-muted-foreground">{note}</p>
+      ) : null}
+      <div className="mt-2">
+        <SourcedRows
+          today={today}
+          rows={items.map((f) => ({
+            key: f.text,
+            facts: [f],
+            children: (
+              <>
                 <p className="flex flex-wrap items-center gap-x-2 text-sm">
                   <strong className="font-semibold">{t(f.topic)}</strong>
-                  <span className="text-muted-foreground">{f.stay}</span>
-                  {f.semesters === planned && !a.periodUnknown ? (
-                    <span className="rounded-md bg-accent-soft px-2 py-0.5 font-medium text-accent-text">
-                      {t("yourStay")}
-                    </span>
-                  ) : null}
+                  <span className="text-muted-foreground">
+                    {f.audience === "any"
+                      ? t("anyone", { stay: f.stay })
+                      : f.stay}
+                  </span>
                 </p>
-              }
-            />
-          </li>
-        ))}
-      </ul>
+                <p className="text-pretty">{f.text}</p>
+              </>
+            ),
+          }))}
+        />
+      </div>
     </div>
   );
 }
@@ -603,63 +704,102 @@ function Phone({ today }: { today: string }) {
 
 export function PaperworkSection({ a }: { a: KnownArrival }) {
   const t = useTranslations("StudentArrival");
-  const { country: code } = a.destination;
-  const country = arrivalData.countries[code];
-  const shared = arrivalData.common.countries.includes(code);
+  const { today } = a;
+  const country = arrivalData.countries[a.destination.country];
   if (!country) return null;
-  const of = (audience: "eu" | "nonEu") =>
-    country.formalities.filter(
-      (f) => f.audience === audience || f.audience === "any",
-    );
-  const nonEu = of("nonEu");
+  const planned = a.periodUnknown ? null : a.wholeYear ? 2 : 1;
+  const { yours, longer, shorter, nonEu } = formalityGroups(country, planned);
+  const due = yours.find((f) => f.due && isCurrent(arrivalData, f, today))?.due;
   return (
-    <Section id="tramites" title={t("paperwork")} lead={t("paperworkLead")}>
-      <Formalities title={t("eu")} items={of("eu")} a={a} />
-      <div className="flex flex-col gap-2">
-        <Formalities title={t("nonEu")} items={nonEu} a={a} />
-        <p className="text-sm text-pretty text-muted-foreground">
-          {t("nonEuNote")}
-        </p>
-      </div>
+    <Fold
+      id="tramites"
+      title={t("paperwork")}
+      line={[
+        due
+          ? t("dueLine", {
+              unit: "days" in due ? "days" : "months",
+              count: "days" in due ? due.days : due.months,
+            })
+          : t("paperworkLead"),
+        ...(nonEu.some((f) => f.topic === "visa")
+          ? [t(due ? "visaElse" : "visaLine")]
+          : []),
+      ].join(" ")}
+    >
+      <Formalities
+        title={t("eu", { semesters: planned ?? 0 })}
+        items={yours}
+        today={today}
+      />
+      <Formalities title={t("longer")} items={longer} today={today} />
+      <Formalities title={t("shorter")} items={shorter} today={today} />
+      <Formalities
+        title={t("nonEu")}
+        note={t("nonEuNote")}
+        items={nonEu}
+        today={today}
+      />
       <Missing items={country.missing} />
+    </Fold>
+  );
+}
+
+export function HealthSection({ a }: { a: KnownArrival }) {
+  const t = useTranslations("StudentArrival");
+  const { country: code } = a.destination;
+  const shared = arrivalData.common.countries.includes(code);
+  const facts = [
+    ...(shared ? arrivalData.common.health : []),
+    ...(arrivalData.countries[code]?.health ?? []),
+  ];
+  if (!facts.length) return null;
+  return (
+    <Fold
+      id="salud"
+      title={t(shared ? "healthPhone" : "health")}
+      line={t(shared ? "healthLine" : "healthOther")}
+    >
       <div>
         <h3 className="mb-2 text-base font-semibold">{t("health")}</h3>
-        <FactList
-          facts={[
-            ...(shared ? arrivalData.common.health : []),
-            ...country.health,
-          ]}
-          today={a.today}
-        />
+        <FactList facts={facts} today={a.today} />
       </div>
       {shared ? <Phone today={a.today} /> : null}
-    </Section>
+    </Fold>
   );
 }
 
 export function PeopleSection({ a }: { a: KnownArrival }) {
   const t = useTranslations("StudentArrival");
+  const { community } = a.destination;
+  if (!community.length) return null;
   return (
-    <Section id="gente" title={t("people")} lead={t("peopleNote")}>
-      <ul className="divide-y border-y">
-        {a.destination.community.map((c) => (
-          <li key={c.name} className="pt-2.5 pb-1">
-            <Cited
-              fact={c}
-              today={a.today}
-              lead={
-                <p className="flex flex-wrap gap-x-2">
-                  <strong className="font-semibold">{c.name}</strong>
-                  <span className="text-muted-foreground">
-                    {t(c.kind === "esn" ? "esn" : "officialChannel")}
-                  </span>
-                </p>
-              }
-            />
-            <Outside href={c.url}>{t("goChannel", { name: c.name })}</Outside>
-          </li>
-        ))}
-      </ul>
-    </Section>
+    <Fold
+      id="gente"
+      title={t("people")}
+      line={t("peopleLine", {
+        names: list.format(community.map((c) => c.name)),
+      })}
+    >
+      <p className="text-pretty text-muted-foreground">{t("peopleNote")}</p>
+      <SourcedRows
+        today={a.today}
+        rows={community.map((c) => ({
+          key: c.name,
+          facts: [c],
+          children: (
+            <>
+              <p className="flex flex-wrap gap-x-2">
+                <strong className="font-semibold">{c.name}</strong>
+                <span className="text-muted-foreground">
+                  {t(c.kind === "esn" ? "esn" : "officialChannel")}
+                </span>
+              </p>
+              <p className="text-pretty">{c.text}</p>
+              <Outside href={c.url}>{t("goChannel", { name: c.name })}</Outside>
+            </>
+          ),
+        }))}
+      />
+    </Fold>
   );
 }

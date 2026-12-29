@@ -88,7 +88,7 @@ export function TripPlanner({
         {t("title")}
       </h2>
       <p className="mt-0.5 text-sm text-muted-foreground">{t("lead")}</p>
-      <div className="mt-4 flex flex-col gap-3.5">
+      <div className="mt-4 grid gap-3.5 min-[380px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:grid-cols-1">
         <div className={field}>
           <label className={label} htmlFor={`${id}-day`}>
             {t("day")}
@@ -116,7 +116,7 @@ export function TripPlanner({
             onChange={(e) => setTime(e.target.value)}
           />
         </div>
-        <div className={field}>
+        <div className={`${field} min-[380px]:col-span-full`}>
           <label className={label} htmlFor={`${id}-housing`}>
             {t("housing")}
           </label>

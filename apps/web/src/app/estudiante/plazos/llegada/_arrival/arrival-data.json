@@ -374,6 +374,7 @@
           "topic": "idNumber",
           "audience": "eu",
           "stay": "Más de dos semestres",
+          "semesters": 3,
           "text": "Tendrás que registrarte también en la agencia tributaria, después de la cita en SUA.",
           "quote": "If you are an EU/EFTA citizens and you are staying in Norway for more than 2 semesters, you must register at the Norwegian Tax Administration after completing the SUA registration.",
           "source": "uib-id-number"
@@ -599,6 +600,11 @@
             "text": "Si vas un semestre, puede tocarte habitación compartida aunque no la pidas.",
             "quote": "Shared rooms will be allocated to short term students regardless of their application.",
             "source": "uib-housing"
+          },
+          {
+            "text": "Si renuncias por cualquier otro motivo, cuenta como una baja normal, con preaviso.",
+            "quote": "Any other reason for cancellation will be treated as an ordinary termination period.",
+            "source": "uib-housing"
           }
         ],
         "windows": [
@@ -708,11 +714,6 @@
           {
             "text": "Si la UiB no te admite, puedes anular.",
             "quote": "You can cancel your housing offer if you have not been admitted as a student by UiB.",
-            "source": "uib-housing"
-          },
-          {
-            "text": "Cambiar de idea por cualquier otro motivo cuenta como una baja normal, con preaviso.",
-            "quote": "Any other reason for cancellation will be treated as an ordinary termination period.",
             "source": "uib-housing"
           }
         ],
@@ -891,6 +892,11 @@
             "text": "Con el curso empezado se puede pedir una plaza libre, si queda alguna.",
             "quote": "Yes, by submitting free sale applications.",
             "source": "agh-dorm-faq"
+          },
+          {
+            "text": "Si entras más tarde de la fecha límite, pagas igualmente desde ese día.",
+            "quote": "Please note that the accommodation fee will still be charged starting from the accommodation deadline date.",
+            "source": "agh-dorm-faq"
           }
         ],
         "windows": [
@@ -946,11 +952,6 @@
             "text": "La AGH no confirma tu residencia hasta que tu acuerdo de estudios esté firmado y tengas la carta de admisión. No des la plaza por segura antes.",
             "quote": "we will accept your application if your LA is signed and we have sent you the Letter of Acceptance.",
             "source": "agh-before"
-          },
-          {
-            "text": "Si entras más tarde de la fecha límite, pagas igualmente desde ese día.",
-            "quote": "Please note that the accommodation fee will still be charged starting from the accommodation deadline date.",
-            "source": "agh-dorm-faq"
           }
         ],
         "arrival": [

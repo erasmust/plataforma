@@ -19,6 +19,7 @@ import {
   housingDates,
   keyDates,
   matchDestination,
+  nextDay,
 } from "./arrival";
 import { type ArrivalPeriod, arrivalData } from "./arrival-data";
 
@@ -143,6 +144,7 @@ export async function loadArrival(
     }),
     housing,
     booking: bookingToday(housing),
+    next: nextDay({ choice, data: arrivalData, housing, today }),
   };
 }
 
