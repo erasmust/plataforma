@@ -148,6 +148,7 @@ const ABOUT_THEIRS: ReadonlySet<Intent> = new Set([
   ...ABOUT_DESTINATION,
   "deadlines",
   "compare",
+  "next",
 ]);
 
 const pickDestination = (
@@ -193,7 +194,6 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
   const lost =
     elsewhere !== null &&
     (intent === "unknown" || (intent === "where" && !question.place));
-  if (!ABOUT_THEIRS.has(intent) && !lost) return null;
   const all = home.destinations.map((d) => d.institutionId);
   const mine = (home.origin?.courses ?? []).map((c) => c.courseId);
   const others = all.filter((d) => !question.against.includes(d));
@@ -204,6 +204,7 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
     choices,
   });
 
+  // Its button goes first: whatever the topic, it asks for another one.
   if (question.change === "destination")
     return say(
       t("whichDestination"),
@@ -222,6 +223,7 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
         mine.filter((c) => !courses.includes(c)),
       ),
     );
+  if (!ABOUT_THEIRS.has(intent) && !lost) return null;
   if (elsewhere && home.destinations.length > 0) {
     if (intent === "compare" && destinations.length >= 2) return null;
     return {
@@ -248,7 +250,8 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
       t("didYouMean"),
       pickCourse(home, question, [...courses, ...maybe.courses]),
     );
-  if (question.stranger && mine.length > 0)
+  // «¿Qué hago ahora con este lío?» does not depend on any name.
+  if (question.stranger && intent !== "next" && mine.length > 0)
     return say(
       t("stranger"),
       destinations.length > 0 && ABOUT_COURSE.has(intent)

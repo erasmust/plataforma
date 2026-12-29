@@ -1553,6 +1553,67 @@ it("offers to change only what was not written in full", async () => {
   });
 });
 
+it("changes the answer from any topic with a button to change", async () => {
+  const press = async (wanted: Ask) => {
+    const result = await answerQuestion(actor, { ask: wanted }, NOW);
+    if (!result.ok || result.reply.kind !== "answer")
+      throw new Error("no answer");
+    return result.reply.answer;
+  };
+  const pressed = new Set<string>();
+  const pressAll = async (first: Answer) => {
+    for (const button of first.about?.change ?? []) {
+      const what = `${first.intent} ${button.ask.change}`;
+      const asked = await press(button.ask);
+      expect(asked.choices?.length, what).toBeGreaterThan(0);
+      expect(asked.rows ?? [], what).toEqual([]);
+      for (const choice of asked.choices ?? []) {
+        const then = await press(choice.ask);
+        expect(then.intent, what).toBe(first.intent);
+        expect(then.about?.label, what).toContain(choice.label);
+        expect(then.about?.label, what).not.toBe(first.about?.label);
+      }
+      pressed.add(what);
+    }
+  };
+  for (const name of ["base", "previous", "partial", "cities"] as const) {
+    world.now = WORLDS[name];
+    const courseId = WORLDS[name].originEditions[0]?.courseId as string;
+    for (const intent of INTENTS)
+      for (const ids of [{}, { courseId }])
+        await pressAll(await press({ intent, ...ids }));
+  }
+  for (const questions of [
+    ["por que redes es condicional"],
+    ["que encaja con redes en bolonia"],
+    ["guia de redes"],
+    ["creditos de redes"],
+    [
+      "que encaja en brno",
+      "cuantos creditos son",
+      "y los plazos",
+      "y sus guias",
+    ],
+    ["que encaja en brno", "como va el analisis"],
+  ])
+    for (const answer of await talk("base", questions)) await pressAll(answer);
+  expect([...pressed].sort()).toEqual([
+    "analysis destination",
+    "credits course",
+    "credits destination",
+    "deadlines destination",
+    "fit course",
+    "fit destination",
+    "guides course",
+    "guides destination",
+    "next destination",
+    "proposal destination",
+    "questions destination",
+    "why course",
+    "why destination",
+  ]);
+});
+
 it.each(TRAPS)("%s: %s", async (name, text, intents, says, never, last) => {
   world.now = WORLDS[name];
   const result = await answerQuestion(

@@ -291,7 +291,7 @@ export function nextTitle(home: StudentHome): string {
   return say.next(`${view.rule}Title`, view.values);
 }
 
-function next({ home }: Topic): Written {
+function next({ home, explicit }: Topic): Written {
   const view = nextStepView(home);
   const rows = todoItems(home).slice(0, 3).map(todoRow);
   const steps = guideOfStep(home);
@@ -299,6 +299,9 @@ function next({ home }: Topic): Written {
     of: home.focus.destinationId ? [home.focus.destinationId] : [],
     from: "analysis",
     intent: "next",
+    ...(explicit && home.focus.destinationId
+      ? { subject: { destinationId: home.focus.destinationId } }
+      : {}),
     text: [
       t("nextTitle", { title: nextTitle(home) }),
       say.next(`${view.rule}Body`, view.values),
