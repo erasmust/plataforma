@@ -83,14 +83,16 @@ export const DELETE = pageWrite(async (_request, actor, ctx: RouteContext) => {
     return jsonError(result.error, statusForError(result.error));
   }
   // Its proposal stays: the page tells where, now that it leaves the others.
-  // It is already out, so failing to read this does not make it an error.
+  // It is already out, so failing to read this does not make it an error: it
+  // is not known then (null), which is not the same as not having one.
   const drafts = await listProposalDrafts(actor).catch(() => null);
-  const hasProposal =
-    drafts?.ok === true &&
-    drafts.drafts.some(
-      (d) =>
-        d.destinationInstitutionId === result.interest.destinationInstitutionId,
-    );
+  const hasProposal = drafts?.ok
+    ? drafts.drafts.some(
+        (d) =>
+          d.destinationInstitutionId ===
+          result.interest.destinationInstitutionId,
+      )
+    : null;
   return Response.json(
     {
       deleted: result.deleted,
