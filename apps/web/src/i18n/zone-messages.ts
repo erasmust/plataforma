@@ -21,7 +21,7 @@ export const ZONE_NAMESPACES = {
     "SignUp",
     "TwoFactorVerify",
   ],
-  portada: ["Common", "Home", "StudentShell"],
+  portada: ["StudentShell"],
   catalogo: [
     "Common",
     "Erasmo",
