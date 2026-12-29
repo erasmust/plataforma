@@ -77,6 +77,9 @@ test("an unread analysis says what clashes and offers the next that does not", a
     })
     .click();
   await expect(aside).toContainText("Añadida por ti. Sin evaluar.");
+  // Stored, and not only shown: the draft refuses any field it does not know.
+  await page.reload();
+  await expect(aside).toContainText("Añadida por ti. Sin evaluar.");
   await expect(aside).toContainText("Se da en el primer semestre. En inglés");
 });
 
