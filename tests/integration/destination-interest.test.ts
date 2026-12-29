@@ -5,6 +5,7 @@ import {
   type Actor,
   getAuth,
   grantTeamRole,
+  loadUserActorByEmail,
 } from "@ea/identity";
 import {
   saveAgreement,
@@ -20,6 +21,7 @@ import {
   isFinalist,
   listDestinationInterests,
   removeDestinationInterest,
+  saveProposalDraft,
   saveStudentContext,
   updateDestinationInterest,
 } from "@ea/mobility";
@@ -1429,6 +1431,26 @@ describe("destination interest route handlers and UserResource tampering protect
       interests: Array<{ id: string; priority: number | null }>;
     };
     expect(listed.map((i) => i.id)).toEqual([interestA2.id, interestA1.id]);
+
+    // Student B has a proposal for the same destination: it is not A's.
+    expect(
+      (
+        await putContextRoute(
+          makeRequest("/api/estudiante/contexto", "PUT", headersB, {
+            institutionId: originA,
+            degreeId: degreeA,
+            period: "S1",
+          }),
+        )
+      ).status,
+    ).toBe(201);
+    const actorB = await loadUserActorByEmail(studentB.email);
+    const draftB = await saveProposalDraft(actorB, {
+      destinationInstitutionId: dest2,
+      period: "S1",
+      title: "Propuesta de otra cuenta",
+    });
+    expect(draftB.ok).toBe(true);
 
     const delOne = await deleteDestinationByIdRoute(
       makeRequest(
