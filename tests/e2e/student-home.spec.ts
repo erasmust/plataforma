@@ -844,9 +844,13 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(courses).not.toContainText(
       /Recomendada|Condicional|Sin candidata/,
     );
+    // It says why; the next step below is what asks to analyse again.
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "vuelve a analizar con tus datos de hoy",
+      "el análisis es anterior a tu selección actual",
     );
+    await expect(
+      page.getByRole("heading", { name: /^Vuelve a analizar Bolonia/ }),
+    ).toBeVisible();
     await page
       .getByRole("region", { name: /^Tu semestre en Bolonia/ })
       .getByRole("link", { name: /^Redes I/ })

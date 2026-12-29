@@ -363,8 +363,8 @@
     "fuera_planSub": "No tenemos algunas de tus asignaturas en tu plan actual, así que todavía no podemos comparar los créditos. Si alguna no es de tu plan, cámbiala.",
     "plan_desconocido": "{destination}: no se puede comprobar tu plan de estudios",
     "plan_desconocidoSub": "No tenemos las asignaturas del plan de estudios de tu titulación, así que no sabemos si las que has elegido pertenecen a él ni si sus guías están publicadas.",
-    "sin_comparar": "{destination}: {outdated, select, true {el análisis es anterior a tus últimos cambios} other {vuelve a analizar con tus datos de hoy}}",
-    "sin_compararSub": "{outdated, select, true {Has cambiado tu perfil o tus asignaturas después de pedirlo, así que ya no dice qué encaja con lo que tienes ahora. Lo que encontró y sus citas siguen en el análisis.} other {El último análisis no se puede comparar con tus créditos de ahora: repítelo para ver qué asignaturas encajan. Lo que encontró y sus citas siguen en el análisis.}}",
+    "sin_comparar": "{destination}: {outdated, select, true {el análisis es anterior a tu selección actual} other {vuelve a analizar con tus datos de hoy}}",
+    "sin_compararSub": "{outdated, select, true {Guardaste tu perfil o tus asignaturas después de pedirlo, así que no dice qué encaja con lo que tienes ahora. Lo que encontró y sus citas siguen en el análisis.} other {El último análisis no se puede comparar con tus créditos de ahora: repítelo para ver qué asignaturas encajan. Lo que encontró y sus citas siguen en el análisis.}}",
     "sin_candidatas": "No hemos encontrado candidatas en {destination} para tus {total} créditos",
     "sin_candidatasSub": "El análisis no propone ninguna asignatura para las tuyas. Puedes consultar sus dudas, buscar tú una alternativa o mirar otro destino.",
     "sin_guias_destino": "{destination}: todavía no se puede comprobar qué podrías cursar",
@@ -376,7 +376,7 @@
   },
   "StudentHomeFacts": {
     "label": "Hecho hasta ahora",
-    "analisis": "{state, select, listo {Analizado el {date}} parcial {Analizado el {date}, sin lectura automática} revisar {Análisis del {date}, por revisar} anterior {Análisis del {date}, anterior a tus últimos cambios} en_curso {Análisis en curso} other {El último análisis no se completó}}",
+    "analisis": "{state, select, listo {Analizado el {date}} parcial {Analizado el {date}, sin lectura automática} revisar {Análisis del {date}, por revisar} anterior {Análisis del {date}, anterior a tu selección actual} en_curso {Análisis en curso} other {El último análisis no se completó}}",
     "unidas": "{joined} de {total, plural, one {# asignatura unida} other {# asignaturas unidas}}",
     "version": "v{version} guardada el {date}{changed, select, true {, con cambios después} other {}}",
     "sin_version": "Sin versión guardada"
@@ -457,7 +457,7 @@
     "esperar_analisisBody": "{outdated, select, true {Se pidió antes de tu selección actual. Cuando termine, repítelo para ver el encaje de hoy.} other {Te lo mostramos aquí en cuanto termine.}}",
     "esperar_analisisCta": "Ver el análisis",
     "repetir_analisisTitle": "Vuelve a analizar {destination}",
-    "repetir_analisisBody": "{why, select, anterior {Has cambiado tu perfil o tus asignaturas después del último análisis. Repítelo para ver qué encaja ahora.} guias {Hay guías publicadas que el último análisis no leyó. Repítelo para que las tenga en cuenta.} other {El último análisis no se puede comparar con tu selección y sus guías de hoy. Repítelo para ver qué asignaturas encajan ahora.}}",
+    "repetir_analisisBody": "{why, select, anterior {Guardaste tu perfil o tus asignaturas después del último análisis. Repítelo para ver qué encaja ahora.} guias {Hay guías publicadas que el último análisis no leyó. Repítelo para que las tenga en cuenta.} other {El último análisis no se puede comparar con tu selección y sus guías de hoy. Repítelo para ver qué asignaturas encajan ahora.}}",
     "repetir_analisisCta": "Repetir el análisis",
     "falta_guiaTitle": "{count, plural, =0 {Falta una guía de tus asignaturas} one {Falta la guía de {courses}} other {Faltan las guías de {courses}}}",
     "falta_guiaBody": "Volver a analizar no lo cambiará mientras no {count, plural, =0 {se publique} one {se publique} other {se publiquen}}. Puedes esperar o elegir otra asignatura.",

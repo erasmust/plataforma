@@ -261,8 +261,8 @@ async function NextStep({
 
 /**
  * Main piece of the student home (M6-24): the headline about the destination
- * in focus, what is done with it, the next step, the other destinations, the drawing of the city
- * and the phases of the mobility. It holds the only primary button.
+ * in focus, the next step, what is done with it, the other destinations, the
+ * drawing of the city and the phases. It holds the only primary button.
  */
 export async function HomeHero({ home }: { home: StudentHome }) {
   const [{ title, sub }, t] = await Promise.all([

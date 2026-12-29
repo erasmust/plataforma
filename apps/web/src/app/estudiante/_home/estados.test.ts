@@ -414,10 +414,10 @@ const ROWS: Row[] = [
     what: "older than the selection",
     over: { analyses: [of(BO, OLDER)] },
     headline: "sin_comparar",
-    facts: ["Análisis del 2 dic 2026, anterior a tus últimos cambios"],
+    facts: ["Análisis del 2 dic 2026, anterior a tu selección actual"],
     step: "Vuelve a analizar Bolonia",
     href: ANALYSIS,
-    body: /Has cambiado tu perfil o tus asignaturas/,
+    body: /Guardaste tu perfil o tus asignaturas/,
   },
   {
     code: "B17",
@@ -429,7 +429,7 @@ const ROWS: Row[] = [
     },
     headline: "sin_comparar",
     facts: [
-      "Análisis del 2 dic 2026, anterior a tus últimos cambios",
+      "Análisis del 2 dic 2026, anterior a tu selección actual",
       "3 de 3 asignaturas unidas",
       V1,
     ],
