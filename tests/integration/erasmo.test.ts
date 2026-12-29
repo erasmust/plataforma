@@ -21,7 +21,7 @@ import {
 
 /** The cookie with the destination opened last, as the browser sends it. */
 const opened = vi.hoisted(() => ({ value: undefined as string | undefined }));
-vi.mock("next/headers", () => ({
+vi.mock("../../apps/web/node_modules/next/headers.js", () => ({
   cookies: async () => ({ get: () => opened }),
 }));
 
