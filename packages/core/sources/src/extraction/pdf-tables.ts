@@ -154,20 +154,10 @@ export function tableCellItems(
     return null;
   const top = Math.max(...leaves.map((cell) => cell.top));
   const bottom = Math.min(...leaves.map((cell) => cell.bottom));
-  // The tops of one row can differ slightly. No cell is that short.
-  const rows: PdfCell[][] = [];
-  for (const cell of leaves.toSorted((a, b) => b.top - a.top)) {
-    const row = rows.at(-1);
-    if (row?.[0] && row[0].top - cell.top < MIN_SIDE) row.push(cell);
-    else rows.push([cell]);
-  }
-  const ordered = rows.flatMap((row) => row.sort((a, b) => a.left - b.left));
-  const grouped = new Map<PdfCell, StructuredTextItem[]>(
-    ordered.map((cell) => [cell, []]),
-  );
+  const grouped = new Map<PdfCell, StructuredTextItem[]>();
   for (const item of items) {
     if (!item.str.trim() || item.y > top || item.y < bottom) continue;
-    const cell = ordered.find(
+    const cell = leaves.find(
       (c) =>
         item.x >= c.left - EDGE &&
         item.x + item.width <= c.right + EDGE &&
@@ -175,7 +165,21 @@ export function tableCellItems(
         item.y <= c.top + EDGE,
     );
     if (!cell) return null;
-    grouped.get(cell)?.push(item);
+    grouped.set(cell, [...(grouped.get(cell) ?? []), item]);
   }
-  return { items: [...grouped.values()].filter((g) => g.length), top, bottom };
+  // The tops of one row can differ slightly. No cell is that short. An empty
+  // cell says nothing about the row of the others.
+  const rows: PdfCell[][] = [];
+  for (const cell of [...grouped.keys()].sort((a, b) => b.top - a.top)) {
+    const row = rows.at(-1);
+    const first = row?.[0];
+    const last = row?.at(-1);
+    if (!row || !first || !last || last.top - cell.top >= MIN_SIDE)
+      rows.push([cell]);
+    // Close to the last one but not to the first: the row is not clear.
+    else if (first.top - cell.top >= MIN_SIDE) return null;
+    else row.push(cell);
+  }
+  const ordered = rows.flatMap((row) => row.sort((a, b) => a.left - b.left));
+  return { items: ordered.map((cell) => grouped.get(cell) ?? []), top, bottom };
 }

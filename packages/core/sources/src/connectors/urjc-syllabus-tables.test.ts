@@ -262,6 +262,40 @@ describe("URJC syllabus tables", () => {
     },
   );
 
+  it("does not let an empty cell move a topic after its description", async () => {
+    const drawn: Box[] = [
+      [40, 716, 160, 8],
+      [40, 670, 160, 46],
+      [200, 670, 300, 50],
+      [40, 620, 160, 50],
+      [200, 620, 300, 50],
+    ];
+    const result = await extract([[...before, ...cells, ...after]], [drawn]);
+    expect(topics(result.fields.contents)).toEqual(byCell);
+  });
+
+  it("keeps the visual order when three cells do not make a clear row", async () => {
+    const drawn: Box[] = [
+      [40, 670, 160, 46],
+      [200, 670, 200, 50],
+      [400, 670, 100, 54],
+      [40, 620, 160, 50],
+      [200, 620, 200, 50],
+      [400, 620, 100, 50],
+    ];
+    const hours = [
+      { text: "2 h", x: 410, y: 690 },
+      { text: "3 h", x: 410, y: 640 },
+    ];
+    const result = await extract(
+      [[...before, ...cells, ...hours, ...after]],
+      [drawn],
+    );
+    const [first, second] = topics(result.fields.contents);
+    expect(first).toMatch(/^Triángulos y sus/);
+    expect(second).toMatch(/^Tema 1\. Áreas/);
+  });
+
   it("reads a group shared by several topics before them", async () => {
     const result = await extract(
       [
