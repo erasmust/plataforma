@@ -172,6 +172,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 29/12/2026 · M6-30. Un formulario enviado antes de que cargue la página ya no pone la contraseña en la dirección, y Erasmo, si ya estaba abierto, no se lleva lo que se escribe en la página.
+- 29/12/2026 · M6-31. La propuesta ofrece las tablas A y B del acuerdo de aprendizaje para copiarlas, con lo que falta por cerrar.
 - 29/12/2026 · I1-17. FU-01 `1.12.0` lee por celdas las tablas del temario. Solo acepta el nuevo orden si las palabras, el resto de los datos y los avisos no cambian. En el piloto ordena 7 de las 11 guías con tabla. Las otras 4 se leen como antes.
 - 29/12/2026 · I1-21. Entra en el plan recoger requisitos previos y evaluación en las guías de destino, con cita y solo como información (D49).
 - 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
@@ -180,4 +181,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 29/12/2026 · M6-03, M6-21 y M6-24. Inicio, el menú y Tu semestre hablan del mismo destino, el último que se abrió. La propuesta y el perfil preguntan antes de salir sin guardar, y un análisis anterior a un cambio lo dice y se puede repetir ahí mismo.
 - 29/12/2026 · M6-13 y M6-26. La interfaz del estudiante se pule en móvil, tableta y teclado: áreas táctiles de 44 px, foco visible y tabla de Comparar que cabe. Reintentar en la bienvenida nunca guarda sin asignaturas, y Documentos avisa de una versión atrasada.
 - 28/12/2026 · M6-13, M6-21 e I2-06a. Las pantallas del estudiante distinguen si falta la guía, si no tenemos la asignatura en su plan o si el plan no se puede comprobar. Los análisis que se quedaron sin trabajo se revisan en una sola pasada.
-- 28/12/2026 · S-07. La baja no deja nada escrito mientras se tramita y la pantalla dice qué se conserva. Los registros de errores guardan solo la clase y el código. Un borrador ocupa como máximo 1,5 MiB.
