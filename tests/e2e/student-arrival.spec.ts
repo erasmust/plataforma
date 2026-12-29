@@ -9,6 +9,7 @@ import {
 } from "@ea/institutions";
 import { closeJobs } from "@ea/jobs";
 import { expect, type Page } from "@playwright/test";
+import pg from "pg";
 import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import {
   attachRandomAuthIp,
@@ -20,6 +21,13 @@ import {
 } from "./helpers.ts";
 
 const path = "/estudiante/plazos/llegada";
+/**
+ * The day of every page here (request-clock.mjs): the cited dates of the data
+ * expire, and arrival-expiry.test.ts is the one that watches it.
+ */
+const NOW = new Date("2026-12-29T11:00:00Z");
+const at = (instant: Date) => ({ "x-e2e-now": instant.toISOString() });
+
 test.afterAll(async () => {
   await closeJobs();
   await closeDb();
@@ -44,6 +52,20 @@ async function accessible(page: Page) {
 async function seedArrival(page: Page) {
   const email = newEmail();
   await signUpAndVerify(page, email);
+  // The account must already exist on the days that the pages are asked for.
+  const db = new pg.Pool({ connectionString: process.env.DATABASE_ADMIN_URL });
+  try {
+    const { rowCount } = await db.query(
+      `UPDATE identity.membership SET valid_from = '2026-01-01'
+       WHERE user_id = (SELECT id FROM identity."user" WHERE email = $1)`,
+      [email],
+    );
+    expect(rowCount).toBe(1);
+  } finally {
+    await db.end();
+  }
+  await page.setExtraHTTPHeaders(at(NOW));
+  // Written with the real clock, like the database does with the rest.
   const { destinations } = await seedDemo(email, new Date());
   const [bergen, krakow, other] = destinations;
   if (!bergen || !krakow || !other) throw new Error("no destinations");
@@ -109,29 +131,69 @@ test("a destination in study leads from its deadlines to a cited arrival", async
       .getByRole("link", { name: "Calendario" }),
   ).toHaveAttribute("aria-current", "page");
 
-  // Three dates that are not the same one, and nobody calls the first mandatory.
-  const when = page.getByRole("region", { name: "Cuándo llegar" });
-  await expect(when).toContainText("Empieza el semestre");
-  await expect(when).toContainText("Primera actividad obligatoria");
-  // The whole quote is one tap away, with its scope and its review day.
-  await when.locator("summary").first().click();
-  await expect(when.locator("blockquote").first()).toBeVisible();
-  await expect(when).toContainText("Hay que volver a leerlo antes del");
+  // What decides something today is in sight; the rest waits, with its line.
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Llega entre el 1 de enero y el 5 de enero");
+  await expect(page.getByRole("region", { name: "Lo próximo" })).toContainText(
+    "1 de febrero de 2027. Faltan 34 días",
+  );
+  const pay = page.getByRole("region", { name: /sin jugármela/ });
+  await expect(pay).toContainText("No nos consta que Universidad de Bergen");
+  await expect(pay).toContainText("Tienes que aceptar la habitación");
+  // Four lines of the same page name it once.
+  await expect(pay.getByText(/^Fuente: /)).toHaveCount(1);
+  const housing = page.getByRole("region", { name: "Alojamiento" });
+  await expect(housing).toContainText(
+    "Sammen: se pide del 1 de octubre al 1 de noviembre. Cerrado.",
+  );
+  await expect(housing.getByText("Señales de estafa")).toBeHidden();
 
-  // Both nationality cases are shown without asking for it.
+  // A link opens its section and takes the focus there, also the second time.
+  const go = page
+    .getByRole("navigation", { name: "Apartados" })
+    .getByRole("link", { name: "Alojamiento" });
+  for (let i = 0; i < 2; i++) {
+    await go.press("Enter");
+    await expect(housing.getByText("Señales de estafa")).toBeVisible();
+    await expect(page.locator("summary#alojamiento")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(housing.getByText("Señales de estafa")).toBeHidden();
+  }
+
+  // Three dates that are not the same one, and nobody calls the first mandatory.
+  await page.goto(`${path}?destino=${bergen}#fechas`);
+  const dates = page.getByRole("region", { name: "Fechas del semestre" });
+  await expect(dates.getByText("Empieza el semestre")).toBeVisible();
+  await expect(dates).toContainText("Primera actividad obligatoria");
+  // The whole quote is one tap away, with its scope and its review day.
+  await dates.getByText("Fuente: Universidad de Bergen").first().click();
+  await expect(dates.locator("blockquote").first()).toBeVisible();
+  await expect(dates).toContainText("Hay que volver a leerlo antes del");
+
+  // One's own stay first; the other cases apart, without asking for any.
   const paperwork = page.getByRole("region", { name: "Trámites" });
-  for (const name of ["Con nacionalidad de la UE", "Sin nacionalidad de la UE"])
-    await expect(paperwork.getByRole("heading", { name })).toBeVisible();
-  await expect(paperwork).toContainText("Dos semestres o más");
+  await paperwork.locator("summary").first().click();
+  await expect(paperwork.getByRole("heading", { level: 3 })).toHaveText([
+    "Con nacionalidad de la UE, un semestre",
+    "Si te quedas más tiempo",
+    "Si no tienes nacionalidad de la UE",
+  ]);
+  await expect(paperwork.getByText("El número noruego no se pide")).toHaveCount(
+    1,
+  );
   await expect(page.locator("main select, main input[type=radio]")).toHaveCount(
     0,
   );
-  const pay = page.getByRole("region", { name: /sin jugármela/ });
-  await expect(pay).toContainText("Lo que sigue sin decidir");
-  await expect(pay).toContainText("No nos consta que Universidad de Bergen");
-  await expect(pay).toContainText("Tienes que aceptar la habitación");
-  const text = (await page.locator("main").textContent()) ?? "";
+  const text = (await main.textContent()) ?? "";
   expect(containsForbiddenAcademicTerm(text)).toBe(false);
+
+  // Another day, other answers: the room can still be asked for.
+  await page.setExtraHTTPHeaders(at(new Date("2026-10-15T11:00:00Z")));
+  await page.reload();
+  await expect(housing).toContainText("Abierto ahora");
+  await expect(page.getByRole("region", { name: "Lo próximo" })).toContainText(
+    "Último día para pedir residencia en Sammen",
+  );
 
   // The address only chooses among one's own destinations.
   const context = await browser.newContext();
@@ -144,6 +206,47 @@ test("a destination in study leads from its deadlines to a cited arrival", async
       second.getByRole("link", { name: "Completar mi perfil" }),
     ).toBeVisible();
     await expect(second.getByRole("main")).not.toContainText("Bergen");
+  } finally {
+    await context.close();
+  }
+});
+
+test("everything can be read on paper and without scripts", async ({
+  page,
+  browser,
+}, info) => {
+  const { bergen } = await seedArrival(page);
+  const inside = [
+    "Primera actividad obligatoria",
+    "Señales de estafa",
+    "Si no tienes nacionalidad de la UE",
+    "Consejo nuestro",
+    "Abrir ESN Bergen",
+  ];
+  const address = `${path}?destino=${bergen}`;
+  await page.goto(address);
+  await expect(page.getByText("Señales de estafa")).toBeHidden();
+  await page.emulateMedia({ media: "print" });
+  for (const text of inside)
+    await expect(page.getByText(text).last()).toBeVisible();
+  await expect(page.locator("blockquote").first()).toBeVisible();
+  await expect(page.locator("blockquote").last()).toBeVisible();
+
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await page.context().storageState(),
+    extraHTTPHeaders: at(NOW),
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const plain = await context.newPage();
+    await plain.goto(address);
+    for (const text of inside)
+      await expect(plain.getByText(text).last()).toBeVisible();
+    await plain.screenshot({
+      path: info.outputPath("sin-javascript-390.png"),
+      fullPage: true,
+    });
   } finally {
     await context.close();
   }
@@ -192,7 +295,28 @@ for (const [name, key] of [
           fullPage: true,
         });
       }
+      if (key !== "other")
+        // Folded, it is read in one go. It was 5300 and 8100 before.
+        expect(
+          await page.evaluate(() => document.documentElement.scrollHeight),
+        ).toBeLessThan(width === 390 ? 2600 : 1600);
     }
+    if (key === "other") return;
+    // The folded sections meet the same bar once they are open.
+    await page.emulateMedia({ colorScheme: "light" });
+    for (const id of ["fechas", "alojamiento", "tramites", "salud", "gente"])
+      await page.locator(`summary#${id}`).click();
+    await accessible(page);
+    await page.screenshot({
+      path: info.outputPath(`${key}-390-abierta.png`),
+      fullPage: true,
+    });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await accessible(page);
+    await page.screenshot({
+      path: info.outputPath(`${key}-1440-abierta.png`),
+      fullPage: true,
+    });
   });
 
 test("the journey is counted in the browser and goes to a calendar file", async ({
@@ -209,7 +333,7 @@ test("the journey is counted in the browser and goes to a calendar file", async 
   page.on("request", (r) => requests.push(`${r.url()} ${r.postData() ?? ""}`));
   // Friday flight at 23:30, room from Tuesday: four nights with no bed.
   await trip.getByLabel("Día en que llegas").fill("2027-02-05");
-  await trip.getByLabel("Hora de llegada").fill("23:30");
+  await trip.getByLabel("Hora").fill("23:30");
   await trip.getByLabel("Desde cuándo tienes habitación").fill("2027-02-09");
   await expect(result).toContainText("Te faltan 4 noches de alojamiento");
   await expect(result).toContainText(
