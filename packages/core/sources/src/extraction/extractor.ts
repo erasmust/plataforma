@@ -405,7 +405,7 @@ function academicParts(
  */
 function sectionWithSubsections(
   document: StructuredDocument,
-  original: readonly StructuredSection[],
+  originalSections: () => readonly StructuredSection[],
   index: number,
   profile: ConnectorExtractionProfile,
   subsections: SubsectionRules,
@@ -437,6 +437,7 @@ function sectionWithSubsections(
 
   const sameHeading = (section: StructuredSection) =>
     section.heading === parent.heading;
+  const original = originalSections();
   const twins = original.filter(sameHeading);
   const occurrence = document.sections.slice(0, index).filter(sameHeading);
   const twin = twins[occurrence.length];
@@ -534,7 +535,7 @@ function findRuleMatches(
       ) {
         const { parts, needsReview } = sectionWithSubsections(
           cleanDoc,
-          unsanitizedSections?.() ?? [],
+          unsanitizedSections ?? (() => []),
           index,
           profile,
           rule.includeSubsections,

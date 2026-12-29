@@ -937,7 +937,7 @@
     "emptyDocument": "El documento está vacío tras la limpieza.",
     "missingField": "Falta el campo «{field}».",
     "doubtfulField": "Campo «{field}»: {reason}",
-    "doubtReason": "{value, select, placeholder {texto provisional} credit_range {intervalo de créditos} non_positive_credits {créditos no positivos} unparseable_credits {formato de créditos ilegible} multiple_course_codes {varias asignaturas en un mismo documento} pasted_headings {títulos añadidos por el docente, comprueba que no falte ni sobre texto} other {valor dudoso}}",
+    "doubtReason": "{value, select, placeholder {texto provisional} credit_range {intervalo de créditos} non_positive_credits {créditos no positivos} unparseable_credits {formato de créditos ilegible} multiple_course_codes {varias asignaturas en un mismo documento} pasted_headings {títulos añadidos por el docente: comprueba que no haya nombres de personas y que no falte ni sobre texto} other {valor dudoso}}",
     "quotedField": "«{field}»",
     "fragments": "Fragmentos limpios",
     "noFragments": "No hay fragmentos en esta extracción.",
