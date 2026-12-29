@@ -81,6 +81,7 @@ const LEAVE = new Set(
   analizo analice evaluo evaluacion guardo guarde preparo prepare empieza empiece
   recomendacion recomendado cursos curso cursa subo sube creador explicas explico
   regalo reglado necesita visitado visita condiciones condicion dudar duro
+  preguntarte preguntarle preguntaros
   fecho fechan motivos motiva marcar marca cuadro cuadros`
     .trim()
     .split(/\s+/),

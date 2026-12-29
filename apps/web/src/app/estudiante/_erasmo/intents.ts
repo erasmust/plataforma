@@ -266,6 +266,12 @@ const RULES: Record<
     [/\b(ultima palabra|visto bueno|validez|luz verde)\b/, 4],
   ],
   abilities: [
+    // Asked to Erasmo; the doubts for the coordinator are another thing.
+    [
+      /\b(que|cuales|sobre que|de que) (cosas |preguntas |tipo de (cosas|preguntas) )?((te )?(puedo|podria|se puede|podemos) (preguntarte|consultarte|pedirte|hacerte)|te (puedo|podria|podemos) (preguntar|consultar|pedir|hacer)|(puedo|se puede) preguntar$)/,
+      9,
+    ],
+    [/\bque preguntas (respondes|contestas|entiendes|sabes)\b/, 9],
     [
       /\b(que|en que) (sabes|puedes|podes|eres capaz)( tu)?( hacer| hacerme| ayudar\w*| decirme| responder| contestar| contarme)?\b/,
       4,

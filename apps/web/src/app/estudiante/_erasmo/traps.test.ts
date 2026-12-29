@@ -98,6 +98,21 @@ type Trap = [
  * answer fails.
  */
 const TRAPS: Trap[] = [
+  ["base", "Hola Erasmo, qué puedo preguntarte", ["abilities"], /Soy Erasmo/],
+  ["base", "que cosas puedo preguntarte", ["abilities"], /Soy Erasmo/],
+  ["base", "¿qué te puedo preguntar?", ["abilities"], /Soy Erasmo/],
+  [
+    "base",
+    "que le puedo preguntar a mi coordinador",
+    ["questions"],
+    /queda por aclarar/,
+  ],
+  [
+    "base",
+    "quiero preguntarte por los plazos de bolonia",
+    ["deadlines"],
+    /Learning Agreement/,
+  ],
   [
     "base",
     "Estadística en Bolonia",
