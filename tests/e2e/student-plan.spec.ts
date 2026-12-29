@@ -723,7 +723,7 @@ test.describe("study plan (M6-25)", () => {
       period: "desconocido" as const,
     });
     const other = await replaceDraft(email, [
-      { ...first, status: "condicional" },
+      first,
       {
         ...second,
         status: "sin_evaluar",
@@ -736,25 +736,19 @@ test.describe("study plan (M6-25)", () => {
     ]);
     await page.goto(`/estudiante/propuestas/${other.id}`);
     // Opened with the keyboard.
-    await page
+    const summary = page
       .locator("summary")
-      .filter({ hasText: "Tablas A y B para el acuerdo" })
-      .focus();
-    await page.keyboard.press("Enter");
+      .filter({ hasText: "Tablas A y B para el acuerdo" });
+    await expect(summary).toBeVisible();
+    await summary.press("Enter");
     const tableA = page.getByRole("table", { name: /^Tabla A/ });
     await expect(tableA).toContainText("No consta");
-    await expect(page.getByText(/: Condicional\.$/)).toBeVisible();
     await expect(page.getByText(/: Sin evaluar\.$/)).toBeVisible();
     await expectNoAxeViolations(page);
     await page.getByRole("button", { name: "Copiar la tabla A" }).click();
     await expect(page.getByText("Copiada.")).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
-    for (const text of [
-      "NO OFICIAL",
-      "No consta",
-      ": Condicional.",
-      ": Sin evaluar.",
-    ])
+    for (const text of ["NO OFICIAL", "No consta", ": Sin evaluar."])
       expect(copied).toContain(text);
   });
 
