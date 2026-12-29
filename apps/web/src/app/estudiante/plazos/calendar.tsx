@@ -162,18 +162,23 @@ function Month({
                           className={`${circle} ${mark[dayMark(date, items, today)]} ${current ? "outline-2 outline-offset-2 outline-accent-text group-focus-visible/day:outline-none" : ""}`}
                         >
                           {day}
-                          {/* The name of the button already says how many. */}
-                          {several ? (
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border border-border-strong bg-surface text-xs font-bold text-foreground"
-                            >
-                              {items.length}
-                            </span>
-                          ) : null}
                         </span>
                       </button>
                       {bar}
+                      {/* The name of the button already says how many: outside
+                          it, over the corner of its circle. */}
+                      {several ? (
+                        <span
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute inset-x-0 top-0 ${shape}`}
+                        >
+                          <span className={circle}>
+                            <span className="absolute -top-2.5 -right-2.5 grid size-5 place-items-center rounded-full border border-border-strong bg-surface text-xs font-bold text-foreground">
+                              {items.length}
+                            </span>
+                          </span>
+                        </span>
+                      ) : null}
                     </div>
                   </td>
                 );
