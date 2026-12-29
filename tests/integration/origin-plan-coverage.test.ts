@@ -247,6 +247,18 @@ it("keeps a published guide when a later reading only changes other sections", a
     return rows[0];
   };
 
+  // Captured, and still waiting for the extraction.
+  await captureGuide(institutionId, "AGAIN", "LATER", {
+    again: first,
+    editorialNote: "Evaluación ficticia: examen 50 %.",
+    skipExtraction: true,
+  });
+  expect(await report()).toMatchObject({
+    extracted: false,
+    publicationMatchesGuide: true,
+    issues: ["extraction_missing"],
+  });
+
   const second = await captureGuide(institutionId, "AGAIN", "LATER", {
     again: first,
     editorialNote: "Evaluación ficticia: examen 40 %.",

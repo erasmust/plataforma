@@ -148,11 +148,12 @@ export function reportOriginPlanCoverage(input: OriginPlanCoverageInput) {
           connector: input.connectorId,
         };
         // A new reading waiting for review does not undo the published one, and
-        // a reviewed one may confirm it without another edition.
+        // a reviewed one may confirm it without another edition. Until it is
+        // extracted, its code is still unknown.
         const publicationMatchesGuide = Boolean(
           source &&
             captured &&
-            capture.extractedCode === code &&
+            (!extracted || capture.extractedCode === code) &&
             capture.reviewDecision !== "rejected" &&
             origin?.reviewed &&
             (sameGuideProvenance(origin, { ...capture, ...identity }) ||
