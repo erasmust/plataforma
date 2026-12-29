@@ -335,8 +335,17 @@ test.describe("a course that falls (M6-33)", () => {
       /No hemos encontrado repuesto entre las 6 guías libres de/,
     );
     await lab.getByText("Ver por qué").click();
-    await expect(lab).toContainText("no hemos encontrado temas en común");
+    await expect(lab).toContainText(
+      "no hemos encontrado temas en común. Solo reconocemos algunas materias.",
+    );
     await expectNoAxeViolations(page);
+    // The list of guides already exists, in «Tu semestre».
+    await lab.getByRole("link", { name: "Mira tú las guías libres" }).click();
+    await expectPath(page, "/estudiante/plan");
+    await expect(
+      page.getByText(/^(Unir con otra|Añadir otra asignatura)$/).first(),
+    ).toBeVisible();
+    await page.goBack();
 
     // The edition is in «Tu semestre»: here nothing was written.
     const after = await listProposalDrafts(actor);
