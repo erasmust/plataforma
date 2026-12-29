@@ -1,8 +1,12 @@
 import { accountOfPage } from "../../../lib/account-fetch";
-import { rememberDestination } from "./remember-destination";
+import { destinationsSeen, rememberDestination } from "./remember-destination";
 
-/** Where the student is, to know later whether they are still there. */
-export const placeNow = () => window.location.pathname + window.location.search;
+/**
+ * Where the student is, to know later whether they are still there. The same
+ * address after having opened another destination is not the same place.
+ */
+export const placeNow = () =>
+  `${window.location.pathname}${window.location.search}#${destinationsSeen()}`;
 
 /**
  * Before drawing the page again: it keeps the destination in view, because

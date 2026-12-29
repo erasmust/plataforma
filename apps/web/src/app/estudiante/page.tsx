@@ -27,7 +27,10 @@ import { deadlineMarks } from "./_home/proposal";
 import { watchedAnalyses } from "./_home/watch";
 import { StudentWelcome } from "./contexto/welcome/student-welcome";
 import { CommandBar } from "./shell/command-palette";
-import { RememberDestination } from "./shell/remember-destination";
+import {
+  RememberDestination,
+  ShowDestination,
+} from "./shell/remember-destination";
 import { rememberedDestination } from "./shell/remembered-destination";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -145,6 +148,11 @@ async function HomeContent({
       />
       {asked && asked === home.focus.destinationId ? (
         <RememberDestination accountId={actor.userId} destinationId={asked} />
+      ) : home.focus.destinationId ? (
+        <ShowDestination
+          accountId={actor.userId}
+          destinationId={home.focus.destinationId}
+        />
       ) : null}
       <HomeCommands home={home} />
       <HomeVisitRecorder />
