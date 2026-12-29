@@ -61,6 +61,40 @@ describe("watchAnalysis (M6-09)", () => {
     stop();
   });
 
+  it("says that answers are failing, and when they are back", async () => {
+    const onTrouble = vi.fn();
+    asked.mockRejectedValueOnce(new Error("network"));
+    asked.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    asked.mockRejectedValueOnce(new Error("network"));
+    asked.mockRejectedValueOnce(new Error("network"));
+    asked.mockImplementation(async () => answer("running"));
+    const stop = watchAnalysis("/a", vi.fn(), onTrouble);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    expect(onTrouble).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    expect(onTrouble.mock.calls).toEqual([[true]]);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    expect(onTrouble.mock.calls).toEqual([[true], [false]]);
+    stop();
+  });
+
+  it("does not take being stopped for a failure", async () => {
+    const onTrouble = vi.fn();
+    asked.mockRejectedValueOnce(new Error("network"));
+    asked.mockRejectedValueOnce(new Error("network"));
+    asked.mockImplementation(
+      (_url, init) =>
+        new Promise((_, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error()));
+        }),
+    );
+    const stop = watchAnalysis("/a", vi.fn(), onTrouble);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3);
+    stop();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onTrouble).not.toHaveBeenCalled();
+  });
+
   it("does nothing once stopped, even with half an answer", async () => {
     const onEnd = vi.fn();
     let finish: (body: unknown) => void = () => {};
