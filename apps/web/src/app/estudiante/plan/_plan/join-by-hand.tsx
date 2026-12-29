@@ -3,14 +3,16 @@
 import type { ProposalBlockItem } from "@ea/mobility";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
+import { FitLine } from "../../_fit/fit-line";
+import { type CourseFit, clashes } from "../../_fit/fit-text";
 import { formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { normalizeSearchText } from "../../asignaturas/courses-model";
 import { itemKey } from "./join";
 import { usePlan } from "./plan-actions";
 
-/** A course to join, with the languages of its guide already in Spanish. */
-export type HandCourse = ProposalBlockItem & { languages: string };
+/** A course to join, with its guide against what the student told us. */
+export type HandCourse = { item: ProposalBlockItem; fit: CourseFit | null };
 
 const SHOWN = 8;
 const OPEN_EVENT = "plan:join-by-hand";
@@ -29,15 +31,12 @@ export function requestJoinByHand(selected: boolean) {
 export function JoinByHand({
   originKey,
   courses,
-  stay,
   used,
   joined,
   taken,
 }: {
   originKey: string;
   courses: readonly HandCourse[];
-  /** Semester of the stay: what is taught in the other one goes last. */
-  stay: string | null;
   /** Already joined to this course. */
   used: readonly string[];
   /** It has a block, which changes if another course is added. */
@@ -71,16 +70,14 @@ export function JoinByHand({
 
   const words = normalizeSearchText(query).split(" ").filter(Boolean);
   const matches = courses.filter((c) => {
-    if (used.includes(itemKey(c))) return false;
-    const text = normalizeSearchText(`${c.code} ${c.title}`);
+    if (used.includes(itemKey(c.item))) return false;
+    const text = normalizeSearchText(`${c.item.code} ${c.item.title}`);
     return words.every((word) => text.includes(word));
   });
-  const busy = (c: HandCourse) => taken.includes(itemKey(c));
-  const away = (c: HandCourse) =>
-    (stay === "S1" && c.period === "S2") ||
-    (stay === "S2" && c.period === "S1");
-  // What is free and is taught during the stay comes first.
-  const rank = (c: HandCourse) => (busy(c) ? 2 : 0) + (away(c) ? 1 : 0);
+  const busy = (c: HandCourse) => taken.includes(itemKey(c.item));
+  // What is free and does not clash with semester or language comes first.
+  const rank = (c: HandCourse) =>
+    (busy(c) ? 2 : 0) + (c.fit && clashes(c.fit).length > 0 ? 1 : 0);
   const found = matches.toSorted((a, b) => rank(a) - rank(b));
 
   return (
@@ -120,13 +117,13 @@ export function JoinByHand({
           })}
         </p>
         <ul className="flex flex-col">
-          {found.slice(0, SHOWN).map((course) => (
-            <li key={itemKey(course)}>
+          {found.slice(0, SHOWN).map(({ item: course, fit }) => (
+            <li key={itemKey(course)} className="py-1">
               <button
                 type="button"
                 aria-disabled={plan.busy || undefined}
                 onClick={() => plan.joinCourses(originKey, course)}
-                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-sm py-1.5 text-left hover:bg-stone focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-60"
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-sm text-left hover:bg-stone focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-60"
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="font-medium wrap-break-word">
@@ -138,18 +135,14 @@ export function JoinByHand({
                       system: course.creditsSystem,
                       code: course.code,
                     })}
-                    <span className="block">
-                      {t("period", { value: course.period })},{" "}
-                      {course.languages || t("languageUnknown")}
-                      {away(course) ? `. ${t("otherSemester")}` : null}
-                    </span>
-                    {busy(course) ? (
+                    {taken.includes(itemKey(course)) ? (
                       <span className="block">{t("courseTaken")}</span>
                     ) : null}
                   </span>
                 </span>
                 <Icon name="plus" size={18} className="shrink-0" />
               </button>
+              {fit ? <FitLine fit={fit} course={course.title} brief /> : null}
             </li>
           ))}
         </ul>

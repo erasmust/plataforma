@@ -15,6 +15,9 @@ import {
   listDestinationInterests,
   listProposalDrafts,
 } from "@ea/mobility";
+import { findAlternative } from "../../_fit/find-alternative";
+import { clashes } from "../../_fit/fit-text";
+import { loadFits, loadStudentRules } from "../../_fit/load";
 import {
   editionsInUse,
   getOriginSelection,
@@ -86,12 +89,13 @@ export async function loadPlan(
   const stored =
     drafts.find((d) => d.destinationInstitutionId === destinationId) ?? null;
   const summary = latest.get(destinationId) ?? null;
-  const [institutions, selection, destinationEditions, detail] =
+  const [institutions, selection, destinationEditions, detail, rules] =
     await Promise.all([
       listInstitutionsByIds([context.institutionId, ...ids]),
       getOriginSelection(context),
       listCurrentAnalysisEditions({ institutionId: destinationId }),
       summary ? getDestinationAnalysis(actor, summary.id) : null,
+      loadStudentRules(context),
     ]);
   const analysis =
     detail?.ok && detail.analysis.originInstitutionId === context.institutionId
@@ -124,6 +128,26 @@ export async function loadPlan(
       destination: destinationEditions,
     }),
   };
+  const destinationCourses: AnalysisCourseEdition[] =
+    selectOneCurrentEditionPerCourse(
+      destinationEditions,
+      draft?.academicYear ?? context.academicYear,
+    );
+  // The stay of the draft, which may not be the one of the profile.
+  const student = {
+    period: draft?.period ?? context.period,
+    languages: context.languages,
+  };
+  const cited = new Set([
+    ...(analysis?.blocks ?? []).flatMap((b) => b.destinationCourseEditionIds),
+    ...(draft?.blocks ?? []).flatMap((b) =>
+      b.destinationItems.flatMap((i) => i.editionId ?? []),
+    ),
+  ]);
+  const fits = await loadFits(student, rules, [
+    ...editions.filter((e) => cited.has(e.editionId)),
+    ...destinationCourses,
+  ]);
   const input: PlanInput = {
     courses: context.originCourseIds.map((courseId) => {
       const e = selection.selected.find((x) => x.courseId === courseId);
@@ -141,15 +165,48 @@ export async function loadPlan(
     selection: context,
     inUse: editionsInUse(context, selection.selected, destinationEditions),
     editions,
+    fits,
     selected: asked.course,
     hrefOf: (key) => planHref(destinationId, key),
   };
   const byId = new Map(institutions.map((i) => [i.id, i]));
-  const destinationCourses: AnalysisCourseEdition[] =
-    selectOneCurrentEditionPerCourse(
-      destinationEditions,
-      draft?.academicYear ?? context.academicYear,
-    );
+  const view = planView(input);
+  // What the analysis found for the course in view, evaluated or not: only if
+  // it clashes, the next one that does not is looked for.
+  const course = view.origins.find((o) => o.selected && !o.blockId);
+  const courseOf = new Map(editions.map((e) => [e.editionId, e]));
+  const likely =
+    course && analysis?.status === "completed"
+      ? analysis.blocks.find((b) =>
+          b.originCourseEditionIds.some(
+            (id) => courseOf.get(id)?.courseId === course.courseId,
+          ),
+        )
+      : undefined;
+  const found = (likely?.destinationCourseEditionIds ?? []).flatMap((id) => {
+    const edition = courseOf.get(id);
+    const fit = fits.get(id);
+    return edition && fit ? [{ key: id, title: edition.title, fit }] : [];
+  });
+  const alternative =
+    course && found.some(({ fit }) => clashes(fit).length > 0)
+      ? await findAlternative({
+          context,
+          student,
+          rules,
+          destinationId,
+          originCourseIds: [course.courseId],
+          destinations: destinationEditions,
+          taken: [
+            ...(analysis?.blocks ?? []).flatMap((b) =>
+              b.destinationCourseEditionIds.flatMap(
+                (id) => courseOf.get(id)?.courseId ?? [],
+              ),
+            ),
+            ...view.destinations.map((d) => d.key),
+          ],
+        })
+      : null;
   return {
     kind: "plan" as const,
     context,
@@ -160,7 +217,11 @@ export async function loadPlan(
         ? [{ ...summary, destination: byId.get(destinationId)?.name }]
         : [],
     ),
-    view: planView(input),
+    view,
+    fits,
+    /** By likeness only: the analysis has not evaluated it. */
+    likeness: analysis?.isPartial ? found : [],
+    alternative,
     originName: byId.get(context.institutionId)?.name ?? "",
     destination: {
       id: destinationId,

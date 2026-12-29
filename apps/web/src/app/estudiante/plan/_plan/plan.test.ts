@@ -2,6 +2,7 @@ import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import messages from "../../../../../messages/es.json";
+import { courseFit } from "../../_fit/fit";
 import { draftChecks } from "../../propuestas/_frame/checks";
 import { joinByHand, withCourseIds } from "./join";
 import {
@@ -98,6 +99,41 @@ const input = (over: Partial<PlanInput> = {}): PlanInput => ({
   selected: null,
   hrefOf: (key) => `?asignatura=${key}`,
   ...over,
+});
+
+describe("what the student told us (M6-38)", () => {
+  const fit = (period: "S1" | "S2" | "desconocido") =>
+    courseFit(
+      {
+        extractionId: "x",
+        periodNormalized: period,
+        languages: ["English"],
+        sourceUrl: null,
+      },
+      [],
+      { period: "S1", languages: ["Inglés"] },
+    );
+  const view = planView(
+    input({
+      fits: new Map([
+        ["e-x", fit("S2")],
+        ["e-y", fit("desconocido")],
+      ]),
+    }),
+  );
+
+  it("does not complete the semester with a course of the other one", () => {
+    // What is unknown is not left out.
+    expect(view.completion).toEqual(["2"]);
+  });
+
+  it("still offers it on its own, with what clashes", () => {
+    expect(view.origins[0]?.suggestion?.analysisBlockId).toBe("1");
+    expect(view.destinations.map((d) => d.fit?.state)).toEqual([
+      "choca",
+      "no_consta",
+    ]);
+  });
 });
 
 describe("planView", () => {

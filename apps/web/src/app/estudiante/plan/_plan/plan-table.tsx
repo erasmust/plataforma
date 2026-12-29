@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { clashes } from "../../_fit/fit-text";
 import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { languageNames } from "../../languages";
@@ -52,6 +53,7 @@ export function PlanTable({
   destination: string;
 }) {
   const t = useTranslations("StudentPlan");
+  const tf = useTranslations("StudentFit");
   const plan = usePlan();
   const table = useRef<HTMLDivElement>(null);
   const [bands, setBands] = useState<Band[]>([]);
@@ -146,6 +148,7 @@ export function PlanTable({
       d.languages === null || d.languages.length === 0
         ? t("languageUnknown")
         : languageNames(d.languages),
+      ...(d.fit ? clashes(d.fit).map((value) => tf("clash", { value })) : []),
       d.copy ? copyFacts(d.copy, t) : null,
     ]
       .filter(Boolean)

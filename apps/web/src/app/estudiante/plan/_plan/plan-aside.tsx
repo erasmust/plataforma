@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Button } from "../../../../components/ui/button";
+import { AlternativeLine } from "../../_fit/alternative-line";
+import { FitLine } from "../../_fit/fit-line";
 import { formatCredits } from "../../_home/hero";
 import { joinCourses, StatusDot } from "../../analisis/_motor/motor-header";
 import { ReanalyzeButton } from "../../analisis/_motor/reanalyze-button";
@@ -13,7 +15,7 @@ import { itemKey, PLAN_COURSE_ID } from "./join";
 import { JoinByHand } from "./join-by-hand";
 import type { LoadedPlan } from "./load-plan";
 import type { LooseReason, PlanCourse, PlanOrigin } from "./plan";
-import { JoinButton, RemoveButton } from "./plan-actions";
+import { JoinButton, JoinCourseButton, RemoveButton } from "./plan-actions";
 
 const QUOTES = 6;
 
@@ -39,7 +41,8 @@ const analysisHref = (analysisId: string, bloque: string) =>
 /** The selected course, explained: what joins it or what could. */
 export async function PlanAside({ plan }: { plan: LoadedPlan }) {
   const t = await getTranslations("StudentPlan");
-  const { view, analysis, destination } = plan;
+  const tf = await getTranslations("StudentFit");
+  const { view, analysis, destination, alternative } = plan;
   const course = view.origins.find((o) => o.selected);
   if (!course) return null;
   const block = plan.draft?.blocks.find((b) => b.id === course.blockId) ?? null;
@@ -115,6 +118,24 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
               ))}
             </ul>
           ) : null}
+          {offered.length === 0 && plan.likeness.length > 0 ? (
+            <section
+              aria-label={t("likeness")}
+              className="mt-3.5 border-t pt-2.5"
+            >
+              <p className="text-sm text-muted-foreground">{t("likeness")}</p>
+              <ul>
+                {plan.likeness.map((c) => (
+                  <li key={c.key}>
+                    <span className="font-semibold wrap-break-word">
+                      {c.title}
+                    </span>
+                    <FitLine fit={c.fit} course={c.title} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           {course.suggestion && course.suggestion.origin.length > 1 ? (
             <p className="mt-1 text-sm text-pretty text-muted-foreground">
               {t("joinsMore", {
@@ -129,6 +150,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
               <JoinButton
                 blockIds={[course.suggestion.analysisBlockId]}
                 courses={joinCourses(course.suggestion.origin)}
+                variant={alternative ? "outline" : "default"}
               >
                 {t("joinWith", {
                   destination: joinCourses(course.suggestion.destination),
@@ -149,6 +171,20 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
               </Button>
             ) : null}
           </div>
+          {alternative ? (
+            <div className="mt-3.5">
+              <AlternativeLine found={alternative.found}>
+                {alternative.found ? (
+                  <JoinCourseButton
+                    originKey={course.key}
+                    course={itemFromCurrentEdition(alternative.found.edition)}
+                  >
+                    {tf("join", { course: alternative.found.title })}
+                  </JoinCourseButton>
+                ) : null}
+              </AlternativeLine>
+            </div>
+          ) : null}
         </>
       )}
       {course.ambiguous ? (
@@ -161,10 +197,9 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
             key={course.key}
             originKey={course.key}
             courses={plan.destinationEditions.map((edition) => ({
-              ...itemFromCurrentEdition(edition),
-              languages: languageNames(edition.languages),
+              item: itemFromCurrentEdition(edition),
+              fit: plan.fits.get(edition.editionId) ?? null,
             }))}
-            stay={plan.draft?.period ?? plan.context.period}
             used={(block?.destinationItems ?? []).map(itemKey)}
             joined={block !== null}
             taken={view.destinations
@@ -194,10 +229,18 @@ function Title({ children }: { children: ReactNode }) {
 
 async function CourseFacts({ course }: { course: PlanCourse }) {
   const t = await getTranslations("StudentPlan");
+  const credits = `${formatCredits(course.credits)} ${course.system}`;
+  if (course.fit)
+    return (
+      <>
+        <span className="text-sm text-muted-foreground">{credits}</span>
+        <FitLine fit={course.fit} course={course.title} />
+      </>
+    );
   return (
     <span className="text-sm text-muted-foreground">
       {[
-        `${formatCredits(course.credits)} ${course.system}`,
+        credits,
         course.languages?.length
           ? languageNames(course.languages)
           : t("languageUnknown"),

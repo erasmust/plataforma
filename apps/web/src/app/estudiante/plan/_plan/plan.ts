@@ -1,5 +1,6 @@
 import { type AnalysisDetailRecord, sumExactCredits } from "@ea/engine";
 import type { MobilityPeriod, ProposalBlock } from "@ea/mobility";
+import { type CourseFit, clashes } from "../../_fit/fit-text";
 import {
   courseResult,
   type SavedSelection,
@@ -55,6 +56,8 @@ export type PlanCourse = {
   system: string;
   languages: string[] | null;
   period: MobilityPeriod;
+  /** Its guide against what the student told us; null without a guide. */
+  fit: CourseFit | null;
 };
 
 export type PlanSuggestion = {
@@ -141,7 +144,10 @@ export type PlanView = {
     | null;
   /** Chosen courses in no block. */
   loose: number;
-  /** Analysis blocks that can be added together without touching the rest. */
+  /**
+   * Analysis blocks that can be added together without touching the rest. What
+   * clashes with the semester or the languages is joined on its own (M6-38).
+   */
   completion: string[];
   /** Blocks of the draft whose evaluation no longer holds. */
   outdated: string[];
@@ -190,6 +196,8 @@ export type PlanInput = {
   inUse: ReadonlySet<string>;
   /** Editions of the analysis blocks and of the draft. */
   editions: readonly Edition[];
+  /** Destination guides against what the student told us, by edition. */
+  fits?: ReadonlyMap<string, CourseFit>;
   selected: string | null;
   hrefOf: (courseKey: string) => string;
 };
@@ -479,6 +487,7 @@ export function planView(input: PlanInput): PlanView {
         system: item.creditsSystem,
         languages: edition?.languages ?? null,
         period: item.period,
+        fit: (item.editionId && input.fits?.get(item.editionId)) || null,
         blockId: block?.id ?? null,
         ambiguous,
         copy: copyOf(card, "originItems"),
@@ -511,6 +520,7 @@ export function planView(input: PlanInput): PlanView {
         system: edition.creditsSystem,
         languages: edition.languages,
         period: edition.periodNormalized,
+        fit: input.fits?.get(edition.editionId) ?? null,
         blockId: null,
         ambiguous: false,
         copy: null,
@@ -553,7 +563,14 @@ export function planView(input: PlanInput): PlanView {
       ? "repetida"
       : destinationCreditsOf(blocks),
     loose: origins.filter((o) => !o.outside && !o.blockId).length,
-    completion: together(free).map((b) => b.id),
+    completion: together(
+      free.filter((b) =>
+        b.destinationCourseEditionIds.every((id) => {
+          const fit = input.fits?.get(id);
+          return !fit || clashes(fit).length === 0;
+        }),
+      ),
+    ).map((b) => b.id),
     outdated,
   };
 }
