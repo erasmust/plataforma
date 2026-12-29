@@ -53,6 +53,16 @@ describe("forms", () => {
     ).toEqual(SEARCHES);
   });
 
+  it("never let a button change how its form is sent", () => {
+    expect(
+      files.filter((file) =>
+        /\bform(?:Method|Action)\b/i.test(
+          readFileSync(join(root, file), "utf8"),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
   it.each([
     ['method="post" onSubmit={send}', true],
     ["action={send}", true],
