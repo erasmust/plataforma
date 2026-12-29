@@ -470,10 +470,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
       : currentDestination({
           remembered: sources.query.remembered,
           saved: interests.map((i) => i.destinationInstitutionId),
-          analysedAt: (id) => {
-            const a = latest.get(id) ?? null;
-            return isReadable(a) ? (a.completedAt?.getTime() ?? 0) : null;
-          },
+          latest: (id) => latest.get(id),
         });
   const focusAnalysis = focusDestination
     ? (latest.get(focusDestination) ?? null)
