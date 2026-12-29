@@ -69,6 +69,7 @@ export const ZONE_NAMESPACES = {
     "SessionUnchecked",
     "SignOut",
     "StudentAnalysis",
+    "StudentBrief",
     "StudentCommands",
     "StudentComparison",
     "StudentContext",
