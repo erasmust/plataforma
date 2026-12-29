@@ -88,10 +88,14 @@ export type SemesterFallbackInput = {
  */
 export type BalanceRule = { maximum: string; system: string };
 
-export type Balance = {
+/** Both sides of the agreement, in one credit system: nothing is converted. */
+export type Totals = {
   destination: AnalysisCreditAmount;
   origin: AnalysisCreditAmount;
   difference: AnalysisCreditAmount;
+};
+
+export type Balance = Totals & {
   /** `excepcion`: only if the coordinator sees fit. */
   state: "igual" | "excepcion" | "fuera";
 };
@@ -253,7 +257,7 @@ const MAX_WORDS = 5;
 type Item = Pick<SemesterCourse, "key" | "creditsValue" | "creditsSystem">;
 
 /** Null when they cannot be added: two systems, or one course twice. */
-function amountOf(items: readonly Item[]): AnalysisCreditAmount | null {
+export function amountOf(items: readonly Item[]): AnalysisCreditAmount | null {
   if (new Set(items.map((i) => i.key)).size !== items.length) return null;
   const systems = new Set(items.map((i) => i.creditsSystem.trim()));
   const [system] = systems;
@@ -296,12 +300,15 @@ function totalOf(
   return all && { amount: "0", system: all.system };
 }
 
-type Load = {
+export type Load = {
   destination: AnalysisCreditAmount | null;
   origin: AnalysisCreditAmount | null;
 };
 
-function minimumLoad(input: SemesterFallbackInput, load: Load): MinimumLoad[] {
+export function minimumLoad(
+  input: Pick<SemesterFallbackInput, "rules" | "asOf" | "scope">,
+  load: Load,
+): MinimumLoad[] {
   const byId = new Map(input.rules.map((rule) => [rule.id, rule]));
   const evaluate = (planned: AnalysisCreditAmount | null) =>
     evaluateRules(
@@ -343,32 +350,35 @@ function minimumLoad(input: SemesterFallbackInput, load: Load): MinimumLoad[] {
   });
 }
 
-/** A question for the coordinator, never a reason to leave anything out. */
-function balanceOf(input: SemesterFallbackInput, load: Load): Balance | null {
-  const { balance: rule } = input;
-  const { destination, origin } = load;
-  if (
-    !rule ||
-    !destination ||
-    !origin ||
-    destination.system !== rule.system ||
-    origin.system !== rule.system
-  )
+/** The totals side by side; null when they cannot be compared. */
+export function totalsOf({ destination, origin }: Load): Totals | null {
+  if (!destination || !origin || destination.system !== origin.system)
     return null;
   const units =
     parseExactDecimalUnits(destination.amount) -
     parseExactDecimalUnits(origin.amount);
-  const difference = {
-    amount: formatExactDecimalUnits(units < 0n ? -units : units),
-    system: rule.system,
-  };
   return {
     destination,
     origin,
-    difference,
-    state: isZero(difference)
+    difference: {
+      amount: formatExactDecimalUnits(units < 0n ? -units : units),
+      system: origin.system,
+    },
+  };
+}
+
+/** A question for the coordinator, never a reason to leave anything out. */
+export function balanceOf(
+  { balance: rule }: Pick<SemesterFallbackInput, "balance">,
+  load: Load,
+): Balance | null {
+  const totals = totalsOf(load);
+  if (!rule || !totals || totals.difference.system !== rule.system) return null;
+  return {
+    ...totals,
+    state: isZero(totals.difference)
       ? "igual"
-      : compareExactCredits(difference.amount, rule.maximum) > 0
+      : compareExactCredits(totals.difference.amount, rule.maximum) > 0
         ? "fuera"
         : "excepcion",
   };
@@ -415,7 +425,7 @@ const DISCIPLINES = new Set(
 /** What two guides need in common to be worth showing. */
 const ENOUGH = 3;
 
-type SharedSubject = { word: SharedWord; weight: number; in: number };
+export type SharedSubject = { word: SharedWord; weight: number; in: number };
 
 /**
  * The subjects of the glossary that two guides have in common, or nothing
@@ -486,6 +496,31 @@ function isOtherPeriod(
   );
 }
 
+/** Languages of the semester as it is: having them was the student's choice. */
+export const languagesOf = (
+  blocks: readonly SemesterBlock[],
+  guideOf: (courseKey: string) => AnalysisEditionInput | undefined,
+): ReadonlySet<string> =>
+  new Set(
+    blocks.flatMap((b) =>
+      b.destination.flatMap((c) => guideOf(c.key)?.languages ?? []),
+    ),
+  );
+
+/** Why a guide that no rule excludes is still not for this student. */
+export function notForStudent(
+  input: Pick<SemesterFallbackInput, "mobilityPeriod" | "speaks">,
+  candidate: BaseLayerCandidate,
+  chosen: ReadonlySet<string>,
+): "otro_periodo" | "idioma" | null {
+  const { languages } = candidate.edition;
+  if (isOtherPeriod(candidate, input.mobilityPeriod)) return "otro_periodo";
+  return input.speaks(languages) === false &&
+    !languages.some((l) => chosen.has(l))
+    ? "idioma"
+    : null;
+}
+
 type Loss = {
   course: SemesterCourse;
   block: SemesterBlock;
@@ -506,7 +541,7 @@ type Related = {
 
 type Ranked = Related & { candidate: BaseLayerCandidate };
 
-const toItem = (e: AnalysisEditionInput): SemesterCourse => ({
+export const toItem = (e: AnalysisEditionInput): SemesterCourse => ({
   key: e.courseId,
   title: e.title,
   creditsValue: e.creditsValue,
@@ -515,9 +550,13 @@ const toItem = (e: AnalysisEditionInput): SemesterCourse => ({
 });
 
 /** What is known and unknown of the guides of the new courses. */
-function guideDoubts(
-  input: SemesterFallbackInput,
-  loss: Loss,
+export function guideDoubts(
+  input: Pick<
+    SemesterFallbackInput,
+    "mobilityPeriod" | "academicYear" | "speaks"
+  >,
+  /** When the course they replace is taught; null when they replace none. */
+  replaced: MobilityPeriod | null,
   courses: readonly BaseLayerCandidate[],
 ): FallbackDoubt[] {
   const titles = (of: (e: AnalysisEditionInput) => boolean) =>
@@ -552,8 +591,8 @@ function guideDoubts(
       (e) =>
         !mobility.startsWith("S") &&
         e.periodNormalized.startsWith("S") &&
-        loss.course.period.startsWith("S") &&
-        e.periodNormalized !== loss.course.period,
+        (replaced ?? "").startsWith("S") &&
+        e.periodNormalized !== replaced,
     ),
   );
   named(
@@ -697,7 +736,7 @@ function alternativeOf(
   const balance = balanceOf(input, semester);
   if (balance && balance.state !== "igual")
     doubts.push({ code: "totales", balance });
-  doubts.push(...guideDoubts(input, loss, courses));
+  doubts.push(...guideDoubts(input, loss.course.period, courses));
 
   const words: SharedWord[] = [];
   for (const word of added.flatMap((a) => a.words))
@@ -738,7 +777,17 @@ type Known = {
   originOf: (block: SemesterBlock) => AnalysisEditionInput[];
 };
 
-const rulesOf = (input: SemesterFallbackInput) => ({
+type RulesInput = Pick<
+  SemesterFallbackInput,
+  | "rules"
+  | "asOf"
+  | "scope"
+  | "mobilityPeriod"
+  | "studentLanguages"
+  | "vectorsByEditionId"
+>;
+
+const rulesOf = (input: RulesInput) => ({
   rules: input.rules,
   asOf: input.asOf,
   scope: input.scope,
@@ -748,7 +797,7 @@ const rulesOf = (input: SemesterFallbackInput) => ({
 });
 
 /** First what says most, each word of the alternative once. */
-function wordsToShow(found: readonly SharedSubject[]): SharedWord[] {
+export function wordsToShow(found: readonly SharedSubject[]): SharedWord[] {
   const words = new Map<string, SharedWord>();
   for (const { word } of [...found].sort(
     (a, b) =>
@@ -763,6 +812,103 @@ function wordsToShow(found: readonly SharedSubject[]): SharedWord[] {
   return [...words.values()].slice(0, MAX_WORDS);
 }
 
+/**
+ * The rules on periods and languages, for every guide of the destination.
+ * Nothing is compared, so it goes without the texts, whose analysis is what
+ * takes time.
+ */
+export function applyGuideRules(
+  input: RulesInput & Pick<SemesterFallbackInput, "destinationEditions">,
+) {
+  const { allCandidates, excludedByRule } = selectBaseLayerCandidates({
+    ...rulesOf(input),
+    originEditions: [],
+    destinationEditions: input.destinationEditions
+      .filter(hasRepresentableCredits)
+      .map((e) => ({
+        ...e,
+        title: "",
+        contents: null,
+        learningOutcomes: null,
+      })),
+  });
+  const whole = new Map(input.destinationEditions.map((e) => [e.editionId, e]));
+  return {
+    candidates: allCandidates.map((c) => ({
+      ...c,
+      edition: whole.get(c.edition.editionId) ?? c.edition,
+    })),
+    excludedByRule,
+  };
+}
+
+/** Compares guides of a destination with others, by what they talk about. */
+export function subjectReader(
+  destinationEditions: readonly AnalysisEditionInput[],
+) {
+  // Each guide is compared with many: its subjects are looked up once.
+  const known = new Map<AnalysisEditionInput, AcademicEvidence>();
+  const evidenceOf = (e: AnalysisEditionInput) => {
+    const evidence = known.get(e) ?? academicEvidenceOf(e);
+    known.set(e, evidence);
+    return evidence;
+  };
+  const guidesWith = new Map<string, number>();
+  /** The guides that name each subject, and whether in the title. */
+  const naming = new Map<
+    string,
+    { guide: AnalysisEditionInput; inTitle: boolean }[]
+  >();
+  for (const guide of destinationEditions)
+    for (const [id, { inTitle }] of evidenceOf(guide)) {
+      guidesWith.set(id, (guidesWith.get(id) ?? 0) + 1);
+      const list = naming.get(id);
+      if (list) list.push({ guide, inTitle });
+      else naming.set(id, [{ guide, inTitle }]);
+    }
+  const common = Math.max(5, Math.floor(destinationEditions.length / 12));
+  const between = (
+    e: AnalysisEditionInput,
+    other: AnalysisEditionInput,
+    side: SharedWord["with"],
+  ) => shared(evidenceOf(e), evidenceOf(other), side, guidesWith, common);
+  /**
+   * What `between` finds with every guide of the destination, only for those
+   * that have something. It looks at the subjects of the other guide, not at
+   * every pair, which is what takes time in a large catalogue.
+   */
+  const withAll = (other: AnalysisEditionInput, side: SharedWord["with"]) => {
+    // Never less than what `shared` would give: it only saves reading a pair.
+    const most = new Map<AnalysisEditionInput, number>();
+    for (const [id, theirs] of evidenceOf(other))
+      for (const { guide, inTitle } of naming.get(id) ?? []) {
+        const titles = Number(inTitle) + Number(theirs.inTitle);
+        most.set(guide, (most.get(guide) ?? 0) + 1 + titles);
+      }
+    return [...most].flatMap(([guide, weight]) => {
+      const found = weight < ENOUGH ? [] : between(guide, other, side);
+      return found.length > 0 ? [{ guide, found }] : [];
+    });
+  };
+  return { between, withAll };
+}
+
+/**
+ * Reads the subjects of many guides without holding the process: the first
+ * time takes a while, and later ones find them in memory.
+ */
+export async function readSubjects(
+  editions: readonly AnalysisEditionInput[],
+): Promise<void> {
+  let since = performance.now();
+  for (const edition of editions) {
+    academicEvidenceOf(edition);
+    if (performance.now() - since < 20) continue;
+    await new Promise((resolve) => setImmediate(resolve));
+    since = performance.now();
+  }
+}
+
 /** What every loss needs, worked out once for the whole semester. */
 function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
   const origin = new Map(input.originEditions.map((e) => [e.courseId, e]));
@@ -771,37 +917,8 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
   );
   const originOf = (block: SemesterBlock) =>
     block.origin.map((c) => origin.get(c.key)).filter((e) => e !== undefined);
-  const readable = input.destinationEditions.filter(hasRepresentableCredits);
-  // The rules, for every guide. Nothing is compared yet, so it goes without
-  // the texts, whose analysis is what takes time.
-  const { allCandidates, excludedByRule } = selectBaseLayerCandidates({
-    ...rulesOf(input),
-    originEditions: [],
-    destinationEditions: readable.map((e) => ({
-      ...e,
-      title: "",
-      contents: null,
-      learningOutcomes: null,
-    })),
-  });
-
-  const guidesWith = new Map<string, number>();
-  for (const e of input.destinationEditions)
-    for (const id of academicEvidenceOf(e).keys())
-      guidesWith.set(id, (guidesWith.get(id) ?? 0) + 1);
-  const common = Math.max(5, Math.floor(input.destinationEditions.length / 12));
-  const between = (
-    e: AnalysisEditionInput,
-    other: AnalysisEditionInput,
-    side: SharedWord["with"],
-  ) =>
-    shared(
-      academicEvidenceOf(e),
-      academicEvidenceOf(other),
-      side,
-      guidesWith,
-      common,
-    );
+  const { candidates, excludedByRule } = applyGuideRules(input);
+  const { between } = subjectReader(input.destinationEditions);
   const related: Known["related"] = new Map();
   const carried: Known["carried"] = new Map();
   for (const { course, block, remaining } of losses) {
@@ -847,10 +964,7 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
   }
   return {
     destination,
-    candidates: allCandidates.map((c) => ({
-      ...c,
-      edition: destination.get(c.edition.courseId) ?? c.edition,
-    })),
+    candidates,
     excludedByRule,
     related,
     carried,
@@ -899,14 +1013,7 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
   const usable = new Map<string, Ranked>();
   let looked = 0;
   let unrelated = 0;
-  // A language the semester already has was the student's own choice.
-  const chosen = new Set(
-    input.blocks.flatMap((b) =>
-      b.destination.flatMap(
-        (c) => known.destination.get(c.key)?.languages ?? [],
-      ),
-    ),
-  );
+  const chosen = languagesOf(input.blocks, (key) => known.destination.get(key));
   for (const candidate of known.candidates) {
     const { edition } = candidate;
     if (own.has(edition.courseId)) continue;
@@ -922,12 +1029,7 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
       continue;
     }
     looked++;
-    const reason = isOtherPeriod(candidate, input.mobilityPeriod)
-      ? ("otro_periodo" as const)
-      : input.speaks(edition.languages) === false &&
-          !edition.languages.some((l) => chosen.has(l))
-        ? ("idioma" as const)
-        : null;
+    const reason = notForStudent(input, candidate, chosen);
     if (reason) {
       if (related) discarded.push({ course: edition, reason });
       continue;
