@@ -1,13 +1,14 @@
 import { type Entities, entitiesIn, type Names } from "./entities";
 import { classify, type Understood } from "./intents";
-import { plain, words } from "./language";
-import type { Ask, Intent, Outside, Place, Task } from "./types";
+import { fromEnglish, plain, words } from "./language";
+import type { Ask, Explanation, Intent, Outside, Place, Task } from "./types";
 
 export type Question = Omit<Entities, "rest"> & {
   intent: Intent;
   place?: Place;
   outside?: Outside;
   task?: Task;
+  explanation?: Explanation;
   /** Something else it asks in the same sentence. */
   also: Intent | null;
   /** «Allí», «¿y los plazos?»: it goes on about the same destination. */
@@ -49,6 +50,7 @@ const REPEATABLE: ReadonlySet<Intent> = new Set([
   "fit",
   "guides",
   "credits",
+  "missing",
   "questions",
   "analysis",
 ]);
@@ -74,7 +76,11 @@ function partsOf(text: string, names: Names): Intent[] {
  * asks for, the only outcome is one of the closed intents and some of the ids
  * of `names`.
  */
-export function understand(text: string, names: Names, last?: Ask): Question {
+export function understand(asked: string, names: Names, last?: Ask): Question {
+  const text = fromEnglish(asked, [
+    ...names.courses.flatMap((c) => c.names),
+    ...(names.theirs ?? []),
+  ]);
   const { rest, ...entities } = entitiesIn(text, names);
   const { courses, destinations, maybe, elsewhere, theirs } = entities;
   const question = plain(rest);
@@ -121,6 +127,7 @@ export function understand(text: string, names: Names, last?: Ask): Question {
     intent: found.intent,
     ...(found.place ? { place: found.place } : {}),
     ...(found.outside ? { outside: found.outside } : {}),
+    ...(found.explanation ? { explanation: found.explanation } : {}),
     ...(found.intent === "action" ? taskOf(found.task, clues) : {}),
     ...entities,
     goesOn: FOLLOW_UP.test(plain(words(text))) || THERE.test(question),

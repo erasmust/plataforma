@@ -148,6 +148,7 @@ const ABOUT_DESTINATION: ReadonlySet<Intent> = new Set([
   "why",
   "fit",
   "credits",
+  "missing",
   "questions",
   "analysis",
 ]);
@@ -531,6 +532,7 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
       ...(question.place ? { place: question.place } : {}),
       ...(question.outside ? { outside: question.outside } : {}),
       ...(question.task ? { task: question.task } : {}),
+      ...(question.explanation ? { explanation: question.explanation } : {}),
     },
     sources,
   );

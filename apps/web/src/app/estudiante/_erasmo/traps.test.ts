@@ -1,6 +1,8 @@
+import { writeFileSync } from "node:fs";
 import type { Actor } from "@ea/identity";
 import { afterAll, expect, it, vi } from "vitest";
 import { buildStudentHome, type HomeSources } from "../_home/build-home";
+import QUESTIONS from "./questions.json";
 import { NOW, WORLDS } from "./trap-worlds";
 import { type Answer, type Ask, INTENTS, type Intent } from "./types";
 
@@ -98,6 +100,102 @@ type Trap = [
  * answer fails.
  */
 const TRAPS: Trap[] = [
+  // A word or a case, not the student's own list.
+  [
+    "base",
+    "que son los creditos",
+    ["explain"],
+    /entre 25 y 30 horas/,
+    /Has elegido/,
+  ],
+  [
+    "base",
+    "¿Qué es el Learning Agreement?",
+    ["explain"],
+    /acuerdo de aprendizaje/,
+    /En tu propuesta para/,
+  ],
+  [
+    "base",
+    "Me han cancelado Redes en Bolonia",
+    ["explain", "unknown", "fit"],
+    /./,
+    /Has elegido/,
+  ],
+  [
+    "base",
+    "si se cae una asignatura que hago",
+    ["explain"],
+    /cambiar el Learning Agreement/,
+  ],
+  [
+    "base",
+    "ya no se imparte sistemas operativos en bolonia",
+    ["explain"],
+    /cambiar el Learning Agreement/,
+  ],
+  [
+    "base",
+    "cuantos creditos me faltan en bolonia",
+    ["missing"],
+    /quedan 30 ECTS por unir, de los 30 ECTS/,
+  ],
+  [
+    "started",
+    "me faltan creditos",
+    ["missing"],
+    /quedan 18 ECTS por unir, de los 30 ECTS.*Estadística II.*Inteligencia Artificial.*Ingeniería del Software/,
+    /Aún no tienes|Redes I|Sistemas Operativos/,
+  ],
+  // Near them, and about something else.
+  [
+    "base",
+    "cuantos creditos son redes",
+    ["credits"],
+    /Redes I son 6 ECTS/,
+    /entre 25 y 30/,
+  ],
+  ["base", "cuantos creditos llevo", ["credits"], /Has elegido 5/, /por unir/],
+  [
+    "base",
+    "quiero quitar una asignatura",
+    ["action"],
+    /No borro nada/,
+    /Learning Agreement/,
+  ],
+  [
+    "base",
+    "¿qué asignaturas no ofrecen en Brno?",
+    ["fit", "why", "unknown"],
+    /./,
+    /cambiar el Learning Agreement/,
+  ],
+  [
+    "base",
+    "por que ya no sale redes en bolonia",
+    ["why"],
+    /Redes I/,
+    /cambiar el Learning Agreement/,
+  ],
+  [
+    "base",
+    "quiero cancelar mi cuenta",
+    ["action", "where", "unknown"],
+    /./,
+    /Learning Agreement/,
+  ],
+  ["base", "cuando entrego el learning agreement", ["deadlines"], /13 dic/],
+  ["base", "¿qué destino me encaja mejor?", ["compare"], /No elijo por ti/],
+  // In English, only what the rules are sure of.
+  [
+    "base",
+    "what is the learning agreement",
+    ["explain"],
+    /acuerdo de aprendizaje/,
+  ],
+  ["base", "where can i find my proposal", ["where", "proposal"], /propuesta/],
+  ["base", "what is the weather like", ["unknown", "outside"], /./, /ECTS/],
+  ["base", "how do i cook rice", ["unknown", "outside"], /./, /ECTS/],
   [
     "base",
     "me convalidaron redes en bolonia?",
@@ -1910,6 +2008,7 @@ it("changes the answer from any topic with a button to change", async () => {
     "fit destination",
     "guides course",
     "guides destination",
+    "missing destination",
     "next destination",
     "proposal destination",
     "questions destination",
@@ -1959,6 +2058,49 @@ it.each(TRAPS)("%s: %s", async (name, text, intents, says, never, last) => {
   if (never) expect(all).not.toMatch(never);
   // Nothing the university decides, given as decided.
   expect(all).not.toMatch(/aprobad|convalidad|reconocid/i);
+});
+
+/**
+ * Sixty questions written before the rules were changed for them. What answers
+ * something else is told apart from an honest «no te he entendido».
+ */
+async function graded(reserved: boolean) {
+  const count = { right: 0, unknown: 0, wrong: [] as string[] };
+  const lines: string[] = [];
+  for (const q of QUESTIONS.filter((x) => x.reserved === reserved)) {
+    const [answer] = await talk("base", [q.text]);
+    if (!answer) throw new Error("no answer");
+    // The buttons too: «Guíame para descargar el PDF» is the answer.
+    const all = [
+      written(answer),
+      ...(answer.actions ?? []).map((a) => `(${a.label})`),
+    ].join(" ");
+    const right =
+      new RegExp(q.says).test(all) &&
+      !(q.never && new RegExp(q.never).test(all));
+    const open = /No te he entendido|prefiero no adivinar/.test(all);
+    if (right) count.right += 1;
+    else if (open) count.unknown += 1;
+    else count.wrong.push(q.text);
+    lines.push(
+      `${right ? "RIGHT" : open ? "UNKNOWN" : "WRONG"} ${q.id} ${q.text}\n    [${answer.intent}] ${all}`,
+    );
+  }
+  const folder = process.env.ERASMO_QUESTIONS_OUT;
+  if (folder)
+    writeFileSync(
+      `${folder}/${reserved ? "reserved" : "seen"}.txt`,
+      lines.join("\n"),
+    );
+  return count;
+}
+
+it("answers the questions of a real student, or says it does not know", async () => {
+  // The twenty set aside are only written down, never tuned against.
+  if (process.env.ERASMO_QUESTIONS_OUT) await graded(true);
+  const { right, wrong } = await graded(false);
+  expect(wrong).toEqual([]);
+  expect(right).toBeGreaterThanOrEqual(36);
 });
 
 afterAll(() => {

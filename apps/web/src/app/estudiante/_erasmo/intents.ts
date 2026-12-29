@@ -1,4 +1,4 @@
-import type { Intent, Outside, Place, Task } from "./types";
+import type { Explanation, Intent, Outside, Place, Task } from "./types";
 
 /**
  * What a question is about, by rules. Each rule reads the question in plain
@@ -18,7 +18,7 @@ type Rule = [pattern: RegExp, weight: number];
 const ENOUGH = 2;
 
 const RULES: Record<
-  Exclude<Intent, "unknown" | "greeting" | "outside" | "where">,
+  Exclude<Intent, "unknown" | "greeting" | "outside" | "where" | "explain">,
   readonly Rule[]
 > = {
   next: [
@@ -149,6 +149,11 @@ const RULES: Record<
       /\b(cuantas|que|cuales) (son )?(mis )?(asignaturas|materias)\b.*\b(elegidas?|elegido|seleccionadas?|escogidas?|puestas?|apuntadas?)\b/,
       5,
     ],
+  ],
+  missing: [
+    // It asks for what is left, not for the list of what has been chosen.
+    [/\b(falta|queda)n? (\w+ )?creditos?\b/, 9],
+    [/\bcreditos? (que )?(me |nos )?(falta|queda)n?\b/, 9],
   ],
   deadlines: [
     [
@@ -313,6 +318,11 @@ const RULES: Record<
     [/\b(esta|la) (web|plataforma|pagina|app) (puede|sirve|hace|me)\b/, 3.5],
   ],
   action: [
+    // «¿A quién le mando la propuesta?» asks where it goes, not how it is.
+    [
+      /\b(a quien|a donde|adonde|donde) (se )?(la |lo |le |les )?(mand|envi|entreg)\w+/,
+      7,
+    ],
     [/\bpuedo (cambiar|quitar|borrar|anadir|repetir|guardar|descargar)\b/, 4],
     // The period of the stay, which is part of the profile.
     [/^(\w+ )?(el )?(primer|segundo|1|2|1er|2o) (cuatrimestre|semestre)$/, 4],
@@ -351,6 +361,57 @@ const OUTSIDE_RULES: Record<Outside, RegExp> = {
   other:
     /\b(chiste|poema|cancion|futbol|receta|receta|deberes|ejercicios?|resuelve|capital de|presidente|trabajo de fin|tfg|tfm|practicas en empresa|programa(me)? (un|en)|codigo en|horoscopo|bitcoin|pelicula|serie)\b/,
 };
+
+const WHAT_IS =
+  /\b(que (es|son|significan?|quieren? decir)|en que consisten?|definicion de|define)\b/;
+const GONE =
+  /\b(cancel(a|an|en|aran|aron|ada|ado)|anul(an|en|aran|aron|ada)|quit(an|en|aran|aron)|retir(an|en|aran|aron)|elimin(an|en|aran|aron)|se ca(e|en|yera)|desaparecen?|ya no (la |se )?(ofrecen?|imparten?|dan?|abren?))\b/;
+/** «¿Qué asignaturas han quitado?» asks for a list that nobody has. */
+const ASKS_WHICH = /^(que|cuales) (asignaturas|materias)\b|\bpor que\b/;
+const A_COURSE = /\b(asignaturas?|materias?|curso)\b/;
+
+/**
+ * What is asked about a word or a situation, not about the student's data:
+ * «¿qué es un ECTS?» is not «¿cuántos ECTS llevo?».
+ */
+function explanationIn(text: string, clues: Clues): Explanation | undefined {
+  if (
+    (clues.course || A_COURSE.test(text)) &&
+    GONE.test(text) &&
+    !ASKS_WHICH.test(text)
+  )
+    return "cancelled";
+  if (clues.course) return undefined;
+  if (
+    /\b(cambi(a|an|e|en|ara|aran|aron)|actualiz(a|an|en|aran)|modific(a|an|en|aran))\b.*\b(guias?|temarios?)\b/.test(
+      text,
+    )
+  )
+    return "guideChanged";
+  if (/\bcuanto (tiempo )?(tard\w+|dura)\b.*\banali[sz]/.test(text))
+    return "analysisTime";
+  if (
+    /\b(que|cuales) (destinos|universidades|ciudades|paises|sitios) (puedo|podria|hay|existen|tengo disponibles)\b(?!.*\b(mejor|mas|guardad\w+)\b)/.test(
+      text,
+    )
+  )
+    return "destinations";
+  if (!WHAT_IS.test(text)) return undefined;
+  if (/\bsin candidat[oa]s?$/.test(text)) return "uncovered";
+  if (
+    /\b(learning|agreement|acuerdo de (aprendizaje|estudios)|acuerdo academico)$/.test(
+      text,
+    )
+  )
+    return "agreement";
+  if (
+    /\b(es|son|significan?|decir|consisten?|de|define)( eso de| lo de)?( un| el| los| cada)?( creditos?)+( europeos?)?$/.test(
+      text,
+    )
+  )
+    return "credits";
+  return undefined;
+}
 
 const PLACE_RULES: readonly (readonly [Place, RegExp])[] = [
   ["map", /\bmapa\b/],
@@ -420,6 +481,7 @@ export type Understood = {
   place?: Place;
   outside?: Outside;
   task?: Task;
+  explanation?: Explanation;
   /** Of the winner and the next one, to know how sure it is. */
   score: number;
   margin: number;
@@ -439,6 +501,10 @@ export function classify(text: string, clues: Clues): Understood {
   const named = clues.course || clues.destinations > 0;
   if (GREETING.test(text) && !(named && /\bque tal\b/.test(text)))
     return { intent: "greeting", score: 5, margin: 5 };
+
+  const explanation = explanationIn(text, clues);
+  if (explanation)
+    return { intent: "explain", explanation, score: 9, margin: 9 };
 
   const scores = new Map<Intent, number>();
   const add = (intent: Intent, weight: number) =>

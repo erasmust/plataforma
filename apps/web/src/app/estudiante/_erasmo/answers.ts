@@ -1,3 +1,4 @@
+import { sumExactCredits } from "@ea/engine";
 import { httpUrl } from "../_home/alerts";
 import { formatShortDate } from "../_home/dates";
 import { notEvaluatedCredits } from "../_home/destinations";
@@ -29,6 +30,7 @@ import {
   STUDENT_HOME_PATH,
   studentNavigation,
 } from "../shell/navigation";
+import { explain } from "./explain";
 import { guideOfStep } from "./guides";
 import { say } from "./say";
 import { afterwards, ask, askWhy } from "./suggestions";
@@ -38,6 +40,7 @@ import type {
   AnswerAction,
   AnswerQuote,
   AnswerRow,
+  Explanation,
   GuideKey,
   Intent,
   Outside,
@@ -81,6 +84,7 @@ export type Topic = {
   place?: Place;
   outside?: Outside;
   task?: Task;
+  explanation?: Explanation;
 };
 
 /**
@@ -895,6 +899,59 @@ function credits(
   };
 }
 
+/** «Me faltan créditos»: what the proposal does not have yet. */
+function missing(
+  home: StudentHome,
+  destination: HomeDestination,
+  origin: NonNullable<StudentHome["origin"]>,
+): Written {
+  const { institutionId, name } = destination;
+  const inside = new Set(home.proposal?.courseIds);
+  const left = origin.courses.filter((c) => !inside.has(c.courseId));
+  const states = new Map(
+    cellsOf(home, institutionId).map(({ row, cell }) => [row.courseId, cell]),
+  );
+  const { creditsSystem: system } = origin;
+  // Without the figure of one of them the sum would look complete.
+  const summed =
+    system !== null && origin.courses.every((c) => c.credits !== null)
+      ? amount(sumExactCredits(left.map((c) => c.credits ?? "0")), system)
+      : null;
+  return {
+    intent: "missing",
+    of: [institutionId],
+    from: left.length > 0 ? "analysis" : "record",
+    text: [
+      ...(home.proposal ? [] : [t("proposalNone", { destination: name })]),
+      left.length === 0
+        ? t("missingNone", { destination: name })
+        : summed
+          ? t("missingCredits", {
+              destination: name,
+              credits: summed,
+              total: amount(origin.creditsTotal, system ?? ""),
+            })
+          : t("missingCourses", { destination: name, count: left.length }),
+      t("missingScope"),
+      ...(left.length > 0 ? [t("missingRows")] : []),
+    ],
+    rows: left.map((c) => {
+      const cell = states.get(c.courseId);
+      return {
+        label: c.title,
+        value:
+          c.credits && c.creditsSystem
+            ? amount(c.credits, c.creditsSystem)
+            : t("creditsUnknown"),
+        ...(cell ? { status: cell.status, href: cell.href } : {}),
+      };
+    }),
+    actions: left.length > 0 ? [guide("proposal")] : [goTo("choose")],
+    choices: afterwards(home, ["rules", "fit"]),
+    subject: { destinationId: institutionId },
+  };
+}
+
 async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
   const { home, destination, explicit } = topic;
   const agenda = await sources.agenda();
@@ -1235,6 +1292,7 @@ const NEEDS: Partial<Record<Intent, Lack>> = {
   fit: "destinations",
   guides: "courses",
   credits: "courses",
+  missing: "destinations",
   compare: "destinations",
   questions: "destinations",
   rules: "profile",
@@ -1303,6 +1361,10 @@ async function write(
         text: [t("abilities"), t("abilitiesHow"), t("abilitiesPrivacy")],
         choices: afterwards(home, ["next", "why", "deadlines"], 3),
       });
+    case "explain":
+      if (topic.explanation)
+        return plainly(explain(topic.explanation, home, { goTo, guide }));
+      return write("unknown", topic, sources);
     case "outside":
       return plainly({
         intent,
@@ -1331,6 +1393,10 @@ async function write(
   switch (intent) {
     case "proposal":
       return proposal(home, destination);
+    case "missing":
+      return home.origin
+        ? missing(home, destination, home.origin)
+        : plainly(lacks.courses(intent));
     case "why":
       return why(home, destination, courseId);
     case "fit":

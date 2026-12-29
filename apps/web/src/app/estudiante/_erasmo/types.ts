@@ -23,6 +23,8 @@ export const INTENTS = [
   "decision",
   "abilities",
   "action",
+  "missing",
+  "explain",
   "outside",
   "greeting",
   "unknown",
@@ -76,6 +78,18 @@ export const OUTSIDE = [
   "other",
 ] as const;
 export type Outside = (typeof OUTSIDE)[number];
+
+/** Words and situations with one same answer for everybody. */
+export const EXPLANATIONS = [
+  "credits",
+  "agreement",
+  "uncovered",
+  "cancelled",
+  "guideChanged",
+  "analysisTime",
+  "destinations",
+] as const;
+export type Explanation = (typeof EXPLANATIONS)[number];
 
 /** Things a student asks Erasmo to do; it shows how, and never does them. */
 export const TASKS = [

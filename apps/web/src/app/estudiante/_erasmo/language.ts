@@ -69,7 +69,7 @@ const KNOWN = new Set(VOCABULARY);
 /** Common words one letter away from the vocabulary that are not typos. */
 const LEAVE = new Set(
   `descarga descargo descargas guardas guardais borro borra elimina elimino
-  anade anado cambia compro cuanta cuantas cuentas cuenta puede pueden podes hacen hacia dando donde
+  anade anado cambia cambian cambien cambiaron compro cuanta cuantas cuentas cuenta puede pueden podes hacen hacia dando donde
   mejora mejores mejorar falto falte faltas fechado guiar guiado plaza plazas
   planes seguir segura seguros semestral normal normales reglar deciden decidido
   decidio aprobo destinado preguntado cuantos comparado compare documental
@@ -312,4 +312,45 @@ export function plain(tokens: readonly string[]): string {
       Object.hasOwn(SHORT, word) ? (SHORT[word] ?? word) : corrected(word),
     )
     .join(" ");
+}
+
+/** Words of a question in English, enough to tell it from a Spanish one. */
+const ENGLISH =
+  /\b(how|what|when|where|who|why|which|is|are|do|does|can|should|my|the|am|i|if|gets?)\b/gi;
+
+/** Longest first: «how many» before «how». */
+const FROM_ENGLISH: readonly (readonly [RegExp, string])[] = [
+  [/\bhow many\b/gi, "cuántos"],
+  [/\bhow long (does|will)?\b/gi, "cuánto tarda"],
+  [/\b(how (do|can|should) i|how to)\b/gi, "cómo"],
+  [/\bwhat (should|do|can) i do\b/gi, "qué hago"],
+  [/\bwhat (happens )?if\b/gi, "qué pasa si"],
+  [/\bwhat('s| is| are| does)\b/gi, "qué es"],
+  [/\b(when is|when are|when)\b/gi, "cuándo"],
+  [/\b(where is|where are|where)\b/gi, "dónde está"],
+  [/\bam i missing\b|\bdo i (still )?need\b/gi, "me faltan"],
+  [/\bcredits?\b/gi, "créditos"],
+  [/\b(courses?|subjects?)\b/gi, "asignatura"],
+  [/\b(cancell?ed|removed)\b/gi, "cancelada"],
+  [/\banalys[ei]s\b/gi, "análisis"],
+  [/\b(ready|finished|done)\b/gi, "terminado"],
+  [/\bdownload\b/gi, "descargar"],
+  [/\bdeadlines?\b/gi, "plazo"],
+  [/\bproposal\b/gi, "propuesta"],
+  [/\bdestinations?\b/gi, "destinos"],
+  [/\bmy\b/gi, "mi"],
+  [/\ban?\b/gi, "un"],
+  [/\bthe\b/gi, "el"],
+];
+
+/**
+ * The few words of a question in English that the rules know in Spanish. A
+ * sentence that names a course by its title stays as it is written.
+ */
+export function fromEnglish(text: string, titles: readonly string[]): string {
+  const found = new Set(text.toLowerCase().match(ENGLISH) ?? []);
+  if (found.size < 2) return text;
+  const flat = normalizeText(text);
+  if (titles.some((t) => t && flat.includes(normalizeText(t)))) return text;
+  return FROM_ENGLISH.reduce((said, [en, es]) => said.replace(en, es), text);
 }
