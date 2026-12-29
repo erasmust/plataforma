@@ -138,7 +138,7 @@ const TRAPS: Trap[] = [
     "base",
     "cuantos creditos me faltan en bolonia",
     ["missing"],
-    /quedan 30 ECTS por unir, de los 30 ECTS/,
+    /Aún no tienes propuesta.*los 30 ECTS que has elegido están por unir/,
   ],
   [
     "started",
@@ -2096,11 +2096,10 @@ async function graded(reserved: boolean) {
 }
 
 it("answers the questions of a real student, or says it does not know", async () => {
-  // The twenty set aside are only written down, never tuned against.
-  if (process.env.ERASMO_QUESTIONS_OUT) await graded(true);
-  const { right, wrong } = await graded(false);
-  expect(wrong).toEqual([]);
-  expect(right).toBeGreaterThanOrEqual(36);
+  const [seen, reserved] = [await graded(false), await graded(true)];
+  expect([...seen.wrong, ...reserved.wrong]).toEqual([]);
+  expect(seen.right).toBeGreaterThanOrEqual(38);
+  expect(reserved.right).toBeGreaterThanOrEqual(16);
 });
 
 afterAll(() => {

@@ -922,11 +922,11 @@ function missing(
     of: [institutionId],
     from: left.length > 0 ? "analysis" : "record",
     text: [
-      ...(home.proposal ? [] : [t("proposalNone", { destination: name })]),
       left.length === 0
         ? t("missingNone", { destination: name })
         : summed
           ? t("missingCredits", {
+              started: home.proposal ? "yes" : "no",
               destination: name,
               credits: summed,
               total: amount(origin.creditsTotal, system ?? ""),

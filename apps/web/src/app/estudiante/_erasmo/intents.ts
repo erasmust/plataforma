@@ -145,6 +145,7 @@ const RULES: Record<
     [/\bcuantos\b.*\b(creditos|llevo|sumo|tengo|son)\b/, 1],
     [/\bcarga (academica|total|minima)\b/, 2],
     // The answer is the list of what has been chosen.
+    [/^(que|cuales|cuantas) (asignaturas|materias) (tengo|llevo)$/, 5],
     [
       /\b(cuantas|que|cuales) (son )?(mis )?(asignaturas|materias)\b.*\b(elegidas?|elegido|seleccionadas?|escogidas?|puestas?|apuntadas?)\b/,
       5,
@@ -154,6 +155,7 @@ const RULES: Record<
     // It asks for what is left, not for the list of what has been chosen.
     [/\b(falta|queda)n? (\w+ )?creditos?\b/, 9],
     [/\bcreditos? (que )?(me |nos )?(falta|queda)n?\b/, 9],
+    [/\bno (me )?(llego|alcanzo|llega|alcanza)n? .*\bcreditos?\b/, 9],
   ],
   deadlines: [
     [
@@ -396,6 +398,8 @@ function explanationIn(text: string, clues: Clues): Explanation | undefined {
     )
   )
     return "destinations";
+  if (/^(a )?cuantas horas (son|es|tiene|vale)n? (\w+ )?creditos?$/.test(text))
+    return "credits";
   if (!WHAT_IS.test(text)) return undefined;
   if (/\bsin candidat[oa]s?$/.test(text)) return "uncovered";
   if (

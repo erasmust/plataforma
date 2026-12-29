@@ -34,6 +34,7 @@ const SHORT: Record<string, string> = {
   coordi: "coordinacion",
   ects: "creditos",
   creds: "creditos",
+  deadlines: "plazos",
   cred: "creditos",
   info: "informacion",
   vs: "frente a",
