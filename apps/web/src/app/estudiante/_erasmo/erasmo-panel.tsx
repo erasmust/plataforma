@@ -35,6 +35,7 @@ import {
   retryErasmo,
   startErasmo,
   type Turn,
+  takeCall,
   useErasmo,
 } from "./store";
 import { type GuideStep, MAX_QUESTION } from "./types";
@@ -223,16 +224,20 @@ function Conversation({ wide }: { wide: boolean }) {
     });
   }, [mark]);
 
-  // The button that asked may be gone with the previous answer.
+  // The button that asked may be gone with the previous answer. On its first
+  // drawing nothing has gone: the page may be about to be typed in.
   const asked = last?.id;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs with each question
+  const shown = `${asked}:${Boolean(guide)}`;
+  const before = useRef(shown);
   useEffect(() => {
+    if (before.current === shown) return;
+    before.current = shown;
     if (document.activeElement === document.body)
       focusInside(
         log.current?.closest<HTMLElement>("[data-erasmo-panel]") ?? null,
         wide,
       );
-  }, [asked, Boolean(guide), wide]);
+  }, [shown, wide]);
 
   function show(step: GuideStep) {
     pointAt({ target: step.target, tip: step.tip, href: step.href });
@@ -423,7 +428,8 @@ export function ErasmoPanel({ accountId }: { accountId: string }) {
   const search = useSearchParams().toString();
   const sheet = useRef<HTMLDialogElement>(null);
   const column = useRef<HTMLElement>(null);
-  const ready = useRef(false);
+  /** The width it was last drawn at while open. */
+  const drawn = useRef<boolean | null>(null);
 
   useEffect(() => {
     // Forgotten when the session ends; it starts again if the same one is back.
@@ -460,11 +466,14 @@ export function ErasmoPanel({ accountId }: { accountId: string }) {
     // Not on every render: Escape closes it before `open` changes.
   }, [open, wide]);
 
-  // Opening moves the focus in; finding it open after loading does not.
+  // Opening moves the focus in, and so does changing from one element to the
+  // other. Finding it open after loading does not: it would take what is being
+  // typed in the page, even a password.
   useEffect(() => {
-    if (open && ready.current)
+    const changed = drawn.current !== null && drawn.current !== wide;
+    drawn.current = open ? wide : null;
+    if (open && (takeCall() || changed))
       focusInside(wide ? column.current : sheet.current, wide);
-    ready.current = true;
   }, [open, wide]);
 
   const label = t("name");

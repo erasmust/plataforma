@@ -105,6 +105,9 @@ test("answers beside the page, with its quotes, and survives a change of page", 
   await expect(column(page).getByText(WHY)).toBeVisible();
   await page.reload();
   await expect(column(page).getByText(WHY)).toBeVisible();
+  // Open since before: what is typed in the page stays in the page.
+  await page.waitForLoadState("networkidle");
+  await expect(field(page)).not.toBeFocused();
 
   await column(page).getByRole("button", { name: "Empezar de nuevo" }).click();
   await expect(column(page).getByText(WHY)).toHaveCount(0);
