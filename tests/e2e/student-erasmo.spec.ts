@@ -35,7 +35,7 @@ const field = (page: Page) =>
 const opener = (page: Page) =>
   page.getByRole("button", { name: "Preguntar a Erasmo", exact: true });
 
-/** The same button in the bar of a phone, where it is only an icon. */
+/** On a phone it is only an icon, in its bar. */
 const bubble = (page: Page) =>
   page.getByRole("button", { name: "Erasmo", exact: true });
 
@@ -348,6 +348,61 @@ test("leaves the page its room beside the column", async ({ page }) => {
     await page.keyboard.press("Escape");
     await expect(column(page)).toHaveCount(0);
     await expect.poll(beside).toBe(true);
+  }
+});
+
+test("has its button on every page, over none of its controls", async ({
+  page,
+}) => {
+  test.slow();
+  await demoStudent(page);
+  for (const width of [1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of [
+      "",
+      "/comparar",
+      "/comparar/mapa",
+      "/comparar/guardados",
+      "/comparar/frente-a-frente",
+      "/plan",
+      "/asignaturas",
+      "/analisis",
+      "/propuestas",
+      "/documentos",
+      "/plazos",
+      "/fuentes",
+      "/contexto",
+    ]) {
+      await page.goto(`/estudiante${path}`);
+      await expect(opener(page)).toBeInViewport({ ratio: 1 });
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        for (const el of document.querySelectorAll("main *"))
+          if (/auto|scroll/.test(getComputedStyle(el).overflowY))
+            el.scrollTop = el.scrollHeight;
+      });
+      const covered = await opener(page).evaluate((button) => {
+        const own = button.getBoundingClientRect();
+        return [
+          ...document.querySelectorAll<HTMLElement>(
+            "main a, main button, main input, main select, main textarea",
+          ),
+        ]
+          .filter((el) => el.checkVisibility())
+          .filter((el) => {
+            const at = el.getBoundingClientRect();
+            return (
+              at.width > 1 &&
+              at.left < own.right &&
+              at.right > own.left &&
+              at.top < own.bottom &&
+              at.bottom > own.top
+            );
+          })
+          .map((el) => el.textContent);
+      });
+      expect(covered, `${path} at ${width}`).toEqual([]);
+    }
   }
 });
 
