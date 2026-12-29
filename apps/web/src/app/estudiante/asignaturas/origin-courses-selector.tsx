@@ -1331,15 +1331,15 @@ export function OriginCoursesSelector({
             <div className="flex flex-wrap gap-3 pt-2">
               <Button
                 type="button"
-                variant="outline"
                 data-modal-close=""
                 onClick={closeModal}
-                className="min-h-11"
+                className="min-h-11 font-semibold"
               >
                 {t("confirmLeaveKeep")}
               </Button>
               <Button
                 type="button"
+                variant="outline"
                 onClick={() => {
                   if (dialogRef.current?.open) dialogRef.current.close();
                   setModal(null);
@@ -1348,7 +1348,7 @@ export function OriginCoursesSelector({
                     setFailedExits((count) => count + 1),
                   );
                 }}
-                className="min-h-11 font-semibold"
+                className="min-h-11"
               >
                 {t("confirmLeaveDiscard")}
               </Button>
