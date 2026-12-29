@@ -1240,6 +1240,7 @@ describe("a whole semester of 30 ECTS, one course less each time", () => {
       credits: ects("30"),
       cases: 4,
       kept: 2,
+      pending: 0,
       unknown: 0,
     });
   });
@@ -1263,7 +1264,11 @@ describe("a whole semester of 30 ECTS, one course less each time", () => {
     expect(one({}, { mobilityPeriod: "desconocido" })).toMatchObject(unknown);
     expect(one({ period: "anual" })).toMatchObject({ kept: 0, unknown: 0 });
     const balance = { maximum: "1", system: "ECTS" };
-    expect(one({ credits: "10" }, { balance })).toMatchObject(unknown);
+    expect(one({ credits: "10" }, { balance })).toMatchObject({
+      kept: 0,
+      pending: 1,
+      unknown: 0,
+    });
     // One of difference is inside the margin of the rule.
     expect(one({ credits: "7" }, { balance })).toMatchObject({ kept: 1 });
     // A rule in another credit system: it cannot be checked.
@@ -1469,6 +1474,25 @@ describe("what still has something in the way", () => {
   it("is kept in reserve when there is nothing else", () => {
     const f = graphs({ x: { ...same, languages: [] } }).courses[0];
     expect(f?.reserve?.courses[0]?.courseId).toBe("x");
+  });
+
+  it("what is known and has to be settled is not «cannot be checked»", () => {
+    const count = (x: Guide) =>
+      semesterResilience(
+        graphs(
+          { x: { subject: "graphs", ...x } },
+          { languages: ["Inglés", "Noruego"] },
+        ),
+      );
+    const pending = { kept: 0, pending: 1, unknown: 0 };
+    expect(count({ credits: "10" })).toMatchObject(pending);
+    expect(count({ languages: ["Noruego"] })).toMatchObject(pending);
+    const unknown = { kept: 0, pending: 0, unknown: 1 };
+    expect(count({ languages: [] })).toMatchObject(unknown);
+    expect(count({ period: "desconocido" })).toMatchObject(unknown);
+    // One thing to settle and another that is not known.
+    expect(count({ credits: "10", languages: [] })).toMatchObject(unknown);
+    expect(count({})).toMatchObject({ kept: 1, pending: 0, unknown: 0 });
   });
 });
 

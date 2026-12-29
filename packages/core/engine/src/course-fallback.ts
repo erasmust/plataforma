@@ -965,6 +965,14 @@ const OPEN = new Set<FallbackDoubt["code"]>([
 const isOpen = (a: FallbackAlternative) =>
   totalsTier(a) === 2 || a.doubts.some((d) => OPEN.has(d.code));
 
+/** Doubts for lack of a fact, not for something that has to be settled. */
+const isUnknown = (doubt: FallbackDoubt) =>
+  doubt.code === "norma"
+    ? doubt.verdict.verdict === "no_se_puede_comprobar"
+    : doubt.code === "periodo_desconocido" ||
+      doubt.code === "tu_periodo_desconocido" ||
+      doubt.code === "idioma_desconocido";
+
 /** Behind goes what has something in the way, and in each half the totals. */
 const USE_TIERS = [0, 1, 2, 3, 4] as const;
 const useTier = (a: FallbackAlternative) => totalsTier(a) + (isOpen(a) ? 2 : 0);
@@ -1417,6 +1425,8 @@ export type SemesterResilience = {
   cases: number;
   /** Cases with a whole replacement that keeps them and nothing in the way. */
   kept: number;
+  /** Kept only if the coordinator or the student settles something known. */
+  pending: number;
   /** Cases that could not be checked: neither kept nor lost. */
   unknown: number;
 };
@@ -1433,12 +1443,14 @@ export function semesterResilience(
   const credits = fallback.courses[0]?.destinationCredits.before;
   if (!credits || fallback.repeated.length > 0) return null;
   let kept = 0;
+  let pending = 0;
   let unknown = 0;
   for (const { alternatives, level } of fallback.courses) {
     const keeping = alternatives.filter(
       (a) => a.strength === "completa" && a.keepsSemesterCredits === true,
     );
     if (keeping.some((a) => !isOpen(a))) kept++;
+    else if (keeping.some((a) => !a.doubts.some(isUnknown))) pending++;
     else if (
       level === "no_se_puede_comprobar" ||
       keeping.length > 0 ||
@@ -1446,5 +1458,5 @@ export function semesterResilience(
     )
       unknown++;
   }
-  return { credits, cases: fallback.courses.length, kept, unknown };
+  return { credits, cases: fallback.courses.length, kept, pending, unknown };
 }
