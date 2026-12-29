@@ -8,7 +8,7 @@ import {
 import { createExtractionNormalizer, extractDocument } from "./extractor.ts";
 import { MAX_HTML_BYTES, MAX_HTML_DEPTH } from "./html-parser.ts";
 import { MAX_PDF_BYTES, MAX_PDF_PAGES } from "./pdf-parser.ts";
-import { scrubPiiText } from "./pii.ts";
+import { hasEmail, scrubPiiText } from "./pii.ts";
 import { buildSyntheticPdf } from "./test-pdf.ts";
 import type { ConnectorExtractionProfile } from "./types.ts";
 
@@ -453,6 +453,223 @@ describe("scrubPiiText (I1-06)", () => {
     expect(result.text).toBe("");
     expect(result.breakdown.emails).toBe(3);
     expect(result.breakdown.phones).toBe(4);
+  });
+
+  it.each([
+    "ana.ficticia [arroba] ejemplo [punto] es",
+    "ana.ficticia (arroba) ejemplo (punto) es",
+    "ana [punto] ficticia [arroba] inf [punto] ejemplo [punto] es",
+    "ana.ficticia{at}ejemplo.es",
+    "ana.ficticia<at>ejemplo.es",
+    "ana.ficticia[@]ejemplo.es",
+    "ana.ficticia@ejemplo.edu.ar",
+    "ana.ficticia(at)ejemplo.com.mx",
+    "ana.ficticia [arroba] ejemplo [punto] edu [punto] ar",
+    "ana.ficticia@.ejemplo.es",
+    "ana.ficticia[at]ejemplo.museum",
+    "ana.ficticia @ ejemplo.es",
+    "ana.ficticia arroba ejemplo punto es",
+    "ana.ficticia AT inf DOT ejemplo DOT es",
+    "ana.ficticia arroba ejemplo punto com punto mx",
+    "ana.ficticia [arroba] ejemplo [punto] be",
+    "ana.ficticia (arroba) ejemplo (punto) no",
+    "ana.ficticia [punto] prueba [arroba] ejemplo [punto] no",
+    "ana.ficticia [punto] prueba [arroba] ejemplo [punto] lt",
+    "ana.ficticia arroba ejemplo.es",
+    "ana arroba ejemplo.edu.ar",
+    "ana punto ficticia arroba ejemplo punto es",
+    "ana [punto] ficticia arroba ejemplo.es",
+    "ana.ficticia arroba inf.ejemplo punto es",
+    "ana.ficticia arroba ejemplo [punto] es",
+    "ana.ficticia@ejemplo punto es",
+    "ana.ficticia [arroba] ejemplo punto es",
+    "ana.ficticia at ejemplo.es",
+    "ana.ficticia arroba ejemplo punto be",
+    "ana.ficticia at ejemplo dot edu dot ar",
+    "ana.ficticia @ ejemplo.mt",
+    "ana.ficticia @ ejemplo.gov",
+    "ana.ficticia @ inf.ejemplo.int",
+    "ana @ ejemplo.gov",
+  ])("removes a disguised address: %s", (address) => {
+    const result = scrubPiiText(`Dudas: ${address}, en horario de clase.`);
+    expect(result.text).toBe("Dudas: , en horario de clase.");
+    expect(result.breakdown.emails).toBe(1);
+  });
+
+  it.each([
+    "[1]",
+    "[12]",
+    "(2)",
+    "[*]",
+    "(**)",
+    "(tutoría)",
+    "[nota]",
+    "(Lunes)",
+    "[a]",
+    "(0)",
+    "(despacho 3)",
+  ])(
+    "removes an address with a note stuck to it and keeps the note: %s",
+    (note) => {
+      for (const sign of ["@", " @ ", " arroba ", "[arroba]"])
+        for (const ending of [
+          "no",
+          "mt",
+          "at",
+          "ge",
+          "to",
+          "es",
+          "gov",
+          "edu",
+        ]) {
+          const text = `Escribe a ana.ficticia${sign}ejemplo.${ending}${note}`;
+          expect(hasEmail(text)).toBe(true);
+          expect(scrubPiiText(text).text).toBe(`Escribe a ${note}`);
+        }
+    },
+  );
+
+  it.each(["at", "ge", "to", "is", "id", "in", "lt", "int"])(
+    "removes an address of a short host with a note: .%s",
+    (ending) => {
+      for (const note of [
+        "(tutoría)",
+        "[nota]",
+        "(Lunes)",
+        "(despacho 3)",
+        "[a]",
+        "[horario_de_tutorias]",
+        "(device 3)",
+        "(mask)",
+        "[:]",
+        "[1]",
+      ])
+        expect(
+          scrubPiiText(`Escribe a ana.ficticia @ uni.${ending}${note}`).text,
+        ).toBe(`Escribe a ${note}`);
+    },
+  );
+
+  it.each([
+    "We look at a dot product and at vectors.",
+    "El operador arroba en Python. Decoradores.",
+    "Se marca con un punto es decir, una coordenada.",
+    "Look at example.com for the exercises.",
+    "Producto y = W @ x.reshape(3) en NumPy.",
+    "Calcula W @ x.lt(0) en pandas.",
+    "Calcula W @ x.mT con PyTorch.",
+    "Usa model.weight @ x.reshape(3) y model.weight @ x.mT.",
+    "Compara df.a @ df.at[0] con df.a @ df.lt(0).",
+    "Usa self.q @ self.k.mT[0] y model.weight @ x.to(device).",
+    "Usa model.weight @ input.to(device).",
+    'Usa model.weight @ input.to("mps") y x.w @ y.to("cuda:0").',
+    "Usa model.weight @ inputs.to(torch.float32) y x.w @ batch.to('cuda').",
+    "Python 3.2 at python.org, e.g. at uni.edu.",
+    "Consulta la documentación at python.org.",
+    "El operador arroba multiplica matrices. Se explica en el punto dos.",
+    "Repasa el punto 3 y el producto W @ x en NumPy.",
+    "Ampliado en el punto 2.4 at the end.",
+    "Decorador @app.route en Flask y operador (@) numpy.matmul.",
+    "A look at the dot com bubble.",
+    "Asigna z = A @ B.no y W @ df.at[0].",
+    "Looking at big dot com companies.",
+    "El signo arroba y punto es decir, el dominio.",
+    "Escribe arroba punto es punto final.",
+  ])("keeps academic prose: %s", (text) => {
+    expect(scrubPiiText(text)).toMatchObject({
+      text,
+      breakdown: { emails: 0 },
+    });
+  });
+
+  it.each([
+    "ana.perez@uam.es-luis.gil@uam.es",
+    "ana.perez@uam.esluis.gil@uam.es",
+    "ana.perez(at)uam.es-luis.gil(at)uam.es",
+    "ana.perez@uam.es;luis.gil@uam.es",
+  ])("leaves no name when two addresses are stuck together: %s", (text) => {
+    const { text: clean } = scrubPiiText(`Contacto: ${text}`);
+    expect(clean).not.toMatch(/ana|perez/);
+  });
+
+  it.each(["perez.a @ uio.no", "perez.a at uio.no", "perez_a @ uam.es"])(
+    "removes a name that ends in an initial: %s",
+    (text) => {
+      expect(scrubPiiText(`Contacto: ${text}`).text).not.toContain("perez");
+    },
+  );
+
+  it("removes an address whatever way each sign is written", () => {
+    const left: string[] = [];
+    const dots = [
+      ".",
+      " punto ",
+      "[punto]",
+      " (punto) ",
+      " [dot] ",
+      " dot ",
+      "[ punto ]",
+      " . ",
+    ];
+    const signs = [
+      "@",
+      " @ ",
+      " arroba ",
+      "[arroba]",
+      " (at) ",
+      " <@> ",
+      " at ",
+      "[ arroba ]",
+      "_at_",
+      " -arroba- ",
+      "\u00a0arroba\u00a0",
+    ];
+    const domains = [
+      ["es"],
+      ["no"],
+      ["mt"],
+      ["com"],
+      ["gov"],
+      ["university"],
+      ["edu", "ar"],
+    ];
+    for (const nameDot of [...dots, ""])
+      for (const sign of signs)
+        for (const dot of dots)
+          for (const domain of domains) {
+            // Without a dot in the name these read as code or as prose:
+            // «A @ B.no», «look at big dot com».
+            if (nameDot === "" && sign === " at ") continue;
+            if (nameDot === "" && sign === " @ " && dot === ".") {
+              if (["no", "mt"].includes(domain.join("."))) continue;
+            }
+            const address = `ana${nameDot}ficticia${sign}${["ejemplo", ...domain].join(dot)}`;
+            const text = `Escribe a ${address}`;
+            const result = scrubPiiText(text);
+            if (/ana|ficticia|ejemplo/.test(result.text) || !hasEmail(text))
+              left.push(address);
+          }
+    expect(left).toEqual([]);
+  });
+
+  it("reads long repeated fragments without backtracking", () => {
+    const started = performance.now();
+    for (const part of [
+      "a at a dot ",
+      "a[punto]",
+      "a@a.",
+      "a @ ",
+      "a..",
+      "a punto ",
+      "a arroba ",
+      "a.a at ",
+      "a arroba a punto ",
+      "a . ",
+      "a_at_",
+      "a.a @ a . ",
+    ])
+      scrubPiiText(part.repeat(20_000));
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 
   it("keeps long non-email tokens and handles separators after a redaction", () => {
