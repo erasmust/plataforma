@@ -188,6 +188,22 @@ describe("the answers a reload brings back", () => {
     expect(restoreAnswers(stored, "luis", offered)).toBeNull();
   });
 
+  it("keep a cohort that was chosen without its plan", () => {
+    const alone = {
+      ...answers,
+      draft: { ...answers.draft, studyPlanId: "" },
+    };
+    expect(restoreAnswers(storeAnswers("ana", alone), "ana", offered)).toEqual(
+      alone,
+    );
+    expect(
+      restoreAnswers(storeAnswers("ana", alone), "ana", {
+        ...offered,
+        planCohorts: [],
+      })?.draft.planCohortId,
+    ).toBe("");
+  });
+
   it("leave out what is not offered any more", () => {
     expect(
       restoreAnswers(stored, "ana", { ...offered, studyPlans: [] })?.draft,
