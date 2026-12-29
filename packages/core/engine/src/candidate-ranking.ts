@@ -444,29 +444,35 @@ function directionalBm25(
   return possible > 0 ? matched / possible : 0;
 }
 
-/** TF-IDF cosine over character 4-grams, in `[0, 1]`. */
-function ngramCosine(
-  left: AnalyzedText,
-  right: AnalyzedText,
+type WeightedText = AnalyzedText & { readonly gramNormSquared: number };
+
+/** Compute each guide's TF-IDF weights and squared norm once per catalogue,
+ * not once per pair. Keep the same unrounded products as the single-pair API. */
+function weightGrams(
+  text: AnalyzedText,
   corpus: CandidateRankingCorpus | null,
-): number {
-  const weigh = (gram: string, frequency: number) =>
-    (1 + Math.log(frequency)) * inverseDocumentFrequency(corpus, "gram", gram);
+): WeightedText {
+  const grams = new Map<string, number>();
+  let gramNormSquared = 0;
+  for (const [gram, frequency] of text.grams) {
+    const weight =
+      (1 + Math.log(frequency)) *
+      inverseDocumentFrequency(corpus, "gram", gram);
+    grams.set(gram, weight);
+    gramNormSquared += weight * weight;
+  }
+  return { ...text, grams, gramNormSquared };
+}
+
+/** TF-IDF cosine over character 4-grams, in [0, 1]. */
+function ngramCosine(left: WeightedText, right: WeightedText): number {
+  if (!left.gramNormSquared || !right.gramNormSquared) return 0;
   let dot = 0;
-  let leftNorm = 0;
-  let rightNorm = 0;
-  for (const [gram, frequency] of left.grams) {
-    const weight = weigh(gram, frequency);
-    leftNorm += weight * weight;
+  for (const [gram, weight] of left.grams) {
     const other = right.grams.get(gram);
-    if (other !== undefined) dot += weight * weigh(gram, other);
+    if (other !== undefined) dot += weight * other;
   }
-  for (const [gram, frequency] of right.grams) {
-    const weight = weigh(gram, frequency);
-    rightNorm += weight * weight;
-  }
-  if (leftNorm === 0 || rightNorm === 0) return 0;
-  return dot / Math.sqrt(leftNorm * rightNorm);
+  return dot / Math.sqrt(left.gramNormSquared * right.gramNormSquared);
 }
 
 /**
@@ -508,8 +514,8 @@ function conceptSimilarity(
 }
 
 function lexicalSimilarity(
-  left: AnalyzedText,
-  right: AnalyzedText,
+  left: WeightedText,
+  right: WeightedText,
   corpus: CandidateRankingCorpus | null,
 ): number {
   if (left.length === 0 || right.length === 0) return 0;
@@ -521,7 +527,7 @@ function lexicalSimilarity(
     (directionalBm25(left, right, corpus, averageLength) +
       directionalBm25(right, left, corpus, averageLength)) /
     2;
-  const ngram = ngramCosine(left, right, corpus);
+  const ngram = ngramCosine(left, right);
   const surface = LEXICAL_BM25_WEIGHT * bm25 + LEXICAL_NGRAM_WEIGHT * ngram;
   // Allow different translation lengths and title repetition. Beyond
   // a fourfold difference, also discount disproportionately long
@@ -547,8 +553,8 @@ export function computeMultilingualLexicalSimilarity(
   rightText: string,
 ): number {
   return lexicalSimilarity(
-    analyzeText("", leftText),
-    analyzeText("", rightText),
+    weightGrams(analyzeText("", leftText), null),
+    weightGrams(analyzeText("", rightText), null),
     null,
   );
 }
@@ -676,10 +682,11 @@ function blend(
 export function computePairHybridScore(
   input: ComputePairHybridScoreInput,
 ): PairHybridScore {
+  const corpus = input.corpus ?? null;
   const lexicalScore = lexicalSimilarity(
-    analyzeEdition(input.origin),
-    analyzeEdition(input.destination),
-    input.corpus ?? null,
+    weightGrams(analyzeEdition(input.origin), corpus),
+    weightGrams(analyzeEdition(input.destination), corpus),
+    corpus,
   );
   const vectorScore = vectorSimilarityFor(
     input.origin.editionId,
@@ -719,19 +726,20 @@ function scoreDestinationAgainstOrigins(
   destination: { edition: AnalysisEditionInput; analyzed: AnalyzedText },
   origins: readonly {
     edition: AnalysisEditionInput;
-    analyzed: AnalyzedText;
+    analyzed: WeightedText;
   }[],
   corpus: CandidateRankingCorpus,
   vectorsByEditionId: ReadonlyMap<string, readonly number[]> | undefined,
   weights: HybridWeights,
 ): RankedCandidateScoreWithPairs {
+  const weighted = weightGrams(destination.analyzed, corpus);
   let best: PairHybridScore | null = null;
   let bestOrigin: AnalysisEditionInput | null = null;
   const pairScoresByOriginEditionId = new Map<string, PairHybridScore>();
 
   for (const origin of origins) {
     const score = blend(
-      lexicalSimilarity(origin.analyzed, destination.analyzed, corpus),
+      lexicalSimilarity(origin.analyzed, weighted, corpus),
       vectorSimilarityFor(
         origin.edition.editionId,
         destination.edition.editionId,
@@ -777,7 +785,7 @@ export function rankCandidateEditionsWithPairScores(
   const corpus = buildCorpusFromAnalyzed(destinations.map((d) => d.analyzed));
   const origins = input.originEditions.map((edition) => ({
     edition,
-    analyzed: analyzeEdition(edition),
+    analyzed: weightGrams(analyzeEdition(edition), corpus),
   }));
 
   const ranked = destinations.map((destination) => ({
