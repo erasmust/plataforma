@@ -36,7 +36,7 @@
 
 **Segunda opinión ([#299](https://github.com/erasmust/plataforma/issues/299)).** Usar [la herramienta local](../scripts/agy-cross-review/README.md) solo ante una duda concreta sobre una PR amarilla o roja del repositorio. Antes de compartir contexto, comprobar que es público. Si falta cuota, dejar la opinión pendiente.
 
-**Candidatas (I2-05a, #29).** Contrastar el primer puesto y la recuperación a K del glosario (D52) por idioma y materia cuando esté disponible el banco revisado de #27. Revisar especialmente los títulos que comparten un concepto pero difieren en el enfoque. Al comparar el reparto actual con el conjunto, comprobar qué materia queda sin candidata y si ampliar la búsqueda le daría una opción. Repetir cada ampliación con el mismo reparto, también en caso de empate. Sigue pendiente elegir el criterio de reparto.
+**Candidatas (I2-05a, #29).** Contrastar el primer puesto y la recuperación a K del glosario (D53) por idioma y materia cuando esté disponible el banco revisado de #27. Revisar especialmente los títulos que comparten un concepto pero difieren en el enfoque. Al comparar el reparto actual con el conjunto, comprobar qué materia queda sin candidata y si ampliar la búsqueda le daría una opción. Repetir cada ampliación con el mismo reparto, también en caso de empate. Sigue pendiente elegir el criterio de reparto.
 
 **Puerto de IA ([#26](https://github.com/erasmust/plataforma/issues/26#issuecomment-7877705275)).** Con `FakeAiAdapter` se ha verificado la reserva previa y la conciliación de AR-18. Al ampliar las pruebas de análisis, mantener separados los códigos ficticios y los casos de rechazo por posible teléfono (#485). Con la caché poblada, comprobar el rechazo antes de estimar y la reutilización posterior de la entrada limpia. Al simular un fallo de escritura tras la llamada, verificar el cargo y la respuesta antes del reintento. Antes de conectar un proveedor, resolver Q-03 con el banco revisado de #27 y comprobar que el adaptador puede acotar el coste. En el [ensayo de #25](https://github.com/erasmust/plataforma/issues/25#issuecomment-7883812541), cinco y diez candidatas por asignatura recuperaron 15 y 18 de 18 pares ficticios. El ejercicio a 0 € no mide la cobertura real ni decide el proveedor.
 
@@ -171,7 +171,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 29/12/2026 · I2-05a. El glosario local de 500 conceptos coloca primero el título traducido en 12 de 12 comparaciones ficticias con distractores largos. Antes quedaba por detrás en las 12 (D52).
+- 29/12/2026 · I2-05a. El glosario local de 500 conceptos coloca primero el título traducido en 12 de 12 comparaciones ficticias con distractores largos. Antes quedaba por detrás en las 12 (D53). En un ensayo local con guías públicas de la UAM y Bergen, la asignatura esperada pasa a salir primera en 14 de 18 casos, cuando antes lo hacía en 3.
 - 29/12/2026 · M6-30. Un formulario enviado antes de que cargue la página ya no pone la contraseña en la dirección, y Erasmo, si ya estaba abierto, no se lleva lo que se escribe en la página.
 - 29/12/2026 · I1-17. Las guías ya leídas se vuelven a comprobar cada 30 días, 5 por plan y ejecución. Si el texto cambia, entra otra captura en la cola de revisión (D51).
 - 29/12/2026 · M6-24. Cerrar sesión lleva a la entrada y avisa a las demás pestañas aunque otra respuesta diga antes que ya no hay sesión.
