@@ -2042,6 +2042,47 @@ function stripPiiInlineText(
   return dropped;
 }
 
+// A staff line that already has a value ends at its own block. The rest of the
+// name can follow in another one, where nothing says it belongs to a person.
+function stripWrappedNames(
+  root: HTMLElement,
+  rules: ConnectorExtractionProfile["pii"],
+  excludeLinePatterns?: RegExp[],
+) {
+  const wrapped = rules?.htmlWrappedName;
+  const labels = rules?.inlineLabelPatterns;
+  let ambiguous = false;
+  let dropped = 0;
+  if (!wrapped || !labels) return { dropped, ambiguous };
+  const privateNodes = new Set<Node>();
+  let state: "label" | "name" | null = null;
+  extractInlineLinesFromElement(root, excludeLinePatterns, {
+    heading: () => {},
+    line: (line, nodes, block) => {
+      // Cells have their own rules.
+      if (block.closest("table")) state = null;
+      else if (isInlinePiiLine(line, labels))
+        state = isBarePiiLabel(line, labels) ? "label" : "name";
+      else if (state === "label") state = "name";
+      else if (state === "name") {
+        if (wrapped.independent.test(line)) {
+          state = null;
+          return;
+        }
+        ambiguous = true;
+        if (!wrapped.mayBeName(line)) {
+          state = null;
+          return;
+        }
+        for (const node of nodes) privateNodes.add(node);
+        dropped++;
+      }
+    },
+  });
+  for (const node of privateNodes) node.parentNode?.removeChild(node);
+  return { dropped, ambiguous };
+}
+
 function readRowCells(row: HTMLElement, excludeLinePatterns?: RegExp[]) {
   return rowCells(row)
     .map((node) => {
@@ -4002,10 +4043,17 @@ export function parseHtmlDocument(
       },
       profile.pii?.htmlSemanticSections ? { staffWalk: walk } : undefined,
     );
+  // Whole staff sections are already gone. Only loose lines are left.
+  const wrappedNames = stripWrappedNames(
+    scopedRoot,
+    profile.pii,
+    profile.excludeLinePatterns,
+  );
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
   let droppedPiiInlineZonesCount =
     embeddedZones +
+    wrappedNames.dropped +
     droppedNames.dropped +
     stripPiiLabeledGroups(
       scopedRoot,
@@ -4105,7 +4153,9 @@ export function parseHtmlDocument(
         )
       : undefined;
   const ambiguousNameBoundary =
-    droppedNames.ambiguous || structuredInlineFields?.ambiguousNameBoundary;
+    wrappedNames.ambiguous ||
+    droppedNames.ambiguous ||
+    structuredInlineFields?.ambiguousNameBoundary;
   return {
     ...(checkCredits ? { creditEvidenceInterrupted } : {}),
     ...(checkCodes ? { codeEvidenceInterrupted } : {}),

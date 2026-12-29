@@ -455,6 +455,41 @@ describe("scrubPiiText (I1-06)", () => {
     expect(result.breakdown.phones).toBe(4);
   });
 
+  it.each([
+    "ana.ficticia [arroba] ejemplo [punto] es",
+    "ana.ficticia (arroba) ejemplo (punto) es",
+    "ana [punto] ficticia [arroba] inf [punto] ejemplo [punto] es",
+    "ana.ficticia{at}ejemplo.es",
+    "ana.ficticia<at>ejemplo.es",
+    "ana.ficticia[@]ejemplo.es",
+    "ana.ficticia @ ejemplo.es",
+    "ana.ficticia arroba ejemplo punto es",
+    "ana.ficticia AT inf DOT ejemplo DOT es",
+  ])("removes a disguised address: %s", (address) => {
+    const result = scrubPiiText(`Dudas: ${address}, en horario de clase.`);
+    expect(result.text).toBe("Dudas: , en horario de clase.");
+    expect(result.breakdown.emails).toBe(1);
+  });
+
+  it.each([
+    "We look at a dot product and at vectors.",
+    "El operador arroba en Python. Decoradores.",
+    "Se marca con un punto es decir, una coordenada.",
+    "Look at example.com for the exercises.",
+  ])("keeps academic prose: %s", (text) => {
+    expect(scrubPiiText(text)).toMatchObject({
+      text,
+      breakdown: { emails: 0 },
+    });
+  });
+
+  it("reads long repeated fragments without backtracking", () => {
+    const started = performance.now();
+    for (const part of ["a at a dot ", "a[punto]", "a@a.", "a @ ", "a.."])
+      scrubPiiText(part.repeat(20_000));
+    expect(performance.now() - started).toBeLessThan(2_000);
+  });
+
   it("keeps long non-email tokens and handles separators after a redaction", () => {
     const longToken = "a".repeat(16_384);
     expect(scrubPiiText(`${longToken} [ test@ficticia.test ; ]`).text).toBe(

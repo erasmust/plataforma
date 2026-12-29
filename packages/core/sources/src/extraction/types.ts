@@ -356,6 +356,15 @@ export type PiiProfileRules = {
   tableColumnPatterns?: RegExp[];
   /** Explicit name fields in HTML, including wrapped values and TD headers. */
   htmlNameLabels?: RegExp[];
+  /**
+   * A line that can continue the name in a filled staff line, such as a surname
+   * in the next paragraph. It is withheld and the guide goes to review.
+   */
+  htmlWrappedName?: {
+    mayBeName: (line: string) => boolean;
+    /** A line that starts a topic or another section, never a name. */
+    independent: RegExp;
+  };
   /** Join complete name labels split across contiguous HTML paragraphs. */
   joinSplitNameLabels?: boolean;
   /** Evidence required to preserve a pair in a possible contact column. */
