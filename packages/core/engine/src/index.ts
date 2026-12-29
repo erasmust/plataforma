@@ -161,6 +161,7 @@ export {
   type FallbackLevel,
   type FallbackStrength,
   type MinimumLoad,
+  readSubjects,
   type SemesterBlock,
   type SemesterCourse,
   type SemesterFallback,

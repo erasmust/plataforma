@@ -126,6 +126,7 @@ describe("the rule on the totals of the agreement", () => {
   it("has its quote, its public source and the day it was read", () => {
     for (const n of BALANCE_NOTES) {
       expect(n.quotes.join(" ")).toContain(`${n.maximum} ${n.system}`);
+      expect(n.wholeBlock).toContain("todo el bloque");
       expect(n.sourceUrl).toMatch(/^https:\/\//);
       expect(n.readOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }

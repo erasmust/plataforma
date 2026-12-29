@@ -1,21 +1,11 @@
 import type { Actor } from "@ea/identity";
-import {
-  getDegreeCentreId,
-  listCentresByIds,
-  listInstitutionsByIds,
-  listPublishedRulesForInstitution,
-} from "@ea/institutions";
 import { listProposalVersions } from "@ea/mobility";
 import { madridDate } from "../../../_home/build-home";
 import { versionsOfDraft } from "../../../propuestas/_frame/frame";
+import { agreementRules } from "../../_plan/agreement";
 import { type LoadedPlan, loadPlan } from "../../_plan/load-plan";
-import {
-  balanceNote,
-  type ChangeStudent,
-  changeNotes,
-  deadlineOf,
-} from "./change-notes";
-import { BALANCE_NOTES, CHANGE_NOTES } from "./change-notes.data";
+import { changeNotes, deadlineOf } from "./change-notes";
+import { CHANGE_NOTES } from "./change-notes.data";
 import { fallbackInput, fallbackView } from "./fallback";
 
 type Draft = NonNullable<LoadedPlan["draft"]>;
@@ -47,22 +37,12 @@ export async function loadFallback(
   if (!draft?.blocks.some((b) => b.destinationItems.length > 0))
     return { kind: "sin_uniones" as const, destination: plan.destination };
   const today = madridDate(now);
-  const [rules, centreId, institutions, versions] = await Promise.all([
-    listPublishedRulesForInstitution(context.institutionId),
-    getDegreeCentreId(context.institutionId, context.degreeId),
-    listInstitutionsByIds([context.institutionId]),
+  const [{ rules, centreId, student, balance }, versions] = await Promise.all([
+    agreementRules(context, draft),
     listProposalVersions(actor),
   ]);
-  const centres = centreId ? await listCentresByIds([centreId]) : [];
-  const academicYear = draft.academicYear ?? context.academicYear;
-  const student: ChangeStudent = {
-    erasmusCode: institutions[0]?.erasmusCode ?? null,
-    centre: centres[0]?.name ?? null,
-    academicYear,
-    period: draft.period,
-  };
+  const { academicYear } = student;
   const notes = changeNotes(CHANGE_NOTES, student, today);
-  const balance = balanceNote(BALANCE_NOTES, student);
   return {
     kind: "imprevistos" as const,
     destination: plan.destination,

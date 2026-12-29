@@ -26,7 +26,7 @@ type Analysis = Pick<
   "contextId" | "createdAt" | "status" | "blocks"
 >;
 
-const toCourse = (item: ProposalBlockItem): SemesterCourse => ({
+export const toCourse = (item: ProposalBlockItem): SemesterCourse => ({
   key: itemKey(item),
   title: item.title,
   creditsValue: item.creditsValue,
@@ -35,7 +35,7 @@ const toCourse = (item: ProposalBlockItem): SemesterCourse => ({
 });
 
 /** Blocks of the last analysis that a new one would still read the same. */
-function evaluatedToday(
+export function evaluatedToday(
   analysis: Analysis | null,
   context: StudentContextRecord,
   editions: readonly AnalysisCourseEdition[],

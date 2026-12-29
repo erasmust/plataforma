@@ -48,6 +48,8 @@ export type BalanceNote = {
   system: string;
   /** Literal; the second is what it says of several courses together. */
   quotes: readonly string[];
+  /** Literal: several courses joined together count all or none. */
+  wholeBlock: string;
   sourceUrl: string;
   readOn: string;
 };

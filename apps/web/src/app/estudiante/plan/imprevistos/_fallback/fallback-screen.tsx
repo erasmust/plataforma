@@ -411,14 +411,17 @@ async function Minimum({
 }
 
 /** Literal words of a source, folded: the sentence above says what matters. */
-async function Quote({
+export async function Quote({
   text,
   url,
   readOn,
+  label,
 }: {
   text: string | readonly string[];
   url: string | null;
   readOn?: string;
+  /** Instead of «Leer la fuente», when there is more than one in sight. */
+  label?: string;
 }) {
   const t = await getTranslations("StudentFallback");
   const href = safeSourceHref(url);
@@ -427,7 +430,7 @@ async function Quote({
       <summary
         className={`${SUMMARY} inline-flex text-muted-foreground underline underline-offset-4`}
       >
-        {t("quote")}
+        {label ?? t("quote")}
       </summary>
       {[text].flat().map((quote) => (
         <q
@@ -575,48 +578,6 @@ async function Doubts({ doubts }: { doubts: readonly FallbackDoubt[] }) {
   const t = await getTranslations("StudentFallback");
   const open = doubts.filter((d): d is OpenDoubt => d.code !== "sin_evaluar");
   if (open.length === 0) return null;
-  const text = (d: OpenDoubt): ReactNode => {
-    switch (d.code) {
-      case "analisis":
-        return d.message;
-      case "norma":
-        return (
-          <>
-            {t("doubt_norma", {
-              type: d.verdict.type,
-              verdict: d.verdict.verdict,
-            })}
-            {d.verdict.sourceQuote ? (
-              <Quote
-                text={d.verdict.sourceQuote}
-                url={d.verdict.sourceUrl ?? null}
-              />
-            ) : null}
-          </>
-        );
-      case "faltan_creditos":
-      case "semestre_con_menos":
-        return t(`doubt_${d.code}`, {
-          credits: formatCredits(d.missing.amount),
-          system: d.missing.system,
-        });
-      case "totales":
-        return t("doubt_totales", balanceValues(d.balance));
-      case "guia_otro_curso":
-        return t("doubt_guia_otro_curso", {
-          courses: joinCourses(d.courses),
-          years: joinCourses(d.years.map(formatAcademicYear)),
-        });
-      case "tu_periodo_desconocido":
-      case "creditos_sin_comparar":
-        return t(`doubt_${d.code}`);
-      default:
-        return t(`doubt_${d.code}`, {
-          courses: joinCourses(d.courses),
-          count: d.courses.length,
-        });
-    }
-  };
   return (
     <div className="text-sm">
       <p className="text-muted-foreground">{t("doubts")}</p>
@@ -627,12 +588,57 @@ async function Doubts({ doubts }: { doubts: readonly FallbackDoubt[] }) {
             key={`${d.code}:${i}`}
             className="text-pretty wrap-break-word"
           >
-            {text(d)}
+            <DoubtText doubt={d} />
           </li>
         ))}
       </ul>
     </div>
   );
+}
+
+/** One doubt in plain words, also for «Que los créditos cuadren». */
+export async function DoubtText({ doubt: d }: { doubt: OpenDoubt }) {
+  const t = await getTranslations("StudentFallback");
+  switch (d.code) {
+    case "analisis":
+      return d.message;
+    case "norma":
+      return (
+        <>
+          {t("doubt_norma", {
+            type: d.verdict.type,
+            verdict: d.verdict.verdict,
+          })}
+          {d.verdict.sourceQuote ? (
+            <Quote
+              text={d.verdict.sourceQuote}
+              url={d.verdict.sourceUrl ?? null}
+            />
+          ) : null}
+        </>
+      );
+    case "faltan_creditos":
+    case "semestre_con_menos":
+      return t(`doubt_${d.code}`, {
+        credits: formatCredits(d.missing.amount),
+        system: d.missing.system,
+      });
+    case "totales":
+      return t("doubt_totales", balanceValues(d.balance));
+    case "guia_otro_curso":
+      return t("doubt_guia_otro_curso", {
+        courses: joinCourses(d.courses),
+        years: joinCourses(d.years.map(formatAcademicYear)),
+      });
+    case "tu_periodo_desconocido":
+    case "creditos_sin_comparar":
+      return t(`doubt_${d.code}`);
+    default:
+      return t(`doubt_${d.code}`, {
+        courses: joinCourses(d.courses),
+        count: d.courses.length,
+      });
+  }
 }
 
 async function Discarded({

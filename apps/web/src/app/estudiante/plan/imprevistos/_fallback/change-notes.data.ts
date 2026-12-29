@@ -112,6 +112,8 @@ export const BALANCE_NOTES: readonly BalanceNote[] = [
       "El Acuerdo de Estudios (AE) se firmará por un total de créditos ECTS igual en la UAM y en la universidad de destino. De manera excepcional y cuando así lo considere el coordinador de movilidad, se admitirán acuerdos con un desequilibrio máximo de 1 ECTS.",
       "De manera excepcional y cuando así lo considere el coordinador de movilidad, se permitirán bloques con desequilibrio de créditos si se mantiene el equilibrio global especificado en el Artículo 3.1.1.",
     ],
+    wholeBlock:
+      "El estudiante deberá aprobar todo el bloque en destino para que se le reconozcan los créditos ECTS del bloque en la UAM. Por ello, los bloques se tratarán de realizar de la manera más ajustada posible: idealmente una asignatura en destino se corresponderá con una asignatura en la UAM.",
     sourceUrl:
       "https://www.uam.es/eps/media/doc/1606981739858/normativa-eps-movilidad-05-12-2025.pdf",
     readOn: "2026-12-29",
