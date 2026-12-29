@@ -395,6 +395,59 @@ function academicParts(
   return parts;
 }
 
+/**
+ * A section followed by the ones nested under it, as they read in the page.
+ * Runs on the sanitized document, so private subsections are already gone.
+ */
+function sectionWithSubsections(
+  document: StructuredDocument,
+  index: number,
+  profile: ConnectorExtractionProfile,
+): CandidateMatch[] {
+  const parent = document.sections[index];
+  if (!parent) return [];
+  const headings = Object.values(profile.fields).flatMap((rules) =>
+    rules.flatMap(({ sectionHeadingPattern }) =>
+      sectionHeadingPattern ? [sectionHeadingPattern] : [],
+    ),
+  );
+  const parts: CandidateMatch[] = [];
+  const append = (section: StructuredSection) => {
+    const text = section.text.trim();
+    if (text)
+      parts.push({ text, locator: computeLocator(section, text), section });
+  };
+  append(parent);
+  for (const section of document.sections.slice(index + 1)) {
+    const nested =
+      section.path.length > parent.path.length &&
+      parent.path.every((title, depth) => section.path[depth] === title);
+    // A heading that declares a field is read by its own rule.
+    if (
+      !nested ||
+      !section.heading ||
+      section.path
+        .slice(parent.path.length)
+        .some((title) =>
+          headings.some((heading) => matchesRegex(title, heading)),
+        )
+    )
+      break;
+    parts.push({
+      text: section.heading,
+      locator: {
+        page: section.page,
+        section: parent.heading,
+        selector: section.selector,
+        startOffset: 0,
+        endOffset: section.heading.length,
+      },
+    });
+    append(section);
+  }
+  return parts;
+}
+
 function findRuleMatches(
   rule: FieldExtractionRule,
   cleanDoc: StructuredDocument,
@@ -440,7 +493,15 @@ function findRuleMatches(
   }
 
   if (rule.sectionHeadingPattern) {
-    for (const section of cleanDoc.sections) {
+    for (const [index, section] of cleanDoc.sections.entries()) {
+      if (
+        rule.includeSubsections &&
+        section.heading &&
+        matchesRegex(section.heading, rule.sectionHeadingPattern)
+      ) {
+        candidates.push(...sectionWithSubsections(cleanDoc, index, profile));
+        continue;
+      }
       if (
         section.heading &&
         matchesRegex(section.heading, rule.sectionHeadingPattern) &&

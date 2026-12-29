@@ -169,7 +169,7 @@ function isUamUnitParagraph(paragraph: HTMLElement): boolean {
  */
 export const uamExtractionProfile: ConnectorExtractionProfile = {
   profileId: UAM_CONNECTOR_ID,
-  version: "1.5.2",
+  version: "1.6.0",
   format: "html",
   originalHtmlAnchors: true,
   compactInlineImages: true,
@@ -304,6 +304,7 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
       {
         sectionHeadingPattern:
           /^1\.12(?:\.[123])?\.?\s*(?:competencias|resultados\s+de(?:l)?\s+aprendizaje|objetivos)/i,
+        includeSubsections: true,
       },
       {
         labelPattern:
@@ -314,6 +315,7 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
       {
         sectionHeadingPattern:
           /^1\.13(?:\.\d+)?\.?\s*(?:contenidos?|temario|programa)/i,
+        includeSubsections: true,
       },
       {
         labelPattern: /^1\.13(?:\.\d+)?\.?\s*(?:contenidos?|temario|programa)/i,

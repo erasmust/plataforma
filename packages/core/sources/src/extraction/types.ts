@@ -284,6 +284,11 @@ export type FieldExtractionRule = Partial<HtmlCreditOptions> & {
   selector?: string | GuardedHtmlSelector;
   /** Matches the heading of a structured section and reads its body text. */
   sectionHeadingPattern?: RegExp;
+  /**
+   * Also read the headings nested under the matched one, each with its own
+   * locator. Authors paste them inside a field, where they would end it early.
+   */
+  includeSubsections?: boolean;
   /** Track the heading's original first cell and inline code declarations together. */
   pdfInlineCode?: RegExp;
   /** Matches a key-value pair label or `Label: Value` line. */

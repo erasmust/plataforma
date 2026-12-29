@@ -696,6 +696,56 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
     expect(fp1.normalizerVersion).toBe(UAM_NORMALIZER_VERSION);
   });
 
+  describe("headings pasted by the author inside an official section", () => {
+    const guide = (contents: string) => `<html><body><div id="pilles">
+      <h2>89999 - Curso sintético</h2>
+      <div><h3>1.6. Número de créditos ECTS</h3><p>6.0</p></div>
+      <div><h3>1.13. Contenidos del programa</h3>${contents}</div>
+      <div><h3>1.14. Referencias de consulta</h3><p>Manual ficticio.</p></div>
+    </div></body></html>`;
+    const extract = (contents: string) =>
+      extractDocument(
+        { bytes: Buffer.from(guide(contents), "latin1") },
+        uamExtractionProfile,
+      );
+
+    it("keeps the whole syllabus and cites each part", async () => {
+      const contents =
+        "<p>Programa detallado</p><ol><li><h4>Grafos</h4><ol><li><p>Caminos</p></li></ol></li></ol><h4>Redes</h4><p>Protocolos</p>";
+      const output = await extract(contents);
+      expect(output.fields.contents).toBe(
+        ["Programa detallado", "Grafos", "Caminos", "Redes", "Protocolos"].join(
+          "\n\n",
+        ),
+      );
+      expect(output.qualityReport.missingFields).not.toContain("contents");
+      const quotes = output.fragments.filter((f) => f.field === "contents");
+      expect(quotes).toHaveLength(5);
+      const page = parse(serialize(parseHtml5(guide(contents))));
+      for (const { locator } of quotes)
+        expect(
+          page.querySelectorAll(locator.selector ?? "missing"),
+        ).toHaveLength(1);
+      expect(output.fields.contents).not.toContain("Manual ficticio");
+    });
+
+    it("reads a syllabus that opens with a pasted heading", async () => {
+      const output = await extract("<h4>Grafos</h4><p>Caminos</p>");
+      expect(output.fields.contents).toBe("Grafos\n\nCaminos");
+    });
+
+    it.each(["Profesorado", "Coordinador/a de la asignatura"])(
+      "drops a private %s block pasted among the topics",
+      async (heading) => {
+        const output = await extract(
+          `<h4>Grafos</h4><p>Caminos</p><h4>${heading}</h4><p>Persona Reservada</p><h4>Redes</h4><p>Protocolos</p>`,
+        );
+        expect(output.fields.contents).toContain("Caminos");
+        expect(JSON.stringify(output)).not.toContain("Persona Reservada");
+      },
+    );
+  });
+
   describe("SIGMA unit lists inside the contents paragraph", () => {
     const unit =
       "<h3>UNIDAD 1: Grafos</h3><ul><li>Árboles y <em>ciclos</em>.</li></ul>";
