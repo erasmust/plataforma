@@ -1,5 +1,10 @@
 import { PageNotFound } from "../../components/page-not-found";
+import { PageMargins } from "./page-margins";
 
 export default function StudentNotFound() {
-  return <PageNotFound home="/estudiante" />;
+  return (
+    <PageMargins>
+      <PageNotFound home="/estudiante" />
+    </PageMargins>
+  );
 }
