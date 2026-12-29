@@ -20,7 +20,11 @@ import type {
   AnalysisRuleVerdict,
   BaseLayerCandidate,
 } from "./analysis-types.ts";
-import { academicWordsByStem } from "./candidate-ranking.ts";
+import {
+  type AcademicEvidence,
+  type AcademicMention,
+  academicEvidenceOf,
+} from "./candidate-ranking.ts";
 
 /**
  * «¿Y si se cae una asignatura?» (M6-33): what is left of a semester when one
@@ -96,7 +100,9 @@ export type FallbackDoubt =
 export type SharedWord = {
   /** As it is written in the guide of the alternative. */
   word: string;
-  /** The guide that also has it: the lost course's or the origin one's. */
+  /** As the other guide writes it, maybe in another language. */
+  other: string;
+  /** Whose guide that is: the lost course's or an origin one's. */
   with: "destino" | "origen";
 };
 
@@ -326,73 +332,126 @@ function creditRule(
 }
 
 /**
- * Words of any guide, in the languages of the catalogue: two courses called
- * «Introducción a…» have nothing in common yet. Language data only.
+ * Words of any guide, in Spanish and English: they need another beside them
+ * to name a subject, so two courses called «Proyecto de…» have nothing in
+ * common yet. Language data only.
  */
 const ANY_GUIDE = new Set(
-  academicWordsByStem({
+  academicEvidenceOf({
     title: "",
     contents: `
-      introducción introduction einführung introduzione avanzado advanced
-      fundamentos fundamentals foundations grundlagen fondamenti básico basic
-      principios principles general conceptos concepts temas topics
-      asignatura curso course corso cours kurs módulo module unidad unit
-      tema chapter capítulo parte part sección section contenidos contents
+      avanzado advanced fundamentos fundamentals foundations grundlagen
+      fondamenti básico basic principios principles general conceptos concepts
+      topics unidad unit chapter capítulo parte part sección section
       seminario seminar proyecto project taller workshop laboratorio
       laboratory prácticas practical ejercicios exercises trabajo work
-      estudiante student alumno profesor teacher lecture lecciones clases
-      aprender learning aprendizaje objetivos objectives resultados outcomes
-      competencias skills capacidad ability conocimientos knowledge
-      conocer know comprender understand understanding entender
-      aplicar apply aplicaciones applications utilizar using use uso
+      alumno profesor teacher lecture lecciones clases aprender
+      skills capacidad ability conocimientos knowledge conocer know
+      comprender understand understanding entender aplicar apply applied
+      aplicaciones applications application utilizar using use uso
       desarrollar develop desarrollo development realizar perform
       analizar analyse analyze análisis analysis métodos methods
       técnicas techniques herramientas tools problemas problems
       resolver solve solución solution ejemplos examples casos cases
-      evaluación assessment examen exam teoría theory teórico theoretical
-      diferentes different principales main important
-      estudio study nivel level
+      examen exam teoría theory teórico theoretical
+      diferentes different principales main important study nivel level
+      sistema system datos data modelo model control proceso process
+      información information diseño design estructura structure
+      ciencia science ingeniería engineering gestión management
+      tecnología technology digital moderno modern internacional
+      international función function investigación research
+      historia history introductory group grupo team equipo tiempo time
+      number número simple complejo complex special especial selected
     `,
     learningOutcomes: null,
-  }).keys(),
+  }).words.keys(),
 );
 
-type Terms = ReturnType<typeof academicWordsByStem>;
+/** What two guides need in common: once in both titles, or adding up. */
+const ENOUGH = 3;
 
 /**
- * Words of the lost course or of its origin that are also in the guide of a
- * candidate. A word that many guides of the destination have says nothing.
- * One in both titles is enough; in the syllabus it takes three. It decides
- * what is worth showing, not what matches: nobody has evaluated it.
+ * What the guide of a candidate and another one both talk about, or nothing
+ * when it is too little. A subject in both titles is enough. In a title and
+ * in the other syllabus it counts two, and in both syllabi one. A subject
+ * that many guides of the destination have says nothing. It decides what is
+ * worth showing, not what matches: nobody has evaluated it.
+ */
+function shared(
+  candidate: AcademicEvidence,
+  other: AcademicEvidence,
+  side: SharedWord["with"],
+  guidesWith: ReadonlyMap<string, number>,
+  common: number,
+): SharedWord[] {
+  const found: { word: SharedWord; weight: number; in: number }[] = [];
+  const add = (
+    key: string,
+    own: AcademicMention,
+    theirs: AcademicMention,
+    weight: number,
+  ) => {
+    const count = guidesWith.get(key) ?? 0;
+    if (count > common) return;
+    found.push({
+      word: { word: own.text, other: theirs.text, with: side },
+      weight,
+      in: count,
+    });
+  };
+  for (const [id, own] of candidate.concepts) {
+    const theirs = other.concepts.get(id);
+    // «Linear algebra» and «abstract algebra»: the whole names differ.
+    if (!theirs || (own.partial && theirs.partial)) continue;
+    const titles = Number(own.inTitle) + Number(theirs.inTitle);
+    add(`concept:${id}`, own, theirs, titles === 2 ? ENOUGH : 1 + titles);
+  }
+  for (const [stem, own] of candidate.words) {
+    const theirs = other.words.get(stem);
+    // Inside a name of the glossary on both sides, that name decides.
+    if (!theirs || ANY_GUIDE.has(stem) || (own.partial && theirs.partial))
+      continue;
+    const whole = !own.partial && !theirs.partial;
+    add(
+      `word:${stem}`,
+      own,
+      theirs,
+      whole && own.inTitle && theirs.inTitle ? ENOUGH : 1,
+    );
+  }
+  if (found.reduce((n, f) => n + f.weight, 0) < ENOUGH) return [];
+  return found
+    .sort(
+      (a, b) =>
+        b.weight - a.weight ||
+        a.in - b.in ||
+        (a.word.word < b.word.word ? -1 : Number(a.word.word > b.word.word)),
+    )
+    .map((f) => f.word);
+}
+
+/**
+ * The best of what a candidate shares with each guide, never added up: a word
+ * here and another there make no subject. The origin courses go first, since
+ * they are what has to be covered.
  */
 function sharedWords(
-  candidate: Terms,
-  against: readonly { terms: Terms; side: SharedWord["with"] }[],
+  candidate: AcademicEvidence,
+  against: readonly { evidence: AcademicEvidence; side: SharedWord["with"] }[],
   guidesWith: ReadonlyMap<string, number>,
   guides: number,
 ): SharedWord[] {
   const common = Math.max(5, Math.floor(guides / 12));
-  const found = new Map<string, SharedWord & { title: boolean; in: number }>();
-  for (const { terms, side } of against)
-    for (const [stem, { word, inTitle }] of candidate) {
-      const other = terms.get(stem);
-      const count = guidesWith.get(stem) ?? 0;
-      if (!other || count > common || ANY_GUIDE.has(stem)) continue;
-      const title = inTitle && other.inTitle;
-      const known = found.get(stem);
-      if (known) known.title ||= title;
-      else found.set(stem, { word, with: side, title, in: count });
+  const seen = new Set<string>();
+  const words: SharedWord[] = [];
+  for (const { evidence, side } of against)
+    for (const word of shared(candidate, evidence, side, guidesWith, common)) {
+      const key = word.word.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      words.push(word);
     }
-  const words = [...found.values()].sort(
-    (a, b) =>
-      Number(b.title) - Number(a.title) ||
-      a.in - b.in ||
-      (a.word < b.word ? -1 : Number(a.word > b.word)),
-  );
-  if (words.length < 3 && !words[0]?.title) return [];
-  return words
-    .slice(0, MAX_WORDS)
-    .map(({ word, with: side }) => ({ word, with: side }));
+  return words.slice(0, MAX_WORDS);
 }
 
 const verdictOf = (
@@ -667,39 +726,48 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
     })),
   });
 
-  const terms = new Map(
+  const evidence = new Map(
     [...input.originEditions, ...input.destinationEditions].map((e) => [
       e.editionId,
-      academicWordsByStem(e),
+      academicEvidenceOf(e),
     ]),
   );
-  const termsOf = (e: AnalysisEditionInput): Terms =>
-    terms.get(e.editionId) ?? new Map();
+  const evidenceOf = (e: AnalysisEditionInput) =>
+    evidence.get(e.editionId) ?? { concepts: new Map(), words: new Map() };
   const guidesWith = new Map<string, number>();
   for (const e of input.destinationEditions)
-    for (const stem of termsOf(e).keys())
-      guidesWith.set(stem, (guidesWith.get(stem) ?? 0) + 1);
+    for (const [kind, found] of [
+      ["concept", evidenceOf(e).concepts],
+      ["word", evidenceOf(e).words],
+    ] as const)
+      for (const key of found.keys())
+        guidesWith.set(
+          `${kind}:${key}`,
+          (guidesWith.get(`${kind}:${key}`) ?? 0) + 1,
+        );
   const related = new Set(input.evaluated.flatMap((e) => e.destinationKeys));
   const words: Known["words"] = new Map();
   for (const { course, block } of losses) {
     const lost = destination.get(course.key);
     const against = [
-      ...(lost ? [{ terms: termsOf(lost), side: "destino" as const }] : []),
       ...originOf(block).map((e) => ({
-        terms: termsOf(e),
+        evidence: evidenceOf(e),
         side: "origen" as const,
       })),
+      ...(lost
+        ? [{ evidence: evidenceOf(lost), side: "destino" as const }]
+        : []),
     ];
     const found = new Map<string, SharedWord[]>();
     for (const e of input.destinationEditions) {
-      const shared = sharedWords(
-        termsOf(e),
+      const words = sharedWords(
+        evidenceOf(e),
         against,
         guidesWith,
         input.destinationEditions.length,
       );
-      if (shared.length === 0) continue;
-      found.set(e.editionId, shared);
+      if (words.length === 0) continue;
+      found.set(e.editionId, words);
       related.add(e.courseId);
     }
     words.set(course.key, found);

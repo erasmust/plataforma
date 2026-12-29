@@ -370,36 +370,109 @@ function analyzeEdition(edition: AnalysisEditionInput): AnalyzedText {
   );
 }
 
+/** What a guide says of one subject, in its own words. */
+export type AcademicMention = {
+  /** As it is written: the first in the title, or else in the syllabus. */
+  text: string;
+  inTitle: boolean;
+  /** Only ever said inside a longer name: «algebra» of «linear algebra». */
+  partial: boolean;
+};
+
+export type AcademicEvidence = {
+  /** Subjects of the glossary by their id, the same in every language. */
+  concepts: ReadonlyMap<string, AcademicMention>;
+  /** Other words by the folded stem that the ranking compares. */
+  words: ReadonlyMap<string, AcademicMention>;
+};
+
 /**
- * Words of a guide by the folded stem that the ranking compares, as they are
- * written: the first of each in the title, then in the syllabus. They let a
- * reader check with their own eyes what two guides have in common. It takes
- * no part in any score.
+ * What a guide talks about, with the literal words that say it, so that a
+ * reader can look them up in both guides. It takes no part in any score.
  */
-export function academicWordsByStem(
+export function academicEvidenceOf(
   edition: Pick<
     AnalysisEditionInput,
     "title" | "contents" | "learningOutcomes"
   >,
-): Map<string, { word: string; inTitle: boolean }> {
-  const result = new Map<string, { word: string; inTitle: boolean }>();
-  const add = (text: string, inTitle: boolean) => {
-    const words = text.normalize("NFC").split(/[^\p{L}\p{N}\p{M}]+/gu);
-    for (const word of new Set(words)) {
-      const tokens = tokenize(word);
-      const [token] = tokens;
-      // A number or a word the ranking would split names no subject.
-      if (!token || tokens.length > 1 || /\d/.test(word)) continue;
-      const stem = stemToken(token);
-      if (!result.has(stem)) result.set(stem, { word, inTitle });
+): AcademicEvidence {
+  const concepts = new Map<string, AcademicMention>();
+  const words = new Map<string, AcademicMention>();
+  const add = (
+    map: Map<string, AcademicMention>,
+    key: string,
+    text: string,
+    inTitle: boolean,
+    partial: boolean,
+  ) => {
+    const known = map.get(key);
+    // The title is read first. A mention on its own says more than a part.
+    if (!known) map.set(key, { text, inTitle, partial });
+    else if (known.partial && !partial && known.inTitle === inTitle)
+      map.set(key, { text, inTitle, partial });
+    else if (known.partial && !partial) known.partial = false;
+  };
+  const read = (field: string, inTitle: boolean) => {
+    // The same limits of a phrase as the ranking.
+    for (const phrase of field.normalize("NFC").split(/[.,;:!?|]+/)) {
+      const tokens = [...phrase.matchAll(/[\p{L}\p{N}\p{M}]+/gu)].flatMap(
+        ({ 0: text, index }) =>
+          wordsOf(text).map((word) => ({
+            word,
+            text,
+            from: index,
+            to: index + text.length,
+          })),
+      );
+      const spans: { id: string; first: number; last: number }[] = [];
+      for (let first = 0; first < tokens.length; first++) {
+        let node = phrases;
+        for (let last = first; last < tokens.length; last++) {
+          const next = node.next.get(tokens[last]?.word ?? "");
+          if (!next) break;
+          node = next;
+          if (node.id) spans.push({ id: node.id, first, last });
+        }
+      }
+      const longer = (first: number, last: number) =>
+        spans.some(
+          (s) =>
+            s.first <= first &&
+            s.last >= last &&
+            s.last - s.first > last - first,
+        );
+      for (const { id, first, last } of spans)
+        add(
+          concepts,
+          id,
+          phrase
+            .slice(tokens[first]?.from, tokens[last]?.to)
+            .replace(/\s+/g, " "),
+          inTitle,
+          longer(first, last),
+        );
+      for (const [i, { word, text }] of tokens.entries()) {
+        // A number or a word of any syllabus names no subject.
+        if (
+          word.length < MIN_TOKEN_LENGTH ||
+          /\d/.test(word) ||
+          STOPWORDS.has(word)
+        )
+          continue;
+        add(
+          words,
+          stemToken(foldToken(word)),
+          text,
+          inTitle,
+          spans.some((s) => s.first <= i && s.last >= i),
+        );
+      }
     }
   };
-  add(edition.title, true);
-  add(
-    [edition.contents ?? "", edition.learningOutcomes ?? ""].join(" "),
-    false,
-  );
-  return result;
+  read(edition.title, true);
+  read(edition.contents ?? "", false);
+  read(edition.learningOutcomes ?? "", false);
+  return { concepts, words };
 }
 
 function inverseDocumentFrequency(
