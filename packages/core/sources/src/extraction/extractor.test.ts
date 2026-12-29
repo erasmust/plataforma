@@ -579,7 +579,7 @@ describe("scrubPiiText (I1-06)", () => {
             // «A @ B.no», «look at big dot com».
             if (nameDot === "" && sign === " at ") continue;
             if (nameDot === "" && sign === " @ " && dot === ".") {
-              if (["no", "mt"].includes(domain[0])) continue;
+              if (["no", "mt"].includes(domain.join("."))) continue;
             }
             const address = `ana${nameDot}ficticia${sign}${["ejemplo", ...domain].join(dot)}`;
             const text = `Escribe a ${address}`;
