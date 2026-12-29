@@ -3,7 +3,7 @@ import type { ProposalBlockItem, ProposalSnapshot } from "./proposal-types.ts";
 /**
  * What a saved version says of the whole proposal, for its PDF. The page and
  * the brief say the same with `proposalState` of the web; the test
- * `tests/proposal-coherence.test.ts` holds them together.
+ * `propuestas/coherence.test.ts` of the web holds them together.
  */
 
 type Amount = { value: string; system: string };
