@@ -475,6 +475,15 @@ describe("scrubPiiText (I1-06)", () => {
     "ana.ficticia (arroba) ejemplo (punto) no",
     "ana.ficticia [punto] prueba [arroba] ejemplo [punto] no",
     "ana.ficticia [punto] prueba [arroba] ejemplo [punto] lt",
+    "ana.ficticia arroba ejemplo.es",
+    "ana arroba ejemplo.edu.ar",
+    "ana punto ficticia arroba ejemplo punto es",
+    "ana [punto] ficticia arroba ejemplo.es",
+    "ana.ficticia arroba inf.ejemplo punto es",
+    "ana.ficticia arroba ejemplo [punto] es",
+    "ana.ficticia@ejemplo punto es",
+    "ana.ficticia [arroba] ejemplo punto es",
+    "ana.ficticia at ejemplo.es",
     "ana.ficticia arroba ejemplo punto be",
     "ana.ficticia at ejemplo dot edu dot ar",
   ])("removes a disguised address: %s", (address) => {
@@ -490,6 +499,8 @@ describe("scrubPiiText (I1-06)", () => {
     "Look at example.com for the exercises.",
     "Producto y = W @ x.reshape(3) en NumPy.",
     "Calcula W @ x.lt(0) en pandas.",
+    "Python 3.2 at python.org, e.g. at uni.edu.",
+    "Consulta la documentación at python.org.",
     "Decorador @app.route en Flask y operador (@) numpy.matmul.",
     "A look at the dot com bubble.",
     "Asigna z = A @ B.no y W @ df.at[0].",
@@ -505,7 +516,17 @@ describe("scrubPiiText (I1-06)", () => {
 
   it("reads long repeated fragments without backtracking", () => {
     const started = performance.now();
-    for (const part of ["a at a dot ", "a[punto]", "a@a.", "a @ ", "a.."])
+    for (const part of [
+      "a at a dot ",
+      "a[punto]",
+      "a@a.",
+      "a @ ",
+      "a..",
+      "a punto ",
+      "a arroba ",
+      "a.a at ",
+      "a arroba a punto ",
+    ])
       scrubPiiText(part.repeat(20_000));
     expect(performance.now() - started).toBeLessThan(2_000);
   });

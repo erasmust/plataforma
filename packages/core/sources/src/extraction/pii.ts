@@ -40,17 +40,25 @@ const EMAIL_PATTERN = new RegExp(
 // «x.lt(0)» is a comparison, not an address in Lithuania.
 const EMAIL_ENDING =
   "(?:es|com|org|edu|net|eu|info|cat|eus|gal|be|bg|ch|cy|cz|de|dk|ee|fi|fr|gr|hr|hu|ie|it|lt(?!\\()|lu|lv|mt|nl|pl|pt|ro|se|sk|tr|uk)(?![a-z0-9-])";
-const EMAIL_DOT = String.raw`(?:\.{1,3}|[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3})`;
+const EMAIL_BRACKET_DOT = String.raw`(?:\.{1,3}|[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3})`;
+const EMAIL_WORD_DOT = String.raw`[ \t]{1,3}(?:dot|punto)[ \t]{1,3}`;
 const EMAIL_AT = String.raw`[ \t]{0,3}(?:@|[[({<](?:at|arroba|@)[\])}>])[ \t]{0,3}`;
-// A known ending can be followed by the rest of the domain: «.edu.ar».
+// Each separator can be written its own way: «ana arroba uam.es».
+const EMAIL_DOMAIN = `(?:[a-z0-9-]{1,63}(?:${EMAIL_BRACKET_DOT}|${EMAIL_WORD_DOT})){1,8}${EMAIL_ENDING}`;
+// A known ending can be followed by the rest of the domain: «.edu.ar». After a
+// word it has to be short: «punto final» is prose.
+const EMAIL_REST = `(?:${EMAIL_BRACKET_DOT}[a-z0-9-]{1,63}(?![a-z0-9-])|${EMAIL_WORD_DOT}[a-z]{2,3}(?![a-z0-9-])){0,8}`;
 const DISGUISED_EMAIL_PATTERN = new RegExp(
-  `${EMAIL_LOCAL}${EMAIL_AT}(?:[a-z0-9-]{1,63}${EMAIL_DOT}){1,8}${EMAIL_ENDING}(?:${EMAIL_DOT}[a-z0-9-]{1,63}(?![a-z0-9-])){0,8}`,
+  `${EMAIL_LOCAL}${EMAIL_AT}${EMAIL_DOMAIN}${EMAIL_REST}`,
   "gi",
 );
 // Without brackets the words are ordinary prose: «look at the dot com bubble».
-// The English one needs a name that is not a plain word before it.
+// The English one needs a name that is not a plain word before it, and one with
+// letters around a dot if the domain is written as usual: «3.2 at python.org».
+const EMAIL_PROSE =
+  "(?!(?:an?|the|every|each|any|this|that|y|e|o|el|la|un|una|con|en|de)[ \\t])";
 const SPELLED_EMAIL_PATTERN = new RegExp(
-  String.raw`(?<![a-z0-9._%+-])(?:(?=[a-z%+-]{0,64}[0-9._])[a-z0-9._%+-]{1,64}[ \t]{1,3}at|[a-z0-9._%+-]{1,64}[ \t]{1,3}arroba)[ \t]{1,3}(?!(?:an?|the|every|each|any|this|that|y|e|o|el|la|un|una|con|en|de)[ \t])[a-z0-9.-]{1,63}(?:[ \t]{1,3}(?:dot|punto)[ \t]{1,3}[a-z0-9-]{1,63}){0,3}[ \t]{1,3}(?:dot|punto)[ \t]{1,3}${EMAIL_ENDING}(?:[ \t]{1,3}(?:dot|punto)[ \t]{1,3}[a-z]{2,3}(?![a-z0-9-])){0,3}`,
+  String.raw`(?:(?:(?<![a-z0-9._%+-])[a-z0-9_%+-]{1,64}${EMAIL_WORD_DOT}){0,3}${EMAIL_LOCAL}[ \t]{1,3}arroba[ \t]{1,3}${EMAIL_PROSE}${EMAIL_DOMAIN}|(?<![a-z0-9._%+-])(?:(?=[a-z%+-]{0,64}[0-9._])[a-z0-9._%+-]{1,64}[ \t]{1,3}at[ \t]{1,3}${EMAIL_PROSE}[a-z0-9.-]{1,63}(?:${EMAIL_WORD_DOT}[a-z0-9-]{1,63}){0,3}${EMAIL_WORD_DOT}${EMAIL_ENDING}|[a-z0-9_%+-]{0,63}[a-z][._][a-z][a-z0-9._%+-]{0,62}[a-z0-9][ \t]{1,3}at[ \t]{1,3}${EMAIL_PROSE}${EMAIL_DOMAIN}))${EMAIL_REST}`,
   "gi",
 );
 // The disguised ones first: the plain one would take only a part of them.
