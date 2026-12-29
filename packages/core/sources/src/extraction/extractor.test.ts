@@ -512,11 +512,36 @@ describe("scrubPiiText (I1-06)", () => {
     "removes an address with a note stuck to it and keeps the note: %s",
     (note) => {
       for (const sign of ["@", " @ ", " arroba ", "[arroba]"])
-        for (const ending of ["no", "mt", "at", "es", "gov", "edu"]) {
+        for (const ending of [
+          "no",
+          "mt",
+          "at",
+          "ge",
+          "to",
+          "es",
+          "gov",
+          "edu",
+        ]) {
           const text = `Escribe a ana.ficticia${sign}ejemplo.${ending}${note}`;
           expect(hasEmail(text)).toBe(true);
           expect(scrubPiiText(text).text).toBe(`Escribe a ${note}`);
         }
+    },
+  );
+
+  it.each(["at", "ge", "to", "is", "id", "in", "lt", "int"])(
+    "removes an address of a short host with a note: .%s",
+    (ending) => {
+      for (const note of [
+        "(tutoría)",
+        "[nota]",
+        "(Lunes)",
+        "(despacho 3)",
+        "[1]",
+      ])
+        expect(
+          scrubPiiText(`Escribe a ana.ficticia @ uni.${ending}${note}`).text,
+        ).toBe(`Escribe a ${note}`);
     },
   );
 
@@ -531,6 +556,8 @@ describe("scrubPiiText (I1-06)", () => {
     "Usa model.weight @ x.reshape(3) y model.weight @ x.mT.",
     "Compara df.a @ df.at[0] con df.a @ df.lt(0).",
     "Usa self.q @ self.k.mT[0] y model.weight @ x.to(device).",
+    "Usa model.weight @ input.to(device).",
+    "Usa model.weight @ inputs.to(torch.float32) y x.w @ batch.to('cuda').",
     "Python 3.2 at python.org, e.g. at uni.edu.",
     "Consulta la documentación at python.org.",
     "El operador arroba multiplica matrices. Se explica en el punto dos.",
