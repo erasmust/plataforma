@@ -171,6 +171,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 29/12/2026 · M6-34. Cada versión de la propuesta tiene un resumen para coordinación y sus dudas escritas como mensajes para copiar. Falta probarlo con una persona de coordinación.
 - 29/12/2026 · M6-30. Un formulario enviado antes de que cargue la página ya no pone la contraseña en la dirección, y Erasmo, si ya estaba abierto, no se lleva lo que se escribe en la página.
 - 29/12/2026 · I1-17. Las guías ya leídas se vuelven a comprobar cada 30 días, 5 por plan y ejecución. Si el texto cambia, entra otra captura en la cola de revisión (D51).
 - 29/12/2026 · M6-24. Cerrar sesión lleva a la entrada y avisa a las demás pestañas aunque otra respuesta diga antes que ya no hay sesión.
@@ -180,4 +181,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
 - 29/12/2026 · I1-17. Las guías de la URJC con la plantilla de 2026/27 vuelven a leerse: antes, una fila de tutorías podía dejar vacía la guía entera. En la UAM, un título pegado por el docente ya no corta el temario.
 - 29/12/2026 · M6-30. Erasmo responde a las preguntas del estudiante con sus datos y las citas, sin IA, desde un botón presente en todas sus pantallas, salvo la bienvenida. Falta probarlo con estudiantes.
-- 29/12/2026 · M6-03, M6-21 y M6-24. Inicio, el menú y Tu semestre hablan del mismo destino, el último que se abrió. La propuesta y el perfil preguntan antes de salir sin guardar, y un análisis anterior a un cambio lo dice y se puede repetir ahí mismo.
