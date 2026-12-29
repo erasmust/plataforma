@@ -2042,6 +2042,73 @@ function stripPiiInlineText(
   return dropped;
 }
 
+// A staff line that already has a value ends at its own block. The rest of the
+// name can follow in another one, where nothing says it belongs to a person.
+function stripWrappedNames(
+  root: HTMLElement,
+  { pii: rules, fields, excludeLinePatterns }: ConnectorExtractionProfile,
+) {
+  const wrapped = rules?.htmlWrappedName;
+  const labels = rules?.inlineLabelPatterns;
+  let ambiguous = false;
+  let dropped = 0;
+  if (!wrapped || !labels) return { dropped, ambiguous };
+  const academicLabels = Object.values(fields).flatMap((selectors) =>
+    selectors.flatMap(({ labelPattern }) => labelPattern ?? []),
+  );
+  // The whole term, which can take more than one line. Read once.
+  const fieldTerms = new Map<HTMLElement, boolean>();
+  const namesField = (term: HTMLElement | null) => {
+    if (!term) return false;
+    let known = fieldTerms.get(term);
+    if (known === undefined) {
+      const text = normalizeLine(term.structuredText.replace(/\s+/g, " "));
+      known = matchesAny(text.replace(/\s*:$/, ""), academicLabels);
+      fieldTerms.set(term, known);
+    }
+    return known;
+  };
+  const privateNodes = new Set<Node>();
+  let state: "label" | "name" | null = null;
+  extractInlineLinesFromElement(root, excludeLinePatterns, {
+    heading: () => {},
+    line: (line, nodes, block) => {
+      // Cells have their own rules.
+      if (block.closest("table")) state = null;
+      else if (isInlinePiiLine(line, labels))
+        state = isBarePiiLabel(line, labels) ? "label" : "name";
+      else if (state === "label") state = "name";
+      else if (state === "name") {
+        if (
+          wrapped.independent(line) ||
+          // A term that names a field, and not any other: it can be a surname.
+          namesField(block.closest("dt"))
+        ) {
+          state = null;
+          return;
+        }
+        ambiguous = true;
+        // Its own rules decide what hangs from a heading: without it, the text
+        // below would read as part of the section.
+        if (block.closest("h1,h2,h3,h4,h5,h6") || !wrapped.mayBeName(line)) {
+          state = null;
+          return;
+        }
+        for (const node of nodes) privateNodes.add(node);
+        dropped++;
+      }
+    },
+  });
+  // removeChild filters all siblings. Filter once even for a long list.
+  for (const parent of new Set([...privateNodes].map((n) => n.parentNode))) {
+    if (parent)
+      parent.childNodes = parent.childNodes.filter(
+        (node) => !privateNodes.has(node),
+      );
+  }
+  return { dropped, ambiguous };
+}
+
 function readRowCells(row: HTMLElement, excludeLinePatterns?: RegExp[]) {
   return rowCells(row)
     .map((node) => {
@@ -4002,10 +4069,13 @@ export function parseHtmlDocument(
       },
       profile.pii?.htmlSemanticSections ? { staffWalk: walk } : undefined,
     );
+  // Whole staff sections are already gone. Only loose lines are left.
+  const wrappedNames = stripWrappedNames(scopedRoot, profile);
   const inlinePatterns = profile.pii?.inlineLabelPatterns;
   const inlineLinePatterns = profile.pii?.inlineLinePatterns;
   let droppedPiiInlineZonesCount =
     embeddedZones +
+    wrappedNames.dropped +
     droppedNames.dropped +
     stripPiiLabeledGroups(
       scopedRoot,
@@ -4105,7 +4175,9 @@ export function parseHtmlDocument(
         )
       : undefined;
   const ambiguousNameBoundary =
-    droppedNames.ambiguous || structuredInlineFields?.ambiguousNameBoundary;
+    wrappedNames.ambiguous ||
+    droppedNames.ambiguous ||
+    structuredInlineFields?.ambiguousNameBoundary;
   return {
     ...(checkCredits ? { creditEvidenceInterrupted } : {}),
     ...(checkCodes ? { codeEvidenceInterrupted } : {}),

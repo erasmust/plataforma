@@ -42,7 +42,7 @@
 
 **Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Juan [recuperó el borrador del 03/12](https://github.com/erasmust/plataforma/issues/27#issuecomment-7889895128). Acordar la carpeta privada de solo lectura y cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente. Tras congelar el banco, ejecutar la evaluación de #35 y distinguir las pruebas simuladas de la medición del proveedor que se acuerde en Q-03. En el cotejo de los bloques, comprobar que el total de cada lado solo cuenta una vez cada asignatura de catálogo.
 
-**Lectura de guías (I1-17, #235, D48).** Los dos pilotos se leyeron el 29/12 en una base local. Repetir la extracción en `pruebas` con FU-01 `1.12.0` y FU-02 `1.6.0` y contrastarla en la cola. Las tablas del temario de la URJC se leen por celdas cuando el resto de la lectura no cambia. Los requisitos previos y la evaluación se recogen en los destinos (I1-21, #622, D49): acordar con Fernán quién mide las fichas y esperar a #616 para la migración.
+**Lectura de guías (I1-17, #235, D48).** Los dos pilotos se leyeron el 29/12 en una base local. Repetir la extracción en `pruebas` con FU-01 `1.13.0` y FU-02 `1.7.0` y contrastarla en la cola. Las tablas del temario de la URJC se leen por celdas cuando el resto de la lectura no cambia. Los requisitos previos y la evaluación se recogen en los destinos (I1-21, #622, D49): acordar con Fernán quién mide las fichas y esperar a #616 para la migración.
 
 **Pilotos de origen (#19).** Antes de decidir, cotejar los créditos y el periodo del listado con los de la extracción. Si el informe omite un valor por su formato, comprobarlo en el manifiesto privado. Al encolar con UAM o URJC, guardar el resumen y el manifiesto en archivos distintos y usar el JSON para la verificación sin conexión (#501). Si el listado UAM contiene filas contradictorias para el mismo código, contrastarlas en origen antes de repetir el descubrimiento. Comprobar por separado las guías con una extracción posterior a la decisión de su captura. En FU-01 1.11.0, cotejar la identificación y las citas con el original antes de decidir sobre las guías con el rótulo «Código Ético». Verificar los manifiestos con el curso y plan correspondientes antes de contrastar las guías en la cola de revisión con segundo factor. La cohorte y la vigencia del plan requieren comprobación aparte.
 
@@ -173,6 +173,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 29/12/2026 · I1-17. Se retiran los correos escritos con «[punto]» o con palabras y, en la UAM, el resto de un nombre que sigue en el párrafo siguiente.
 - 29/12/2026 · I1-11. En las pruebas de AGH, el lector distingue los créditos de las horas de la celda vecina y conserva ambas citas cuando dos declaraciones discrepan.
 - 29/12/2026 · M6-30. Un formulario enviado antes de que cargue la página ya no pone la contraseña en la dirección, y Erasmo, si ya estaba abierto, no se lleva lo que se escribe en la página.
 - 29/12/2026 · I1-17. Las guías ya leídas se vuelven a comprobar cada 30 días, 5 por plan y ejecución. Si el texto cambia, entra otra captura en la cola de revisión (D51).
@@ -182,4 +183,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 29/12/2026 · I1-21. Entra en el plan recoger requisitos previos y evaluación en las guías de destino, con cita y solo como información (D49).
 - 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
 - 29/12/2026 · I1-17. Las guías de la URJC con la plantilla de 2026/27 vuelven a leerse: antes, una fila de tutorías podía dejar vacía la guía entera. En la UAM, un título pegado por el docente ya no corta el temario.
-- 29/12/2026 · M6-30. Erasmo responde a las preguntas del estudiante con sus datos y las citas, sin IA, desde un botón presente en todas sus pantallas, salvo la bienvenida. Falta probarlo con estudiantes.
