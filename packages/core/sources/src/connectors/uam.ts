@@ -398,7 +398,7 @@ export const uamHtmlNormalizer: ContentNormalizer = {
         uamExtractionProfile.pii,
         parsed.textAnchors,
       );
-      const normalized = document.sections
+      const text = document.sections
         .map((section) =>
           section.heading
             ? `${section.heading}\n${section.text}`
@@ -406,7 +406,12 @@ export const uamHtmlNormalizer: ContentNormalizer = {
         )
         .filter((part) => part.length > 0)
         .join("\n\n");
-      if (!normalized.length) return null;
+      if (!text.length) return null;
+      // A withheld name leaves the same text as a guide that never had it, but
+      // only one of the two needs a review.
+      const normalized = document.ambiguousNameBoundary
+        ? `${text}\n\nnames:ambiguous`
+        : text;
       // A list and two competing statements may flatten to identical lines.
       // Include only the resolved declarations and their grouping after PII
       // removal. CSS paths, attributes and the translated tab are irrelevant.

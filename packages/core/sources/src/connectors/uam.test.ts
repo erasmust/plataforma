@@ -797,6 +797,37 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
     });
 
+    it("notices a guide that only gains the rest of a name", () => {
+      const read = (rest: string) =>
+        uamHtmlNormalizer.normalize({
+          bytes: Buffer.from(
+            guide(`<p>Profesora: Persona</p>${rest}<p>Tema 2. Grafos</p>`),
+            "latin1",
+          ),
+          contentType: "text/html",
+          url: "https://ejemplo.es/guia",
+        });
+      const added = read("<p>Reservada</p>");
+      expect(added).not.toBe(read(""));
+      expect(added).not.toContain("Reservada");
+    });
+
+    it("keeps the term that names an academic value", async () => {
+      const output = await extract(
+        "<p>Profesora: Persona</p><dl><dt>Semestre</dt><dd>Segundo semestre</dd></dl>",
+      );
+      expect(output.fields.contents).toContain("Semestre");
+      expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
+    it("withholds a long list of loose lines in one pass", async () => {
+      const started = performance.now();
+      await extract(
+        `<p>Profesora: Persona</p>${"Reservada<br>".repeat(4_000)}`,
+      );
+      expect(performance.now() - started).toBeLessThan(5_000);
+    });
+
     // Without the heading, what hangs from it would read as part of the topics.
     it.each([
       "<h4>Reservada Reservada</h4><p>Otra Persona, despacho 3</p>",
