@@ -6,6 +6,7 @@ import { Button } from "../../../../components/ui/button";
 import { formatCredits } from "../../_home/hero";
 import { joinCourses, StatusDot } from "../../analisis/_motor/motor-header";
 import { ReanalyzeButton } from "../../analisis/_motor/reanalyze-button";
+import { languageNames } from "../../languages";
 import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
 import { safeSourceHref } from "../../propuestas/proposal-ui";
 import { itemKey, PLAN_COURSE_ID } from "./join";
@@ -159,7 +160,11 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
           <JoinByHand
             key={course.key}
             originKey={course.key}
-            courses={plan.destinationEditions.map(itemFromCurrentEdition)}
+            courses={plan.destinationEditions.map((edition) => ({
+              ...itemFromCurrentEdition(edition),
+              languages: languageNames(edition.languages),
+            }))}
+            stay={plan.draft?.period ?? plan.context.period}
             used={(block?.destinationItems ?? []).map(itemKey)}
             joined={block !== null}
             taken={view.destinations
@@ -194,7 +199,7 @@ async function CourseFacts({ course }: { course: PlanCourse }) {
       {[
         `${formatCredits(course.credits)} ${course.system}`,
         course.languages?.length
-          ? course.languages.join(", ").toLocaleLowerCase("es")
+          ? languageNames(course.languages)
           : t("languageUnknown"),
         t("period", { value: course.period }),
       ].join(", ")}

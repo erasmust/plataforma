@@ -105,3 +105,20 @@ export function sharesLanguage(
 /** Whether something is taught in English, or null when it is not known. */
 export const taughtInEnglish = (guide: readonly string[]) =>
   sharesLanguage(guide, ["en"]);
+
+let spanish: Intl.DisplayNames | undefined;
+
+/**
+ * The languages of a guide in Spanish, for a sentence: «Norwegian» is
+ * «noruego». A text that is not understood whole stays as the guide has it.
+ */
+export function languageNames(guide: readonly string[]): string {
+  spanish ??= new Intl.DisplayNames("es", { type: "language" });
+  const names = guide.flatMap((value) => {
+    const codes = read(value);
+    return codes
+      ? [...codes].map((code) => spanish?.of(code) ?? value)
+      : [value.trim()];
+  });
+  return [...new Set(names)].join(", ");
+}

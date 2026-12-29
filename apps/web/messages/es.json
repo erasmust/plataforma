@@ -2413,6 +2413,8 @@
     "sin_asignaturasTitle": "Primero, tus asignaturas",
     "sin_asignaturasBody": "Elige las asignaturas que quieres cursar fuera y aquí las unirás con las del destino.",
     "sin_asignaturasAction": "Elegir asignaturas",
+    "periodInline": "{value, select, S1 {primer semestre} S2 {segundo semestre} anual {curso completo} other {periodo sin confirmar}}",
+    "otherSemester": "No coincide con tu estancia",
     "courseTaken": "Ya está en otra unión: se juntarán y quedarán sin evaluar."
   },
   "StudentAgreementTables": {
