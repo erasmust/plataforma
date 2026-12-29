@@ -99,7 +99,7 @@ async function Plan({
       />
       <HomeAnalysisWatcher
         watched={plan.watched}
-        destinationId={plan.destination.id}
+        destinationId={plan.destination.saved ? plan.destination.id : null}
       />
       {/* Also without `destino`: a new or failed analysis must not take the
           student to another semester when the page is drawn again. */}

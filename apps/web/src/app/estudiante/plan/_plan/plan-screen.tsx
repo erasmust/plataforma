@@ -59,6 +59,7 @@ export async function PlanScreen({
         academicYear: context.academicYear,
         period: context.period,
       }}
+      saved={destination.saved}
       analysisId={plan.analysis?.id ?? null}
       selected={view.origins.find((o) => o.selected)?.key ?? null}
       origins={plan.originEditions.map(itemFromCurrentEdition)}

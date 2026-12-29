@@ -88,6 +88,7 @@ export function usePlan(): Actions {
 export function PlanActions({
   draft,
   empty,
+  saved,
   analysisId,
   selected,
   origins,
@@ -102,6 +103,8 @@ export function PlanActions({
     academicYear: string | null;
     period: MobilityPeriod;
   };
+  /** Whether the destination is among the saved ones, to come back to it. */
+  saved: boolean;
   analysisId: string | null;
   /** The course in view, which stays in view after a change. */
   selected: string | null;
@@ -221,7 +224,7 @@ export function PlanActions({
     setSending(false);
     setMessage(next);
     // Also after a refusal: the table was not what the server has.
-    keepDestination(empty.destinationInstitutionId, from);
+    if (saved) keepDestination(empty.destinationInstitutionId, from);
     refresh(() => router.refresh());
   }
 
