@@ -1,10 +1,12 @@
 # Estado del proyecto
 
-**Actualizado:** 28/12/2026
+**Actualizado:** 29/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
 ## Siguiente paso
+
+**Recorrido de la UAM (D52).** Es lo primero. Completar en pruebas, con Ciencia e Ingeniería de Datos y dos destinos, el camino desde el perfil hasta la propuesta. Falta elegir los dos destinos y repartir el trabajo. Después se decide dónde se abre el piloto con estudiantes.
 
 **Interfaz del estudiante (M6-23 a M6-25, #541).** La interfaz del estudiante se integró en #578 y está en pruebas. Contrastar con estudiantes si entienden que unir una asignatura a mano la deja sin evaluar. El rediseño de la portada queda para después (#197). En Fuentes (#582), comprobar en móvil que los dominios largos se leen completos sin tapar los créditos.
 
