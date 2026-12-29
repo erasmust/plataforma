@@ -114,7 +114,11 @@ describe("English teaching guides (I1-17)", () => {
   });
 
   // Fictitious content in the layout the university uses since 2026/27.
-  const currentTemplate = (syllabus: string[], closing: string[] = []) =>
+  const currentTemplate = (
+    syllabus: string[],
+    closing: string[] = [],
+    activities: string[] = [],
+  ) =>
     buildSyntheticPdf({
       pages: [
         [
@@ -136,6 +140,7 @@ describe("English teaching guides (I1-17)", () => {
         ],
         [
           "IV.B.-Actividades formativas",
+          ...activities,
           "Tutorías académicas AF7- Tutorías",
           "Clases de teoría AF1- Clase",
           "V.-Tiempo de trabajo del alumnado (30h grado y 25h máster)",
@@ -144,6 +149,7 @@ describe("English teaching guides (I1-17)", () => {
           "Tutorías académicas Semana 1 a Semana 15",
           "VII.-Método de evaluación",
           "Examen final 60%",
+          "VIII.-Recursos y materiales didácticos",
           ...closing,
           "IX.-Profesorado",
           "Nombre y apellidos Persona Reservada",
@@ -248,10 +254,10 @@ describe("English teaching guides (I1-17)", () => {
   });
 
   describe("a possible name in sections that no field reads", () => {
-    const read = (syllabus: string[], closing?: string[]) =>
+    const read = (...content: Parameters<typeof currentTemplate>) =>
       extractDocument(
         {
-          bytes: currentTemplate(syllabus, closing),
+          bytes: currentTemplate(...content),
           sourceUrl: "https://urjc.test/guia?txtAsignatura=99990001",
         },
         urjcExtractionProfile,
@@ -268,11 +274,43 @@ describe("English teaching guides (I1-17)", () => {
 
     it("still removes a tutor named there", async () => {
       const result = await read(topics, [
-        "V.-Tiempo de trabajo del alumnado",
-        "Tutor: Persona Reservada",
+        "Profesora responsable: Persona Reservada",
       ]);
       expect(JSON.stringify(result)).not.toMatch(/Persona|Reservada/);
     });
+
+    // The label comes after the value that the syllabus ends with.
+    it.each([
+      ["Profesora responsable"],
+      ["Tutor"],
+      ["Tutorías"],
+      ["Nombre y apellidos"],
+      ["Tipo Descripción", "Profesora responsable"],
+    ])(
+      "keeps the review for a label across the boundary: %s",
+      async (...rows) => {
+        const result = await read([...topics, "Persona Reservada"], [], rows);
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+      },
+    );
+
+    it.each([
+      ["V.- Recursos hídricos"],
+      ["VI.-Metodología de la investigación"],
+      ["V.-Tiempo de trabajo y salario"],
+      ["VII.-Método de evaluación"],
+    ])(
+      "keeps the review when the topic %s cuts the syllabus",
+      async (topic) => {
+        const result = await read([...topics, topic, "Presas"]);
+        expect(result.fields.contents).not.toContain("Presas");
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+      },
+    );
 
     it.each([
       ["in the syllabus", [...topics, "Tutor: Persona Reservada"], []],

@@ -571,10 +571,15 @@ export type ConnectorExtractionProfile = {
     placeholderPatterns?: RegExp[];
   };
   /**
-   * Headings of the closing sections that no field reads. Private rows there are
-   * removed like anywhere else, but do not send the guide to review.
+   * The closing sections of the template, which no field reads. Private rows
+   * there are removed like anywhere else, but do not send the guide to review.
    */
-  pdfUnreadTail?: RegExp;
+  pdfUnreadTail?: {
+    /** Complete headings, in order. Only the last one may be missing. */
+    headings: RegExp[];
+    /** A row that mentions tutoring and names nobody. */
+    unnamedRow: RegExp;
+  };
   /** Two complete margin items at the left edge, before unrelated body text. */
   pdfSignaturePair?: { issuer: RegExp; stamp: RegExp };
   /** 1-based PDF page numbers to skip entirely as declared PII directories. */

@@ -1594,11 +1594,15 @@ function pdfRowEvidence(
   return { rows, courses };
 }
 
+// A table can be read with the value before its label, across the boundary.
+const TAIL_BOUNDARY_ROWS = 3;
+
 /**
  * Whether the doubt about a name comes only from closing sections that no field
- * reads. The sections before them are sanitized again on their own, so a doubt
- * there still counts. Any other heading after them, or a quote taken from them,
- * keeps the review.
+ * reads. They must follow the syllabus with the exact headings of the template,
+ * once and in order: a topic may look like one of them and cut the syllabus.
+ * The sections before them are sanitized again with the rows at the boundary,
+ * so a doubt there still counts.
  */
 function ambiguousOnlyInUnreadTail(
   document: StructuredDocument,
@@ -1607,17 +1611,73 @@ function ambiguousOnlyInUnreadTail(
 ) {
   const tail = profile.pdfUnreadTail;
   if (!tail || document.format !== "pdf") return false;
-  const unread = (heading: string | null) =>
-    !!heading && matchesRegex(heading, tail);
-  const start = document.sections.findIndex(({ heading }) => unread(heading));
+  const { sections } = document;
+  const position = ({ heading }: { heading: string | null }) =>
+    heading
+      ? tail.headings.findIndex((pattern) => matchesRegex(heading, pattern))
+      : -1;
+  const start = sections.findIndex((section) => position(section) === 0);
+  const first = sections[start];
+  const syllabus = sections[start - 1]?.heading;
   if (
-    start <= 0 ||
-    !document.sections.slice(start).every(({ heading }) => unread(heading)) ||
-    fragments.some(({ locator }) => unread(locator.section))
+    !first ||
+    !syllabus ||
+    !profile.fields.contents?.some(
+      ({ sectionHeadingPattern }) =>
+        sectionHeadingPattern && matchesRegex(syllabus, sectionHeadingPattern),
+    ) ||
+    sections.slice(0, start).some((section) => position(section) >= 0)
   )
     return false;
+  let last = 0;
+  for (const section of sections.slice(start)) {
+    const next = position(section);
+    // A heading repeats only when its section continues on another page.
+    if (next !== last && next !== last + 1) return false;
+    last = next;
+  }
+  if (last < tail.headings.length - 2) return false;
+  if (
+    fragments.some(({ locator }) => position({ heading: locator.section }) >= 0)
+  )
+    return false;
+
+  const unnamed = first.lines.findIndex((line) =>
+    matchesRegex(line, tail.unnamedRow),
+  );
+  const end = Math.min(
+    unnamed < 0 ? first.lines.length : unnamed,
+    TAIL_BOUNDARY_ROWS,
+  );
+  const within = (rows?: number[]) => rows?.filter((row) => row < end);
+  const lines = first.lines.slice(0, end);
+  const { pdfPersonalCells: cells } = first;
+  const boundary: StructuredSection = {
+    ...first,
+    lines,
+    text: lines.join("\n"),
+    pairs: [],
+    ...(first.pdfRoleEnds ? { pdfRoleEnds: within(first.pdfRoleEnds) } : {}),
+    ...(first.pdfLineBreaks
+      ? { pdfLineBreaks: within(first.pdfLineBreaks) }
+      : {}),
+    ...(cells
+      ? {
+          pdfPersonalCells: {
+            heading: cells.heading,
+            rows: within(cells.rows) ?? [],
+            ...(cells.tutoringRows
+              ? { tutoringRows: within(cells.tutoringRows) }
+              : {}),
+            ...(cells.inlinePrefixRows
+              ? { inlinePrefixRows: within(cells.inlinePrefixRows) }
+              : {}),
+          },
+        }
+      : {}),
+  };
   const read = sanitizeDocumentPii(
-    { ...document, sections: document.sections.slice(0, start) },
+    { ...document, sections: [...sections.slice(0, start), boundary] },
     profile.pii,
     undefined,
     profile.pdfPeriodEvidence?.heading,

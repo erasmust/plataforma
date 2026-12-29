@@ -124,10 +124,19 @@ const contentsHeadings = [contentsHeading, /contenidos?/i];
 const trainingActivities =
   /^IV\s*\.\s*B\s*\.?\s*[-–—]\s*(?:actividades formativas|training activities)\s*[:.]?$/iu;
 
-// Hours, weekly plan, assessment rules, resources and staff: tutoring rows
-// there name nobody, and no field reads them.
-const unreadTail =
-  /^(?:IV\s*\.\s*B|V|VI|VII|VIII|IX)\s*\.?\s*[-–—]\s*(?:actividades formativas|training activities|tiempo de trabajo|metodolog[ií]a|m[eé]todos? de evaluaci[oó]n|recursos|profesorado)(?!\p{L})/iu;
+// Hours, weekly plan, assessment, resources and staff. No field reads them.
+const unreadTail: ConnectorExtractionProfile["pdfUnreadTail"] = {
+  headings: [
+    trainingActivities,
+    /^V\s*\.\s*[-–—]\s*Tiempo de trabajo del alumnado(?: \(30h grado y 25h máster\))?$/iu,
+    /^VI\s*\.\s*[-–—]\s*Metodología y plan de trabajo$/iu,
+    /^VII\s*\.\s*[-–—]\s*Método de evaluación$/iu,
+    /^VIII\s*\.\s*[-–—]\s*Recursos y materiales didácticos$/iu,
+    /^IX\s*\.\s*[-–—]\s*(?:Profesorado|Tutores académicos)$/iu,
+  ],
+  unnamedRow:
+    /^(?:Tutorías académicas|Otras actividades) (?:AF ?\d{1,2} ?[-–.]? ?)?\(?Tutor[ií]as\)?\.?$/u,
+};
 
 function languageComparisonKey(text: string): string {
   const name = text.toLowerCase().replace(/\.$/, "");
