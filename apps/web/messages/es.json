@@ -1686,7 +1686,7 @@
     "draftVersions": "{number, plural, =0 {Sin versiones} other {Última versión: v#}}",
     "draftBlocks": "{count, plural, =0 {Sin equivalencias} one {# equivalencia} other {# equivalencias}}",
     "colProposal": "Propuesta",
-    "versionContents": "{blocks, plural, =0 {Sin equivalencias} one {# equivalencia} other {# equivalencias}}{doubts, plural, =0 {} one { · # duda abierta} other { · # dudas abiertas}}",
+    "versionContents": "{blocks, plural, =0 {Sin equivalencias} one {# equivalencia} other {# equivalencias}}{doubts, plural, =0 {} one { · # duda apuntada} other { · # dudas apuntadas}}",
     "loading": "Cargando la propuesta…",
     "newLede": "Una propuesta por destino. Podrás cambiarla cuando quieras."
   },
@@ -1758,7 +1758,7 @@
   "StudentProposalVersions": {
     "title": "Versiones",
     "item": "Versión {number} · {date}",
-    "meta": "Fija, no cambia · {blocks, plural, one {# equivalencia} other {# equivalencias}}{doubts, plural, =0 {} one { · # duda abierta} other { · # dudas abiertas}}",
+    "meta": "Fija, no cambia · {blocks, plural, one {# equivalencia} other {# equivalencias}}{doubts, plural, =0 {} one { · # duda apuntada} other { · # dudas apuntadas}}",
     "empty": "Todavía no has guardado ninguna versión. Cada versión es una copia fija del borrador, con su PDF «NO OFICIAL».",
     "changesTitle": "Cambios frente a la v{number}",
     "noChanges": "Mismas asignaturas en cada equivalencia que en la última versión.",
