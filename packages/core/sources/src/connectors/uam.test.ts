@@ -734,6 +734,47 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       expect(output.fields.contents).toBe("Grafos\n\nCaminos");
     });
 
+    // Sanitizing does not know every way to name a person. Doubt means review.
+    it.each([
+      "<h4>Profesores</h4><p>Persona Reservada</p>",
+      "<h4>Profesora:</h4><h4>Persona Reservada</h4>",
+      "<h4>Profesorado</h4><h4>Persona Reservada</h4><p>Despacho 1</p>",
+      "<h4>Profesora Persona Reservada</h4>",
+      "<h4>Responsable</h4><p>Persona Reservada</p>",
+      "<h4>Tutorías</h4><p>Persona Reservada</p>",
+      "<h4>Coordinación</h4><p>Persona Reservada</p>",
+      "<h4>Contacto</h4><p>Persona Reservada</p>",
+      "<h4>Dra. Persona Reservada</h4>",
+      "<h4>Impartido por Persona Reservada</h4>",
+      "<h4>Persona Reservada</h4>",
+      "<h4>Reservada, Persona de la</h4>",
+      "<h4>Grafos</h4><p>Dr. Persona Reservada</p>",
+      "<h4>Grafos</h4><h5>Persona Reservada</h5>",
+    ])("withholds a possible person and asks for review: %s", async (block) => {
+      const output = await extract(`<p>Programa</p>${block}`);
+      expect(output.fields.contents).toContain("Programa");
+      expect(JSON.stringify([output.fields, output.fragments])).not.toMatch(
+        /Persona|Reservada/,
+      );
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:contents:incomplete_section",
+      );
+    });
+
+    it.each([
+      ["another section", "<h4>1.14. Referencias</h4><p>Ajeno</p>"],
+      ["a bibliography", "<h4>Bibliografía</h4><p>Ajeno</p>"],
+      ["an assessment", "<h4>4. Evaluación</h4><p>Ajeno</p>"],
+      ["a topic outside the section", "<h3>Tema 2</h3><p>Ajeno</p>"],
+      ["a redacted heading", "<h4>+34 914 971 234</h4><p>Ajeno</p>"],
+    ])("stops before %s and says a part may be missing", async (_, block) => {
+      const output = await extract(`<h4>Grafos</h4><p>Caminos</p>${block}`);
+      expect(output.fields.contents).toBe("Grafos\n\nCaminos");
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:contents:incomplete_section",
+      );
+    });
+
     it.each(["Profesorado", "Coordinador/a de la asignatura"])(
       "drops a private %s block pasted among the topics",
       async (heading) => {

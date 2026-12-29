@@ -48,6 +48,7 @@ import type {
   QualityReport,
   StructuredDocument,
   StructuredSection,
+  SubsectionRules,
 } from "./types.ts";
 import { parseXlsxDocument } from "./xlsx-parser.ts";
 
@@ -397,21 +398,23 @@ function academicParts(
 
 /**
  * A section followed by the ones nested under it, as they read in the page.
- * Runs on the sanitized document, so private subsections are already gone.
+ * Sanitizing only knows some private labels, so an unsafe heading or line ends
+ * the reading here and the field goes to review instead of guessing.
  */
 function sectionWithSubsections(
   document: StructuredDocument,
   index: number,
   profile: ConnectorExtractionProfile,
-): CandidateMatch[] {
+  subsections: SubsectionRules,
+): { parts: CandidateMatch[]; incomplete: boolean } {
   const parent = document.sections[index];
-  if (!parent) return [];
-  const headings = Object.values(profile.fields).flatMap((rules) =>
+  const parts: CandidateMatch[] = [];
+  if (!parent) return { parts, incomplete: false };
+  const fieldHeadings = Object.values(profile.fields).flatMap((rules) =>
     rules.flatMap(({ sectionHeadingPattern }) =>
       sectionHeadingPattern ? [sectionHeadingPattern] : [],
     ),
   );
-  const parts: CandidateMatch[] = [];
   const append = (section: StructuredSection) => {
     const text = section.text.trim();
     if (text)
@@ -419,33 +422,40 @@ function sectionWithSubsections(
   };
   append(parent);
   for (const section of document.sections.slice(index + 1)) {
+    const { heading } = section;
+    // A heading that declares a field is read by its own rule.
+    if (heading && matchesAnyRegex(heading, fieldHeadings)) break;
     const nested =
       section.path.length > parent.path.length &&
       parent.path.every((title, depth) => section.path[depth] === title);
-    // A heading that declares a field is read by its own rule.
+    if (!nested && heading && matchesRegex(heading, subsections.nextSection))
+      break;
     if (
       !nested ||
-      !section.heading ||
-      section.path
-        .slice(parent.path.length)
-        .some((title) =>
-          headings.some((heading) => matchesRegex(title, heading)),
-        )
+      !heading ||
+      subsections.unsafeHeading(heading) ||
+      section.lines.some((line) =>
+        line.split("\n").some((part) => subsections.unsafeLine(part)),
+      )
     )
-      break;
+      return { parts, incomplete: true };
     parts.push({
-      text: section.heading,
+      text: heading,
       locator: {
         page: section.page,
         section: parent.heading,
         selector: section.selector,
         startOffset: 0,
-        endOffset: section.heading.length,
+        endOffset: heading.length,
       },
     });
     append(section);
   }
-  return parts;
+  return { parts, incomplete: false };
+}
+
+function matchesAnyRegex(text: string, patterns: readonly RegExp[]) {
+  return patterns.some((pattern) => matchesRegex(text, pattern));
 }
 
 function findRuleMatches(
@@ -460,6 +470,7 @@ function findRuleMatches(
   onRunningHeaderOnly?: () => void,
   creditRows?: PdfRows,
   periodClauses?: ReadonlyMap<string, CalendarRange[]>,
+  onIncompleteSection?: () => void,
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -499,7 +510,14 @@ function findRuleMatches(
         section.heading &&
         matchesRegex(section.heading, rule.sectionHeadingPattern)
       ) {
-        candidates.push(...sectionWithSubsections(cleanDoc, index, profile));
+        const { parts, incomplete } = sectionWithSubsections(
+          cleanDoc,
+          index,
+          profile,
+          rule.includeSubsections,
+        );
+        candidates.push(...parts);
+        if (incomplete) onIncompleteSection?.();
         continue;
       }
       if (
@@ -1829,6 +1847,7 @@ export async function extractDocument(
     let matchedRule: FieldExtractionRule | null = null;
     let matches: CandidateMatch[] = [];
     let hadRunningHeaderOnly = false;
+    let incompleteSection = false;
     let detachedTitle = false;
     let codeCells: ReturnType<typeof pdfCodeCells> | undefined;
     for (const rule of rules) {
@@ -1896,6 +1915,9 @@ export async function extractDocument(
           : undefined,
         field === "credits" ? pdfRows : undefined,
         isMultiPartField(field) ? pdfPeriods?.clauses : undefined,
+        () => {
+          incompleteSection = true;
+        },
       );
       if (found.length > 0) {
         // A repeated heading inside the opening identity block should
@@ -1964,6 +1986,8 @@ export async function extractDocument(
         continue;
       }
     }
+    if (incompleteSection)
+      doubtfulFields.push({ field, reason: "incomplete_section" });
     if (matches.length === 0 || !matchedRule) {
       if (detachedTitle) unlocatable.add("title");
       if (hadRunningHeaderOnly) {
@@ -2274,7 +2298,8 @@ export async function extractDocument(
       issue.reason === "conditional_period" ||
       issue.reason === "unlocatable_evidence" ||
       issue.reason === "conflicting_values" ||
-      issue.reason === "repeated_header_only"
+      issue.reason === "repeated_header_only" ||
+      issue.reason === "incomplete_section"
     ) {
       reasons.push(`doubtful:${issue.field}:${issue.reason}`);
     }
