@@ -2532,6 +2532,7 @@
     "noneOut": "{count, plural, one {Otra se da en otro periodo, en un idioma que no está en tu perfil o no la admite una norma.} other {Otras # se dan en otro periodo, en un idioma que no está en tu perfil o no las admite una norma.}}",
     "doubt_idioma_fuera": "{courses} {count, plural, one {se da} other {se dan}} en un idioma que no está en tu perfil.",
     "doubt_sin_comun": "No vemos nada en común con {courses}.",
+    "doubt_comun_en_parte": "Coincide solo en parte con {courses}. Mira en la guía cuánto le dedica.",
     "doubt_origen_sin_materia": "No reconocemos la materia de {courses}: {count, plural, one {compárala} other {compáralas}} tú con esta.",
     "doubt_origen_sin_guia": "No tenemos la guía de {courses} para compararla."
   },
