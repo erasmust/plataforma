@@ -1,8 +1,10 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { forgetStudent } from "./forget-browser";
 import { OTHER_ACCOUNT_STATUS } from "./page-account";
 import { returnPath } from "./return-path";
+import { welcomeAnswers } from "./welcome-answers";
 
 /**
  * Why the page can no longer be used: nobody is signed in, or somebody else
@@ -26,6 +28,9 @@ function set(value: Interruption | null) {
     const dropped = pending;
     pending = new AbortController();
     dropped.abort();
+    // The cookie may already be of whoever is signed in now.
+    if (value.reason === "ended") forgetStudent();
+    else welcomeAnswers.forget();
   }
   for (const listener of listeners) listener();
 }

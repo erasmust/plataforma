@@ -18,7 +18,10 @@ import {
 import { Alert } from "../../../../components/ui/alert";
 import { Button } from "../../../../components/ui/button";
 import { accountFetch } from "../../../../lib/account-fetch";
-import { reportSessionEnded } from "../../../../lib/session-ended";
+import {
+  reportSessionEnded,
+  useInterruption,
+} from "../../../../lib/session-ended";
 import { welcomeAnswers } from "../../../../lib/welcome-answers";
 import { Icon } from "../../_home/icons";
 import {
@@ -180,12 +183,14 @@ function WelcomeQuestions({
   const [reached, setReached] = useState<WelcomeScreen>(
     restored?.reached ?? first,
   );
+  // They went with the session; the ones on the page stay if it comes back.
+  const interrupted = useInterruption() !== null;
   useEffect(() => {
-    if (hydrated && draft.institutionId)
+    if (hydrated && !interrupted && draft.institutionId)
       welcomeAnswers.write(
         storeAnswers(accountId, { draft, confirmedDegreeId, reached }),
       );
-  }, [hydrated, accountId, draft, confirmedDegreeId, reached]);
+  }, [hydrated, interrupted, accountId, draft, confirmedDegreeId, reached]);
   const requested = searchParams.get("paso");
   const screen = resolveScreen(
     requested,

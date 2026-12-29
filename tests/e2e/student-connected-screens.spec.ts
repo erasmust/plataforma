@@ -78,7 +78,7 @@ test("changing the period asks to analyse again, on the analysis and in its list
   await row.getByRole("link").click();
   await expect(
     page.getByText(
-      "Has guardado cambios en tus asignaturas o en tu perfil después de este análisis.",
+      "Has guardado tus asignaturas o tu perfil después de este análisis.",
     ),
   ).toBeInViewport();
   const again = page.getByRole("button", { name: "Volver a analizar" });
@@ -101,6 +101,9 @@ test("the editor of a proposal asks before losing changes, and only then", async
 
   await menu(page).getByRole("link", { name: "Calendario" }).click();
   await expect(ask).toBeVisible();
+  await expect(
+    ask.getByRole("button", { name: "Seguir editando" }),
+  ).toBeFocused();
   await ask.getByRole("button", { name: "Seguir editando" }).click();
   await expect(field).toHaveValue("Un título sin guardar");
   expect(page.url()).toBe(address);
@@ -131,6 +134,125 @@ test("the editor of a proposal asks before losing changes, and only then", async
   await menu(page).getByRole("link", { name: "Calendario" }).click();
   await ask.getByRole("button", { name: "Salir sin guardar" }).click();
   await expectPath(page, "/estudiante/plazos");
+});
+
+test("a doubt that was written and not added is not lost without asking", async ({
+  page,
+}) => {
+  await openDemo(page);
+  await page.goto("/estudiante");
+  await card(page).click();
+  await page.getByText("Editar la propuesta", { exact: true }).click();
+  const doubt = page.locator("#new-doubt");
+  await doubt.fill("¿Cuenta el laboratorio?");
+  const ask = page.getByRole("dialog", { name: "¿Salir sin guardar?" });
+  await menu(page).getByRole("link", { name: "Calendario" }).click();
+  await ask.getByRole("button", { name: "Seguir editando" }).click();
+  await expect(doubt).toHaveValue("¿Cuenta el laboratorio?");
+  await doubt.fill(" ");
+  await menu(page).getByRole("link", { name: "Calendario" }).click();
+  await expectPath(page, "/estudiante/plazos");
+});
+
+test("without a session only its notice is open, and nothing of the student stays in the browser", async ({
+  page,
+}) => {
+  const { bologna } = await openDemo(page);
+  const remembered = async () =>
+    (await page.context().cookies()).some((c) => c.name === "destino-actual");
+  await page.goto(`/estudiante?destino=${bologna}`);
+  await expect.poll(remembered).toBe(true);
+  await card(page).click();
+  await page.getByText("Editar la propuesta", { exact: true }).click();
+  await page.getByText("Datos de la propuesta", { exact: true }).click();
+  await page.getByLabel("Título de la propuesta").fill("Sin guardar");
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(
+    "**/api/estudiante/propuestas/borradores/*",
+    async (route) => {
+      await held;
+      await route.fulfill({ status: 401, json: { error: "unauthenticated" } });
+    },
+  );
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  // It waits for the answer, which is that there is no session.
+  await menu(page).getByRole("link", { name: "Calendario" }).click();
+  answer();
+  await expect(
+    page.getByRole("dialog", { name: "Tu sesión ha terminado" }),
+  ).toBeVisible();
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  expect(await remembered()).toBe(false);
+});
+
+test("signing out forgets the destination", async ({ page }) => {
+  const { bologna } = await openDemo(page);
+  const remembered = async () =>
+    (await page.context().cookies()).some((c) => c.name === "destino-actual");
+  await page.goto(`/estudiante/plan?destino=${bologna}`);
+  await expect.poll(remembered).toBe(true);
+  // Expired with no page open to see it.
+  const mine = await page.context().cookies();
+  await page.context().clearCookies({ name: /session/ });
+  await page.goto("/estudiante");
+  await expectPath(page, "/entrar");
+  await expect.poll(remembered).toBe(false);
+  await page.context().addCookies(mine);
+  await page.goto("/cuenta/seguridad");
+  await expect.poll(remembered).toBe(true);
+  await page
+    .locator("main")
+    .getByRole("button", { name: "Cerrar sesión" })
+    .click();
+  await expectPath(page, "/entrar");
+  await expect.poll(remembered).toBe(false);
+});
+
+test("a page that updates itself stays in its destination, whatever another tab opened", async ({
+  page,
+}) => {
+  test.slow();
+  const { userId, bologna, brno } = await openDemo(page);
+  const other = await page.context().newPage();
+  const views = [
+    ["/estudiante/plan", title(page, /^Tu semestre en Bolonia/)],
+    [
+      "/estudiante",
+      page.getByRole("region", { name: /^Tu semestre en Bolonia/ }),
+    ],
+  ] as const;
+  for (const [path, view] of views) {
+    await setAnalysis(userId, bologna, "running");
+    await other.goto(`/estudiante?destino=${bologna}`);
+    await expect
+      .poll(async () =>
+        (await page.context().cookies())
+          .find((c) => c.name === "destino-actual")
+          ?.value.endsWith(bologna),
+      )
+      .toBe(true);
+    await page.goto(path);
+    await expect(view).toBeVisible();
+    await other.goto(`/estudiante/plan?destino=${brno}`);
+    await expect
+      .poll(async () =>
+        (await page.context().cookies())
+          .find((c) => c.name === "destino-actual")
+          ?.value.endsWith(brno),
+      )
+      .toBe(true);
+    await page.bringToFront();
+    await setAnalysis(userId, bologna, "completed");
+    await expect(
+      page.getByText(`Bolonia ${DEMO} ya está analizado.`),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(new RegExp(`destino=${bologna}`));
+    await page.waitForTimeout(1_000);
+    await expect(view).toBeVisible();
+  }
 });
 
 test("the profile asks before losing changes, and not once they are undone", async ({

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { authClient } from "./auth-client";
+import { forgetStudent } from "./forget-browser";
 import {
   confirmSession,
   isSessionEnded,
@@ -10,7 +11,6 @@ import {
   reportSignedOut,
   reportUnchecked,
 } from "./session-ended";
-import { welcomeAnswers } from "./welcome-answers";
 
 /**
  * What a tab tells the others of the same browser: the account its page was
@@ -27,7 +27,7 @@ function channel(): BroadcastChannel | undefined {
 
 /** Once the server has closed the session, also when the account is deleted. */
 export function tellSignedOut(): void {
-  welcomeAnswers.forget();
+  forgetStudent();
   channel()?.postMessage(null satisfies Notice);
 }
 
@@ -84,6 +84,7 @@ export function useSessionWatch(
     let checkedAt = Date.now();
 
     const signedOut = () => {
+      forgetStudent();
       if (isPublic) router.refresh();
       else reportSignedOut();
     };
@@ -100,10 +101,7 @@ export function useSessionWatch(
 
     const onNotice = ({ data }: MessageEvent<Notice>) => {
       if (isSessionEnded()) return;
-      if (data === null) {
-        welcomeAnswers.forget();
-        signedOut();
-      }
+      if (data === null) signedOut();
       // That page may be the old one, so the server decides.
       else if (data !== accountId) void check();
     };

@@ -34,4 +34,21 @@ describe("reportSessionEnded", () => {
     expect(reportSessionEnded({ status: 412 })).toBe(true);
     expect(isSessionEnded()).toBe(true);
   });
+
+  it("forgets what the browser keeps of the student, but nothing of the next one", () => {
+    vi.stubGlobal("window", { location: { pathname: "/", search: "" } });
+    const removeItem = vi.fn();
+    vi.stubGlobal("sessionStorage", { removeItem });
+    const page = { cookie: "" };
+    vi.stubGlobal("document", page);
+
+    reportSessionEnded({ status: 412 });
+    expect(removeItem).toHaveBeenCalledWith("ea-welcome-answers");
+    expect(page.cookie).toBe("");
+
+    restoreSession();
+    reportSessionEnded({ status: 401 });
+    expect(removeItem).toHaveBeenCalledTimes(2);
+    expect(page.cookie).toMatch(/^destino-actual=; Path=\/; Max-Age=0/);
+  });
 });

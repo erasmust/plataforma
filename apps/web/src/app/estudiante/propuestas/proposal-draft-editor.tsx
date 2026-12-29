@@ -440,7 +440,11 @@ export function ProposalDraftEditor({
   return (
     <div className="flex flex-col gap-9">
       {/* Deleting it leaves the page on its own. */}
-      <UnsavedExit when={dirty && !deleting} saving={saving} />
+      <UnsavedExit
+        // A doubt that was written and not added would be lost too.
+        when={(dirty || newDoubt.trim() !== "") && !deleting}
+        saving={saving}
+      />
       {/* The save button is outside, linked by `form`: blocks and doubts have
           their own small forms, which cannot be nested in this one. */}
       <form id={FORM_ID} onSubmit={handleSave}>

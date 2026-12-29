@@ -119,7 +119,7 @@ describe("analysisList (M6-09, block 5)", () => {
       own("2026-12-09T10:00:00Z").map((r) => [r.destinationId, r.status]),
     ).toEqual([
       ["bo", "anterior"],
-      ["br", "a_revisar"],
+      ["br", "anterior"],
       ["lo", "sin_analisis"],
       ["tu", "fallido"],
       ["pz", "anterior"],

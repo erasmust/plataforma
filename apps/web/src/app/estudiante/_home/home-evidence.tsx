@@ -44,8 +44,10 @@ async function SourceLink({ href, label }: { href: string; label: string }) {
 
 async function BlockEvidence({
   ev,
+  destinationId,
 }: {
   ev: Extract<EvidenceView, { kind: "bloque" }>;
+  destinationId: string | null;
 }) {
   const t = await getTranslations("StudentHomeEvidence");
   const credits = (side: typeof ev.originCredits) =>
@@ -186,6 +188,7 @@ async function BlockEvidence({
           destination={ev.destination}
           blockIndex={ev.blockIndex}
           originTitles={ev.originTitles}
+          destinationId={destinationId}
         >
           <Button asChild variant="outline" className={BUTTON}>
             <Link href={ev.engineHref}>{t("openEngine")}</Link>
@@ -312,7 +315,7 @@ export async function HomeEvidence({
         )}
       </h3>
       {ev.kind === "bloque" ? (
-        <BlockEvidence ev={ev} />
+        <BlockEvidence ev={ev} destinationId={home.focus.destinationId} />
       ) : (
         <OtherEvidence ev={ev} />
       )}

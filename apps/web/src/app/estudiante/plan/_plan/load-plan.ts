@@ -75,9 +75,7 @@ export async function loadPlan(
           ? await rememberedDestination(actor.userId)
           : null,
       saved,
-      // One that failed counts too, unlike in the home, which shows results: the
-      // page can be drawn again before the browser remembers the destination.
-      analysedAt: (id) => latest.get(id)?.completedAt?.getTime() ?? null,
+      latest: (id) => latest.get(id),
     }) ??
     ids[0] ??
     null;

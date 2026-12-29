@@ -1,3 +1,5 @@
+import type { AnalysisStatus } from "@ea/engine";
+
 /**
  * The destination the student opened or chose last, so that every page speaks
  * of the same one. A cookie of the browser session, because the pages are
@@ -32,29 +34,39 @@ export function inSavedOrder<
 
 /**
  * The destination a page speaks of when its address does not say. The last one
- * opened or chosen while it is still saved; if not, the one analysed last; if
- * there is none, the first one saved.
+ * opened or chosen while it is still saved; if not, the one with the latest
+ * result; without results, the one whose analysis ended last; if there is none,
+ * the first one saved.
  */
 export function currentDestination({
   remembered,
   saved,
-  analysedAt,
+  latest,
 }: {
   remembered: string | null | undefined;
   /** As `inSavedOrder`. */
   saved: readonly string[];
-  /** When its latest result was finished, or null without one. */
-  analysedAt: (destinationId: string) => number | null;
+  /** Its latest analysis. */
+  latest: (
+    destinationId: string,
+  ) => { status: AnalysisStatus; completedAt: Date | null } | null | undefined;
 }): string | null {
   if (remembered && saved.includes(remembered)) return remembered;
-  let best: string | null = null;
-  let bestAt = -1;
-  for (const id of saved) {
-    const at = analysedAt(id) ?? -1;
-    if (at > bestAt) {
-      bestAt = at;
-      best = id;
+  const last = (statuses: readonly AnalysisStatus[]) => {
+    let best: string | null = null;
+    let bestAt = -1;
+    for (const id of saved) {
+      const analysis = latest(id);
+      if (!analysis || !statuses.includes(analysis.status)) continue;
+      const at = analysis.completedAt?.getTime() ?? 0;
+      if (at > bestAt) {
+        bestAt = at;
+        best = id;
+      }
     }
-  }
-  return best ?? saved[0] ?? null;
+    return best;
+  };
+  return (
+    last(["completed", "needs_review"]) ?? last(["failed"]) ?? saved[0] ?? null
+  );
 }
