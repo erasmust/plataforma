@@ -1031,13 +1031,15 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
     expect(m3?.counts).toMatchObject({ extracted: 3, readyForReview: 3 });
     expect(JSON.stringify(logs)).toContain('"lastVisitFailed":1');
     expect(JSON.stringify(logs)).toContain("GUIDE_TEXT_MISSING");
+    const asked = () =>
+      requestLog.filter((r) => r.method === "POST").map((r) => r.code);
+    expect(asked()).toHaveLength(5);
     currentClockMs = Date.now() + 62 * DAY_MS;
     await runOneCycle();
-    expect(
-      requestLog.filter((r) => r.method === "POST" && r.code === visited[1])
-        .length,
-    ).toBeGreaterThan(1);
-    expect(JSON.stringify(logs)).toContain('"rechecked":2');
+    expect(asked().slice(5)).toEqual([visited[2], visited[0]]);
+    // Visits are dated by the database, so here all of them are still due.
+    await runOneCycle();
+    expect(asked().slice(7)).toEqual([visited[1], visited[2]]);
 
     // Structured logs contain verification summary and zero PII.
     const serializedLogs = JSON.stringify(logs);
