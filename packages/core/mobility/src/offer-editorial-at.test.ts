@@ -478,6 +478,131 @@ it("requires independent coverage of each history, including the annex", () => {
   });
 });
 
+for (const decision of ["rejected", "in_review", "published"] as const) {
+  it.each([-1n, 0n, 1n])(
+    `checks historical ${decision} at capture offset %s µs before extraction`,
+    (delta) => {
+      const { snapshot, guideHead } = trial("2026-27");
+      const [annex] = snapshot.data.captures;
+      const sister = snapshot.data.conditions[1];
+      if (!annex || !sister?.scopeCitation) throw Error("Missing annex");
+      const capturedAt = annex.capturedAt + 100n;
+      const captureId = "cap-south";
+      const extractionId = "ext-south";
+      const head = { ...guideHead, captureId, id: "south-head" };
+      snapshot.data.captures.push({
+        ...annex,
+        captureId,
+        capturedAt,
+        extractionId,
+        reviewId: head.id,
+        fragments: annex.fragments.filter((f) => f.id === "south"),
+      });
+      annex.fragments = annex.fragments.filter((f) => f.id !== "south");
+      snapshot.data.conditions[1] = {
+        ...sister,
+        scopeCitation: { ...sister.scopeCitation, extractionId },
+      };
+      snapshot.latestReviews.push(head);
+      const history = snapshot.reviewHistory;
+      history.completeCaptureIds.push(captureId);
+      history.decisions.push({ ...head });
+      const batch = [...requests, { scope: south, selection: [] }];
+      const baseline = inspect(now, snapshot, batch);
+      if (baseline.status !== "inspected") throw Error("Missing read");
+      expect(baseline.rows).toMatchObject([
+        { status: "ready", entries: [{ result: { status: "accredited" } }] },
+        { status: "ready", reference: { scope: south } },
+      ]);
+      const prior = {
+        id: "prior",
+        captureId,
+        decision,
+        decidedAt: capturedAt + delta,
+      };
+      const read = inspect(
+        now,
+        {
+          ...snapshot,
+          reviewHistory: {
+            ...history,
+            decisions: [...history.decisions, prior],
+          },
+        },
+        batch,
+      );
+      expect(read).toStrictEqual(
+        delta < 0n
+          ? { ...baseline, rows: [baseline.rows[0], unreviewed] }
+          : baseline,
+      );
+    },
+  );
+}
+
+for (const year of ["2025-26", "2026-27"] as const) {
+  it.each([false, true])(
+    `withholds a pre-capture ${year} history across extractions (reverse=%s)`,
+    (reverse) => {
+      const { snapshot, guideHead } = trial(year);
+      const guide = snapshot.data.captures[1];
+      if (!guide) throw Error("Missing guide");
+      guide.capturedAt += 100n;
+      snapshot.data.captures.push({
+        ...guide,
+        extractionId: "late",
+        extractedAt: reviewed + 1n,
+        fragments: [],
+      });
+      const history = snapshot.reviewHistory;
+      history.decisions.push({
+        ...guideHead,
+        id: "previous",
+        decidedAt: reviewed - 1n,
+      });
+      const indirect = () =>
+        inspect(now, snapshot, [{ scope: south, selection: ["ed-north"] }]);
+      const southRow = (otherOffers: unknown[]) => ({
+        rows: [
+          {
+            status: "ready",
+            reference: { scope: south },
+            entries: [{ otherOffers }],
+          },
+        ],
+      });
+      const before = result(snapshot);
+      const beforeIndirect = indirect();
+      expect(before).toMatchObject(
+        year === "2025-26" ? warning : { status: "accredited" },
+      );
+      expect(beforeIndirect).toMatchObject(
+        southRow(
+          year === "2026-27"
+            ? [{ status: "accredited", reference: { scope } }]
+            : [],
+        ),
+      );
+      const prior = {
+        ...guideHead,
+        id: "prior",
+        decidedAt: guide.capturedAt - 1n,
+      };
+      history.decisions.push(prior);
+      if (reverse) {
+        history.decisions.reverse();
+        snapshot.latestReviews.reverse();
+        snapshot.data.captures.reverse();
+      }
+      expect(result(snapshot)).toStrictEqual(unreviewed);
+      expect(indirect()).toMatchObject(southRow([]));
+      prior.decidedAt = guide.capturedAt;
+      expect(result(snapshot)).toStrictEqual(before);
+      expect(indirect()).toStrictEqual(beforeIndirect);
+    },
+  );
+}
+
 it("does not rewind to an affirmative review omitted from the latest read", () => {
   const { snapshot, guideHead } = trial("2026-27");
   const history = snapshot.reviewHistory;

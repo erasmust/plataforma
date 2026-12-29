@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-**Actualizado:** 28/12/2026
+**Actualizado:** 29/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
@@ -26,7 +26,7 @@
 
 **Vigencia por sede (M7-05, #419).** Revisar de forma independiente qué entregas en curso se descartan al retirar una cita y qué sedes conservan su evidencia al reordenar el lote. Antes de conectar el mapa o la lista, exigir al servidor el historial de retiradas y restituciones de cada vínculo. Si el origen presenta una revisión antigua con una secuencia nueva, el ensayo puede volver a dar por vigente una cita retirada.
 
-**Vigencia de las ofertas (M7-01, #415).** Antes de conectar el ensayo ficticio, comprobar que el servidor entrega en una sola lectura los instantes originales en microsegundos, el historial completo y la última decisión por captura, los titulares de cada fragmento y las retiradas y sustituciones vigentes. Verificar que la revisión editorial de cada vínculo es independiente del catálogo. Contrastar por separado el significado de las citas y si el lote está completo. Cotejar también el identificador de cada revisión con las extracciones de las demás capturas antes de filtrar el lote.
+**Vigencia de las ofertas (M7-01, #415).** Antes de conectar el lector, autorizar en el servidor cada consulta para su titular y recurso. Leer en la misma transacción las capturas, sus revisiones, los vínculos editoriales y las retiradas y sustituciones vigentes. Contrastar el inventario con una referencia independiente para detectar omisiones en origen. Verificar por separado el significado de las citas, la independencia de la revisión editorial y la cobertura por sede y periodo.
 
 **Decisiones e integración (PR-22).** Fernán o Juan puede autorizar trabajo, resolver decisiones nuevas e integrar PR con los controles habituales. Registrar la decisión y coordinar únicamente cuando aparezca un conflicto.
 
@@ -170,6 +170,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 28/12/2026 · S-07. La baja no deja nada escrito mientras se tramita y la pantalla dice qué se conserva. Los registros de errores guardan solo la clase y el código. Un borrador ocupa como máximo 1,5 MiB.
+- 29/12/2026 · M7-01 (#415). En el ensayo de ofertas, el lector distingue una captura ausente de una respuesta incompleta y rechaza las lecturas que se desvían incluso un microsegundo del instante pedido.
 - 28/12/2026 · M6-20. En Destinos, deshacer repone la nota, el puesto y la oferta confirmados por el servidor, los finalistas no comparten puesto y «Sin docencia en inglés» solo aparece si se entienden todas las guías.
 - 28/12/2026 · M6-26. Quien entra sin perfil elige titulación, cuándo y asignaturas en tres pasos, con un billete que resume lo elegido. Un alta tardía ya no sobrescribe un perfil creado en otra pestaña.
 - 28/12/2026 · M6-18. Si la sesión termina, la página se oculta y conserva lo escrito hasta volver a entrar con la misma cuenta. Una página abierta con una cuenta no puede guardar en otra.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · I1-07. En la mesa del equipo, dos personas ya no se sobrescriben al editar, los formularios conservan lo escrito tras un error y solo se publica la extracción que se ha leído.
 - 28/12/2026 · I2-06a (#30). Un análisis interrumpido se cierra o se reintenta sin quedarse «Analizando…», y pedir dos veces el mismo no lo duplica. Un bloque con varias asignaturas toma el peor resultado de sus normas.
 - 28/12/2026 · I2-10. Eliminar un borrador o guardar una versión exige la revisión que ha visto el estudiante. Una evaluación que ya no está al día se guarda en la versión como «Sin evaluar»; las versiones anteriores no cambian.
-- 28/12/2026 · M6-21. Plan de estudios solo cuenta como recomendadas las equivalencias de un análisis al día y conserva las demás a la vista con su motivo. Añadir o deshacer no escribe en un borrador distinto del que se ve ni con una selección que ya ha cambiado.
