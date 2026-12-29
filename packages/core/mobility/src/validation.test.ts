@@ -4,6 +4,7 @@ import {
   destinationInterestAddInput,
   destinationInterestUpdateInput,
   draftIdSchema,
+  forbiddenAcademicStatusWords,
   interestIdSchema,
   ownerUserIdSchema,
   proposalDraftSaveInput,
@@ -472,6 +473,52 @@ describe("proposal draft and version validation (I2-10)", () => {
         "Propuesta orientativa recomendada en revisión de coordinación",
       ),
     ).toBe(false);
+  });
+
+  it("names the forbidden words once, as the student wrote them", () => {
+    expect(
+      forbiddenAcademicStatusWords([
+        "¿Está Aprobada? Redes (conval\u0131dada), re\u00adconocido",
+        "APROBADA y `aprobada`, por revisar",
+        "convalidado+reconocida=Redes",
+      ]),
+    ).toEqual({
+      words: [
+        "Aprobada",
+        "conval\u0131dada",
+        "reconocido",
+        "convalidado",
+        "reconocida",
+      ],
+      moreWords: false,
+    });
+    expect(forbiddenAcademicStatusWords(["Propuesta por revisar"])).toEqual({
+      words: [],
+      moreWords: false,
+    });
+  });
+
+  it.each([
+    "apro`bado",
+    "apro^bado",
+    "apro·bado",
+    "\u24d0probado",
+    "aprob\u00e1do",
+  ])("names %s, that is refused for how it reads", (word) => {
+    expect(containsForbiddenAcademicStatusTerm(word)).toBe(true);
+    expect(forbiddenAcademicStatusWords([`Redes (${word}) = 6`]).words).toEqual(
+      [word],
+    );
+  });
+
+  it("names no more than five forbidden words, and says there are more", () => {
+    const words = ["aprobad", "convalidad"].flatMap((stem) =>
+      ["o", "a", "os", "as"].map((ending) => stem + ending),
+    );
+    const named = (count: number) =>
+      forbiddenAcademicStatusWords([words.slice(0, count).join(" ")]);
+    expect(named(5)).toEqual({ words: words.slice(0, 5), moreWords: false });
+    expect(named(6)).toEqual({ words: words.slice(0, 5), moreWords: true });
   });
 
   it("rejects float, zero, negative or malformed credits and duplicate block/doubt IDs", () => {

@@ -1,13 +1,14 @@
 import {
   type AnalysisCourseEdition,
   listCourseSummariesByIds,
-  listPlanCourses,
 } from "@ea/catalog";
 import {
   listOriginAnalysisEditions,
   selectOneCurrentEditionPerCourse,
 } from "@ea/engine";
 import type { StudentContextRecord } from "@ea/mobility";
+import type { NoGuide } from "./missing-guides";
+import { planMembership } from "./plan-membership";
 
 /** The guides of the selected courses, and the one a new analysis would read
  * of each. */
@@ -33,28 +34,37 @@ export async function getOriginSelection(context: StudentContextRecord) {
     await currentOriginEditions(context);
   const available = new Set(selected.map((e) => e.courseId));
   const missing = context.originCourseIds.filter((id) => !available.has(id));
-  const outsidePlan = new Set<string>();
+  let outsidePlan = new Set<string>();
   const titles = new Map<string, string>();
+  let planKnown = studyPlanIds.length > 0;
   if (missing.length) {
-    const [summaries, plans] = await Promise.all([
+    const [summaries, membership] = await Promise.all([
       listCourseSummariesByIds(
         context.institutionId,
         missing,
         context.academicYear,
       ),
-      Promise.all(studyPlanIds.map((id) => listPlanCourses(id))),
+      planMembership(studyPlanIds, missing),
     ]);
-    const inPlan = new Set(plans.flat().map((row) => row.course.id));
-    for (const id of missing) if (!inPlan.has(id)) outsidePlan.add(id);
+    ({ planKnown, outsidePlan } = membership);
     for (const row of summaries) titles.set(row.courseId, row.title);
   }
   return {
     editions,
     selected,
-    planKnown: studyPlanIds.length > 0,
+    planKnown,
     outsidePlan,
     titles,
   };
+}
+
+/** What can be said of a chosen course for which no guide was found. */
+export function noGuideReason(
+  selection: { planKnown: boolean; outsidePlan: ReadonlySet<string> },
+  courseId: string,
+): NoGuide {
+  if (!selection.planKnown) return "plan_desconocido";
+  return selection.outsidePlan.has(courseId) ? "fuera_plan" : "sin_guia";
 }
 
 /** The guides a new analysis would read today, chosen as the engine does. */

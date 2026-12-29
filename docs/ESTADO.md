@@ -169,6 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 28/12/2026 · M6-13, M6-21 e I2-06a. Las pantallas del estudiante distinguen si falta la guía, si no tenemos la asignatura en su plan o si el plan no se puede comprobar. Los análisis que se quedaron sin trabajo se revisan en una sola pasada.
 - 28/12/2026 · S-07. La baja no deja nada escrito mientras se tramita y la pantalla dice qué se conserva. Los registros de errores guardan solo la clase y el código. Un borrador ocupa como máximo 1,5 MiB.
 - 28/12/2026 · M6-20. En Destinos, deshacer repone la nota, el puesto y la oferta confirmados por el servidor, los finalistas no comparten puesto y «Sin docencia en inglés» solo aparece si se entienden todas las guías.
 - 28/12/2026 · M6-26. Quien entra sin perfil elige titulación, cuándo y asignaturas en tres pasos, con un billete que resume lo elegido. Un alta tardía ya no sobrescribe un perfil creado en otra pestaña.
@@ -178,4 +179,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · I1-07. En la mesa del equipo, dos personas ya no se sobrescriben al editar, los formularios conservan lo escrito tras un error y solo se publica la extracción que se ha leído.
 - 28/12/2026 · I2-06a (#30). Un análisis interrumpido se cierra o se reintenta sin quedarse «Analizando…», y pedir dos veces el mismo no lo duplica. Un bloque con varias asignaturas toma el peor resultado de sus normas.
 - 28/12/2026 · I2-10. Eliminar un borrador o guardar una versión exige la revisión que ha visto el estudiante. Una evaluación que ya no está al día se guarda en la versión como «Sin evaluar»; las versiones anteriores no cambian.
-- 28/12/2026 · M6-21. Plan de estudios solo cuenta como recomendadas las equivalencias de un análisis al día y conserva las demás a la vista con su motivo. Añadir o deshacer no escribe en un borrador distinto del que se ve ni con una selección que ya ha cambiado.

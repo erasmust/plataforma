@@ -377,6 +377,7 @@ test("an old draft with a forbidden word says what to change before saving a ver
   await save.click();
   const refusal = page.getByText(/^No se ha guardado la versión porque/);
   await expect(refusal).toContainText("eso lo decide tu universidad");
+  await expect(refusal).toContainText("aparece «conval\u0131dada»");
   await expect(page.getByText(/Inténtalo de nuevo/)).toHaveCount(0);
   await retitle("Materia por revisar");
   await expect(refusal).toHaveCount(0);
@@ -543,7 +544,7 @@ test("a confirmation to delete is dropped when the draft changes under it (I2-10
 });
 
 const GONE =
-  "Este borrador ya no está disponible. Lo que has escrito sigue en pantalla: copia lo que quieras conservar antes de salir de esta página.";
+  "No hemos hecho el cambio: este borrador ya no está disponible o ahora no tienes permiso para cambiarlo. Lo que has escrito sigue en pantalla: copia lo que quieras conservar antes de salir de esta página.";
 
 // The student cannot tell one from the other: the page says the same.
 for (const [name, statement] of [
@@ -552,8 +553,12 @@ for (const [name, statement] of [
     "of another student",
     "UPDATE mobility.proposal_draft SET user_id = gen_random_uuid()::text WHERE id = $1",
   ],
+  [
+    "of a student without permission",
+    "DELETE FROM identity.membership WHERE user_id = (SELECT user_id FROM mobility.proposal_draft WHERE id = $1)",
+  ],
 ] as const)
-  test(`a draft that is now ${name} is no longer available, and what was typed stays (I2-10)`, async ({
+  test(`a draft that is now ${name} cannot be changed, and what was typed stays (I2-10)`, async ({
     page,
   }) => {
     const { save, title, first } = await openVersionableDraft(page);
@@ -677,6 +682,38 @@ test("recovering a version never overwrites a draft that changed after asking (I
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     first.snapshot.title,
   );
+});
+
+test("recovering a version says why it was refused (I2-10)", async ({
+  page,
+}) => {
+  const { first } = await openVersionableDraft(page);
+  const ask = page.getByRole("button", {
+    name: "Recuperar esta versión, la 1",
+  });
+  const confirm = page.getByRole("button", { name: "Sí, recuperarla" });
+  await page.route(
+    `**/api/estudiante/propuestas/borradores/${first.draftId}`,
+    (route) => route.fulfill({ status: 413, json: { error: "too_large" } }),
+    { times: 1 },
+  );
+  await ask.click();
+  await confirm.click();
+  await expect(
+    page.getByText(/^Esta versión ocupa demasiado para copiarla/),
+  ).toBeVisible();
+  await expect(ask).toBeFocused();
+
+  await adminQuery("DELETE FROM mobility.proposal_draft WHERE id = $1", [
+    first.draftId,
+  ]);
+  await ask.click();
+  await confirm.click();
+  await expect(page.getByText(/^No la hemos recuperado/)).toBeVisible();
+  await expect(page.getByText(/^Esta versión ocupa/)).toHaveCount(0);
+  await expect(page.getByText(/Recarga la página/)).toHaveCount(0);
+  await expect(ask).toBeFocused();
+  await checkAxe(page);
 });
 
 test("a version can be saved again when only an evaluation has expired (I2-10)", async ({

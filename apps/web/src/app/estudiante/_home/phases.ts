@@ -6,6 +6,7 @@ import type { StudentHome } from "./types";
 /** What a step of the first phase still needs (M6-29). */
 export type MissingStep =
   | "asignaturas"
+  | "plan"
   | "analisis"
   | "terminar_analisis"
   | "repetir_analisis"
@@ -32,6 +33,7 @@ const MISSING_ANALYSIS: Record<
   sin_guias: "guia",
   sin_guias_destino: "guias_destino",
   fuera_plan: "comparar_creditos",
+  plan_desconocido: "comparar_creditos",
 };
 
 function missingStep(stage: Stage): MissingStep[] {
@@ -40,7 +42,7 @@ function missingStep(stage: Stage): MissingStep[] {
     case "perfil":
       return [];
     case "asignaturas":
-      return ["asignaturas"];
+      return [stage.planUnknown ? "plan" : "asignaturas"];
     case "analisis":
       return stage.state === "analizado" ? [] : [MISSING_ANALYSIS[stage.state]];
     case "propuesta":

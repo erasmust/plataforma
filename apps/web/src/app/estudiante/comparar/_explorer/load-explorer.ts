@@ -112,6 +112,7 @@ export async function loadExplorer(actor: Actor): Promise<ExplorerData | null> {
     originCourseIds: context.originCourseIds,
     originEditions: selection.selected,
     outsidePlan: selection.outsidePlan,
+    planKnown: selection.planKnown,
   });
 
   const fit = courseFit({

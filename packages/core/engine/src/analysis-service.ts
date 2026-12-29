@@ -50,6 +50,7 @@ import {
   inArray,
   lt,
   notExists,
+  notInArray,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -136,6 +137,12 @@ export type RequestAnalysisOptions = {
 const JOB_HANDOFF_MARGIN_MS = 15 * 60_000;
 
 /**
+ * The analyses that this pass could not queue again, which wait for the next
+ * one; `unknown` when it could not even look for them.
+ */
+export type UnqueuedAnalyses = string[] | "unknown";
+
+/**
  * Closes as `failed` the unfinished analyses that no job will ever finish: the
  * process died on the last attempt, or between saving the row and queuing its
  * job. The student can then ask for another one.
@@ -144,6 +151,7 @@ async function failAbandonedAnalyses(
   db: Db,
   now: Date,
   owner?: { userId: string; destinationInstitutionId: string },
+  unqueued: UnqueuedAnalyses = [],
 ): Promise<number> {
   const unfinished = inArray(analysis.status, ["queued", "running"]);
   const rows = await db
@@ -151,8 +159,11 @@ async function failAbandonedAnalyses(
     .from(analysis)
     .where(
       and(
-        unfinished,
+        unqueued === "unknown" ? eq(analysis.status, "running") : unfinished,
         lt(analysis.createdAt, new Date(now.getTime() - JOB_HANDOFF_MARGIN_MS)),
+        Array.isArray(unqueued) && unqueued.length > 0
+          ? notInArray(analysis.id, unqueued)
+          : undefined,
         owner && eq(analysis.userId, owner.userId),
         owner &&
           eq(analysis.destinationInstitutionId, owner.destinationInstitutionId),
@@ -174,15 +185,20 @@ async function failAbandonedAnalyses(
   return closed;
 }
 
-/** Start of every worker pass: see `failAbandonedAnalyses`. */
+/**
+ * Start of every worker pass: see `failAbandonedAnalyses`. The `unqueued` ones
+ * have no job either, but they are not abandoned.
+ */
 export async function reconcileAbandonedAnalyses(
-  options: { now?: Date; db?: Db } = {},
+  options: { now?: Date; db?: Db; unqueued?: UnqueuedAnalyses } = {},
 ): Promise<{ failed: number }> {
   await expireLostJobs(engineAnalyzeDestinationJob);
   return {
     failed: await failAbandonedAnalyses(
       options.db ?? getDb(),
       options.now ?? new Date(),
+      undefined,
+      options.unqueued,
     ),
   };
 }
@@ -979,11 +995,12 @@ const STRANDED_UNTIL_MS = 48 * 3_600_000;
  *
  * - One that the student has asked for again since then is left as it is.
  * - Without its context it can only fail, so it does here, as its job would.
- * - One that cannot be queued does not stop the others: see `errors`.
+ * - One that cannot be queued does not stop the others: see `errors`, and
+ *   `unqueued` for those that wait for the next pass.
  */
 export async function requeueStrandedAnalyses(
   options: { now?: Date } = {},
-): Promise<{ queued: number; errors: unknown[] }> {
+): Promise<{ queued: number; errors: unknown[]; unqueued: string[] }> {
   const now = (options.now ?? new Date()).getTime();
   const db = getDb();
   const later = alias(analysis, "later");
@@ -1020,6 +1037,7 @@ export async function requeueStrandedAnalyses(
     .orderBy(asc(analysis.createdAt));
   let queued = 0;
   const errors: unknown[] = [];
+  const unqueued: string[] = [];
   for (const { id, userId, contextId } of stranded) {
     try {
       if (!(await getStudentContextByIdForOwner(contextId, userId, db))) {
@@ -1035,9 +1053,10 @@ export async function requeueStrandedAnalyses(
       if (result.enqueued) queued += 1;
     } catch (error) {
       errors.push(error);
+      unqueued.push(id);
     }
   }
-  return { queued, errors };
+  return { queued, errors, unqueued };
 }
 
 /**

@@ -4,7 +4,12 @@ import { describe, expect, it } from "vitest";
 import messages from "../../../../../messages/es.json";
 import { draftChecks } from "../../propuestas/_frame/checks";
 import { joinByHand, withCourseIds } from "./join";
-import { outdatedBlocks, type PlanInput, planView } from "./plan";
+import {
+  creditsUnknownReason,
+  outdatedBlocks,
+  type PlanInput,
+  planView,
+} from "./plan";
 
 const item = (
   id: string,
@@ -82,6 +87,7 @@ const input = (over: Partial<PlanInput> = {}): PlanInput => ({
     title: `Curso ${courseId}`,
     credits: "6",
     system: "ECTS",
+    noGuide: null,
   })),
   blocks: [],
   analysis,
@@ -183,13 +189,25 @@ describe("planView", () => {
     const [first, ...rest] = input().courses;
     if (!first) throw new Error("course");
     for (const course of [
-      { ...first, credits: null, system: null },
+      { ...first, credits: null, system: null, noGuide: "sin_guia" as const },
       { ...first, system: "CATS" },
     ])
       expect(
         planView(input({ courses: [course, ...rest] })).credits,
       ).toBeNull();
   });
+
+  it.each(["sin_guia", "fuera_plan", "plan_desconocido"] as const)(
+    "gives the reason of a course without a guide: %s",
+    (noGuide) => {
+      const [first, ...rest] = input().courses;
+      if (!first) throw new Error("course");
+      const course = { ...first, credits: null, system: null, noGuide };
+      const view = planView(input({ courses: [course, ...rest] }));
+      expect(view.origins[0]).toMatchObject({ noGuide, reason: noGuide });
+      expect(view.origins[1]?.noGuide).toBeNull();
+    },
+  );
 
   it("marks what is in the draft but no longer chosen, outside the total", () => {
     const view = planView(
@@ -240,7 +258,13 @@ describe("planView, what no longer holds", () => {
   it("tells a course never analysed from one without a candidate", () => {
     const courses = [
       ...input().courses,
-      { courseId: "n", title: "Curso n", credits: "6", system: "ECTS" },
+      {
+        courseId: "n",
+        title: "Curso n",
+        credits: "6",
+        system: "ECTS",
+        noGuide: null,
+      },
     ];
     const reason = (inputEditionIds: string[], selection = later) =>
       planView(
@@ -563,4 +587,19 @@ describe("withCourseIds", () => {
     );
     expect(filled?.originItems[0]?.courseId).toBeNull();
   });
+});
+
+it.each([
+  [["sin_guia", "fuera_plan"], /no tenemos algunas asignaturas en tu plan/],
+  [["plan_desconocido"], /no tenemos las asignaturas de tu plan/],
+  [["sin_guia", null], /falta alguna guía o no usan el mismo sistema/],
+  [[null], /falta alguna guía o no usan el mismo sistema/],
+] as const)("says why the credits cannot be added up: %j", (reasons, text) => {
+  const t = createTranslator({
+    locale: "es",
+    messages,
+    namespace: "StudentPlan",
+  });
+  const reason = creditsUnknownReason(reasons.map((noGuide) => ({ noGuide })));
+  expect(t("creditsUnknown", { reason })).toMatch(text);
 });

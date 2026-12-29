@@ -82,6 +82,8 @@ export function toSelectableCourse(
 
 export type UnavailableSelectedCourse = {
   outsidePlan?: boolean;
+  /** Without a known plan, neither its place nor its guide can be checked. */
+  planUnknown?: boolean;
   courseId: string;
   code: string | null;
   title: string | null;

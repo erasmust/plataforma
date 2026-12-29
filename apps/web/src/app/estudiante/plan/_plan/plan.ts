@@ -6,6 +6,7 @@ import {
   stillHolds,
   uncoveredResult,
 } from "../../_home/course-result";
+import type { NoGuide, PlanIssue } from "../../_home/missing-guides";
 import { itemKey } from "./join";
 
 /**
@@ -20,7 +21,7 @@ export type PlanStatus = ProposalBlock["status"] | "desactualizada";
 
 /** Why a course is not joined, only from what the analysis can prove. */
 export type LooseReason =
-  | "sin_guia"
+  | NoGuide
   | "sin_analisis"
   /** The last analysis did not read it: nothing is known of it. */
   | "sin_leer"
@@ -70,9 +71,10 @@ export type PlanOrigin = {
   /** The course itself, which is what an analysis knows. */
   courseId: string;
   title: string;
-  /** Null without a published guide. */
+  /** Null without a guide: see `noGuide`. */
   credits: string | null;
   system: string | null;
+  noGuide: NoGuide | null;
   /** In the draft, but no longer among the chosen courses. */
   outside: boolean;
   /** Another edition of a course that already has its card. */
@@ -150,6 +152,7 @@ type OriginCourse = {
   title: string;
   credits: string | null;
   system: string | null;
+  noGuide: NoGuide | null;
 };
 
 type Edition = {
@@ -283,6 +286,15 @@ function cardsOf(
 const sum = (amounts: readonly string[]) =>
   amounts.length ? sumExactCredits(amounts) : "0";
 
+/** Why the credits cannot be added up: first what we lack of the plan. */
+export function creditsUnknownReason(
+  origins: readonly Pick<PlanOrigin, "noGuide">[],
+): PlanIssue | "otro" {
+  for (const { noGuide } of origins)
+    if (noGuide && noGuide !== "sin_guia") return noGuide;
+  return "otro";
+}
+
 export function planView(input: PlanInput): PlanView {
   const { blocks, analysis, selection, inUse } = input;
   const editionById = new Map(input.editions.map((e) => [e.editionId, e]));
@@ -342,6 +354,7 @@ export function planView(input: PlanInput): PlanView {
       title: c.title,
       credits: c.credits,
       system: c.system,
+      noGuide: c.noGuide,
       outside: false,
       otherEdition: false,
     })),
@@ -353,6 +366,7 @@ export function planView(input: PlanInput): PlanView {
         title: item.title,
         credits: item.creditsValue,
         system: item.creditsSystem,
+        noGuide: null,
         outside: !chosen.has(itemKey(item)),
         otherEdition,
       })),
@@ -381,7 +395,7 @@ export function planView(input: PlanInput): PlanView {
 
   const reasonOf = (course: (typeof base)[number]): LooseReason => {
     const offer = offerFor.get(course.key);
-    if (course.credits === null) return "sin_guia";
+    if (course.noGuide) return course.noGuide;
     if (offer) return offer.status;
     if (!analysis) return "sin_analisis";
     const isCourse = (id: string) => courseOf(id) === course.courseId;

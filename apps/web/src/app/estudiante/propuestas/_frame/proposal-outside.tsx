@@ -23,7 +23,7 @@ export async function ProposalOutside({ courses }: { courses: PlanOrigin[] }) {
               <span className="font-medium wrap-break-word">{c.title}</span>
               <span className="text-sm text-pretty text-muted-foreground">
                 {c.credits === null
-                  ? t("outsideNoGuide")
+                  ? t(`outside_${c.noGuide ?? "sin_guia"}`)
                   : c.suggestion
                     ? t("outsideOffer", {
                         destination: joinCourses(c.suggestion.destination),

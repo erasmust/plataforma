@@ -630,7 +630,7 @@ test.describe("student origin course selector (M6-13, #221)", () => {
 
       await page.goto(COURSES_PATH);
       const outsidePlan = page.getByRole("heading", {
-        name: "Revisa las asignaturas de tu plan anterior",
+        name: "Asignaturas que no tenemos en tu plan actual",
       });
       await expect(outsidePlan).toBeVisible();
       await expect(

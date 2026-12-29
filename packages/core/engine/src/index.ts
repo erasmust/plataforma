@@ -68,6 +68,7 @@ export {
   requeueStrandedAnalyses,
   runDestinationAnalysis,
   selectOneCurrentEditionPerCourse,
+  type UnqueuedAnalyses,
 } from "./analysis-service.ts";
 export {
   ANALYSIS_DISCLAIMER,

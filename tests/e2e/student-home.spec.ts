@@ -1115,6 +1115,51 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(evidence.getByText("En tu propuesta")).toBeVisible();
   });
 
+  test("a replacement that is refused gives the focus back to the button (I2-10)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const email = newEmail();
+    await signUpAndVerify(page, email);
+    await seedDemo(email, new Date());
+    await page.goto("/estudiante");
+    await page
+      .getByRole("region", { name: /^Tu semestre en Bolonia/ })
+      .getByRole("link", { name: /^Redes I/ })
+      .click();
+    const evidence = page.getByRole("dialog", {
+      name: "Redes I frente a Reti di Calcolatori",
+    });
+    const overlaps = [
+      { blockId: "otro", origin: ["Redes I"], destination: ["Otra"] },
+    ];
+    const add = evidence.getByRole("button", { name: "Añadir a mi propuesta" });
+    const replace = evidence.getByRole("button", {
+      name: "Sustituir esa equivalencia",
+    });
+    for (const [error, status, text] of [
+      ["not_ready", 409, /^Este análisis ya no está al día/],
+      ["too_large", 413, /^Tu propuesta ocupa demasiado/],
+      ["conflict", 409, /^Tu propuesta ha cambiado/],
+    ] as const) {
+      const answers = [
+        { status: 409, json: { error: "overlap", overlaps } },
+        { status, json: { error } },
+      ];
+      await page.route(
+        "**/api/estudiante/propuestas/bloques",
+        (route) => route.fulfill(answers.shift()),
+        { times: answers.length },
+      );
+      await add.click();
+      await replace.focus();
+      await page.keyboard.press("Enter");
+      await expect(evidence.getByRole("status")).toHaveText(text);
+      await expect(replace).toHaveCount(0);
+      await expect(add).toBeFocused();
+    }
+  });
+
   test("a question about a block that is already in goes away and leaves the focus on its heading (I2-10)", async ({
     page,
   }) => {

@@ -3,7 +3,12 @@ import { MIN_COMPARED } from "../comparar/_explorer/explorer";
 import { FACE_PATH, SAVED_PATH } from "../comparar/_explorer/paths";
 import { withoutCandidates } from "./hero";
 import { courseCredits } from "./matrix";
-import { hasMissingGuides, missingGuideTitles } from "./missing-guides";
+import {
+  hasMissingGuides,
+  missingGuideTitles,
+  type PlanIssue,
+  planIssue,
+} from "./missing-guides";
 import type { Decimal, HomeDestination, NoFigure, StudentHome } from "./types";
 
 /**
@@ -22,7 +27,7 @@ export type TabMetric =
   /** Finished and up to date, without a figure to give. */
   | { kind: NoFigure | "sin_candidatas"; review: boolean }
   /** A chosen course has no published guide: no figure, no new analysis. */
-  | { kind: "sin_guias" | "fuera_plan" }
+  | { kind: "sin_guias" | PlanIssue }
   /** The analysis had no guide of the destination: nothing to compare. */
   | { kind: "sin_guias_destino" }
   | { kind: "sin_analisis" };
@@ -81,7 +86,7 @@ export type Balance =
   | { kind: "analizando"; destination: string }
   | { kind: "fallido"; destination: string }
   /** Not compared with today's credits; the Motor still has the analysis. */
-  | { kind: "fuera_plan"; destination: string }
+  | { kind: PlanIssue; destination: string }
   | {
       kind: "sin_comparar" | NoFigure;
       destination: string;
@@ -132,14 +137,14 @@ function metricOf(
 
 export function destinationTabs(home: StudentHome): DestinationTab[] {
   const total = home.origin?.creditsTotal ?? "0";
-  const outsidePlan = home.origin?.courses.some((c) => c.outsidePlan);
+  const issue = planIssue(home.origin?.courses);
   return home.destinations.map((d) => ({
     id: d.institutionId,
     name: d.name,
     href: `/estudiante?${new URLSearchParams({ destino: d.institutionId })}`,
     current: d.institutionId === home.focus.destinationId,
-    metric: outsidePlan
-      ? { kind: "fuera_plan" }
+    metric: issue
+      ? { kind: issue }
       : metricOf(d, total, hasMissingGuides(home)),
   }));
 }
@@ -282,8 +287,8 @@ export function balanceFor(home: StudentHome): Balance | null {
     (d) => d.institutionId === home.focus.destinationId,
   );
   if (!focus) return null;
-  if (home.origin?.courses.some((c) => c.outsidePlan))
-    return { kind: "fuera_plan", destination: focus.name };
+  const issue = planIssue(home.origin?.courses);
+  if (issue) return { kind: issue, destination: focus.name };
   const destination = focus.name;
   const a = focus.analysis;
   if (!a)

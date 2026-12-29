@@ -16,6 +16,8 @@ export type OriginCourse = {
   courseId: string;
   editionId: string | null;
   outsidePlan?: boolean;
+  /** No plan to look in: neither its place nor its guide can be checked. */
+  planUnknown?: boolean;
   code: string;
   title: string;
   credits: Decimal | null;
@@ -214,6 +216,8 @@ export type NextStep =
   | { rule: "anadir_destinos" }
   /** The selection keeps courses outside the study plan. */
   | { rule: "revisar_asignaturas" }
+  /** There is no known study plan to check the selection against. */
+  | { rule: "revisar_plan" }
   | { rule: "revisar_guia_cambiada"; destinationId: string; analysisId: string }
   | { rule: "analizar_destino"; destinationId: string }
   | { rule: "reintentar_analisis"; destinationId: string; analysisId: string }

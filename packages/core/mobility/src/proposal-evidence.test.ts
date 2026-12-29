@@ -1182,68 +1182,75 @@ describe("proposal draft and version service orchestration (I2-10, #411)", () =>
     expect(pdf).toContain("Destino (9 ECTS):");
   });
 
-  it.each<[string, { quote?: string; title?: string }, string]>([
-    ["text for more than one PDF", { quote: "Ł".repeat(2000) }, "too_large"],
+  it.each<[string, { quote?: string; title?: string }, object]>([
+    [
+      "text for more than one PDF",
+      { quote: "Ł".repeat(2000) },
+      { error: "too_large" },
+    ],
     [
       "a hidden academic status",
       { title: "Propuesta a\u200bprobada" },
-      "forbidden_wording",
+      { error: "forbidden_wording", words: ["aprobada"], moreWords: false },
     ],
-  ])("does not save a version with %s", async (_, { quote, title }, error) => {
-    const draft = {
-      id: DRAFT_ID,
-      userId: actor.userId,
-      originInstitutionId: ORIGIN_INST_ID,
-      destinationInstitutionId: DEST_INST_ID,
-      academicYear: "2026-27",
-      period: "S1" as const,
-      title: title ?? "Propuesta",
-      revision: 1,
-      blocks: Array.from({ length: quote ? 10 : 0 }, (_, i) => ({
-        id: `bloque-${i}`,
-        status: "sin_evaluar" as const,
-        originItems: [itemOf(orig1.edition, { editionId: null })],
-        destinationItems: [itemOf(dest1.edition, { editionId: null })],
-        analysisId: null,
-        ruleIds: [],
-        citations: Array.from({ length: 50 }, () => ({
-          fragmentId: null,
-          quote: quote ?? "",
-          sourceUrl: "https://manual.example.test/ref",
-          capturedAt: null,
-          locator: null,
-          textFingerprint: null,
+  ])(
+    "does not save a version with %s",
+    async (_, { quote, title }, refusal) => {
+      const draft = {
+        id: DRAFT_ID,
+        userId: actor.userId,
+        originInstitutionId: ORIGIN_INST_ID,
+        destinationInstitutionId: DEST_INST_ID,
+        academicYear: "2026-27",
+        period: "S1" as const,
+        title: title ?? "Propuesta",
+        revision: 1,
+        blocks: Array.from({ length: quote ? 10 : 0 }, (_, i) => ({
+          id: `bloque-${i}`,
+          status: "sin_evaluar" as const,
+          originItems: [itemOf(orig1.edition, { editionId: null })],
+          destinationItems: [itemOf(dest1.edition, { editionId: null })],
+          analysisId: null,
+          ruleIds: [],
+          citations: Array.from({ length: 50 }, () => ({
+            fragmentId: null,
+            quote: quote ?? "",
+            sourceUrl: "https://manual.example.test/ref",
+            capturedAt: null,
+            locator: null,
+            textFingerprint: null,
+          })),
+          notes: null,
         })),
-        notes: null,
-      })),
-      doubts: [],
-      createdAt: now,
-      updatedAt: now,
-    };
-    const tx = {
-      select: vi
-        .fn()
-        .mockReturnValueOnce(makeSelectChain([draft]))
-        .mockReturnValueOnce(makeSelectChain([]))
-        .mockReturnValueOnce(makeSelectChain([]))
-        // The context and the draft, locked.
-        .mockReturnValueOnce(makeSelectChain([]))
-        .mockReturnValueOnce(makeSelectChain([draft]))
-        .mockReturnValueOnce(makeSelectChain([{ maxVersion: 0 }])),
-      execute: vi.fn().mockResolvedValue(undefined),
-      insert: vi.fn(),
-    };
-    mocks.getDb.mockReturnValue({
-      transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
-    });
-    expect(
-      await saveProposalVersion(
-        actor,
-        DRAFT_ID,
-        { idempotencyKey: "k", expectedRevision: 1 },
-        now,
-      ),
-    ).toEqual({ ok: false, error });
-    expect(tx.insert).not.toHaveBeenCalled();
-  });
+        doubts: [],
+        createdAt: now,
+        updatedAt: now,
+      };
+      const tx = {
+        select: vi
+          .fn()
+          .mockReturnValueOnce(makeSelectChain([draft]))
+          .mockReturnValueOnce(makeSelectChain([]))
+          .mockReturnValueOnce(makeSelectChain([]))
+          // The context and the draft, locked.
+          .mockReturnValueOnce(makeSelectChain([]))
+          .mockReturnValueOnce(makeSelectChain([draft]))
+          .mockReturnValueOnce(makeSelectChain([{ maxVersion: 0 }])),
+        execute: vi.fn().mockResolvedValue(undefined),
+        insert: vi.fn(),
+      };
+      mocks.getDb.mockReturnValue({
+        transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+      });
+      expect(
+        await saveProposalVersion(
+          actor,
+          DRAFT_ID,
+          { idempotencyKey: "k", expectedRevision: 1 },
+          now,
+        ),
+      ).toEqual({ ok: false, ...refusal });
+      expect(tx.insert).not.toHaveBeenCalled();
+    },
+  );
 });

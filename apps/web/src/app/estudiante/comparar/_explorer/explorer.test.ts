@@ -2366,6 +2366,7 @@ describe("explorerContextSummary (#223, D20)", () => {
       credits: { total: "10.5", system: "ECTS" },
       missingGuides: 0,
       outsidePlan: 0,
+      planUnknown: 0,
     });
   });
 
@@ -2386,6 +2387,7 @@ describe("explorerContextSummary (#223, D20)", () => {
       credits: null,
       missingGuides: 0,
       outsidePlan: 0,
+      planUnknown: 0,
     });
   });
 
@@ -2408,6 +2410,7 @@ describe("explorerContextSummary (#223, D20)", () => {
       credits: null,
       missingGuides: 1,
       outsidePlan: 0,
+      planUnknown: 0,
     });
   });
 
@@ -2427,6 +2430,25 @@ describe("explorerContextSummary (#223, D20)", () => {
       credits: null,
       outsidePlan: 1,
       missingGuides: 1,
+    });
+  });
+
+  it("does not say what happens to a course without a known plan", () => {
+    const summary = explorerContextSummary({
+      degree: null,
+      period: "S1",
+      languages: [],
+      originCourseIds: ["a", "b"],
+      originEditions: [],
+      outsidePlan: new Set(),
+      planKnown: false,
+    });
+    expect(summary).toMatchObject({
+      courseCount: 2,
+      credits: null,
+      planUnknown: 2,
+      outsidePlan: 0,
+      missingGuides: 0,
     });
   });
 

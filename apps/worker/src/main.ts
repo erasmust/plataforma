@@ -1,9 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import {
-  engineAnalyzeDestinationJob,
-  reconcileAbandonedAnalyses,
-} from "@ea/engine";
+import { engineAnalyzeDestinationJob } from "@ea/engine";
 import { createErrorReporter } from "@ea/error-reporting";
 import {
   closeJobs,
@@ -34,10 +31,9 @@ import {
   syncConfiguredSourceTargets,
   verifyConfiguredSourceTargets,
 } from "./source-sync.ts";
-import { requeueStranded } from "./stranded-analyses.ts";
+import { createAnalysesCheck } from "./stranded-analyses.ts";
 
 const WATCH_INTERVAL_MS = 5_000;
-const RECONCILE_INTERVAL_MS = 60_000;
 /** Longest wait for the retries of a scheduled run, once its queues are empty. */
 const RETRY_BUDGET_MS = 5 * 60_000;
 /** No retry begins later than this into a scheduled run, which the platform
@@ -84,22 +80,10 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.on(signal, () => void shutdown(signal));
 }
 
-let nextReconcileAt = 0;
-
-/** Closes the analyses that no job will finish. It never stops the queues. */
-async function reconcileAnalyses(): Promise<void> {
-  if (Date.now() < nextReconcileAt) return;
-  nextReconcileAt = Date.now() + RECONCILE_INTERVAL_MS;
-  try {
-    const { failed } = await reconcileAbandonedAnalyses();
-    if (failed > 0) log("info", "abandoned analyses closed", { failed });
-  } catch (error) {
-    reporter?.capture(error);
-    log("error", "abandoned analyses check failed", {
-      error: error instanceof Error ? error.name : "unknown",
-    });
-  }
-}
+const analysesCheck = createAnalysesCheck({
+  log,
+  capture: (error) => reporter?.capture(error),
+});
 
 const logJobDone: DrainOptions["onJobDone"] = (event) =>
   log(event.outcome === "completed" ? "info" : "error", "job finished", {
@@ -111,7 +95,7 @@ const logJobDone: DrainOptions["onJobDone"] = (event) =>
   });
 
 async function drainOnce(): Promise<void> {
-  await reconcileAnalyses();
+  await analysesCheck.close();
   const result = await drain(jobHandlers, {
     signal: stopping.signal,
     onJobDone: logJobDone,
@@ -135,13 +119,8 @@ async function run(): Promise<void> {
   }
   if (options.mode === "drain") {
     // First of all: the retry of a lost attempt waits some seconds, which the
-    // rest of the run may already cover. A recent analysis without a job gets
-    // one before the check, which would otherwise close it as abandoned.
-    await requeueStranded({
-      log,
-      capture: (error) => reporter?.capture(error),
-    });
-    await reconcileAnalyses();
+    // rest of the run may already cover.
+    await analysesCheck.requeueAndClose();
     const queued = await enqueue(identityPruneExpired, {});
     log("info", "identity.prune_expired queued", {
       jobId: queued.enqueued ? queued.jobId : null,

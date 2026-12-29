@@ -11,12 +11,7 @@ import { STUDENT_DOCUMENTS_PATH } from "../../shell/navigation";
 import { ProposalExportButton } from "../proposal-export-button";
 import { TEXT_ACTION } from "../proposal-ui";
 import { useDraftDirty } from "./draft-dirty";
-
-/** What the student has to change in the draft before trying again. */
-const REFUSED = {
-  too_large: "saveTooLarge",
-  forbidden_wording: "saveForbiddenWording",
-} as const;
+import { quotedWords } from "./versions";
 
 type Attempt = { revision: number; idempotencyKey: string } & (
   | {
@@ -26,8 +21,10 @@ type Attempt = { revision: number; idempotencyKey: string } & (
         | "conflict"
         | "gone"
         | "signedOut"
-        | keyof typeof REFUSED;
+        | "too_large";
     }
+  /** `words`: the ones of the draft that have to change. */
+  | { kind: "forbidden_wording"; words: string[]; moreWords: boolean }
   | { kind: "saved"; number: number }
 );
 
@@ -100,6 +97,8 @@ export function SaveVersionButton({
         };
         currentRevision?: number;
         error?: string;
+        words?: string[];
+        moreWords?: boolean;
       } | null;
       if (reportSessionEnded(response)) {
         // Keep the key: an earlier attempt may have saved it without an answer.
@@ -114,11 +113,13 @@ export function SaveVersionButton({
         setAttempt({ ...request, kind: "gone" });
         return;
       }
-      if (
-        result?.error === "too_large" ||
-        result?.error === "forbidden_wording"
-      ) {
-        setAttempt({ ...request, kind: result.error });
+      if (result?.error === "too_large") {
+        setAttempt({ ...request, kind: "too_large" });
+        return;
+      }
+      if (result?.error === "forbidden_wording") {
+        const { words = [], moreWords = false } = result;
+        setAttempt({ ...request, kind: "forbidden_wording", words, moreWords });
         return;
       }
       const number = result?.version?.versionNumber;
@@ -215,10 +216,19 @@ export function SaveVersionButton({
                     ? null
                     : current?.kind === "error"
                       ? t("saveError")
-                      : current?.kind === "too_large" ||
-                          current?.kind === "forbidden_wording"
-                        ? t(REFUSED[current.kind])
-                        : null}
+                      : current?.kind === "too_large"
+                        ? t("saveTooLarge")
+                        : current?.kind === "forbidden_wording"
+                          ? t("saveForbiddenWording", {
+                              count: current.words.length,
+                              words: quotedWords(
+                                current.words,
+                                current.moreWords
+                                  ? t("saveForbiddenMore")
+                                  : null,
+                              ),
+                            })
+                          : null}
           </p>
         </div>
         {conflict ? (

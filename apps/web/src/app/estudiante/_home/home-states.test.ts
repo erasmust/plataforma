@@ -16,6 +16,28 @@ import type { StudentHome } from "./types";
  * Synthetic data: one destination and three chosen courses of 6 ECTS.
  */
 
+it("says what we have of the plan, not what the plan is", () => {
+  // `plan_course` only has the courses of the guides published for the plan.
+  const claims =
+    /no (?:figura|está|pertenece)n? en (?:tu|el) plan|fuera del plan|plan anterior|no tenemos registrado/i;
+  expect(JSON.stringify(messages).match(claims)).toBeNull();
+});
+
+it("asks to check the degree, not to choose a plan nobody has", () => {
+  const t = messages.StudentHomeNextStep;
+  expect(t.revisar_planBody).toMatch(
+    /Comprueba que es la correcta\. Si lo es, /,
+  );
+  for (const text of [
+    t.revisar_planTitle,
+    t.revisar_planBody,
+    messages.StudentHomeHeadline.plan_desconocidoSub,
+    messages.StudentHomeDestinations.metric_plan_desconocido,
+    messages.StudentHomePhases.missing_plan,
+  ])
+    expect(text).not.toMatch(/revis\w* tu plan/i);
+});
+
 type Analysis = AnalysisDetailRecord;
 type Block = Analysis["blocks"][number];
 type Status = Block["status"];
@@ -523,6 +545,7 @@ describe("every state of the destination in focus", () => {
     courseTitles: new Map([["so", "Asignatura so"]]),
     ...unproven,
   };
+  const withoutPlan = { originEditions: [], planKnown: false, ...unproven };
   const of = (blocks: Block[], over: Partial<Analysis> = {}) => ({
     analyses: [analysis(blocks, over)],
   });
@@ -617,6 +640,10 @@ describe("every state of the destination in focus", () => {
       ...of(each("recomendada", "condicional")),
       outsidePlan: new Set(["so"]),
     },
+    "no known study plan": {
+      ...of(each("recomendada", "condicional"), older),
+      ...withoutPlan,
+    },
   };
   const DRAFTS: Record<string, ProposalBlock[] | null> = {
     "no draft": null,
@@ -635,12 +662,15 @@ describe("every state of the destination in focus", () => {
     repetir_analisis: "sin_comparar",
     falta_guia: "sin_guias",
     sin_guias_destino: "sin_guias_destino",
+    revisar_asignaturas: "fuera_plan",
+    revisar_plan: "plan_desconocido",
   };
   /** What the phases have to miss for each step of the button. */
   const MISSING: Partial<
     Record<StudentHome["nextStep"]["rule"], (steps: MissingStep[]) => boolean>
   > = {
     revisar_asignaturas: (m) => m[0] === "asignaturas",
+    revisar_plan: (m) => m[0] === "plan",
     analizar_destino: (m) => m[0] === "analisis",
     esperar_analisis: (m) => m[0] === "terminar_analisis",
     reintentar_analisis: (m) => m[0] === "repetir_analisis",

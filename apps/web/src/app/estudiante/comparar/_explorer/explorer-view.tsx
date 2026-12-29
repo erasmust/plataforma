@@ -783,7 +783,10 @@ async function ExplorerScreen({
   const q = view.query;
   const analyzed = view.rows.filter((r) => r.analysis.kind !== "sin_analisis");
   const pending = view.rows.filter((r) => r.analysis.kind === "sin_analisis");
-  const warned = summary.outsidePlan > 0 || summary.missingGuides > 0;
+  const warned =
+    summary.outsidePlan > 0 ||
+    summary.planUnknown > 0 ||
+    summary.missingGuides > 0;
   const context = <ContextSummary summary={summary} />;
 
   return (

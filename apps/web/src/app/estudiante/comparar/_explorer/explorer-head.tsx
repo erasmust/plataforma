@@ -538,6 +538,11 @@ export async function ContextSummary({
         {t("selectionOutsidePlan", { count: summary.outsidePlan })}
       </span>
     ) : null,
+    summary.planUnknown > 0 ? (
+      <span key="plan" className="font-medium text-status-conditional">
+        {t("selectionPlanUnknown", { count: summary.planUnknown })}
+      </span>
+    ) : null,
     summary.missingGuides > 0 ? (
       <span key="guides" className="font-medium text-status-conditional">
         {t("selectionMissingGuides", { count: summary.missingGuides })}

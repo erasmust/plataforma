@@ -284,6 +284,8 @@ export type ExplorerContextSummary = {
   /** Selected courses that currently have no published guide. */
   missingGuides: number;
   outsidePlan: number;
+  /** Without a known plan: neither outside it nor without a guide. */
+  planUnknown: number;
 };
 
 /**
@@ -334,6 +336,8 @@ export function explorerContextSummary(input: {
   languages: readonly string[];
   originCourseIds: readonly string[];
   outsidePlan?: ReadonlySet<string>;
+  /** False without a study plan to look for the chosen courses in. */
+  planKnown?: boolean;
   originEditions: readonly {
     courseId: string;
     creditsValue: string;
@@ -351,6 +355,7 @@ export function explorerContextSummary(input: {
       credits: null,
       missingGuides: 0,
       outsidePlan: 0,
+      planUnknown: 0,
     };
   }
 
@@ -371,7 +376,9 @@ export function explorerContextSummary(input: {
   const outsidePlan = uniqueCourseIds.filter(
     (id) => !editionByCourse.has(id) && input.outsidePlan?.has(id),
   ).length;
-  const missingGuides = courseCount - matched.length - outsidePlan;
+  const unexplained = courseCount - matched.length - outsidePlan;
+  const planUnknown = input.planKnown === false ? unexplained : 0;
+  const missingGuides = unexplained - planUnknown;
 
   let credits: { total: string; system: string } | null = null;
   if (
@@ -405,6 +412,7 @@ export function explorerContextSummary(input: {
     credits,
     missingGuides,
     outsidePlan,
+    planUnknown,
   };
 }
 

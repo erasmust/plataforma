@@ -37,6 +37,7 @@ import {
   summarizeSelectedCredits,
   type UnavailableSelectedCourse,
 } from "./courses-model";
+import { UnavailableNotice } from "./unavailable-notice";
 
 type ModalState =
   | { kind: "detail"; course: SelectableOriginCourse }
@@ -518,6 +519,7 @@ export function OriginCoursesSelector({
             }),
             unavailable: false,
             outsidePlan: false,
+            planUnknown: false,
           };
         }
         const unavailable = unavailableById.get(courseId);
@@ -536,6 +538,7 @@ export function OriginCoursesSelector({
           creditsText,
           unavailable: true,
           outsidePlan: unavailable?.outsidePlan,
+          planUnknown: unavailable?.planUnknown,
         };
       }),
     [draftSelection, availableById, unavailableById, t],
@@ -559,7 +562,13 @@ export function OriginCoursesSelector({
         </span>
         {item.unavailable ? (
           <span className="rounded-sm bg-status-conditional-bg px-1.5 py-0.5 text-xs font-medium text-status-conditional">
-            {t(item.outsidePlan ? "outsidePlanBadge" : "unavailableBadge")}
+            {t(
+              item.planUnknown
+                ? "planUnknownBadge"
+                : item.outsidePlan
+                  ? "outsidePlanBadge"
+                  : "unavailableBadge",
+            )}
           </span>
         ) : null}
       </span>
@@ -702,22 +711,7 @@ export function OriginCoursesSelector({
         </Alert>
       ) : null}
 
-      {creditsSummary.unavailableCount > 0 ? (
-        <Alert role="note">
-          <AlertTitle>
-            {t(
-              chosenEntries.some((item) => item.outsidePlan)
-                ? "outsidePlanTitle"
-                : "unavailableBannerTitle",
-            )}
-          </AlertTitle>
-          <AlertDescription>
-            {t("unavailableBannerBody", {
-              count: creditsSummary.unavailableCount,
-            })}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <UnavailableNotice courses={pendingEntries} />
 
       <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-[minmax(0,1.9fr)_minmax(270px,1fr)] md:gap-8">
         <section

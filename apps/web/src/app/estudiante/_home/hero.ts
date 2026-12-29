@@ -2,6 +2,8 @@ import {
   formatCourseList,
   hasMissingGuides,
   missingGuideTitles,
+  type PlanIssue,
+  planIssue,
 } from "./missing-guides";
 import type {
   HomeDestinationTotals,
@@ -39,7 +41,7 @@ export type Headline =
   | { kind: "analizando"; destination: string }
   | { kind: "fallido"; destination: string }
   /** The analysis cannot be compared with today's credits (Motor rule). */
-  | { kind: "sin_comparar" | "fuera_plan"; destination: string }
+  | { kind: "sin_comparar" | PlanIssue; destination: string }
   /** Up to date, but with no figure to give; analysing again won't help. */
   | {
       kind: NoFigure;
@@ -99,8 +101,8 @@ export function headlineFor(home: StudentHome): Headline {
   if (home.state === "sin_destinos" || !focus) return { kind: "sin_destinos" };
 
   const destination = focus.name;
-  if (home.origin?.courses.some((c) => c.outsidePlan))
-    return { kind: "fuera_plan", destination };
+  const issue = planIssue(home.origin?.courses);
+  if (issue) return { kind: issue, destination };
   const analysis = focus.analysis;
   if (!analysis)
     return {
@@ -239,6 +241,13 @@ function stepView(
         rule: step.rule,
         values: {},
         href: "/estudiante/asignaturas",
+        primaryLabel: step.rule,
+      };
+    case "revisar_plan":
+      return {
+        rule: step.rule,
+        values: {},
+        href: "/estudiante/contexto",
         primaryLabel: step.rule,
       };
     case "falta_guia": {
