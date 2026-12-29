@@ -61,7 +61,7 @@ export async function MotorReviewBand({
         className="flex items-start gap-2 font-sans text-base font-semibold tracking-normal"
       >
         <GuideIcon />
-        {t("bandTitle")}
+        {t(items.length > 0 ? "bandTitle" : "bandTitleOwn")}
       </h2>
       <ul className="flex flex-col gap-1 pl-6 text-sm text-foreground">
         {outdated ? <li className="text-pretty">{t("bandOwn")}</li> : null}
