@@ -229,6 +229,12 @@ Cada incremento se cierra observando a usuarios reales (D07, R-01).
 - **Hecho cuando:** cada centro tiene cobertura o impedimento documentado, las fichas permitidas se verifican en la cola de `pruebas` y se comprueba el cruce del plan de Móstoles con las ediciones revisadas y publicadas. El motor conserva las condiciones de I2 y sus citas.
 - **Fuera:** automatizar la intranet, deducir plazas de un catálogo o extrapolar la vigencia de un curso anterior. La oferta URJC sigue I-02.
 
+### I1-21 · Requisitos previos y evaluación en las guías de destino (#622)
+- **Módulos:** `sources`, `catalog` y `apps/web`. **Crítico:** sí (fuentes, datos personales y migración). **Depende de** I1-11, del reparto con Fernán y de que se integre #616, que usa la migración 0023.
+- **Qué:** medir qué fichas de destino admitidas publican requisitos previos y evaluación, leerlos como campos opcionales con cita y mostrarlos en la ficha del destino. Distinguir un requisito de una recomendación.
+- **Hecho cuando:** la medida por fuente está en DOMINIO, al menos dos destinos entregan ambos datos con su cita en la revisión de `pruebas` y la ficha muestra el dato con su fuente o que no se puede comprobar. Casos negativos con nombres de docentes en la evaluación.
+- **Fuera:** cambiar el motor, afirmar que el estudiante cumple un requisito, la bibliografía, fuentes nuevas y estos datos en las guías de origen.
+
 ### I1-12 · Back-office de revisión
 - **Módulos:** `apps/web`, `sources`, `catalog`. **Crítico:** sí (permisos).
 - **Qué:**
