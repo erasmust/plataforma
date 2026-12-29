@@ -244,8 +244,10 @@ export type SemesterFallback = {
 /** Courses that are combined in pairs when none is enough alone. */
 const PAIR_POOL = 8;
 const MAX_PAIRS = 3;
-/** Replacements of one course that are compared and shown. */
+/** Replacements of one course that are shown. */
 export const MAX_REPLACEMENTS = 20;
+/** Guides whose texts are compared, for the whole semester. */
+const MAX_COMPARED = 20;
 const MAX_WORDS = 5;
 
 type Item = Pick<SemesterCourse, "key" | "creditsValue" | "creditsSystem">;
@@ -1016,8 +1018,8 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
 }
 
 /**
- * How close each guide that may be shown is to those of the semester. Only
- * these are compared: a catalogue can have a thousand.
+ * How close the guides that go first are to those of the semester. Comparing
+ * whole texts is what takes time: the others keep their order, after these.
  */
 function compare(
   input: SemesterFallbackInput,
@@ -1030,14 +1032,14 @@ function compare(
       ...known.originOf(block),
     ])
     .filter((e) => e !== undefined);
-  const shown = new Map(
-    sifted.flatMap(({ singles }) =>
-      singles.map(({ entry: { candidate } }) => [
-        candidate.edition.editionId,
-        candidate.edition,
-      ]),
-    ),
-  );
+  // The first of each course, then the second: none is left without its own.
+  const shown = new Map<string, AnalysisEditionInput>();
+  for (let i = 0; i < MAX_REPLACEMENTS; i++)
+    for (const { singles } of sifted) {
+      const edition = singles[i]?.entry.candidate.edition;
+      if (edition && shown.size < MAX_COMPARED)
+        shown.set(edition.editionId, edition);
+    }
   const scores = new Map(
     shown.size === 0
       ? []
