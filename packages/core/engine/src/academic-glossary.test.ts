@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import glossary from "./academic-glossary.json" with { type: "json" };
-import { normalizeAcademicText } from "./candidate-ranking.ts";
+import type { AnalysisEditionInput } from "./analysis-types.ts";
+import {
+  createCandidateRankingCorpus,
+  normalizeAcademicText,
+} from "./candidate-ranking.ts";
+
+function conceptsIn(title: string): string[] {
+  const corpus = createCandidateRankingCorpus([
+    { editionId: "a", code: "A", title } as AnalysisEditionInput,
+  ]);
+  return [...corpus.conceptDocumentFrequency.keys()].sort();
+}
 
 describe("academic glossary", () => {
   it("has stable keys and unambiguous whole forms after normalization", () => {
@@ -24,5 +35,22 @@ describe("academic glossary", () => {
         }
       }
     }
+  });
+
+  it.each([
+    ["Grundlagen der künstlichen Intelligenz", "artificial-intelligence"],
+    ["Einführung in neuronale Netze", "neural-networks"],
+    ["Datenbanksysteme", "databases"],
+    ["Strömungslehre", "fluid-mechanics"],
+    ["Stochastik", "probability"],
+    ["Mikroökonomik", "microeconomics"],
+    ["Redes neuronais", "neural-networks"],
+    ["Investigação operacional", "operations-research"],
+    ["Controlo automático", "automatic-control"],
+    ["Elettrotecnica", "electrical-engineering"],
+    ["Électrotechnique", "electrical-engineering"],
+    ["Automatique", "automatic-control"],
+  ])("knows the common form %s", (title, id) => {
+    expect(conceptsIn(title)).toEqual([id]);
   });
 });

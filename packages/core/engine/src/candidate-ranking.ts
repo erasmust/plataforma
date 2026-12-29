@@ -260,13 +260,24 @@ function wordsOf(text: string): string[] {
   );
 }
 
+/** "künstliche Intelligenz" also as "der künstlichen Intelligenz". German
+ * nouns take a capital, so a lowercase first word is the adjective. */
+function germanCases(form: string): string[] {
+  const [, stem, noun] = /^(\p{Ll}+?)e[rs]?( .+)$/u.exec(form) ?? [];
+  if (!stem || !noun) return [form];
+  return ["e", "en", "er", "es", "em"].map((ending) => stem + ending + noun);
+}
+
 // Compile once. Look up whole words before stemming, folding or dropping
 // prepositions. Keep nested subjects ("algorithms" in "analysis of algorithms").
 function indexGlossary(): PhraseNode {
   const root: PhraseNode = { next: new Map() };
   for (const [id, translations] of Object.entries(glossary)) {
-    for (const variants of Object.values(translations)) {
-      for (const form of [variants].flat()) {
+    for (const [language, variants] of Object.entries(translations)) {
+      const forms = [variants].flat();
+      for (const form of language === "de"
+        ? forms.flatMap(germanCases)
+        : forms) {
         let node = root;
         for (const word of wordsOf(form)) {
           let child = node.next.get(word);
