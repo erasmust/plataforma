@@ -32,6 +32,7 @@ export function JoinByHand({
   stay,
   used,
   joined,
+  whole,
   taken,
 }: {
   originKey: string;
@@ -42,6 +43,8 @@ export function JoinByHand({
   used: readonly string[];
   /** It has a block, which changes if another course is added. */
   joined: boolean;
+  /** A sourced rule says that a match counts whole or not at all. */
+  whole: boolean;
   /** In another block: joining it merges both. */
   taken: readonly string[];
 }) {
@@ -99,7 +102,9 @@ export function JoinByHand({
       </summary>
       <div className="flex flex-col gap-2 pb-3">
         <p className="text-sm text-pretty text-muted-foreground">
-          {t(joined ? "addByHandNote" : "joinByHandNote")}
+          {joined
+            ? t("addByHandNote", { whole: String(whole) })
+            : t("joinByHandNote")}
         </p>
         <label htmlFor={id} className="sr-only">
           {t("searchCourse")}

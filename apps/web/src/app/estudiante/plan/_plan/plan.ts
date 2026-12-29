@@ -133,12 +133,6 @@ export type PlanView = {
     /** Joined with another edition, or with none known: outside `joined`. */
     otherGuide: string;
   } | null;
-  /** Destination credits of the whole draft, in a single system. */
-  destinationCredits:
-    | { amount: string; system: string }
-    /** A course is there twice: any sum would count it twice or choose one. */
-    | "repetida"
-    | null;
   /** Chosen courses in no block. */
   loose: number;
   /** Analysis blocks that can be added together without touching the rest. */
@@ -549,9 +543,6 @@ export function planView(input: PlanInput): PlanView {
     destinations: beside([...destinations.values()], origins),
     ribbons,
     credits: creditsOf(origins.filter((o) => !o.outside && !o.otherEdition)),
-    destinationCredits: destinationCards.some((c) => c.ambiguous)
-      ? "repetida"
-      : destinationCreditsOf(blocks),
     loose: origins.filter((o) => !o.outside && !o.blockId).length,
     completion: together(free).map((b) => b.id),
     outdated,
@@ -612,15 +603,4 @@ function creditsOf(origins: readonly PlanOrigin[]): PlanView["credits"] {
     desactualizada: of((o) => o.covered && o.status === "desactualizada"),
     otherGuide: of((o) => o.blockId !== null && !o.covered),
   };
-}
-
-function destinationCreditsOf(
-  blocks: readonly ProposalBlock[],
-): PlanView["destinationCredits"] {
-  const items = blocks.flatMap((b) => b.destinationItems);
-  const systems = new Set(items.map((i) => i.creditsSystem));
-  const [system] = [...systems];
-  return systems.size === 1 && system
-    ? { amount: sum(items.map((i) => i.creditsValue)), system }
-    : null;
 }

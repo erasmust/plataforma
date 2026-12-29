@@ -465,8 +465,6 @@ describe("two editions of one course", () => {
         ],
       }),
     );
-    // Neither 12, which counts it twice, nor one of the two.
-    expect(view.destinationCredits).toBe("repetida");
     const joined = view.destinations.filter((d) => d.blockId);
     expect(joined.map((d) => d.blockId).sort()).toEqual(["1", "2"]);
     expect(joined.every((d) => d.ambiguous)).toBe(true);

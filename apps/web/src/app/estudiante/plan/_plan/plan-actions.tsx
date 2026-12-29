@@ -25,7 +25,14 @@ import {
 } from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
 import { keepDestination, placeNow } from "../../shell/keep-destination";
-import { itemKey, joinByHand, PLAN_COURSE_ID, planHref } from "./join";
+import {
+  type BlockChange,
+  changeBlocks,
+  itemKey,
+  joinByHand,
+  PLAN_COURSE_ID,
+  planHref,
+} from "./join";
 
 /**
  * What the plan can do (M6-25): every change is stored at once on the draft
@@ -47,7 +54,7 @@ type Snapshot = Pick<PlanDraft, "blocks" | "doubts">;
 type Message =
   | {
       // An error carries it when what failed was undoing.
-      kind: "joined" | "completed" | "removed" | "error";
+      kind: "joined" | "completed" | "removed" | "changed" | "split" | "error";
       courses: string;
       undo: Snapshot;
       /** Draft and revision this change left: undoing it on any other would
@@ -74,6 +81,12 @@ type Actions = {
   joinCourses: (originKey: string, destination: ProposalBlockItem) => void;
   /** Same, for a course already on the table. */
   joinKeys: (originKey: string, destinationKey: string) => void;
+  /** A combination or a split, stored as one change. */
+  change: (
+    changes: readonly BlockChange[],
+    items: Record<"origin" | "destination", readonly ProposalBlockItem[]>,
+    done: { kind: "changed" | "split"; courses: string },
+  ) => void;
   remove: (blockId: string) => void;
 };
 
@@ -93,6 +106,7 @@ export function PlanActions({
   selected,
   origins,
   destinations,
+  whole,
   children,
 }: {
   draft: PlanDraft | null;
@@ -111,6 +125,8 @@ export function PlanActions({
   /** Current guides that can be joined by hand. */
   origins: readonly ProposalBlockItem[];
   destinations: readonly ProposalBlockItem[];
+  /** A sourced rule says that a match counts whole or not at all. */
+  whole: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations("StudentPlan");
@@ -313,6 +329,31 @@ export function PlanActions({
     else setMessage({ kind: "ambiguous" });
   };
 
+  const change: Actions["change"] = (changes, items, done) => {
+    const next = changeBlocks(now.blocks, changes, items, () =>
+      crypto.randomUUID(),
+    );
+    if (!next) {
+      setMessage({ kind: "conflict" });
+      return;
+    }
+    void save(
+      {
+        blocks: next.blocks,
+        doubts: [
+          ...now.doubts.map((d) => {
+            const to = d.blockId ? next.moved.get(d.blockId) : undefined;
+            return to === undefined ? d : { ...d, blockId: to };
+          }),
+          ...changes
+            .flatMap((c) => c.evaluated?.doubts ?? [])
+            .filter((d) => !now.doubts.some((known) => known.id === d.id)),
+        ],
+      },
+      { ...done, undo: now },
+    );
+  };
+
   const remove: Actions["remove"] = (blockId) => {
     const block = now.blocks.find((b) => b.id === blockId);
     if (!block) return;
@@ -340,6 +381,16 @@ export function PlanActions({
     message.left.revision === draft.revision
       ? message.undo
       : null;
+  // What this change joined and has several courses on one side.
+  const several =
+    whole &&
+    message?.kind === "joined" &&
+    undoable !== null &&
+    now.blocks.some(
+      (b) =>
+        b.originItems.length + b.destinationItems.length > 2 &&
+        !undoable.blocks.some((u) => u.id === b.id),
+    );
   const undo = () => {
     if (undoable) void save(undoable, { kind: "undone" });
   };
@@ -364,7 +415,7 @@ export function PlanActions({
   }, []);
 
   return (
-    <PlanContext value={{ busy, join, joinCourses, joinKeys, remove }}>
+    <PlanContext value={{ busy, join, joinCourses, joinKeys, change, remove }}>
       {children}
       <div
         role="status"
@@ -377,6 +428,7 @@ export function PlanActions({
               {t(`message_${message.kind}`, {
                 courses: "courses" in message ? message.courses : "",
               })}
+              {several ? ` ${t("wholeShort")}` : null}
             </span>
             {undoable ? (
               <button
@@ -447,5 +499,31 @@ export function RemoveButton({
     >
       {children}
     </button>
+  );
+}
+
+/** Stores a combination or a split that the server worked out. */
+export function ChangeButton({
+  changes,
+  items = { origin: [], destination: [] },
+  done,
+  children,
+}: {
+  changes: readonly BlockChange[];
+  items?: Record<"origin" | "destination", readonly ProposalBlockItem[]>;
+  done: { kind: "changed" | "split"; courses: string };
+  children: ReactNode;
+}) {
+  const plan = usePlan();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      aria-disabled={plan.busy || undefined}
+      onClick={() => plan.change(changes, items, done)}
+      className="h-auto min-h-11 self-start text-left aria-disabled:opacity-50 whitespace-normal md:pointer-fine:min-h-9"
+    >
+      {children}
+    </Button>
   );
 }

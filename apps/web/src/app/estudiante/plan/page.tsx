@@ -8,6 +8,7 @@ import { pageAddress } from "../../../lib/return-path";
 import { HomeAnalysisWatcher } from "../_home/home-watcher";
 import { PAGE } from "../comparar/_explorer/page-class";
 import { RememberDestination } from "../shell/remember-destination";
+import { loadBalance } from "./_plan/load-balance";
 import { loadPlan, PLAN_PATH } from "./_plan/load-plan";
 import { PlanScreen } from "./_plan/plan-screen";
 
@@ -93,6 +94,7 @@ async function Plan({
     <>
       <PlanScreen
         plan={plan}
+        balance={await loadBalance(plan)}
         defaultTitle={tp("defaultTitle", {
           destination: plan.destination.name,
         })}

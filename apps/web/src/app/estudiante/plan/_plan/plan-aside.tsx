@@ -10,8 +10,10 @@ import { languageNames } from "../../languages";
 import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
 import { safeSourceHref, TEXT_ACTION } from "../../propuestas/proposal-ui";
 import { fallbackHref } from "../imprevistos/_fallback/href";
+import { WholeMatch } from "./balance";
 import { itemKey, PLAN_COURSE_ID } from "./join";
 import { JoinByHand } from "./join-by-hand";
+import type { LoadedBalance } from "./load-balance";
 import type { LoadedPlan } from "./load-plan";
 import type {
   LooseReason,
@@ -43,7 +45,13 @@ const analysisHref = (analysisId: string, bloque: string) =>
   `/estudiante/analisis/${analysisId}?${new URLSearchParams({ bloque })}`;
 
 /** The selected course, explained: what joins it or what could. */
-export async function PlanAside({ plan }: { plan: LoadedPlan }) {
+export async function PlanAside({
+  plan,
+  balance,
+}: {
+  plan: LoadedPlan;
+  balance: LoadedBalance;
+}) {
   const t = await getTranslations("StudentPlan");
   const { view, analysis, destination } = plan;
   const course = view.origins.find((o) => o.selected);
@@ -78,6 +86,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
       {block ? (
         <Joined
           block={block}
+          whole={<WholeMatch block={block} balance={balance} />}
           course={course}
           courses={view.destinations.filter((d) => d.blockId === block.id)}
           destinationId={destination.id}
@@ -174,6 +183,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
             stay={plan.draft?.period ?? plan.context.period}
             used={(block?.destinationItems ?? []).map(itemKey)}
             joined={block !== null}
+            whole={balance.note !== null}
             taken={view.destinations
               .filter((d) => d.blockId !== null && d.blockId !== block?.id)
               .map((d) => d.key)}
@@ -216,6 +226,7 @@ async function CourseFacts({ course }: { course: PlanCourse }) {
 
 async function Joined({
   block,
+  whole,
   course,
   courses,
   destinationId,
@@ -224,6 +235,8 @@ async function Joined({
   outdated,
 }: {
   block: ProposalBlock;
+  /** What it means that it has several courses. */
+  whole: ReactNode;
   course: PlanOrigin;
   courses: PlanDestination[];
   destinationId: string;
@@ -264,6 +277,7 @@ async function Joined({
             )}
         {course.outside ? ` ${t("outsideNote")}` : null}
       </p>
+      {whole}
       {outdated?.action ? (
         <div className="mt-3.5 flex flex-wrap gap-2">{outdated.action}</div>
       ) : null}
