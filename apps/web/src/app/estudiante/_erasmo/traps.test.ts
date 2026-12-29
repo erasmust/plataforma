@@ -1824,6 +1824,27 @@ it("changes the answer from any topic with a button to change", async () => {
   ]);
 });
 
+it("keeps «¿qué hago ahora?» when the other destination is written", async () => {
+  const [first] = await talk("base", ["que hago ahora"]);
+  const asked = await answerQuestion(
+    actor,
+    { ask: first?.about?.change[0]?.ask },
+    NOW,
+  );
+  if (!asked.ok || asked.reply.kind !== "answer") throw new Error("no answer");
+  const { intent, subject } = asked.reply.answer;
+  for (const text of ["en Brno", "Brno", "y en brno?"]) {
+    const then = await answerQuestion(
+      actor,
+      { text, last: { intent, ...subject } },
+      NOW,
+    );
+    if (!then.ok || then.reply.kind !== "answer") throw new Error("no answer");
+    expect(then.reply.answer.intent, text).toBe("next");
+    expect(written(then.reply.answer), text).toMatch(/^\{Brno/);
+  }
+});
+
 it.each(TRAPS)("%s: %s", async (name, text, intents, says, never, last) => {
   world.now = WORLDS[name];
   const result = await answerQuestion(

@@ -86,7 +86,9 @@ export function understand(text: string, names: Names, last?: Ask): Question {
   const short = rest.length <= 4;
   if (
     last &&
-    REPEATABLE.has(last.intent) &&
+    (REPEATABLE.has(last.intent) ||
+      // The next step is one of a destination, never of a course.
+      (last.intent === "next" && !clues.course)) &&
     named &&
     (found.intent === "unknown" ||
       (found.intent === "fit" && found.score < 3)) &&
