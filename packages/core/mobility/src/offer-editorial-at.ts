@@ -95,8 +95,11 @@ function coveredCaptures(read: EditorialEvidenceSnapshot, instant: bigint) {
   const byId = unique(history?.decisions ?? [], (row) => row.id);
   const heads = unique(read.latestReviews ?? [], (row) => row.captureId);
   const disputed = disputedReviewOwners(read);
+  // A decision may precede an extraction, but never its capture.
+  const firstDecision = new Map<string, bigint>();
   for (const row of history?.decisions ?? []) {
     const head = heads(row.captureId);
+    const first = firstDecision.get(row.captureId);
     if (
       !head ||
       !byId(row.id) ||
@@ -105,11 +108,17 @@ function coveredCaptures(read: EditorialEvidenceSnapshot, instant: bigint) {
       (row.id !== head.id && row.decidedAt >= head.decidedAt)
     )
       disputed.add(row.captureId.toLowerCase());
+    else if (first === undefined || row.decidedAt < first)
+      firstDecision.set(row.captureId, row.decidedAt);
   }
   return read.data.captures.map((row) => {
     const head = heads(row.captureId);
+    const first = firstDecision.get(row.captureId);
     if (
       head?.captureId === row.captureId &&
+      first !== undefined &&
+      typeof row.capturedAt === "bigint" &&
+      row.capturedAt <= first &&
       covered(row.captureId) === row.captureId &&
       !disputed.has(row.captureId.toLowerCase()) &&
       same(head, byId(head.id))
