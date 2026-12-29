@@ -482,7 +482,13 @@ function readOf(edition: AnalysisEditionInput): Read {
 /** What two guides need in common to be worth showing. */
 const ENOUGH = 3;
 
-export type SharedSubject = { word: SharedWord; weight: number; in: number };
+export type SharedSubject = {
+  word: SharedWord;
+  weight: number;
+  in: number;
+  /** One word, in a title with others that we do not know. */
+  loose: boolean;
+};
 
 /** Both guides are about it, and not only name it. */
 const HALF = 0.5;
@@ -528,10 +534,9 @@ function shared(
     if (titles < 2 && count > common) continue;
     title += Math.min(own.title, theirs.title);
     syllabus += Math.min(own.syllabus, theirs.syllabus);
-    const clear =
-      !(own.oneWord || theirs.oneWord) ||
-      !(own.qualified || theirs.qualified) ||
-      (own.syllabus > 0 && theirs.syllabus > 0);
+    const loose =
+      (own.oneWord || theirs.oneWord) && (own.qualified || theirs.qualified);
+    const clear = !loose || (own.syllabus > 0 && theirs.syllabus > 0);
     const weight =
       titles === 2
         ? clear
@@ -543,6 +548,7 @@ function shared(
         word: { word: own.text, other: theirs.text, with: side },
         weight,
         in: count,
+        loose,
       });
   }
   // Whole titles, unless a name of both already says it.
@@ -552,10 +558,13 @@ function shared(
       word: { word: candidate.title, other: other.title, with: side },
       weight: ENOUGH,
       in: 0,
+      loose: false,
     });
+  // Half of «sports statistics» is a word that may be about anything.
+  const lone = found.length === 1 && found[0]?.loose;
   return found.reduce((n, f) => n + f.weight, 0) < ENOUGH
     ? { found: [], part: 0 }
-    : { found, part: named ? 1 : Math.max(title, syllabus) };
+    : { found, part: named ? 1 : lone ? 0 : Math.max(title, syllabus) };
 }
 
 const verdictOf = (

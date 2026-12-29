@@ -25,7 +25,13 @@ import {
 } from "../../../propuestas/proposal-ui";
 import { PLAN_COURSE_ID, planHref } from "../../_plan/join";
 import type { NoteMatch } from "./change-notes";
-import { balanceValues, minimumNote, minimumVerdict, noneKey } from "./copy";
+import {
+  balanceValues,
+  listLevel,
+  minimumNote,
+  minimumVerdict,
+  noneKey,
+} from "./copy";
 import { sharedWith } from "./fallback";
 import { FALLBACK_DETAIL_ID, FALLBACK_REDO_ID, fallbackHref } from "./href";
 import type { LoadedFallback } from "./load-fallback";
@@ -41,6 +47,7 @@ type Credits = { amount: string; system: string } | null;
 /** Each level with its own shape: it never depends on the colour alone. */
 const LEVEL_ICON = {
   propio: "cumple",
+  por_comprobar: "no_se_puede_comprobar",
   compartido: "no_se_puede_comprobar",
   parcial: "no_se_puede_comprobar",
   ninguno: "no_cumple",
@@ -51,7 +58,7 @@ const LEVEL_ICON = {
 export async function FallbackScreen({ loaded }: { loaded: LoadedFallback }) {
   const t = await getTranslations("StudentFallback");
   const { view, destination, draft } = loaded;
-  const own = view.courses.filter((c) => c.level === "propio").length;
+  const own = view.courses.filter((c) => listLevel(c) === "propio").length;
   const resilience = semesterResilience(view);
   return (
     <div className="@container/page">
@@ -139,7 +146,8 @@ async function CourseRow({
   current: boolean;
 }) {
   const t = await getTranslations("StudentFallback");
-  const { course, level, reserve } = fallback;
+  const { course, reserve } = fallback;
+  const level = listLevel(fallback);
   const verdict = LEVEL_ICON[level];
   return (
     <li>

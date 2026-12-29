@@ -436,6 +436,48 @@ describe("how much of a guide is about the subject", () => {
       });
   });
 
+  it.each<[string, Text, Text]>([
+    [
+      "Television Programming",
+      ["Programación", "Fundamentos de programación."],
+      ["Television Programming", "Programming a channel, audiences."],
+    ],
+    [
+      "Sports Psychology",
+      ["Psicología", "Historia de la psicología."],
+      ["Sports Psychology", "Psychology of the athlete, stress."],
+    ],
+    [
+      "Health Economics",
+      ["Economía", "Principios de economía."],
+      ["Health Economics", "Economics of hospitals, insurance."],
+    ],
+    [
+      "Sports Statistics",
+      ["Estadística", "Historia de la estadística."],
+      ["Sports Statistics", "Statistics of a season, rankings."],
+    ],
+    [
+      "Wine Marketing",
+      ["Marketing", "Plan de marketing, precios."],
+      ["Wine Marketing", "Marketing of a winery, tastings."],
+    ],
+  ])("«%s» takes one word of the subject: only a part", (_, a, b) => {
+    for (const [origin, x] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const f = falls(origin, { x });
+      expect(f?.alternatives[0]).toMatchObject({
+        strength: "parcial",
+        doubts: expect.arrayContaining([
+          { code: "comun_en_parte", courses: [origin[0]] },
+        ]),
+      });
+      expect(f?.reserve).toBeNull();
+    }
+  });
+
   it("without titles, the syllabus decides", () => {
     const f = falls(
       ["Unidad primera", "Entropía, entalpía, transferencia de calor."],
