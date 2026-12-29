@@ -131,12 +131,26 @@ export function tableCellItems(
   const leaves = inside.filter(
     (cell) => !inside.some((other) => contains(cell, other)),
   );
+  // A cell can start halfway down another one only if that one is a group on
+  // its left, shared by several rows. Any other layout does not say which
+  // description belongs to which topic.
+  const crosses = (cell: PdfCell, other: PdfCell) =>
+    other.top - cell.top >= MIN_SIDE &&
+    other.bottom < cell.top - EDGE &&
+    (other.left > cell.left ||
+      !leaves.some(
+        (first) =>
+          Math.abs(first.left - cell.left) <= EDGE &&
+          Math.abs(first.top - other.top) < MIN_SIDE,
+      ));
   // One column is ordinary text inside a frame.
   if (new Set(leaves.map(({ left }) => Math.round(left))).size < 2) return null;
   const overlap = (a: PdfCell, b: PdfCell) =>
     Math.min(a.right, b.right) - Math.max(a.left, b.left) > EDGE &&
     Math.min(a.top, b.top) - Math.max(a.bottom, b.bottom) > EDGE;
   if (leaves.some((a, i) => leaves.slice(i + 1).some((b) => overlap(a, b))))
+    return null;
+  if (leaves.some((cell) => leaves.some((other) => crosses(cell, other))))
     return null;
   const top = Math.max(...leaves.map((cell) => cell.top));
   const bottom = Math.min(...leaves.map((cell) => cell.bottom));

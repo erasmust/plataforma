@@ -250,6 +250,62 @@ describe("URJC syllabus tables", () => {
     expect(quotes[1]?.startsWith(parts[1] ?? "")).toBe(true);
   });
 
+  it.each([5, 6, 12])(
+    "keeps the visual order when a row is %i points out of line",
+    async (offset) => {
+      const uneven = boxes.map(
+        ([x, y, width, height]): Box =>
+          x === 40 ? [x, y, width, height - offset] : [x, y, width, height],
+      );
+      const result = await extract([[...before, ...cells, ...after]], [uneven]);
+      expect(topics(result.fields.contents)).toEqual(byRow);
+    },
+  );
+
+  it("reads a group shared by several topics before them", async () => {
+    const result = await extract(
+      [
+        [
+          ...before,
+          { text: "Bloque I", x: 48, y: 668 },
+          { text: "Tema 1. Áreas", x: 130, y: 693 },
+          { text: "Triángulos.", x: 260, y: 700 },
+          { text: "Cuadrados.", x: 260, y: 686 },
+          { text: "Tema 2. Círculos", x: 130, y: 643 },
+          { text: "Compás.", x: 260, y: 643 },
+          ...after,
+        ],
+      ],
+      [
+        [
+          [40, 620, 80, 100],
+          [120, 670, 130, 50],
+          [250, 670, 250, 50],
+          [120, 620, 130, 50],
+          [250, 620, 250, 50],
+        ],
+      ],
+    );
+    expect(topics(result.fields.contents)).toEqual([
+      "Bloque I",
+      "Tema 1. Áreas",
+      "Triángulos.",
+      "Cuadrados.",
+      "Tema 2. Círculos",
+      "Compás.",
+    ]);
+  });
+
+  it("keeps the visual order when topics share one description", async () => {
+    const drawn: Box[] = [
+      [40, 670, 160, 50],
+      [40, 620, 160, 50],
+      [200, 620, 300, 100],
+    ];
+    const result = await extract([[...before, ...cells, ...after]], [drawn]);
+    expect(topics(result.fields.contents)).toEqual(byRow);
+  });
+
   it("puts the topic first when the tops of a row differ slightly", async () => {
     const uneven = boxes.map(
       ([x, y, width, height]): Box =>
