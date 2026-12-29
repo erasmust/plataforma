@@ -173,7 +173,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 29/12/2026 · M6-33. «Plan B» enseña qué pasa si se cae una asignatura del destino y qué otras tratan la materia. Probado en local con guías de la UAM, Bergen y AGH. Falta aprobar sus cuatro fuentes.
+- 29/12/2026 · M6-33. «¿Y si se cae una asignatura?» enseña qué queda sin cubrir y qué otras guías del destino tratan la materia. Probado en local con guías de la UAM, Bergen y AGH. Falta aprobar sus cuatro fuentes.
 - 29/12/2026 · I2-05a. El glosario local de 500 conceptos coloca primero el título traducido en 12 de 12 comparaciones ficticias con distractores largos. Antes quedaba por detrás en las 12 (D53). En un ensayo local con guías públicas de la UAM y Bergen, la asignatura esperada pasa a salir primera en 14 de 18 casos, cuando antes lo hacía en 3. Con AGH Cracovia pasa de 8 a 12 de 18.
 - 29/12/2026 · I1-17. Se retiran los correos escritos con «[punto]» o con palabras y, en la UAM, el resto de un nombre que sigue en el párrafo siguiente.
 - 29/12/2026 · I1-11. En las pruebas de AGH, el lector distingue los créditos de las horas de la celda vecina y conserva ambas citas cuando dos declaraciones discrepan.
