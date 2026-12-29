@@ -359,3 +359,32 @@ test("a public page brought back from the history is loaded again", async ({
   ).toBeVisible();
   await expect(menu).toHaveCount(0);
 });
+
+test("signing out goes to the way in even if another answer says first that nobody is signed in", async ({
+  page,
+}) => {
+  await demoStudent(page);
+
+  // The visit is sent as the page opens. Here it reaches the server after the
+  // session has closed, and its answer arrives before the one of signing out.
+  const closed = Promise.withResolvers<void>();
+  const refused = Promise.withResolvers<void>();
+  await page.route("**/api/estudiante/inicio/visita", async (route) => {
+    await closed.promise;
+    await route.fulfill({ response: await route.fetch() });
+    refused.resolve();
+  });
+  await page.route("**/api/auth/sign-out", async (route) => {
+    const response = await route.fetch();
+    closed.resolve();
+    await refused.promise;
+    await route.fulfill({ response });
+  });
+
+  await page.goto("/estudiante");
+  const visit = page.waitForResponse("**/api/estudiante/inicio/visita");
+  await page.getByRole("button", { name: /^Tu cuenta/ }).click();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  expect((await visit).status()).toBe(401);
+  await expectPath(page, "/entrar");
+});

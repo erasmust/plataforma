@@ -5,6 +5,7 @@ import { type ReactNode, useState } from "react";
 import { forgetErasmo } from "../app/estudiante/_erasmo/store";
 import { requestExit } from "../app/estudiante/shell/exit-guard";
 import { authClient } from "../lib/auth-client";
+import { isSignedOut } from "../lib/session-ended";
 import { tellSignedOut } from "../lib/session-watch";
 import { Button } from "./ui/button";
 
@@ -24,7 +25,9 @@ export function SignOutButton({
     setPending(true);
     setFailed(false);
     const { error } = await authClient.signOut();
-    if (error) {
+    // Another answer can say first that the session is closed. That drops every
+    // request of the page, also this one, which had already done its work.
+    if (error && !isSignedOut()) {
       // Leaving now would look signed out with the session still open.
       setPending(false);
       setFailed(true);
