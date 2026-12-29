@@ -7,7 +7,6 @@ import { requireAccess } from "../../../lib/access";
 import { pageAddress } from "../../../lib/return-path";
 import { HomeAnalysisWatcher } from "../_home/home-watcher";
 import { PAGE } from "../comparar/_explorer/page-class";
-import { KeepDestination } from "../shell/keep-destination";
 import { RememberDestination } from "../shell/remember-destination";
 import { loadPlan, PLAN_PATH } from "./_plan/load-plan";
 import { PlanScreen } from "./_plan/plan-screen";
@@ -98,8 +97,10 @@ async function Plan({
           destination: plan.destination.name,
         })}
       />
-      <HomeAnalysisWatcher watched={plan.watched} />
-      <KeepDestination destinationId={plan.destination.id} />
+      <HomeAnalysisWatcher
+        watched={plan.watched}
+        destinationId={plan.destination.id}
+      />
       {/* Also without `destino`: a new or failed analysis must not take the
           student to another semester when the page is drawn again. */}
       {plan.destination.saved ? (

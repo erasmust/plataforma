@@ -886,8 +886,10 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
         .getByRole("link")
         .all()),
       page.getByText("Fuente", { exact: true }).first(),
-    ])
+    ]) {
+      await expect(target).toBeVisible();
       expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
     const sheet = page.getByRole("dialog", {
       name: "Redes I frente a Reti di Calcolatori",
     });

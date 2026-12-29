@@ -204,7 +204,7 @@ test("a removal cut off by the end of the session is not left without a word", a
   await demoStudent(page);
   await page.goto("/estudiante/comparar/guardados");
   const remove = main(page)
-    .getByRole("button", { name: /^Quitar(?! de finalistas)/ })
+    .getByRole("button", { name: /^Guardar .+ en estudio$/, pressed: true })
     .first();
   // It is done, but the session ends before its answer arrives.
   const sent = Promise.withResolvers<void>();

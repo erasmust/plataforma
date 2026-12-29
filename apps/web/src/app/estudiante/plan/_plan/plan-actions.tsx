@@ -24,6 +24,7 @@ import {
   reportSessionEnded,
 } from "../../../../lib/session-ended";
 import { Icon } from "../../_home/icons";
+import { keepDestination } from "../../shell/keep-destination";
 import { itemKey, joinByHand, PLAN_COURSE_ID, planHref } from "./join";
 
 /**
@@ -219,6 +220,7 @@ export function PlanActions({
     setSending(false);
     setMessage(next);
     // Also after a refusal: the table was not what the server has.
+    keepDestination(empty.destinationInstitutionId);
     refresh(() => router.refresh());
   }
 

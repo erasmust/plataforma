@@ -368,7 +368,10 @@ test("taking out a destination says where its proposal is", async ({
       .click();
   // Brno has none: nothing is said of a proposal.
   await page
-    .getByRole("button", { name: `Quitar Brno ${DEMO} de destinos en estudio` })
+    .getByRole("button", {
+      name: `Guardar Brno ${DEMO} en destinos en estudio`,
+      pressed: true,
+    })
     .click();
   await expect(notice).toContainText(`Has quitado Brno ${DEMO}`);
   await expect(notice).not.toContainText("propuesta");
@@ -377,7 +380,8 @@ test("taking out a destination says where its proposal is", async ({
 
   await page
     .getByRole("button", {
-      name: `Quitar Bolonia ${DEMO} de destinos en estudio`,
+      name: `Guardar Bolonia ${DEMO} en destinos en estudio`,
+      pressed: true,
     })
     .click();
   await expect(notice).toContainText(
@@ -456,4 +460,20 @@ test("a saved version opens its proposal from Documentos", async ({ page }) => {
   await page.getByRole("link", { name: "Abrir la propuesta" }).click();
   await expect(page).toHaveURL(/\/estudiante\/propuestas\/.+/);
   await expect(title(page, "Propuesta para Bolonia")).toBeVisible();
+});
+
+test("a link pressed as soon as the semester opens is followed", async ({
+  page,
+}) => {
+  await openDemo(page);
+  for (let i = 0; i < 3; i++) {
+    await page.goto("/estudiante");
+    const menu = page.getByRole("navigation", { name: "Área del estudiante" });
+    await menu.getByRole("link", { name: /^Plan de estudios/ }).click();
+    await menu.getByRole("link", { name: "Asignaturas" }).click();
+    await expectPath(page, "/estudiante/asignaturas");
+    // Nothing brings the student back.
+    await page.waitForTimeout(500);
+    await expectPath(page, "/estudiante/asignaturas");
+  }
 });
