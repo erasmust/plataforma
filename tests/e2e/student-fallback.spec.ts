@@ -48,7 +48,7 @@ async function expectNoAxeViolations(page: Page) {
 const LEARNING =
   "Regression, decision trees, neural networks, clustering and cross-validation.";
 const SYSTEMS =
-  "Processes, threads, scheduling, deadlocks, virtual memory and filesystems.";
+  "Processes, threads, memory management, virtual memory and file systems.";
 const NETWORKS = "Routing, congestion, sockets, ethernet and multicast.";
 
 /** 24 ECTS at home; 30 at the destination, with courses of 10 and of 5. */
@@ -140,8 +140,13 @@ async function openFallback(
     learning: await add(home, "O1", "Aprendizaje automático", "6", {
       contents: "Árboles de decisión, redes neuronales y validación cruzada.",
     }),
-    statistics: await add(home, "O2", "Estadística", "6"),
-    systems: await add(home, "O3", "Sistemas operativos", "6"),
+    statistics: await add(home, "O2", "Estadística", "6", {
+      contents:
+        "Inferencia estadística, contraste de hipótesis e intervalos de confianza.",
+    }),
+    systems: await add(home, "O3", "Sistemas operativos", "6", {
+      contents: "Gestión de memoria, memoria virtual y sistemas de ficheros.",
+    }),
     networks: await add(home, "O4", "Redes de ordenadores", "6"),
   };
   const d = {
@@ -169,7 +174,25 @@ async function openFallback(
       english("Antennas, spectrum, modulation, interference and beacons."),
     ),
   };
-  await add(away, "X1", "Statistical Learning", "10", english(LEARNING));
+  await add(
+    away,
+    "X1",
+    "Statistical Learning",
+    "10",
+    english(
+      `${LEARNING} Statistical inference, hypothesis testing and confidence intervals.`,
+    ),
+  );
+  // Only the usual words of a guide in common with the rest.
+  await add(
+    away,
+    "X6",
+    "Norwegian Culture",
+    "10",
+    english(
+      "After the course the student can compare and explain the behaviour of groups.",
+    ),
+  );
   await add(away, "X2", "Distributed Systems", "7.5", english(SYSTEMS));
   await add(away, "X3", "Machine Learning for skoler", "10", {
     language: "Norwegian",
@@ -257,7 +280,7 @@ test.describe("a course that falls (M6-33)", () => {
     ).toContainText("Sin repuesto");
     // 10 for 10; the one of 7,5 loses credits, and two have none.
     await expect(page.getByRole("main")).toContainText(
-      "2 de 4 asignaturas de destino tienen un posible repuesto propio. Si se cae una sola, podrías conservar 30 ECTS en 1 de 4 casos.",
+      "2 de 4 asignaturas de destino tienen un posible repuesto propio. Si se cae una sola, podrías conservar 30 ECTS de destino en 1 de 4 casos.",
     );
 
     await list(page)
@@ -276,15 +299,14 @@ test.describe("a course that falls (M6-33)", () => {
       .first();
     await expect(option).toContainText("Statistical Learning");
     await expect(option).toContainText("Sin evaluar.");
-    await expect(option).toContainText("30 ECTS, sin perder créditos");
+    await expect(option).toContainText(
+      "30 ECTS de destino, sin perder créditos",
+    );
     // The words of both guides, each in its own language.
     await expect(option).toContainText(
-      "Coincide con tus asignaturas en «cross-validation» («validación cruzada»), «decision trees» («Árboles de decisión»), «neural networks» («redes neuronales»).",
+      "«hypothesis testing» («contraste de hipótesis»), «cross-validation» («validación cruzada»), «decision trees» («Árboles de decisión»).",
     );
-    await expect(option).toContainText(
-      "Coincide con Machine Learning en «Regression», «clustering».",
-    );
-    await ml.getByText("2 que se parecen y no sirven").click();
+    await ml.getByText("2 con temas en común que no sirven").click();
     await expect(ml).toContainText("Se da en noruego");
     await expect(ml).toContainText("Se da en el segundo semestre");
     await expect(ml).toContainText(
@@ -309,7 +331,11 @@ test.describe("a course that falls (M6-33)", () => {
     await expect(lab).toContainText(
       "Esa unión se quedaría a 1 ECTS de cubrir lo mismo.",
     );
-    await expect(lab).toContainText("No hemos encontrado repuesto");
+    await expect(lab).toContainText(
+      /No hemos encontrado repuesto entre las 6 guías libres de/,
+    );
+    await lab.getByText("Ver por qué").click();
+    await expect(lab).toContainText("no hemos encontrado temas en común");
     await expectNoAxeViolations(page);
 
     // The edition is in «Tu semestre»: here nothing was written.
@@ -349,6 +375,9 @@ test.describe("a course that falls (M6-33)", () => {
       .first();
     // Still offered and still the one kept for this course.
     await expect(option).toContainText("Statistical Learning");
+    await expect(option).toContainText(
+      "Es la que proponemos para esta asignatura.",
+    );
     await expect(option).toContainText(
       "Pregunta a tu coordinación por los totales: 30 ECTS en destino y 24 en tu universidad.",
     );
