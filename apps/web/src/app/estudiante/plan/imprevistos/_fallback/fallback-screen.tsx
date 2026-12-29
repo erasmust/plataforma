@@ -1,4 +1,5 @@
 import {
+  type Balance,
   type CourseFallback,
   type FallbackAlternative,
   type FallbackDiscard,
@@ -12,8 +13,13 @@ import type { ReactNode } from "react";
 import { Button } from "../../../../../components/ui/button";
 import { formatShortDate } from "../../../_home/dates";
 import { formatAcademicYear, formatCredits } from "../../../_home/hero";
-import { VERDICT_TEXT, VerdictIcon } from "../../../_home/status-icon";
+import {
+  STATUS_BADGE,
+  VERDICT_TEXT,
+  VerdictIcon,
+} from "../../../_home/status-icon";
 import { joinCourses } from "../../../analisis/_motor/motor-header";
+import { languageNames } from "../../../languages";
 import {
   SUMMARY,
   safeSourceHref,
@@ -30,6 +36,14 @@ const LINK =
   "rounded-sm underline underline-offset-4 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 const H3 =
   "font-display text-[18px] leading-[1.3] font-semibold tracking-[-0.02em] text-foreground";
+
+const balanceValues = (b: Balance) => ({
+  state: b.state,
+  destination: formatCredits(b.destination.amount),
+  origin: formatCredits(b.origin.amount),
+  difference: formatCredits(b.difference.amount),
+  system: b.difference.system,
+});
 
 type Credits = { amount: string; system: string } | null;
 
@@ -67,6 +81,16 @@ export async function FallbackScreen({ loaded }: { loaded: LoadedFallback }) {
                 : "no",
             })}
           </p>
+          {loaded.deadline?.applies === "si" &&
+          loaded.deadline.state === "cerrado" ? (
+            <p
+              className={`mt-3 rounded-md border px-3 py-2 text-pretty ${STATUS_BADGE.condicional}`}
+            >
+              {t("closed", {
+                until: formatShortDate(loaded.deadline.window.until),
+              })}
+            </p>
+          ) : null}
           {view.courses.length > 0 ? (
             <p className="mt-4 text-pretty">
               {t("own", { own, total: view.courses.length })}
@@ -301,6 +325,29 @@ async function Losses({
     ],
     [t("destinationCredits"), change(destinationCredits)],
     [t("originCredits"), change(originCredits)],
+    ...(loaded.balance
+      ? [
+          [
+            t("balance"),
+            <span key="b">
+              {fallback.balance.after
+                ? t("balanceAfter", {
+                    ...balanceValues(fallback.balance.after),
+                    maximum: formatCredits(loaded.balance.maximum),
+                    before: fallback.balance.before
+                      ? formatCredits(fallback.balance.before.difference.amount)
+                      : "no",
+                  })
+                : t("creditsUnknown")}
+              <Quote
+                text={loaded.balance.quotes}
+                url={loaded.balance.sourceUrl}
+                readOn={loaded.balance.readOn}
+              />
+            </span>,
+          ] as [string, ReactNode],
+        ]
+      : []),
     [
       t("minimum"),
       <Minimum key="m" loads={fallback.minimum.after} loaded={loaded} />,
@@ -373,7 +420,7 @@ async function Quote({
   url,
   readOn,
 }: {
-  text: string;
+  text: string | readonly string[];
   url: string | null;
   readOn?: string;
 }) {
@@ -386,7 +433,14 @@ async function Quote({
       >
         {t("quote")}
       </summary>
-      <q className="block text-pretty wrap-break-word text-ink-quote">{text}</q>
+      {[text].flat().map((quote) => (
+        <q
+          key={quote}
+          className="mb-1.5 block text-pretty wrap-break-word text-ink-quote"
+        >
+          {quote}
+        </q>
+      ))}
       {href ? (
         <a
           href={href}
@@ -441,7 +495,7 @@ async function Alternative({
             {[
               `${formatCredits(c.creditsValue)} ${c.creditsSystem}`,
               c.languages.length > 0
-                ? c.languages.join(", ").toLocaleLowerCase("es")
+                ? languageNames(c.languages)
                 : t("languageUnknown"),
               t("period", { value: c.periodNormalized }),
             ].join(", ")}
@@ -475,18 +529,27 @@ async function Alternative({
           : t("semesterUnknown")}
         {load ? ` ${t("alternativeMinimum", { verdict: load.verdict })}` : null}
       </p>
-      {words.length > 0 ? (
-        <p className="text-sm text-pretty text-muted-foreground">
-          {t("words", {
-            words: words.map((w) => `«${w.word}»`).join(", "),
-            with: words.every((w) => w.with === "destino")
-              ? "destino"
-              : words.every((w) => w.with === "origen")
-                ? "origen"
-                : "ambas",
-          })}
-        </p>
-      ) : null}
+      {(["origen", "destino"] as const).map((side) => {
+        const own = words.filter((w) => w.with === side);
+        return own.length > 0 ? (
+          <p
+            key={side}
+            className="text-sm text-pretty wrap-break-word text-muted-foreground"
+          >
+            {t("words", {
+              with: side,
+              course: fallback.course.title,
+              words: own
+                .map(({ word, other }) =>
+                  word.toLowerCase() === other.toLowerCase()
+                    ? `«${word}»`
+                    : t("wordPair", { word, other }),
+                )
+                .join(", "),
+            })}
+          </p>
+        ) : null;
+      })}
       <Doubts doubts={doubts} />
       {chosen ? (
         <p className="text-sm text-muted-foreground">{t("chosen")}</p>
@@ -539,6 +602,8 @@ async function Doubts({ doubts }: { doubts: readonly FallbackDoubt[] }) {
           credits: formatCredits(d.missing.amount),
           system: d.missing.system,
         });
+      case "totales":
+        return t("doubt_totales", balanceValues(d.balance));
       case "guia_otro_curso":
         return t("doubt_guia_otro_curso", {
           courses: joinCourses(d.courses),
@@ -607,9 +672,7 @@ async function Discarded({
                     d.reason === "en_otra_union"
                       ? usedWith(d.course.courseId)
                       : "",
-                  languages: d.course.languages
-                    .join(", ")
-                    .toLocaleLowerCase("es"),
+                  languages: languageNames(d.course.languages),
                   period: d.course.periodNormalized,
                 })}
               </span>
@@ -624,6 +687,38 @@ async function Discarded({
   );
 }
 
+/** When the agreement can be changed, as far as a source says it. */
+async function Deadline({ loaded }: { loaded: LoadedFallback }) {
+  const t = await getTranslations("StudentFallback");
+  const { deadline, draft, originName } = loaded;
+  const year = draft.academicYear
+    ? formatAcademicYear(draft.academicYear)
+    : "no";
+  if (deadline?.applies !== "si")
+    return (
+      <p className="text-pretty">
+        {t("deadlineUnknown", { university: originName, year })}
+        {deadline && "academicYear" in deadline.scope
+          ? ` ${t("deadlineOther", {
+              year: formatAcademicYear(deadline.scope.academicYear ?? ""),
+              from: formatShortDate(deadline.window.from),
+              until: formatShortDate(deadline.window.until),
+            })}`
+          : null}{" "}
+        {t("deadlineProgramme")}
+      </p>
+    );
+  return (
+    <p className="font-semibold text-pretty">
+      {t("deadline", {
+        state: deadline.state ?? "abierto",
+        from: formatShortDate(deadline.window.from),
+        until: formatShortDate(deadline.window.until),
+      })}
+    </p>
+  );
+}
+
 async function Redo({
   loaded,
   fallback,
@@ -632,20 +727,24 @@ async function Redo({
   fallback: CourseFallback;
 }) {
   const t = await getTranslations("StudentFallback");
-  const { view, destination, draft, versions, notes } = loaded;
+  const { view, destination, draft, versions, notes, deadline } = loaded;
   const { chosen } = view;
-  const tables = (["destination", "origin"] as const).map((side) => {
-    const change = chosen?.changes[side] ?? {
-      out: side === "destination" ? [fallback.course] : fallback.uncovered,
-      in: [],
-    };
-    return { side, ...change };
-  });
+  const closed = deadline?.applies === "si" && deadline.state === "cerrado";
+  const has = (id: string) => notes.some((n) => n.id === id);
   const [origin] = fallback.uncovered;
-  const of = (topic: NoteMatch["topic"]) =>
-    notes.filter((n) => n.topic === topic);
-  // Without a date of the student's own year nothing is given as theirs.
-  const dated = notes.some((n) => n.window && n.applies === "si");
+  const link = (href: string) => (text: ReactNode) => (
+    <Link href={href} className={LINK}>
+      {text}
+    </Link>
+  );
+  const coordination = (
+    <li key="coordination" className="pl-1">
+      {t("stepCoordination", {
+        written: String(has("uam_escrito")),
+        closed: String(closed),
+      })}
+    </li>
+  );
   return (
     <section
       id={FALLBACK_REDO_ID}
@@ -655,107 +754,120 @@ async function Redo({
       <h3 id="rehacer-titulo" className={H3}>
         {t("redoTitle")}
       </h3>
-      <p className="mt-1 text-sm text-pretty text-muted-foreground">
+      <p className="mt-1 mb-3 text-sm text-pretty text-muted-foreground">
         {chosen
           ? t("redoWith", {
               course: joinCourses(chosen.courses.map((c) => c.title)),
             })
           : t("redoWithout")}
       </p>
-      <ol className="mt-2 flex flex-col divide-y border-y">
-        <Step title={t("stepDraft")}>
-          <p>{t("stepDraftBody")}</p>
-          <Link
-            href={planHref(destination.id, origin?.key)}
-            className={TEXT_ACTION}
-          >
-            {t("stepDraftAction")}
-          </Link>
-        </Step>
-        <Step title={t("stepProposal")}>
-          <p>{t("stepProposalBody", { versions })}</p>
-          <Link
-            href={`/estudiante/propuestas/${draft.id}`}
-            className={TEXT_ACTION}
-          >
-            {t("stepProposalAction")}
-          </Link>
-        </Step>
-        <Step title={t("stepAgreement")}>
-          <dl className="flex flex-col gap-1.5">
-            {tables.map(({ side, out, in: added }) => (
-              <div key={side}>
-                <dt className="font-semibold text-foreground">
-                  {t(`table_${side}`)}
-                </dt>
-                <dd className="text-pretty wrap-break-word">
+      <Deadline loaded={loaded} />
+      <ol className="mt-3 flex list-decimal flex-col gap-2 pl-5 text-pretty">
+        {closed ? coordination : null}
+        <li className="pl-1">
+          {t.rich("stepDraft", {
+            chosen: String(chosen !== null),
+            link: link(planHref(destination.id, origin?.key)),
+          })}
+        </li>
+        <li className="pl-1">
+          {t.rich("stepProposal", {
+            versions,
+            link: link(`/estudiante/propuestas/${draft.id}`),
+          })}
+        </li>
+        {closed ? null : coordination}
+        <li className="pl-1">
+          {t("stepAgreement")}
+          <ul className="text-sm text-muted-foreground">
+            {(["destination", "origin"] as const).map((side) => {
+              const { out, in: added } = chosen?.changes[side] ?? {
+                out:
+                  side === "destination"
+                    ? [fallback.course]
+                    : fallback.uncovered,
+                in: [],
+              };
+              return (
+                <li key={side} className="wrap-break-word">
+                  {t(`table_${side}`)}{" "}
                   {out.length + added.length === 0
                     ? t("tableSame")
                     : t("tableChange", {
                         out: joinCourses(out.map((c) => c.title)) || "no",
                         added: joinCourses(added.map((c) => c.title)) || "no",
                       })}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <Notes notes={of("acuerdo")} />
-        </Step>
-        <Step title={t("stepEnrolment")}>
-          {of("matricula").length > 0 ? (
-            <Notes notes={of("matricula")} />
-          ) : (
-            <p>{t("enrolmentUnknown", { university: loaded.originName })}</p>
-          )}
-        </Step>
-        <Step title={t("stepDates")}>
-          {dated ? null : (
-            <p>
-              {t("datesUnknown", {
-                university: loaded.originName,
-                year: draft.academicYear
-                  ? formatAcademicYear(draft.academicYear)
-                  : "no",
-              })}
-            </p>
-          )}
-          <Notes notes={of("plazo")} />
-        </Step>
+                </li>
+              );
+            })}
+            <li>{t("tableSigned")}</li>
+          </ul>
+        </li>
+        <li className="pl-1">
+          {t("stepEnrolment", {
+            known: String(has("uam_matricula")),
+            university: loaded.originName,
+          })}
+        </li>
       </ol>
+      <Sources notes={notes} />
     </section>
   );
 }
 
-function Step({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <li className="flex flex-col items-start gap-1 py-3.5 text-sm text-pretty text-muted-foreground">
-      <h4 className="font-sans text-base font-semibold text-foreground">
-        {title}
-      </h4>
-      {children}
-    </li>
-  );
-}
-
-async function Notes({ notes }: { notes: readonly NoteMatch[] }) {
+/** Every source of the steps, once, with what each quote is about. */
+async function Sources({ notes }: { notes: readonly NoteMatch[] }) {
   const t = await getTranslations("StudentFallback");
-  return notes.map((n) => (
-    <div key={n.id} className="mt-1 flex flex-col items-start">
-      <p>
-        {n.window !== undefined
-          ? t("window", {
-              applies: n.applies,
-              state: n.state ?? "abierto",
-              from: formatShortDate(n.window.from),
-              until: formatShortDate(n.window.until),
-              year:
-                "academicYear" in n.scope && n.scope.academicYear
-                  ? formatAcademicYear(n.scope.academicYear)
-                  : "",
-            })
-          : t(`note_${n.id}`)}
-      </p>
-      <Quote text={n.quote} url={n.sourceUrl} readOn={n.readOn} />
-    </div>
-  ));
+  const urls = [...new Set(notes.map((n) => n.sourceUrl))];
+  if (urls.length === 0) return null;
+  return (
+    <details className="mt-3 text-sm">
+      <summary
+        className={`${SUMMARY} inline-flex text-muted-foreground underline underline-offset-4`}
+      >
+        {t("sources", { count: urls.length })}
+      </summary>
+      <ul className="flex flex-col divide-y border-t">
+        {urls.map((url) => {
+          const from = notes.filter((n) => n.sourceUrl === url);
+          const title = t(`source_${from[0]?.source ?? "comision"}`);
+          return (
+            <li key={url} className="flex flex-col items-start gap-1.5 py-3">
+              <h4 className="font-sans text-sm font-semibold text-foreground">
+                {title}
+              </h4>
+              {from.map((n) => (
+                <div key={n.id}>
+                  <p className="text-pretty text-muted-foreground">
+                    {n.window === undefined
+                      ? t(`note_${n.id}`)
+                      : t("note_window", {
+                          from: formatShortDate(n.window.from),
+                          until: formatShortDate(n.window.until),
+                        })}
+                  </p>
+                  <q className="block text-pretty wrap-break-word text-ink-quote">
+                    {n.quote}
+                  </q>
+                </div>
+              ))}
+              <a
+                href={safeSourceHref(url) ?? undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={TEXT_ACTION}
+              >
+                {t("sourceRead", {
+                  date: formatShortDate(from[0]?.readOn ?? ""),
+                })}
+                <span className="sr-only">
+                  : {title} {t("newTab")}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
 }

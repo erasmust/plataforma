@@ -1,4 +1,4 @@
-import type { ChangeNote } from "./change-notes";
+import type { BalanceNote, ChangeNote } from "./change-notes";
 
 /**
  * What a public source says about changing an agreement, with its literal
@@ -16,6 +16,7 @@ export const CHANGE_NOTES: readonly ChangeNote[] = [
     sourceUrl:
       "https://erasmus-plus.ec.europa.eu/resources-and-tools/mobility-and-learning-agreements/learning-agreements/studies-agreement-guidelines-ka131",
     readOn: "2026-12-29",
+    source: "comision",
   },
   {
     id: "comision_plazo",
@@ -26,6 +27,7 @@ export const CHANGE_NOTES: readonly ChangeNote[] = [
     sourceUrl:
       "https://erasmus-plus.ec.europa.eu/resources-and-tools/mobility-and-learning-agreements/learning-agreements/studies-agreement-guidelines-ka131",
     readOn: "2026-12-29",
+    source: "comision",
   },
   {
     id: "comision_firma",
@@ -36,6 +38,7 @@ export const CHANGE_NOTES: readonly ChangeNote[] = [
     sourceUrl:
       "https://erasmus-plus.ec.europa.eu/resources-and-tools/mobility-and-learning-agreements/learning-agreements/studies-agreement-guidelines-ka131",
     readOn: "2026-12-29",
+    source: "comision",
   },
   {
     id: "uam_escrito",
@@ -45,6 +48,7 @@ export const CHANGE_NOTES: readonly ChangeNote[] = [
       "los posibles cambios tendrán que ser comunicados por escrito y sometidos a aprobación del tutor/coordinador en el plazo establecido por la UAM.",
     sourceUrl: "https://uam.es/uam/internacional/normativa-movilidad-saliente",
     readOn: "2026-12-29",
+    source: "uam_normativa",
   },
   {
     id: "uam_matricula",
@@ -54,6 +58,7 @@ export const CHANGE_NOTES: readonly ChangeNote[] = [
       "No se aceptarán cambios de matrícula que no obedezcan a la modificación del Acuerdo de Estudios autorizada por el coordinador/tutor dentro del plazo que se establezca por los Centros gestores de la movilidad.",
     sourceUrl: "https://uam.es/uam/internacional/normativa-movilidad-saliente",
     readOn: "2026-12-29",
+    source: "uam_normativa",
   },
   {
     id: "uam_eps_primero",
@@ -69,6 +74,7 @@ export const CHANGE_NOTES: readonly ChangeNote[] = [
     sourceUrl:
       "https://uam.es/eps/media/doc/1607037320210/ppt-ori-movilidad-2026-27.pdf",
     readOn: "2026-12-29",
+    source: "uam_eps_presentacion",
   },
   {
     id: "uam_eps_segundo",
@@ -83,6 +89,31 @@ export const CHANGE_NOTES: readonly ChangeNote[] = [
     quote: "Del 1 de febrero 2027 al 31 de marzo 2027 (anual y 2º semestre)",
     sourceUrl:
       "https://uam.es/eps/media/doc/1607037320210/ppt-ori-movilidad-2026-27.pdf",
+    readOn: "2026-12-29",
+    source: "uam_eps_presentacion",
+  },
+];
+
+/**
+ * §3.1.1 is about the total of the agreement and §3.1.2 about its blocks,
+ * which may differ, also as an exception, while that total holds. §1.1: every
+ * degree of the centre. §5.1: the stays of 2025/2026 keep the previous one.
+ */
+export const BALANCE_NOTES: readonly BalanceNote[] = [
+  {
+    scope: {
+      erasmusCode: "E MADRID04",
+      centre: "Escuela Politécnica Superior",
+      fromAcademicYear: "2026-27",
+    },
+    maximum: "1",
+    system: "ECTS",
+    quotes: [
+      "El Acuerdo de Estudios (AE) se firmará por un total de créditos ECTS igual en la UAM y en la universidad de destino. De manera excepcional y cuando así lo considere el coordinador de movilidad, se admitirán acuerdos con un desequilibrio máximo de 1 ECTS.",
+      "De manera excepcional y cuando así lo considere el coordinador de movilidad, se permitirán bloques con desequilibrio de créditos si se mantiene el equilibrio global especificado en el Artículo 3.1.1.",
+    ],
+    sourceUrl:
+      "https://www.uam.es/eps/media/doc/1606981739858/normativa-eps-movilidad-05-12-2025.pdf",
     readOn: "2026-12-29",
   },
 ];

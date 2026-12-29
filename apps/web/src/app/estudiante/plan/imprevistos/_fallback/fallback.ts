@@ -1,6 +1,7 @@
 import type { AnalysisCourseEdition } from "@ea/catalog";
 import {
   type AnalysisDetailRecord,
+  type BalanceRule,
   type CourseFallback,
   type EvaluatedBlock,
   type FallbackAlternative,
@@ -82,6 +83,7 @@ export function fallbackInput({
   rules,
   centreId,
   asOf,
+  balance = null,
 }: {
   draft: {
     blocks: readonly ProposalBlock[];
@@ -95,6 +97,7 @@ export function fallbackInput({
   rules: readonly RuleRecord[];
   centreId: string | null;
   asOf: string;
+  balance?: BalanceRule | null;
 }): SemesterFallbackInput {
   return {
     // A block with nothing on the other side covers nothing that could fall.
@@ -115,6 +118,7 @@ export function fallbackInput({
     ),
     rules,
     asOf,
+    balance,
     scope: {
       institutionId: context.institutionId,
       centreId,

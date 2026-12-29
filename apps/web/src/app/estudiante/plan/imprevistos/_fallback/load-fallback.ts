@@ -9,8 +9,13 @@ import { listProposalVersions } from "@ea/mobility";
 import { madridDate } from "../../../_home/build-home";
 import { versionsOfDraft } from "../../../propuestas/_frame/frame";
 import { type LoadedPlan, loadPlan } from "../../_plan/load-plan";
-import { changeNotes } from "./change-notes";
-import { CHANGE_NOTES } from "./change-notes.data";
+import {
+  balanceNote,
+  type ChangeStudent,
+  changeNotes,
+  deadlineOf,
+} from "./change-notes";
+import { BALANCE_NOTES, CHANGE_NOTES } from "./change-notes.data";
 import { fallbackInput, fallbackView } from "./fallback";
 
 type Draft = NonNullable<LoadedPlan["draft"]>;
@@ -50,6 +55,14 @@ export async function loadFallback(
   ]);
   const centres = centreId ? await listCentresByIds([centreId]) : [];
   const academicYear = draft.academicYear ?? context.academicYear;
+  const student: ChangeStudent = {
+    erasmusCode: institutions[0]?.erasmusCode ?? null,
+    centre: centres[0]?.name ?? null,
+    academicYear,
+    period: draft.period,
+  };
+  const notes = changeNotes(CHANGE_NOTES, student, today);
+  const balance = balanceNote(BALANCE_NOTES, student);
   return {
     kind: "imprevistos" as const,
     destination: plan.destination,
@@ -58,8 +71,6 @@ export async function loadFallback(
     versions: versions.ok
       ? versionsOfDraft(draft, versions.versions).length
       : 0,
-    /** Guides published by the destination, whatever they are of. */
-    guides: plan.destinationEditions.length,
     view: fallbackView(
       fallbackInput({
         draft,
@@ -70,19 +81,13 @@ export async function loadFallback(
         rules,
         centreId,
         asOf: today,
+        balance,
       }),
       asked,
     ),
-    notes: changeNotes(
-      CHANGE_NOTES,
-      {
-        erasmusCode: institutions[0]?.erasmusCode ?? null,
-        centre: centres[0]?.name ?? null,
-        academicYear,
-        period: draft.period,
-      },
-      today,
-    ),
+    notes,
+    deadline: deadlineOf(notes),
+    balance,
   };
 }
 

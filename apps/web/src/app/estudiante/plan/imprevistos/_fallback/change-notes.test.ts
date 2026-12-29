@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import es from "../../../../../../messages/es.json";
-import { type ChangeStudent, changeNotes } from "./change-notes";
-import { CHANGE_NOTES } from "./change-notes.data";
+import {
+  balanceNote,
+  type ChangeStudent,
+  changeNotes,
+  deadlineOf,
+} from "./change-notes";
+import { BALANCE_NOTES, CHANGE_NOTES } from "./change-notes.data";
 
 const student: ChangeStudent = {
   erasmusCode: "E MADRID04",
@@ -62,7 +67,62 @@ describe("what a source says about changing the agreement", () => {
       expect(n.quote.trim()).not.toBe("");
       expect(n.sourceUrl).toMatch(/^https:\/\//);
       expect(n.readOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(es.StudentFallback).toHaveProperty(`source_${n.source}`);
       if (!n.window) expect(es.StudentFallback).toHaveProperty(`note_${n.id}`);
+    }
+  });
+});
+
+describe("the one deadline of the steps", () => {
+  const deadline = (over: Partial<ChangeStudent>, today = TODAY) => {
+    const found = deadlineOf(
+      changeNotes(CHANGE_NOTES, { ...student, ...over }, today),
+    );
+    return found && [found.id, found.applies, found.state];
+  };
+
+  it("prefers the open one, then the next, then the last that closed", () => {
+    const year = { period: "anual" } as const;
+    expect(deadline(year, "2026-10-01")?.[0]).toBe("uam_eps_primero");
+    expect(deadline(year, "2026-12-29")).toEqual([
+      "uam_eps_segundo",
+      "si",
+      "por_abrir",
+    ]);
+    expect(deadline(year, "2027-05-01")).toEqual([
+      "uam_eps_segundo",
+      "si",
+      "cerrado",
+    ]);
+  });
+
+  it("one of another year stays marked, and there may be none", () => {
+    expect(deadline({ academicYear: "2027-28" })?.[1]).toBe("otro_curso");
+    expect(deadline({ erasmusCode: null })).toBeNull();
+  });
+});
+
+describe("the rule on the totals of the agreement", () => {
+  const rule = (over: Partial<ChangeStudent>) =>
+    balanceNote(BALANCE_NOTES, { ...student, ...over });
+
+  it("reaches only the centre and the years it is for", () => {
+    expect(rule({})).toMatchObject({ maximum: "1", system: "ECTS" });
+    expect(rule({ academicYear: "2027-28" })).not.toBeNull();
+    // §5.1: the stays of 2025/2026 keep the previous rules.
+    expect(rule({ academicYear: "2025-26" })).toBeNull();
+    expect(rule({ academicYear: null })).toBeNull();
+    expect(rule({ centre: "Facultad de Ciencias" })).toBeNull();
+    expect(rule({ centre: null })).toBeNull();
+    expect(rule({ erasmusCode: "E MADRID26" })).toBeNull();
+    expect(rule({ erasmusCode: null })).toBeNull();
+  });
+
+  it("has its quote, its public source and the day it was read", () => {
+    for (const n of BALANCE_NOTES) {
+      expect(n.quotes.join(" ")).toContain(`${n.maximum} ${n.system}`);
+      expect(n.sourceUrl).toMatch(/^https:\/\//);
+      expect(n.readOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
 });
