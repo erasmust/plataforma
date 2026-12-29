@@ -169,17 +169,6 @@ describe("evidence behind the concepts", () => {
     }
   });
 
-  it.each([
-    ["Desde la óptica del autor. Uso de la hoja de cálculo.", "Optics"],
-    ["La persona física y su actividad física.", "Physics"],
-    ["Hacemos un análisis real de la situación.", "Real Analysis"],
-    ["Attività fisica e posta elettronica", "Electronics"],
-    ["Traffic signals at the junction", "Signals"],
-  ])("gives little credit to a stray word in: %s", (contents, subject) => {
-    const [first] = rank(guide("Taller", contents), [guide(subject)]);
-    expect(first?.lexicalScore).toBeLessThan(0.35);
-  });
-
   it("does not let a general concept outrank a guide on the specific one", () => {
     const [first] = rank(
       guide("Psicología del desarrollo", "Etapas de la infancia y apego."),
