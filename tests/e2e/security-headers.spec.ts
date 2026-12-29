@@ -258,7 +258,7 @@ test.describe("HTTP security headers (S-20 #334)", () => {
       "upgrade-insecure-requests",
     );
 
-    const httpsAsset = await request.get("/images/landing/presentation.webp", {
+    const httpsAsset = await request.get("/images/cities/coimbra.webp", {
       headers: { "x-forwarded-proto": "https" },
     });
     expect(httpsAsset.status()).toBe(200);
