@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io/#presentacion"><strong>Ver un ejemplo en la web de pruebas</strong></a>
+  <a href="https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io/#ejemplo"><strong>Ver un ejemplo en la web de pruebas</strong></a>
   · <a href="#colaborar-desde-una-universidad">Colaborar desde una universidad</a>
   · <a href="CONTRIBUTING.md#cómo-arrancar">Probar en local</a>
 </p>
@@ -51,9 +51,9 @@ En el ejemplo ficticio de Bolonia, **Redes I** y **Reti di Calcolatori** tienen 
 
 ## De las guías a «Mis propuestas»
 
-¿Puedes proponer una asignatura de destino de 5 ECTS por una de origen de 6? En esta maqueta, la diferencia queda a la vista junto a la pregunta que conviene resolver. Pulsa la imagen para ver la presentación en la web de pruebas.
+La portada enseña una asignatura en dos destinos, con la frase de cada guía y la pregunta que conviene resolver con coordinación. Pulsa la imagen para verla en la web de pruebas.
 
-[![Maqueta con datos ficticios. Bases de datos, 6 ECTS en origen y 5 en destino, con la pregunta abierta para coordinación.](apps/web/public/images/landing/presentation.webp)](https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io/#presentacion)
+[![Ejemplo con datos ficticios. Redes, de 6 ECTS, en dos destinos: uno figura como condicional porque su guía no menciona las prácticas y el otro como recomendada. Debajo, la pregunta para coordinación.](.github/media/landing-example.png)](https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io/#ejemplo)
 
 ## Colaborar desde una universidad
 
@@ -75,6 +75,6 @@ Para mantenimiento y herramientas de desarrollo, consulta la [guía de operació
 
 El código propio está disponible bajo **PolyForm Shield 1.0.0**. Puedes estudiarlo, modificarlo y distribuirlo para los usos permitidos. La licencia restringe usarlo para ofrecer un producto o servicio competidor, incluso si es gratuito. Al distribuir copias, acompáñalas del texto o del enlace a la licencia y conserva los avisos exigidos. [Leer la licencia completa](LICENSE)
 
-Las dependencias, tipografías y fotografías de terceros conservan sus licencias respectivas. [Guía de marca](brand/README.md) · [Atribuciones y licencias de las fotografías](apps/web/public/images/landing/ATTRIBUTION.md)
+Las dependencias y tipografías de terceros conservan sus licencias respectivas. [Guía de marca](brand/README.md) · [Origen de las ilustraciones](apps/web/public/images/cities/ATTRIBUTION.md)
 
-<sub>Proyecto de Fernán y Juan · <a href="brand/README.md">Identidad visual</a> · <a href="apps/web/public/images/landing/ATTRIBUTION.md">Créditos fotográficos</a></sub>
+<sub>Proyecto de Fernán y Juan · <a href="brand/README.md">Identidad visual</a> · <a href="apps/web/public/images/cities/ATTRIBUTION.md">Ilustraciones</a></sub>
