@@ -152,6 +152,13 @@ export function SaveVersionButton({
     lastVersion?.number === current.number
       ? lastVersion
       : null;
+  const failed =
+    !dirty &&
+    unchangedSince === null &&
+    current !== null &&
+    ["error", "conflict", "gone", "too_large", "forbidden_wording"].includes(
+      current.kind,
+    );
   return (
     <div className="flex flex-col gap-2">
       <Button
@@ -205,7 +212,7 @@ export function SaveVersionButton({
           ) : null}
           <p
             role="status"
-            className={`min-w-0 text-sm text-pretty empty:sr-only ${saved ? "font-semibold text-foreground" : "text-ink-2"}`}
+            className={`min-w-0 text-sm text-pretty empty:sr-only ${saved ? "font-semibold text-foreground" : failed ? "font-medium text-destructive" : "text-ink-2"}`}
           >
             {saved
               ? t("saved", { number: saved.number })
