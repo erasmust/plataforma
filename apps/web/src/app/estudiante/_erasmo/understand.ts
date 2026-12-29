@@ -70,10 +70,10 @@ function partsOf(text: string, names: Names): Intent[] {
  */
 export function understand(text: string, names: Names, last?: Ask): Question {
   const { rest, ...entities } = entitiesIn(text, names);
-  const { courses, destinations, maybe, elsewhere } = entities;
+  const { courses, destinations, maybe, elsewhere, theirs } = entities;
   const question = plain(rest);
   const clues = {
-    course: courses.length + maybe.courses.length > 0,
+    course: courses.length + maybe.courses.length > 0 || theirs !== null,
     destinations:
       // Two universities of one city are one place in the question.
       destinations.length +

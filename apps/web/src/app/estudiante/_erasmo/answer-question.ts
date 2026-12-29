@@ -1,6 +1,7 @@
 import { type Actor, authorize, GLOBAL_RESOURCE } from "@ea/identity";
 import { z } from "zod";
 import { getStudentHome } from "../_home/get-student-home";
+import { formatCredits } from "../_home/hero";
 import type { StudentHome } from "../_home/types";
 import { loadExplorer } from "../comparar/_explorer/load-explorer";
 import { EXPLORER_PATH } from "../comparar/_explorer/paths";
@@ -73,6 +74,21 @@ export type ErasmoResult =
       error: "unauthenticated" | "forbidden" | "mfa_required" | "invalid";
     };
 
+/** The courses of the destinations that the analyses of today propose. */
+const proposed = (home: StudentHome) =>
+  home.matrix.flatMap(({ course: { courseId }, cells }) =>
+    cells.flatMap((cell) =>
+      cell.kind === "bloque"
+        ? cell.destinationCourses.map((course) => ({
+            course,
+            courseId,
+            destinationId: cell.destinationId,
+            together: cell.destinationCourses.length > 1,
+          }))
+        : [],
+    ),
+  );
+
 const namesOf = (home: StudentHome): Names => ({
   courses: (home.origin?.courses ?? []).map((c) => ({
     id: c.courseId,
@@ -82,6 +98,9 @@ const namesOf = (home: StudentHome): Names => ({
     id: d.institutionId,
     names: [d.name, d.code].filter(Boolean),
   })),
+  theirs: [...new Set(proposed(home).map((p) => p.course.title))].filter(
+    Boolean,
+  ),
 });
 
 type Here = { destinationId: string | null; courseId: string | null };
@@ -271,6 +290,75 @@ function toClarify(question: Question, home: StudentHome): Answer | null {
   return null;
 }
 
+/** What is told of a course of a destination, from where it is proposed. */
+const ABOUT_THE_OTHER: ReadonlySet<Intent> = new Set([
+  "why",
+  "fit",
+  "guides",
+  "credits",
+  "compare",
+]);
+
+/**
+ * «¿Cuántos ECTS tiene Reti di Calcolatori?»: its own credits and what it is
+ * proposed for, never the figures of the student's courses.
+ */
+async function aboutTheirs(
+  question: Question,
+  asked: Asked,
+): Promise<Answer | null> {
+  const { home } = asked;
+  const { intent, theirs, courses, maybe, destinations } = question;
+  if (!theirs || !ABOUT_THE_OTHER.has(intent)) return null;
+  if (courses.length + maybe.courses.length > 0) return null;
+  const all = proposed(home).filter((p) => p.course.title === theirs);
+  const there = all.filter((p) => destinations.includes(p.destinationId));
+  const places = [
+    ...new Set((there.length > 0 ? there : all).map((p) => p.destinationId)),
+  ];
+  const found = all.find((p) => p.destinationId === places[0]);
+  if (!found) return null;
+  const { course, courseId, destinationId } = found;
+  if (places.length > 1)
+    return {
+      intent: "fit",
+      text: [t("whichOne")],
+      choices: pickDestination(
+        home,
+        { ...question, intent: "fit", courses: [courseId] },
+        places,
+      ),
+    };
+  const { credits, creditsSystem } = course;
+  const rest = await answer(
+    {
+      ...question,
+      intent: intent === "why" ? "why" : "fit",
+      theirs: null,
+      courses: [courseId],
+      destinations: [destinationId],
+      also: null,
+    },
+    asked,
+  );
+  return {
+    ...rest,
+    text: [
+      t("theirCourse", {
+        course: theirs,
+        destination:
+          home.destinations.find((d) => d.institutionId === destinationId)
+            ?.name ?? "",
+        known: creditsSystem ? "yes" : "no",
+        credits: formatCredits(credits),
+        system: creditsSystem,
+        together: found.together ? "yes" : "no",
+      }),
+      ...rest.text,
+    ],
+  };
+}
+
 async function answer(question: Question, asked: Asked): Promise<Answer> {
   const { actor, now, home, here, last } = asked;
   const { courses, destinations } = question;
@@ -284,6 +372,8 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
   const unclear = toClarify(question, home);
   if (unclear)
     return kept ? { ...unclear, subject: { destinationId: kept } } : unclear;
+  const other = await aboutTheirs(question, asked);
+  if (other) return other;
   // «Compara Redes en Bolonia y Brno» is about that course in each.
   const intent =
     question.intent === "compare" && courses.length === 1
@@ -336,7 +426,11 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
         focused.destinations.find(
           (d) => d.institutionId === focused.focus.destinationId,
         ) ?? null,
-      named: destinations,
+      // «¿Cuántos créditos tiene?» after «Redes en Bolonia»: those of both.
+      named:
+        intent === "credits" && question.sameCourse && courseId && kept
+          ? [destinationId ?? kept]
+          : destinations,
       against: question.against,
       courseId:
         focused.origin?.courses.find((c) => c.courseId === courseId)
@@ -430,6 +524,7 @@ function fromAsk(home: StudentHome, wanted: Ask): Question {
     maybe: { courses: [], destinations: [] },
     against: [],
     loose: false,
+    theirs: null,
     elsewhere: null,
     stranger: false,
     also: null,

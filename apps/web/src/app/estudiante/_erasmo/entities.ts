@@ -21,7 +21,12 @@ export type Named = {
   /** Title, code and other names it answers to. */
   names: string[];
 };
-export type Names = { courses: Named[]; destinations: Named[] };
+export type Names = {
+  courses: Named[];
+  destinations: Named[];
+  /** Titles of the destination courses that their analyses propose. */
+  theirs?: readonly string[];
+};
 
 export type Entities = {
   /** Every one it names; more than one and Erasmo asks which. */
@@ -34,6 +39,8 @@ export type Entities = {
   loose: boolean;
   /** Destinations it leaves out: «no quiero ir a Brno». */
   against: string[];
+  /** A course of a destination, by its whole title: never one of their own. */
+  theirs: string | null;
   /** A city that is none of the student's destinations. */
   elsewhere: string | null;
   /** It names something that is neither a course nor a destination of theirs. */
@@ -137,11 +144,13 @@ const ABOUT_PLACE =
   /^(plazos?|fechas?|guias?|creditos?|ects|dudas|encajan?|analisis|propuesta|compara|comparar|condicionales|recomendadas)$/;
 /** After one of these comes a course, a city or an everyday word. */
 const BEFORE_NAME = new Set(
-  "en de del a al con para por y e o u ni entre sobre desde hacia in".split(
+  "en de del a al con para por y e o u ni entre sobre desde hacia in tiene tienen vale valen son".split(
     " ",
   ),
 );
-const AFTER_NAME = new Set("es esta sale aparece encaja no en".split(" "));
+const AFTER_NAME = new Set(
+  "es esta sale aparece encaja no en tiene vale son".split(" "),
+);
 /** Initials that are not those of a course or a university. */
 const EVERYDAY_INITIALS = new Set("pdf ects ola la no ok".split(" "));
 const PERIOD = /^(cuatri\w*|semestres?|creditos?|ects|cursos?)$/;
@@ -293,6 +302,53 @@ function apart(
   });
 }
 
+/**
+ * «Reti di Calcolatori»: a course of a destination, only by its whole title
+ * and with nothing next to it that could make it another one.
+ */
+function titled(
+  tokens: readonly string[],
+  titles: readonly string[],
+  strange: (i: number) => boolean,
+): { title: string; at: number[] } | null {
+  let best: { title: string; at: number[] } | null = null;
+  for (const title of titles) {
+    const parts = distinctive(title);
+    if (parts.every((p) => familiar(p) || COMMON.has(p))) continue;
+    const at: number[] = [];
+    for (const part of parts) {
+      const i = tokens.findIndex(
+        (t, n) => !at.includes(n) && sameWord(t, part, false) === "same",
+      );
+      if (i >= 0) at.push(i);
+    }
+    if (at.length < parts.length) continue;
+    const start = Math.min(...at);
+    const end = Math.max(...at);
+    const within = tokens.slice(start, end + 1);
+    if (
+      within.some(
+        (t, i) =>
+          !at.includes(start + i) && !LINK.has(t) && t !== "di" && t !== "and",
+      )
+    )
+      continue;
+    let next = end + 1;
+    while (OF.has(tokens[next] ?? "")) next++;
+    const after = tokens[next] ?? "";
+    if (
+      NUMERALS.has(roman(after)) ||
+      SUBJECTS.has(after) ||
+      strange(next) ||
+      strange(start - 1)
+    )
+      continue;
+    const span = within.map((_, i) => start + i);
+    if (!best || span.length > best.at.length) best = { title, at: span };
+  }
+  return best;
+}
+
 /** What comes before a destination that is being ruled out. */
 const AGAINST =
   /\b(no (me )?(quiero|quisiera|interesa|gusta|convence|voy|ire|iria|sea)( \w+)?( ir| irme| nada)?( a| en| con| de)?|menos|excepto|salvo|sin contar|descart\w+( a)?|en vez de|en lugar de|quitando|fuera de|aparte de|ademas de|que no sean?)( a| en)?$/;
@@ -343,7 +399,7 @@ export function entitiesIn(text: string, names: Names): Entities {
       names.destinations,
     ),
   ).sort((a, b) => (a.at[0] ?? 0) - (b.at[0] ?? 0));
-  const courseHits = strongest(
+  const ownHits = strongest(
     find(tokens, capitals, names.courses, false).filter(
       // The words of a destination are not also those of a course.
       (hit) =>
@@ -351,11 +407,36 @@ export function entitiesIn(text: string, names: Names): Entities {
         !destinationHits.some((d) => (d.sure || !hit.sure) && inside(hit, d)),
     ),
   );
+  const whole = titled(
+    tokens,
+    names.theirs ?? [],
+    (i) =>
+      tokens[i] !== undefined &&
+      !own.has(tokens[i] ?? "") &&
+      !cityAt(i) &&
+      !familiar(tokens[i] ?? ""),
+  );
+  // The same title in both universities is that of the student.
+  const theirs =
+    whole &&
+    !ownHits.some(
+      (h) =>
+        h.sure &&
+        whole.at.every((i) => h.at.includes(i) || LINK.has(tokens[i] ?? "")),
+    )
+      ? whole
+      : null;
+  const free = (h: Hit) => !theirs?.at.some((i) => h.at.includes(i));
+  const courseHits = ownHits.filter(free);
   const guessed = destinationHits.filter(
-    (d) => d.sure || !courseHits.some((c) => c.sure && touches(c, d)),
+    (d) =>
+      free(d) && (d.sure || !courseHits.some((c) => c.sure && touches(c, d))),
   );
 
-  const taken = new Set([...courseHits, ...guessed].flatMap((h) => h.at));
+  const taken = new Set([
+    ...[...courseHits, ...guessed].flatMap((h) => h.at),
+    ...(theirs?.at ?? []),
+  ]);
   const unknown = (i: number) => {
     const word = tokens[i];
     return (
@@ -561,6 +642,7 @@ export function entitiesIn(text: string, names: Names): Entities {
     maybe: { courses: ids(courseHits, false), destinations: ids(kept, false) },
     loose: courseHits.some((h) => h.sure && !h.full),
     against: against.map((h) => h.id),
+    theirs: theirs?.title ?? null,
     elsewhere: cities[0] ?? null,
     stranger,
     rest: tokens.filter(
