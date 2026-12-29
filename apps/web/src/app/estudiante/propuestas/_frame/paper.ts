@@ -17,6 +17,8 @@ type Edition = {
 
 export type PaperCourse = {
   key: string;
+  /** The same in every match it is in. */
+  course: string;
   code: string;
   title: string;
   /** Teaching period of its guide. */
@@ -82,6 +84,7 @@ export function proposalPaper(input: {
   };
   const course = (item: Item, i: number): PaperCourse => ({
     key: `${item.editionId ?? item.code}:${i}`,
+    course: item.courseId ?? item.editionId ?? `${item.code}:${item.title}`,
     code: item.code,
     title: item.title,
     period: item.period,

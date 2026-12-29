@@ -6,6 +6,7 @@ import type { Paper, PaperCourse, PaperRow } from "./paper";
  * (M6-31). Pure: it only puts in another order what the draft says.
  */
 export type AgreementTables = {
+  /** Each course once, also when it is in two matches: it is taken once. */
   a: PaperCourse[];
   b: PaperCourse[];
   /** Matches that are not a recommendation in force. They go with the copy. */
@@ -13,11 +14,18 @@ export type AgreementTables = {
 };
 
 export function agreementTables(paper: Pick<Paper, "rows">): AgreementTables {
-  // The key of a course is only unique inside its match.
-  const courses = (side: "origin" | "destination") =>
-    paper.rows.flatMap((row) =>
-      row[side].map((c) => ({ ...c, key: `${row.id}:${c.key}` })),
-    );
+  const courses = (side: "origin" | "destination") => {
+    const once = new Map<string, PaperCourse>();
+    for (const row of paper.rows)
+      for (const c of row[side]) {
+        // With two amounts none is chosen: both are shown, without a total.
+        const same = `${c.course}:${Number(c.credits)}:${c.system}`;
+        // The key of a course is only unique inside its match.
+        if (!once.has(same))
+          once.set(same, { ...c, key: `${row.id}:${c.key}` });
+      }
+    return [...once.values()];
+  };
   return {
     a: courses("destination"),
     b: courses("origin"),

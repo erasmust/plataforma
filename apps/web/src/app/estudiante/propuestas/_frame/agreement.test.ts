@@ -4,6 +4,7 @@ import type { PaperCourse, PaperRow } from "./paper";
 
 const course = (code: string): PaperCourse => ({
   key: `${code}:0`,
+  course: code,
   code,
   title: `Curso ${code}`,
   period: "S1",
@@ -31,7 +32,8 @@ describe("agreementTables", () => {
     expect(tables.open).toEqual([]);
   });
 
-  it("tells apart a course added by hand to two matches", () => {
+  // It used to list it twice, and the rows added up more than it is taken for.
+  it("lists once a course that is in two matches", () => {
     const twice = [course("o"), course("d")] as const;
     const tables = agreementTables({
       rows: [
@@ -40,8 +42,19 @@ describe("agreementTables", () => {
         row("3", { origin: [twice[0]], destination: [twice[1]] }),
       ],
     });
-    for (const side of [tables.a, tables.b])
-      expect(new Set(side.map((c) => c.key)).size).toBe(3);
+    expect(tables.a.map((c) => c.code)).toEqual(["d", "d2"]);
+    expect(tables.b.map((c) => c.code)).toEqual(["o", "o2"]);
+  });
+
+  it("shows both amounts of a course and tells them apart", () => {
+    const tables = agreementTables({
+      rows: [
+        row("1", { destination: [course("d")] }),
+        row("2", { destination: [{ ...course("d"), credits: "5" }] }),
+      ],
+    });
+    expect(tables.a.map((c) => c.credits)).toEqual(["6", "5"]);
+    expect(new Set(tables.a.map((c) => c.key)).size).toBe(2);
   });
 
   it("says which matches are not a recommendation in force", () => {
