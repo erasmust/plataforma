@@ -2428,7 +2428,8 @@
     "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {No consta}}",
     "copy": "Copiar la tabla {table}",
     "outdated": "Desactualizada",
-    "openTitle": "{count, plural, one {Falta cerrar una equivalencia} other {Faltan por cerrar # equivalencias}}",
+    "openTitle": "{count, plural, one {Una equivalencia sin recomendación vigente} other {# equivalencias sin recomendación vigente}}",
+    "otherYears": "La propuesta es para {year} y hay guías de {guides}. El semestre y los créditos pueden cambiar.",
     "openRow": "{origin} por {destination}: {status}."
   },
   "StudentProposalPaper": {

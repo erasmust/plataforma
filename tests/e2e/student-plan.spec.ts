@@ -539,7 +539,7 @@ test.describe("study plan (M6-25)", () => {
     // What is not closed also goes with the tables of the agreement.
     await page.getByText("Tablas A y B para el acuerdo").click();
     await expect(
-      page.getByRole("heading", { name: /^Faltan? (por )?cerrar/ }),
+      page.getByRole("heading", { name: /sin recomendación vigente$/ }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Copiar la tabla B" }).click();
     await expect(page.getByText("Copiada.")).toHaveCount(2);
@@ -658,7 +658,7 @@ test.describe("study plan (M6-25)", () => {
     await expect(tableA).toContainText("Sistemi Operativi");
     await expect(tableB).toContainText("Sistemas Operativos");
     await expect(
-      page.getByRole("heading", { name: /^Faltan? (por )?cerrar/ }),
+      page.getByRole("heading", { name: /sin recomendación vigente$/ }),
     ).toHaveCount(0);
     await expectNoAxeViolations(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -704,6 +704,58 @@ test.describe("study plan (M6-25)", () => {
     await expect(
       page.getByRole("button", { name: "Guardar borrador" }),
     ).toBeVisible();
+  });
+
+  test("the agreement tables say what is missing", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const email = await openPlan(page);
+    const { draft } = await bolognaDraft(email);
+    const [first, second] = draft.blocks;
+    if (!first || !second) throw new Error("draft");
+    const byHand = (item: ProposalBlock["originItems"][number]) => ({
+      ...item,
+      editionId: null,
+      courseId: null,
+      extractionId: null,
+      period: "desconocido" as const,
+    });
+    const other = await replaceDraft(email, [
+      { ...first, status: "condicional" },
+      {
+        ...second,
+        status: "sin_evaluar",
+        analysisId: null,
+        ruleIds: [],
+        citations: [],
+        originItems: second.originItems.map(byHand),
+        destinationItems: second.destinationItems.map(byHand),
+      },
+    ]);
+    await page.goto(`/estudiante/propuestas/${other.id}`);
+    // Opened with the keyboard.
+    await page
+      .locator("summary")
+      .filter({ hasText: "Tablas A y B para el acuerdo" })
+      .focus();
+    await page.keyboard.press("Enter");
+    const tableA = page.getByRole("table", { name: /^Tabla A/ });
+    await expect(tableA).toContainText("No consta");
+    await expect(page.getByText(/: Condicional\.$/)).toBeVisible();
+    await expect(page.getByText(/: Sin evaluar\.$/)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole("button", { name: "Copiar la tabla A" }).click();
+    await expect(page.getByText("Copiada.")).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    for (const text of [
+      "NO OFICIAL",
+      "No consta",
+      ": Condicional.",
+      ": Sin evaluar.",
+    ])
+      expect(copied).toContain(text);
   });
 
   test("without an academic profile the plan asks for it", async ({ page }) => {

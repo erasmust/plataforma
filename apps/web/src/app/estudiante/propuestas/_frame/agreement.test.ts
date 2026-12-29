@@ -3,7 +3,7 @@ import { agreementTables, copiedTable } from "./agreement";
 import type { PaperCourse, PaperRow } from "./paper";
 
 const course = (code: string): PaperCourse => ({
-  key: code,
+  key: `${code}:0`,
   code,
   title: `Curso ${code}`,
   period: "S1",
@@ -29,6 +29,19 @@ describe("agreementTables", () => {
     expect(tables.a.map((c) => c.code)).toEqual(["x", "y", "d2"]);
     expect(tables.b.map((c) => c.code)).toEqual(["o1", "o2"]);
     expect(tables.open).toEqual([]);
+  });
+
+  it("tells apart a course added by hand to two matches", () => {
+    const twice = [course("o"), course("d")] as const;
+    const tables = agreementTables({
+      rows: [
+        row("1", { origin: [twice[0]], destination: [twice[1]] }),
+        row("2"),
+        row("3", { origin: [twice[0]], destination: [twice[1]] }),
+      ],
+    });
+    for (const side of [tables.a, tables.b])
+      expect(new Set(side.map((c) => c.key)).size).toBe(3);
   });
 
   it("says which matches are not a recommendation in force", () => {

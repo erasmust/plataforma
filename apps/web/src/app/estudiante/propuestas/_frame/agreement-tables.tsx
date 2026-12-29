@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { formatCredits } from "../../_home/hero";
+import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { agreementTables, copiedTable } from "./agreement";
 import { CopyTable } from "./copy-table";
@@ -8,10 +8,12 @@ import type { Paper, PaperCourse } from "./paper";
 /** Tables A and B of the learning agreement, to copy into its form (M6-31). */
 export async function AgreementTables({
   paper,
+  academicYear,
   origin,
   destination,
 }: {
   paper: Paper;
+  academicYear: string | null;
   origin: string;
   destination: string;
 }) {
@@ -27,7 +29,7 @@ export async function AgreementTables({
     t("period", { value: c.period }),
     `${formatCredits(c.credits)} ${c.system}`,
   ];
-  const notes = open.map((row) =>
+  const openNotes = open.map((row) =>
     t("openRow", {
       origin: row.origin.map((c) => c.title).join(" + "),
       destination: row.destination.map((c) => c.title).join(" + "),
@@ -36,6 +38,16 @@ export async function AgreementTables({
         : tp("blockStatus", { value: row.status }),
     }),
   );
+  const warnings = [
+    ...(academicYear && paper.otherYears.length > 0
+      ? [
+          t("otherYears", {
+            year: formatAcademicYear(academicYear),
+            guides: paper.otherYears.map(formatAcademicYear).join(", "),
+          }),
+        ]
+      : []),
+  ];
   const tables = [
     { key: "a", title: t("titleA", { institution: destination }), courses: a },
     { key: "b", title: t("titleB", { institution: origin }), courses: b },
@@ -64,13 +76,24 @@ export async function AgreementTables({
           {" · "}
           {t("decides")}
         </p>
+        {warnings.map((text) => (
+          <p key={text} className="text-sm text-pretty">
+            {text}
+          </p>
+        ))}
         {tables.map(({ key, title, courses }) => {
           const copied = copiedTable({
             mark: `${tp("unofficialMark")} · ${t("decides")}`,
             title,
             header,
             rows: courses.map(cells),
-            notes,
+            notes: [
+              ...warnings,
+              ...(openNotes.length > 0
+                ? [`${t("openTitle", { count: openNotes.length })}:`]
+                : []),
+              ...openNotes,
+            ],
           });
           return (
             <section key={key} aria-labelledby={`acuerdo-${key}`}>
@@ -124,6 +147,9 @@ export async function AgreementTables({
                           {name}
                         </th>
                         <td className="text-sm sm:w-[24%] sm:py-2.5 sm:pr-4">
+                          <span className="text-muted-foreground sm:hidden">
+                            {t("semester")}:{" "}
+                          </span>
                           {period}
                         </td>
                         <td className="text-right text-sm whitespace-nowrap tabular-nums sm:py-2.5">
@@ -137,15 +163,15 @@ export async function AgreementTables({
             </section>
           );
         })}
-        {notes.length > 0 ? (
+        {openNotes.length > 0 ? (
           <section aria-labelledby="acuerdo-dudas">
             <h2 id="acuerdo-dudas" className="font-semibold">
-              {t("openTitle", { count: notes.length })}
+              {t("openTitle", { count: openNotes.length })}
             </h2>
             <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-sm text-pretty">
               {open.map((row, i) => (
                 <li key={row.id} className="wrap-break-word">
-                  {notes[i]}
+                  {openNotes[i]}
                 </li>
               ))}
             </ul>

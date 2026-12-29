@@ -265,6 +265,7 @@ async function Proposal({
             />
             <AgreementTables
               paper={paper}
+              academicYear={draft.academicYear}
               origin={origin?.name ?? ""}
               destination={destination?.name ?? ""}
             />

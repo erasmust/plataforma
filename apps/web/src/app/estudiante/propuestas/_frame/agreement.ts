@@ -13,9 +13,14 @@ export type AgreementTables = {
 };
 
 export function agreementTables(paper: Pick<Paper, "rows">): AgreementTables {
+  // The key of a course is only unique inside its match.
+  const courses = (side: "origin" | "destination") =>
+    paper.rows.flatMap((row) =>
+      row[side].map((c) => ({ ...c, key: `${row.id}:${c.key}` })),
+    );
   return {
-    a: paper.rows.flatMap((row) => row.destination),
-    b: paper.rows.flatMap((row) => row.origin),
+    a: courses("destination"),
+    b: courses("origin"),
     open: paper.rows.filter(
       (row) => row.outdated || row.status !== "recomendada",
     ),
