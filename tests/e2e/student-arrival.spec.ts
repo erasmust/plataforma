@@ -140,7 +140,9 @@ test("a destination in study leads from its deadlines to a cited arrival", async
   const pay = page.getByRole("region", { name: /sin jugármela/ });
   await expect(pay).toContainText("No nos consta que Universidad de Bergen");
   await expect(pay).toContainText("Tienes que aceptar la habitación");
-  // Four lines of the same page name it once.
+  // Who is not admitted has to cancel in time as well.
+  await expect(pay).toContainText("Si la UiB no te admite, también tienes que");
+  // Every line of the same page names it once.
   await expect(pay.getByText(/^Fuente: /)).toHaveCount(1);
   const housing = page.getByRole("region", { name: "Alojamiento" });
   await expect(housing).toContainText(
@@ -319,6 +321,28 @@ for (const [name, key] of [
     });
   });
 
+test("while the residence can be cancelled, its terms fit in the same page", async ({
+  page,
+}) => {
+  const { bergen } = await seedArrival(page);
+  await page.setExtraHTTPHeaders(at(new Date("2026-10-10T11:00:00Z")));
+  await page.goto(`${path}?destino=${bergen}`);
+  const main = page.getByRole("main");
+  await expect(main).toContainText("Puedes anular hasta el 30 de noviembre");
+  await expect(main).toContainText("la UiB tiene que confirmarlo");
+  for (const [width, cap] of [
+    [1440, 1600],
+    [390, 2600],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollHeight),
+    ).toBeLessThan(cap);
+  }
+  await page.locator("summary#alojamiento").click();
+  await expect(main).toContainText("por su formulario de contacto");
+});
+
 test("the journey is counted in the browser and goes to a calendar file", async ({
   page,
 }, info) => {
@@ -361,5 +385,14 @@ test("the journey is counted in the browser and goes to a calendar file", async 
 
   await trip.getByLabel("Desde cuándo tienes habitación").fill("2027-02-05");
   await expect(result).toContainText("No te falta ninguna noche");
-  await expect(result).toContainText("Llegas de noche");
+  await expect(result).toContainText(
+    "Ese día dan llaves de 7:00 a 22:00 y llegas fuera de ese horario",
+  );
+  // The desk closes earlier on New Year's Day.
+  await trip.getByLabel("Día en que llegas").fill("2027-01-01");
+  await trip.getByLabel("Hora").fill("19:45");
+  await trip.getByLabel("Desde cuándo tienes habitación").fill("2027-01-01");
+  await expect(result).toContainText(
+    "Ese día dan llaves de 9:00 a 19:30 y llegas fuera de ese horario",
+  );
 });
