@@ -496,11 +496,23 @@ describe("scrubPiiText (I1-06)", () => {
     expect(result.breakdown.emails).toBe(1);
   });
 
-  it.each(["[1]", "[12]", "(2)", "[*]", "(**)", "(despacho 3)"])(
+  it.each([
+    "[1]",
+    "[12]",
+    "(2)",
+    "[*]",
+    "(**)",
+    "(tutoría)",
+    "[nota]",
+    "(Lunes)",
+    "[a]",
+    "(0)",
+    "(despacho 3)",
+  ])(
     "removes an address with a note stuck to it and keeps the note: %s",
     (note) => {
       for (const sign of ["@", " @ ", " arroba ", "[arroba]"])
-        for (const ending of ["no", "mt", "es", "gov", "edu"]) {
+        for (const ending of ["no", "mt", "at", "es", "gov", "edu"]) {
           const text = `Escribe a ana.ficticia${sign}ejemplo.${ending}${note}`;
           expect(hasEmail(text)).toBe(true);
           expect(scrubPiiText(text).text).toBe(`Escribe a ${note}`);

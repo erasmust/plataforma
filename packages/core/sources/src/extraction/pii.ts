@@ -76,10 +76,14 @@ const SPELLED_EMAIL_PATTERN = new RegExp(
 // A name written with a dot is a person, or code if the sign is between spaces
 // («model.weight @ x.reshape»). After «arroba», a usual dot is enough.
 const EMAIL_ANY_ENDING = "[a-z]{2,63}(?![a-z0-9-])";
-// Between spaces, any country or a usual ending. «x.mT» is a transpose, by its
-// capital, and «x.to(device)» or «x.no[0]» a call or an index; «.no[1]»,
-// «.no(*)» and «.no(despacho 3)» are an address with a note stuck to it.
-const EMAIL_LOOSE_ENDING = String.raw`\.(?!(?-i:mT))(?:[a-z]{2}|gov|int|mil|biz|name|mobi)(?![a-z0-9-])(?![(\[](?!(?:[1-9]\d?|\*{1,3})[)\]]|[a-záéíóúüñç]{3,}\.?[ \t\u00a0]))`;
+// Between spaces, any country or a usual ending, whatever is stuck to it:
+// «.no[1]», «.no(tutoría)». Only the few methods that read as a country are
+// code when called or indexed: «x.to(device)», «df.at[0]», «x.lt(0)». A note
+// or a longer host still makes them an address: «ejemplo.at(tutoría)».
+// «x.mT» is a transpose, by its capital.
+const EMAIL_NOTE = String.raw`[(\[](?:(?:[1-9]\d?|\*{1,3})[)\]]|[a-záéíóúüñç]{3,}\.?[ \t\u00a0])`;
+const EMAIL_CODE_CALL = String.raw`(?<!\.(?:mt|to|lt|le|gt|ge|eq|ne|at|mm|mv|id|is|in)|\.int)|(?<=[a-z0-9-]{5}\.(?:at|lt|is|in|id|to|mt|ne))|(?![(\[])|(?=${EMAIL_NOTE})`;
+const EMAIL_LOOSE_ENDING = String.raw`\.(?!(?-i:mT))(?:[a-z]{2}|gov|int|mil|biz|name|mobi)(?![a-z0-9-])(?:${EMAIL_CODE_CALL})`;
 const LOOSE_EMAIL_PATTERN = new RegExp(
   String.raw`${EMAIL_START}(?:${EMAIL_DOTTED_NAME}(?:(?:@|[ \t\u00a0]{0,3}(?:[[({<][ \t\u00a0]{0,2}(?:at|arroba|@)[ \t\u00a0]{0,2}[\])}>]|[-_/](?:at|arroba)[-_/])[ \t\u00a0]{0,3}|[ \t\u00a0]{1,3}(?:arroba|at)[ \t\u00a0]{1,3}${EMAIL_PROSE})${EMAIL_LABELS}${EMAIL_DOT}${EMAIL_ANY_ENDING}|[ \t\u00a0]{0,3}@[ \t\u00a0]{0,3}${EMAIL_LABELS}(?:${EMAIL_WRITTEN_DOT}${EMAIL_ANY_ENDING}|${EMAIL_LOOSE_ENDING}))|[a-z0-9._%+-]{1,64}[ \t\u00a0]{1,3}arroba[ \t\u00a0]{1,3}${EMAIL_PROSE}${EMAIL_LABELS}(?:\.|${EMAIL_BRACKET_DOT})${EMAIL_ANY_ENDING})`,
   "gi",
