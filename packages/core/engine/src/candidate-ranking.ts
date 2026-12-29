@@ -296,7 +296,8 @@ export function academicWordsByStem(
 ): Map<string, { word: string; inTitle: boolean }> {
   const result = new Map<string, { word: string; inTitle: boolean }>();
   const add = (text: string, inTitle: boolean) => {
-    for (const word of text.normalize("NFC").split(/[^\p{L}\p{N}\p{M}]+/gu)) {
+    const words = text.normalize("NFC").split(/[^\p{L}\p{N}\p{M}]+/gu);
+    for (const word of new Set(words)) {
       const tokens = tokenize(word);
       const [token] = tokens;
       // A number or a word the ranking would split names no subject.

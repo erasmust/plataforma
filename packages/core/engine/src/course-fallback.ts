@@ -624,83 +624,132 @@ function alternativeOf(
 const STRENGTH = { completa: 0, por_comprobar: 1, parcial: 2 } as const;
 const EVALUATED = { recomendada: 0, condicional: 1 } as const;
 
-function prepare(input: SemesterFallbackInput) {
+type Known = {
+  destination: ReadonlyMap<string, AnalysisEditionInput>;
+  candidates: BaseLayerCandidate[];
+  excludedByRule: ReturnType<
+    typeof selectBaseLayerCandidates
+  >["excludedByRule"];
+  /** Per course that falls: what it and its origin share with each guide. */
+  words: Map<string, Map<string, SharedWord[]>>;
+  /** Per candidate, how close it is to each guide of the semester. */
+  scores: Map<string, BaseLayerCandidate["pairScoresByOriginEditionId"]>;
+  originOf: (block: SemesterBlock) => AnalysisEditionInput[];
+};
+
+/** What every loss needs, worked out once for the whole semester. */
+function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
   const origin = new Map(input.originEditions.map((e) => [e.courseId, e]));
   const destination = new Map(
     input.destinationEditions.map((e) => [e.courseId, e]),
   );
-  const semester = [
-    ...input.blocks.flatMap((b) => [
-      ...b.origin.map((c) => origin.get(c.key)),
-      ...b.destination.map((c) => destination.get(c.key)),
-    ]),
-  ].filter((e) => e !== undefined);
-  // One pass for the whole semester. A course that falls is also compared
-  // with: another of the same university often shares its language.
-  const { allCandidates, excludedByRule } = selectBaseLayerCandidates({
-    originEditions: [
-      ...new Map(semester.map((e) => [e.editionId, e])).values(),
-    ],
-    destinationEditions: input.destinationEditions.filter(
-      hasRepresentableCredits,
-    ),
+  const originOf = (block: SemesterBlock) =>
+    block.origin.map((c) => origin.get(c.key)).filter((e) => e !== undefined);
+  const common = {
     rules: input.rules,
     asOf: input.asOf,
     scope: input.scope,
     mobilityPeriod: input.mobilityPeriod,
     studentLanguages: input.studentLanguages,
     vectorsByEditionId: input.vectorsByEditionId,
+  };
+  const readable = input.destinationEditions.filter(hasRepresentableCredits);
+  // The rules, for every guide. Nothing is compared yet, so it goes without
+  // the texts, whose analysis is what takes time.
+  const { allCandidates, excludedByRule } = selectBaseLayerCandidates({
+    ...common,
+    originEditions: [],
+    destinationEditions: readable.map((e) => ({
+      ...e,
+      title: "",
+      contents: null,
+      learningOutcomes: null,
+    })),
   });
+
   const terms = new Map(
-    [...semester, ...input.destinationEditions].map((e) => [
+    [...input.originEditions, ...input.destinationEditions].map((e) => [
       e.editionId,
       academicWordsByStem(e),
     ]),
   );
+  const termsOf = (e: AnalysisEditionInput): Terms =>
+    terms.get(e.editionId) ?? new Map();
   const guidesWith = new Map<string, number>();
   for (const e of input.destinationEditions)
-    for (const stem of terms.get(e.editionId)?.keys() ?? [])
+    for (const stem of termsOf(e).keys())
       guidesWith.set(stem, (guidesWith.get(stem) ?? 0) + 1);
+  const related = new Set(input.evaluated.flatMap((e) => e.destinationKeys));
+  const words: Known["words"] = new Map();
+  for (const { course, block } of losses) {
+    const lost = destination.get(course.key);
+    const against = [
+      ...(lost ? [{ terms: termsOf(lost), side: "destino" as const }] : []),
+      ...originOf(block).map((e) => ({
+        terms: termsOf(e),
+        side: "origen" as const,
+      })),
+    ];
+    const found = new Map<string, SharedWord[]>();
+    for (const e of input.destinationEditions) {
+      const shared = sharedWords(
+        termsOf(e),
+        against,
+        guidesWith,
+        input.destinationEditions.length,
+      );
+      if (shared.length === 0) continue;
+      found.set(e.editionId, shared);
+      related.add(e.courseId);
+    }
+    words.set(course.key, found);
+  }
+
+  // Only what may be shown is compared: a catalogue can have a thousand. A
+  // course that falls is also compared with: another of its university often
+  // shares its language.
+  const semester = losses
+    .flatMap(({ course, block }) => [
+      destination.get(course.key),
+      ...originOf(block),
+    ])
+    .filter((e) => e !== undefined);
+  const { allCandidates: compared } = selectBaseLayerCandidates({
+    ...common,
+    originEditions: [
+      ...new Map(semester.map((e) => [e.editionId, e])).values(),
+    ],
+    destinationEditions: readable.filter((e) => related.has(e.courseId)),
+  });
   return {
-    origin,
     destination,
-    candidates: allCandidates,
+    candidates: allCandidates.map((c) => ({
+      ...c,
+      edition: destination.get(c.edition.courseId) ?? c.edition,
+    })),
     excludedByRule,
-    terms,
-    guidesWith,
+    words,
+    scores: new Map(
+      compared.map((c) => [c.edition.editionId, c.pairScoresByOriginEditionId]),
+    ),
+    originOf,
   };
 }
 
 function fallbackOf(
   input: SemesterFallbackInput,
   loss: Loss,
-  known: ReturnType<typeof prepare>,
+  known: Known,
 ): CourseFallback {
   const { course, block, remaining, others } = loss;
   const lostEdition = known.destination.get(course.key);
-  const originEditions = block.origin
-    .map((c) => known.origin.get(c.key))
-    .filter((e) => e !== undefined);
-  const against = [
-    ...(lostEdition
-      ? [{ edition: lostEdition, side: "destino" as const }]
-      : []),
-    ...originEditions.map((edition) => ({ edition, side: "origen" as const })),
-  ].map(({ edition, side }) => ({
-    terms: known.terms.get(edition.editionId) ?? new Map(),
-    side,
-  }));
+  const originEditions = known.originOf(block);
   const wordsOf = (edition: AnalysisEditionInput) =>
-    sharedWords(
-      known.terms.get(edition.editionId) ?? new Map(),
-      against,
-      known.guidesWith,
-      input.destinationEditions.length,
-    );
+    known.words.get(course.key)?.get(edition.editionId) ?? [];
   // As close to the lost course as to the origin ones, whichever its words.
   const closeness = (candidate: BaseLayerCandidate) => {
     const pair = (id: string) =>
-      candidate.pairScoresByOriginEditionId?.get(id) ?? 0;
+      known.scores.get(candidate.edition.editionId)?.get(id) ?? 0;
     const origins = originEditions.map((e) => pair(e.editionId));
     return (
       (lostEdition ? pair(lostEdition.editionId) : 0) +
@@ -849,7 +898,9 @@ function fallbackOf(
     ),
   };
   // Without any guide to compare with, silence is not «there is none».
-  const comparable = input.destinationEditions.length > 0 && against.length > 0;
+  const comparable =
+    input.destinationEditions.length > 0 &&
+    (lostEdition !== undefined || originEditions.length > 0);
   return {
     course,
     blockId: block.id,
@@ -969,7 +1020,7 @@ export function semesterFallback(
     }
   if (losses.length === 0)
     return { courses: [], repeated: [...repeated.values()] };
-  const known = prepare(input);
+  const known = prepare(input, losses);
   return {
     courses: keepReserves(losses.map((loss) => fallbackOf(input, loss, known))),
     repeated: [...repeated.values()],
