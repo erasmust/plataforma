@@ -732,6 +732,17 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
     it("reads a syllabus that opens with a pasted heading", async () => {
       const output = await extract("<h4>Grafos</h4><p>Caminos</p>");
       expect(output.fields.contents).toBe("Grafos\n\nCaminos");
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:contents:pasted_headings",
+      );
+    });
+
+    it("adds no doubt to a syllabus without pasted headings", async () => {
+      const output = await extract("<p>Grafos y caminos</p>");
+      expect(output.fields.contents).toBe("Grafos y caminos");
+      expect(output.qualityReport.reasons).not.toContain(
+        "doubtful:contents:pasted_headings",
+      );
     });
 
     // Sanitizing does not know every way to name a person. Doubt means review.
@@ -750,6 +761,12 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       "<h4>Reservada, Persona de la</h4>",
       "<h4>Grafos</h4><p>Dr. Persona Reservada</p>",
       "<h4>Grafos</h4><h5>Persona Reservada</h5>",
+      // The label is already gone here. Its trace is the text that is missing.
+      "<h4>Equipo docente</h4><h4>Teoría</h4><p>Persona Reservada</p>",
+      "<h4>Profesorado</h4><p>dato</p><h4>Grupo 1</h4><p>Persona Reservada</p>",
+      "<h4>Profesorado</h4><h4>Persona Reservada, lunes</h4>",
+      "<h4>Profesora: Persona</h4><h4>Reservada</h4>",
+      "<h4>Coordinadora</h4><h4>Reservada</h4>",
     ])("withholds a possible person and asks for review: %s", async (block) => {
       const output = await extract(`<p>Programa</p>${block}`);
       expect(output.fields.contents).toContain("Programa");
@@ -757,7 +774,7 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
         /Persona|Reservada/,
       );
       expect(output.qualityReport.reasons).toContain(
-        "doubtful:contents:incomplete_section",
+        "doubtful:contents:pasted_headings",
       );
     });
 
@@ -766,12 +783,15 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       ["a bibliography", "<h4>Bibliografía</h4><p>Ajeno</p>"],
       ["an assessment", "<h4>4. Evaluación</h4><p>Ajeno</p>"],
       ["a topic outside the section", "<h3>Tema 2</h3><p>Ajeno</p>"],
+      ["a numbered topic", "<h3>1.1. Grafos dirigidos</h3><p>Ajeno</p>"],
+      ["a similar title", "<h3>2. Metodología de diseño</h3><p>Ajeno</p>"],
+      ["working time", "<h4>3. Tiempo de trabajo</h4><p>Ajeno</p>"],
       ["a redacted heading", "<h4>+34 914 971 234</h4><p>Ajeno</p>"],
     ])("stops before %s and says a part may be missing", async (_, block) => {
       const output = await extract(`<h4>Grafos</h4><p>Caminos</p>${block}`);
       expect(output.fields.contents).toBe("Grafos\n\nCaminos");
       expect(output.qualityReport.reasons).toContain(
-        "doubtful:contents:incomplete_section",
+        "doubtful:contents:pasted_headings",
       );
     });
 

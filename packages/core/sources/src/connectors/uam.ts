@@ -158,13 +158,10 @@ function isUamUnitParagraph(paragraph: HTMLElement): boolean {
   });
 }
 
-// The section titles of the SIGMA form. It only ends a reading that already ended.
-const UAM_NEXT_SECTION =
-  /^(?:1\.\d{1,2}(?:\.\d+)?\.?\s|[2-4]\.\s*(?:metodolog[ií]a|(?:sistemas? de )?evaluaci[oó]n|cronograma))/iu;
 const UAM_STAFF_WORD =
   /(?<!\p{L})(?:profesor(?:a|ado|es|as)?|prof[ae]?\.|docentes?|coordinador(?:a|es|as)?|coordinaci[oó]n|tutor(?:a|es|as|[ií]as?)?|responsables?|impartid[oa]s?|imparten?|contacto|despachos?|autor(?:a|es|as)?|dra?\.|d\.|d[ñn]a\.?|don|doña|teachers?|lecturers?|professors?|instructors?|coordinators?|staff|taught by|contact|office)(?!\p{L})/iu;
 const UAM_OTHER_SECTION =
-  /^(?:\d+(?:\.\d+)*\.?\s*)?(?:bibliograf[ií]a|referencias|evaluaci[oó]n|sistemas? de evaluaci[oó]n|m[eé]todos? de evaluaci[oó]n|metodolog[ií]a|cronograma|actividades formativas|requisitos|recursos)(?!\p{L})/iu;
+  /^(?:1\.1\d\.?\s|(?:\d+(?:\.\d+)*\.?\s*)?(?:bibliograf[ií]a|referencias|evaluaci[oó]n|sistemas? de evaluaci[oó]n|m[eé]todos? de evaluaci[oó]n|metodolog[ií]a|cronograma|actividades formativas|requisitos|recursos|tiempo de trabajo)(?!\p{L}))/iu;
 const UAM_TOPIC_LABEL =
   /^(?:tema|unidad|bloque|m[oó]dulo|cap[ií]tulo|parte|secci[oó]n|pr[aá]ctica|lecci[oó]n)\s+(?:\d+|[IVX]+)(?!\p{L})/iu;
 
@@ -183,7 +180,6 @@ function mayBeName(heading: string) {
 }
 
 const uamSubsections: SubsectionRules = {
-  nextSection: UAM_NEXT_SECTION,
   unsafeHeading: (heading) =>
     UAM_STAFF_WORD.test(heading) ||
     UAM_OTHER_SECTION.test(heading) ||

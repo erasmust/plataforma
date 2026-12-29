@@ -398,18 +398,21 @@ function academicParts(
 
 /**
  * A section followed by the ones nested under it, as they read in the page.
- * Sanitizing only knows some private labels, so an unsafe heading or line ends
- * the reading here and the field goes to review instead of guessing.
+ *
+ * No list of words finds every name. The reading stops where sanitizing removed
+ * something (`original` differs) or a heading or line looks unsafe, and any
+ * pasted heading sends the field to a person (`needsReview`).
  */
 function sectionWithSubsections(
   document: StructuredDocument,
+  original: readonly StructuredSection[],
   index: number,
   profile: ConnectorExtractionProfile,
   subsections: SubsectionRules,
-): { parts: CandidateMatch[]; incomplete: boolean } {
+): { parts: CandidateMatch[]; needsReview: boolean } {
   const parent = document.sections[index];
   const parts: CandidateMatch[] = [];
-  if (!parent) return { parts, incomplete: false };
+  if (!parent) return { parts, needsReview: false };
   const fieldHeadings = Object.values(profile.fields).flatMap((rules) =>
     rules.flatMap(({ sectionHeadingPattern }) =>
       sectionHeadingPattern ? [sectionHeadingPattern] : [],
@@ -421,24 +424,42 @@ function sectionWithSubsections(
       parts.push({ text, locator: computeLocator(section, text), section });
   };
   append(parent);
-  for (const section of document.sections.slice(index + 1)) {
+  const nested = document.sections.slice(index + 1);
+  const end = nested.findIndex(
+    ({ heading, path }) =>
+      path.length <= parent.path.length ||
+      parent.path.some((title, depth) => path[depth] !== title) ||
+      // A heading that declares a field is read by its own rule.
+      (heading && matchesAnyRegex(heading, fieldHeadings)),
+  );
+  if (end >= 0) nested.length = end;
+  if (!nested.length) return { parts, needsReview: false };
+
+  const sameHeading = (section: StructuredSection) =>
+    section.heading === parent.heading;
+  const twins = original.filter(sameHeading);
+  const occurrence = document.sections.slice(0, index).filter(sameHeading);
+  const twin = twins[occurrence.length];
+  if (
+    !twin ||
+    twins.length !== document.sections.filter(sameHeading).length ||
+    twin.text !== parent.text
+  )
+    return { parts, needsReview: true };
+  const start = original.indexOf(twin) + 1;
+  for (const [offset, section] of nested.entries()) {
     const { heading } = section;
-    // A heading that declares a field is read by its own rule.
-    if (heading && matchesAnyRegex(heading, fieldHeadings)) break;
-    const nested =
-      section.path.length > parent.path.length &&
-      parent.path.every((title, depth) => section.path[depth] === title);
-    if (!nested && heading && matchesRegex(heading, subsections.nextSection))
-      break;
+    const source = original[start + offset];
     if (
-      !nested ||
       !heading ||
+      source?.heading !== heading ||
+      source.text !== section.text ||
       subsections.unsafeHeading(heading) ||
       section.lines.some((line) =>
         line.split("\n").some((part) => subsections.unsafeLine(part)),
       )
     )
-      return { parts, incomplete: true };
+      break;
     parts.push({
       text: heading,
       locator: {
@@ -451,7 +472,7 @@ function sectionWithSubsections(
     });
     append(section);
   }
-  return { parts, incomplete: false };
+  return { parts, needsReview: true };
 }
 
 function matchesAnyRegex(text: string, patterns: readonly RegExp[]) {
@@ -470,7 +491,8 @@ function findRuleMatches(
   onRunningHeaderOnly?: () => void,
   creditRows?: PdfRows,
   periodClauses?: ReadonlyMap<string, CalendarRange[]>,
-  onIncompleteSection?: () => void,
+  onPastedHeadings?: () => void,
+  unsanitizedSections?: () => readonly StructuredSection[],
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -510,14 +532,15 @@ function findRuleMatches(
         section.heading &&
         matchesRegex(section.heading, rule.sectionHeadingPattern)
       ) {
-        const { parts, incomplete } = sectionWithSubsections(
+        const { parts, needsReview } = sectionWithSubsections(
           cleanDoc,
+          unsanitizedSections?.() ?? [],
           index,
           profile,
           rule.includeSubsections,
         );
         candidates.push(...parts);
-        if (incomplete) onIncompleteSection?.();
+        if (needsReview) onPastedHeadings?.();
         continue;
       }
       if (
@@ -1601,6 +1624,17 @@ export async function extractDocument(
     parsedDoc = parseXlsxDocument(input.bytes, profile);
   }
 
+  // Only compared with the clean sections, never cited or stored.
+  let unsanitized: readonly StructuredSection[] | undefined;
+  const unsanitizedSections = () => {
+    unsanitized ??= parseHtmlDocument(
+      input.bytes,
+      { ...profile, pii: undefined },
+      input.contentType,
+    ).document.sections;
+    return unsanitized;
+  };
+
   const sanitized = sanitizeDocumentPii(
     parsedDoc,
     profile.pii,
@@ -1847,7 +1881,7 @@ export async function extractDocument(
     let matchedRule: FieldExtractionRule | null = null;
     let matches: CandidateMatch[] = [];
     let hadRunningHeaderOnly = false;
-    let incompleteSection = false;
+    let pastedHeadings = false;
     let detachedTitle = false;
     let codeCells: ReturnType<typeof pdfCodeCells> | undefined;
     for (const rule of rules) {
@@ -1916,8 +1950,9 @@ export async function extractDocument(
         field === "credits" ? pdfRows : undefined,
         isMultiPartField(field) ? pdfPeriods?.clauses : undefined,
         () => {
-          incompleteSection = true;
+          pastedHeadings = true;
         },
+        unsanitizedSections,
       );
       if (found.length > 0) {
         // A repeated heading inside the opening identity block should
@@ -1986,8 +2021,8 @@ export async function extractDocument(
         continue;
       }
     }
-    if (incompleteSection)
-      doubtfulFields.push({ field, reason: "incomplete_section" });
+    if (pastedHeadings)
+      doubtfulFields.push({ field, reason: "pasted_headings" });
     if (matches.length === 0 || !matchedRule) {
       if (detachedTitle) unlocatable.add("title");
       if (hadRunningHeaderOnly) {
@@ -2299,7 +2334,7 @@ export async function extractDocument(
       issue.reason === "unlocatable_evidence" ||
       issue.reason === "conflicting_values" ||
       issue.reason === "repeated_header_only" ||
-      issue.reason === "incomplete_section"
+      issue.reason === "pasted_headings"
     ) {
       reasons.push(`doubtful:${issue.field}:${issue.reason}`);
     }

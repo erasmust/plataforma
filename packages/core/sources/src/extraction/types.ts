@@ -280,8 +280,6 @@ export type HtmlCreditOptions = {
 };
 
 export type SubsectionRules = {
-  /** Heading of the next official section. Any other one leaves a doubt. */
-  nextSection: RegExp;
   /** A heading that may name a person or open another section. */
   unsafeHeading: (heading: string) => boolean;
   /** A line that may name a person. */
