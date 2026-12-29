@@ -4,6 +4,7 @@ import { getStudentContext } from "@ea/mobility";
 import { type ReactNode, Suspense } from "react";
 import { PublicFrame } from "../../../components/public-frame";
 import { SessionGuard } from "../../../components/session-guard";
+import { ErasmoFloat } from "../_erasmo/erasmo-button";
 import { ErasmoPanel } from "../_erasmo/erasmo-panel";
 import { CommandPaletteProvider } from "./command-palette";
 import {
@@ -68,6 +69,7 @@ export async function StudentFrame({
           <StudentMain>{children}</StudentMain>
           {actor.kind === "user" ? (
             <div className="contents group-has-[[data-welcome]]/frame:hidden">
+              <ErasmoFloat />
               <Suspense fallback={null}>
                 <ErasmoPanel accountId={actor.userId} />
               </Suspense>

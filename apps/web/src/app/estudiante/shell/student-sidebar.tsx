@@ -9,7 +9,7 @@ import { Logotipo } from "../../../components/brand/logotipo";
 import { SignOutButton } from "../../../components/sign-out-button";
 import { ThemeToggle } from "../../../components/theme-toggle";
 import { cn } from "../../../lib/utils";
-import { ErasmoButton } from "../_erasmo/erasmo-button";
+import { ErasmoBarButton } from "../_erasmo/erasmo-button";
 import { CommandTrigger } from "./command-palette";
 import type { StudentContextSummary } from "./context-summary";
 import { requestExit } from "./exit-guard";
@@ -460,15 +460,6 @@ function SidebarContent({
             )}
           />
         </Suspense>
-        <ErasmoButton
-          look={slim ? "slim" : "row"}
-          onOpen={onClose}
-          className={cn(
-            rowClass(false),
-            "min-h-11 w-full text-left lg:pointer-fine:min-h-[34px]",
-            slim && "justify-center px-0",
-          )}
-        />
       </div>
     </div>
   );
@@ -692,7 +683,7 @@ export function StudentSidebar(props: SidebarProps) {
         <SectionPages navigation={props.navigation} pathname={pathname} />
         <div className="ml-auto flex items-center gap-1">
           <CommandTrigger compact />
-          <ErasmoButton look="bar" />
+          <ErasmoBarButton />
           <Link
             href={STUDENT_HOME_PATH}
             className={cn(
