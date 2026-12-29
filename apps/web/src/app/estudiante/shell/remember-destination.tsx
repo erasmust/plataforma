@@ -21,6 +21,29 @@ function read(accountId: string): string | null {
   );
 }
 
+/**
+ * The one this tab speaks of. The cookie is of the whole browser: read again,
+ * the menu would follow what another tab opened while its page stays.
+ */
+let shown: { accountId: string; destinationId: string | null } | null = null;
+let seen = 0;
+
+function inThisTab(accountId: string): string | null {
+  if (shown?.accountId !== accountId)
+    shown = { accountId, destinationId: read(accountId) };
+  return shown.destinationId;
+}
+
+function show(accountId: string, destinationId: string): void {
+  if (inThisTab(accountId) === destinationId) return;
+  shown = { accountId, destinationId };
+  seen++;
+  window.dispatchEvent(new Event(CHANGED));
+}
+
+/** How many times this tab has changed from one destination to another. */
+export const destinationsSeen = () => seen;
+
 function subscribe(onChange: () => void) {
   window.addEventListener(CHANGED, onChange);
   return () => window.removeEventListener(CHANGED, onChange);
@@ -32,7 +55,7 @@ export function useRememberedDestination(
 ): string | null {
   return useSyncExternalStore(
     subscribe,
-    () => accountId && read(accountId),
+    () => accountId && inThisTab(accountId),
     () => null,
   );
 }
@@ -45,7 +68,19 @@ export function rememberDestination(
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store is missing in browsers that Next supports.
   document.cookie = `${DESTINATION_COOKIE}=${value}; Path=/; SameSite=Lax${secure}`;
-  window.dispatchEvent(new Event(CHANGED));
+  show(accountId, destinationId);
+}
+
+/** In a page that chose it: the menu says the same, and nothing is kept. */
+export function ShowDestination({
+  accountId,
+  destinationId,
+}: {
+  accountId: string;
+  destinationId: string;
+}) {
+  useEffect(() => show(accountId, destinationId), [accountId, destinationId]);
+  return null;
 }
 
 /** In a page the student opened for one of their saved destinations. */

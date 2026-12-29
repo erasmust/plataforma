@@ -12,6 +12,7 @@ import {
 import {
   getProposalDraft,
   getStudentContext,
+  listDestinationInterests,
   listProposalDrafts,
   listProposalVersions,
   PROPOSAL_RECOMMENDATION_NOTICE,
@@ -88,17 +89,24 @@ async function Proposal({
     { ok: true }
   >["draft"];
 }) {
-  const [versionsResult, draftsResult, contextResult, analysesResult, plan] =
-    await Promise.all([
-      listProposalVersions(actor),
-      listProposalDrafts(actor),
-      getStudentContext(actor),
-      listDestinationAnalyses(actor),
-      loadPlan(actor, {
-        destination: draft.destinationInstitutionId,
-        course: null,
-      }),
-    ]);
+  const [
+    versionsResult,
+    draftsResult,
+    contextResult,
+    analysesResult,
+    plan,
+    interests,
+  ] = await Promise.all([
+    listProposalVersions(actor),
+    listProposalDrafts(actor),
+    getStudentContext(actor),
+    listDestinationAnalyses(actor),
+    loadPlan(actor, {
+      destination: draft.destinationInstitutionId,
+      course: null,
+    }),
+    listDestinationInterests(actor),
+  ]);
   // Blocks whose analysis changed since (needs review), and the Motor of
   // this destination to add blocks from it.
   const analyses = analysesResult.ok ? analysesResult.analyses : [];
@@ -319,12 +327,14 @@ async function Proposal({
         </aside>
       </div>
 
-      {plan.kind === "plan" &&
-      plan.destination.id === draft.destinationInstitutionId &&
-      plan.destination.saved ? (
+      {/* Also without courses, when there is no semester to draw. */}
+      {interests.ok &&
+      interests.interests.some(
+        (i) => i.destinationInstitutionId === draft.destinationInstitutionId,
+      ) ? (
         <RememberDestination
           accountId={actor.userId}
-          destinationId={plan.destination.id}
+          destinationId={draft.destinationInstitutionId}
         />
       ) : null}
       <ProposalCommands

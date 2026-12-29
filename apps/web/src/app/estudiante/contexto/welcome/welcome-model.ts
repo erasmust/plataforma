@@ -167,8 +167,12 @@ export function restoreAnswers(
   const plan = offered.studyPlans.find(
     (p) => p.id === text("studyPlanId") && p.degreeId === degree?.id,
   );
+  // The cohort can be chosen without its plan, among those of the degree.
   const cohort = offered.planCohorts.find(
-    (c) => c.id === text("planCohortId") && c.studyPlanId === plan?.id,
+    (c) =>
+      c.id === text("planCohortId") &&
+      c.degreeId === degree?.id &&
+      (!text("studyPlanId") || c.studyPlanId === plan?.id),
   );
   const year = text("academicYearChoice");
   const languages = list("selectedLanguages");

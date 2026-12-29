@@ -476,6 +476,8 @@ export function OriginCoursesSelector({
               ? "/estudiante?asignaturas=guardadas"
               : "/estudiante?asignaturas=vaciadas",
           );
+        // Still here, as after signing out fails: it can be used again.
+        else setSaving(false);
         router.refresh();
       } catch {
         if (dialogRef.current?.open) {

@@ -254,6 +254,59 @@ test("a page that updates itself stays in its destination, whatever another tab 
   }
 });
 
+const lastOpened = async (page: Page) =>
+  (await page.context().cookies()).find((c) => c.name === "destino-actual")
+    ?.value;
+
+test("the menu of a page does not follow what another tab opens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { bologna, brno } = await openDemo(page);
+  await page.goto(`/estudiante?destino=${bologna}`);
+  await expect(card(page)).toContainText("Bolonia");
+  const other = await page.context().newPage();
+  await other.goto(`/estudiante/plan?destino=${brno}`);
+  await expect
+    .poll(async () => (await lastOpened(page))?.endsWith(brno))
+    .toBe(true);
+  await page.bringToFront();
+  const toggle = page.getByRole("button", { name: "Menú completo" });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(card(page)).toContainText("Bolonia");
+});
+
+test("opening a proposal without chosen courses also remembers its destination", async ({
+  page,
+}) => {
+  const { userId, bologna, brno } = await openDemo(page);
+  const db = new pg.Client({
+    connectionString: process.env.DATABASE_ADMIN_URL,
+  });
+  await db.connect();
+  await db
+    .query(
+      "UPDATE mobility.student_context SET origin_course_ids = '{}' WHERE user_id = $1",
+      [userId],
+    )
+    .finally(() => db.end());
+  await page.goto(`/estudiante?destino=${brno}`);
+  await expect
+    .poll(async () => (await lastOpened(page))?.endsWith(brno))
+    .toBe(true);
+  await page.goto("/estudiante/propuestas");
+  await page
+    .locator('main a[href^="/estudiante/propuestas/"]')
+    .filter({ hasText: "Bolonia" })
+    .first()
+    .click();
+  await expect
+    .poll(async () => (await lastOpened(page))?.endsWith(bologna))
+    .toBe(true);
+});
+
 test("the profile asks before losing changes, and not once they are undone", async ({
   page,
 }) => {

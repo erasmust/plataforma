@@ -1161,6 +1161,7 @@
     "saved": "Has guardado {name}.",
     "removed": "Has quitado {name} de tus guardados.",
     "proposalKept": "Tu propuesta se conserva en <link>Mis propuestas</link>.",
+    "proposalUnsure": "Si tenías una propuesta, se conserva en <link>Mis propuestas</link>.",
     "removedUnsure": "No hemos podido confirmar si {name} sigue en tus guardados. Compruébalo antes de volver a intentarlo.",
     "removedForGood": "Has quitado {name} de tus guardados. No hemos podido confirmar qué tenías guardado y no podemos deshacerlo.",
     "restored": "{name} vuelve a estar en tus guardados.",
