@@ -1293,7 +1293,7 @@ async function write(
     case "sources":
       return plainly({
         intent,
-        text: [t("sources")],
+        text: [t("sources"), t("sourcesHow")],
         actions: [goTo("guides"), goTo("rules")],
         choices: afterwards(home, ["guides", "decision"]),
       });

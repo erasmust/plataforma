@@ -2710,6 +2710,7 @@
     "changeDestination": "Cambiar destino",
     "otherCourse": "¿Sobre cuál de tus otras asignaturas?",
     "whichOne": "Puede ser más de uno de tus destinos, y prefiero no adivinar. ¿Cuál?",
+    "sourcesHow": "Para proponer una equivalencia, el análisis compara las guías de tus asignaturas con las del destino, comprueba cada cita en el texto original y mira las normas que tienen fuente. Sin citas verificadas, queda sin evaluar.",
     "sources": "De las guías docentes, las normas y las convocatorias que publican las universidades. Cada afirmación lleva su cita, y lo que no tiene fuente sale como «no se puede comprobar». Las asignaturas y los destinos son los que has elegido tú.",
     "unsure": "Creo que preguntas por esto. Si no, dímelo con otras palabras.",
     "caveat": "{kind, select, review {Ojo: el resultado de {destinations} puede no estar al día, porque ha cambiado una guía o una norma desde el análisis.} previous {Ojo: el análisis de {destinations} es anterior a las asignaturas que tienes elegidas ahora. Repítelo para saber qué encaja hoy.} other {Ojo: el análisis de {destinations} no tuvo lectura automática, así que hay equivalencias sin evaluar.}}",

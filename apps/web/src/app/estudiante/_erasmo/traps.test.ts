@@ -100,6 +100,30 @@ type Trap = [
 const TRAPS: Trap[] = [
   [
     "base",
+    "cuantos creditos tiene mi seleccion",
+    ["credits"],
+    /30 ECTS de origen/,
+  ],
+  [
+    "base",
+    "qué necesito para irme de Erasmus",
+    ["next"],
+    /Lo siguiente: Resuelve Redes I/,
+  ],
+  [
+    "base",
+    "cómo se calculan las recomendaciones",
+    ["sources"],
+    /compara las guías.*Sin citas verificadas, queda sin evaluar/,
+  ],
+  [
+    "cities",
+    "qué asignaturas mías no salen en Lovaina",
+    ["why"],
+    /^\{KU Leuven\}.*Contabilidad Financiera.*Física Cuántica/,
+  ],
+  [
+    "base",
     "Ni Bolonia ni Brno, qué encaja",
     ["fit"],
     /otros destinos\?.*Łódź.*Dresde/,

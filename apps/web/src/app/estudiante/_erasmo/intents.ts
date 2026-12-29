@@ -22,6 +22,10 @@ const RULES: Record<
   readonly Rule[]
 > = {
   next: [
+    [
+      /\bque (me )?(necesito|hace falta|hay que hacer)( hacer| saber)? para (ir|irme|irse|salir|hacer)( un| el)?( de| al| fuera)?( erasmus| intercambio| movilidad)?$/,
+      6,
+    ],
     [/\b(siguiente|proximo) paso\b/, 5],
     [/\b(por|x) donde (empiez|empez|sig|tiro|voy)/, 5],
     [/\bno se (ni )?(por donde|que hacer|como empezar|que toca)/, 5],
@@ -62,6 +66,11 @@ const RULES: Record<
     [/\b(seleccion|lista) de asignaturas\b/, 1.5],
   ],
   why: [
+    // «¿Qué asignaturas mías no salen en Lovaina?»
+    [
+      /\b(que|cuales)( \w+)? (asignaturas|materias)( mias| tengo que)? (no|que no) (me )?(salen|aparecen|estan|tienen)\b/,
+      6,
+    ],
     [
       /\bdiferencia.*\b(recomendad[oa]s?|condicional(es)?|evaluar|candidatas?)\b/,
       7,
@@ -243,6 +252,10 @@ const RULES: Record<
     [/\b(ha terminado|termino|acabo|acabado|sigue|esta) (de )?analiz/, 3],
   ],
   sources: [
+    [
+      /\bcomo (se |lo )?(calcul\w+|sac\w+|obt\w+|gener\w+|elabor\w+|funciona\w*|haces|haceis|hacen)( \w+)? (recomendaci\w+|equivalencias?|encajes?|candidatas?)\b/,
+      7,
+    ],
     [/\bde donde (sac\w+|sale|salen|viene|vienen|coge\w*)\b/, 5],
     [/\b(que|cuales) (son )?(vuestras |tus )?fuentes\b/, 5],
     [

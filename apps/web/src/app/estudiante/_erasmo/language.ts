@@ -154,7 +154,7 @@ const EVERYDAY = new Set(
   corta grande pequeno alta alto baja bajo carga practicas 
   temario temarios silabo syllabus asignaturas optativa optativas obligatoria
   obligatorias troncal basica basicas troncales tipo tipos distintivo
-  mucha vecina gato azul chiste hazme hacerme ponme dejan deja dejar llegar
+  seleccion conjunto mucha vecina gato azul chiste hazme hacerme ponme dejan deja dejar llegar
   llego llega llegan entra entran entrar pide piden pedir exige exigen dentro
   universidades destinos version versiones candidata candidatas candidato
   evaluar evaluado evaluada evaluadas sacar saca saco saque sumar suman sumo
@@ -165,7 +165,7 @@ const EVERYDAY = new Set(
   ambos ambas dos tres uno una unos unas cualquiera cualquier
   cubierta cubiertas cubierto cubiertos porfa porfavor plis porfi tio tia xfa totales finales amarillo amarilla verde
   rojo roja gris naranja color colores eres sois somos soy vuestra vuestro
-  vuestras vuestros nuestra nuestro tuya tuyo suya suyo mia mio urgente
+  vuestras vuestros nuestra nuestro tuya tuyo suya suyo mia mio mias mios urgente
   enseguida basta parado parada raro rara entonces igualmente realmente
   solamente relacionado relacionada relacionadas apuntado apuntada valdra
   serviria servira aprovechar aprovecho necesaria necesario necesarios
