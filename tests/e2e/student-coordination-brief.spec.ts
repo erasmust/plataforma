@@ -254,9 +254,10 @@ test("the student takes one sheet to coordination and copies the questions alrea
   expect(copied).toContain("[tu nombre]");
   expect(copied).not.toMatch(/@/);
   await page.getByRole("button", { name: "Copiar el resumen" }).click();
-  await expect(page.getByText("Copiado.").first()).toBeVisible();
-  const summary = await page.evaluate(() => navigator.clipboard.readText());
-  expect(summary).toMatch(/^NO OFICIAL · /);
+  // The message copied before also says «Copiado.»: wait for the clipboard.
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toMatch(/^NO OFICIAL · /);
   expect(containsForbiddenAcademicStatusTerm(copied)).toBe(false);
 
   // The student decides who gets a question, also with the keyboard.
