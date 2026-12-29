@@ -168,6 +168,8 @@ export const URJC_BATCH_SPEC: PilotBatchConnectorSpec = {
     "urjc-guias-pdf-norm@1.8.0+partial",
     "urjc-guias-pdf-norm@1.9.0",
     "urjc-guias-pdf-norm@1.9.0+partial",
+    "urjc-guias-pdf-norm@1.10.0",
+    "urjc-guias-pdf-norm@1.10.0+partial",
     `${URJC_NORMALIZER_VERSION}+partial`,
   ],
   minIntervalSeconds: URJC_MIN_INTERVAL_SECONDS,

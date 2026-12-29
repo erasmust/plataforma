@@ -29,7 +29,7 @@ export const URJC_CONNECTOR_ID = "urjc-guias-pdf" as const;
 export const URJC_MIN_INTERVAL_SECONDS = 10;
 export const URJC_DEFAULT_BASE_URL = "https://servicios.urjc.es/guiasdocentes";
 export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
-export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.10.0";
+export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.11.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
 const codeName =
@@ -168,7 +168,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.11.0",
+  version: "1.12.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -181,6 +181,10 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     footer: /^Vicerrectorado\s+de\s+.+$/i,
   },
   pdfUnreadTail: unreadTail,
+  pdfCellTables: {
+    from: /^IV\s*\.\s*(?:A\s*\.?\s*)?[-–—]\s*(?:contenidos?|temario|contents?)(?!\p{L})/iu,
+    to: trainingActivities,
+  },
   pdfRunningTitle: {
     excludeFromHeadings: [...outcomesHeadings, ...contentsHeadings],
     placeholderPatterns: [/^no\s+procede\.?$/i],
