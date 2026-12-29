@@ -262,15 +262,17 @@ export async function BriefSheet({
             {brief.load ? (
               <li className="wrap-break-word">
                 {t("loadPoint", {
-                  known: brief.load.source ? brief.load.verdict : "sin_norma",
+                  known:
+                    brief.load.sources.length > 0
+                      ? brief.load.verdict
+                      : "sin_norma",
                 })}
-                {brief.load.source ? (
-                  <>
+                {brief.load.sources.map(({ quote, url }) => (
+                  <span key={url + quote}>
                     {" "}
-                    «{shortQuote(brief.load.source.quote, 240)}»{" "}
-                    {external(brief.load.source.url, t("ruleSource"))}
-                  </>
-                ) : null}
+                    «{shortQuote(quote, 240)}» {external(url, t("ruleSource"))}
+                  </span>
+                ))}
               </li>
             ) : null}
             {brief.doubts.map((d) => (

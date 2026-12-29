@@ -99,15 +99,12 @@ export function copiedBrief(
       add(
         1,
         t("loadPoint", {
-          known: brief.load.source ? brief.load.verdict : "sin_norma",
+          known:
+            brief.load.sources.length > 0 ? brief.load.verdict : "sin_norma",
         }),
       );
-      if (brief.load.source)
-        add(
-          2,
-          `«${shortQuote(brief.load.source.quote, 240)}»`,
-          brief.load.source.url,
-        );
+      for (const { quote, url } of brief.load.sources)
+        add(2, `«${shortQuote(quote, 240)}»`, url);
     }
     for (const doubt of brief.doubts) add(1, doubt.text, doubt.href);
     if (brief.otherYears.length > 0) add(1, otherYearsLine(brief, t));

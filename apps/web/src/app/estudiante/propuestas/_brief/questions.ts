@@ -56,7 +56,7 @@ export type Question = {
       says: string | null;
     }
   | { kind: "duda"; text: string; href: string | null; about: string | null }
-  | { kind: "carga"; total: Amount | null; source: RuleSource | null }
+  | { kind: "carga"; total: Amount | null; sources: RuleSource[] }
   | { kind: "curso"; courses: BriefCourse[] }
 );
 
@@ -197,7 +197,7 @@ export function briefQuestions(brief: Brief): Question[] {
       to: "coordinacion",
       options: ["coordinacion"],
       total: brief.totals.destination,
-      source: brief.load.source,
+      sources: brief.load.sources,
     });
   for (const doubt of brief.doubts)
     questions.push({

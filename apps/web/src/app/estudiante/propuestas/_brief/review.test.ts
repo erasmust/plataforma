@@ -185,8 +185,10 @@ describe("the rule that is quoted (review, 2)", () => {
       expect(first?.points).toMatchObject([
         { verdict: "no_cumple", source: { quote: "Hasta 1 de diferencia." } },
       ]);
-      // Both fail here: any of the two is true.
-      expect(second?.points).toMatchObject([{ verdict: "no_cumple" }]);
+      // Both fail here, and coordination needs to know both.
+      expect(
+        second?.points.map((p) => p.kind === "norma" && p.source?.quote).sort(),
+      ).toEqual(["Hasta 1 de diferencia.", "Hasta 5 de diferencia."]);
     }
   });
 
@@ -201,7 +203,41 @@ describe("the rule that is quoted (review, 2)", () => {
       build(version([match("a", [est], [stat, lab])]), [heavy]).load,
     ).toMatchObject({
       verdict: "no_cumple",
-      source: { quote: "Carga mínima de 30 créditos." },
+      sources: [{ quote: "Carga mínima de 30 créditos." }],
+    });
+  });
+
+  it("counts a course in two matches once for the minimum load", () => {
+    const load = (id: string, minimum: string) =>
+      rule(
+        id,
+        "minimum_load",
+        { mode: "credits", system: "ECTS", minimum },
+        `Carga mínima de ${minimum} créditos.`,
+      );
+    const again = (credits: string) =>
+      version([
+        match("a", [est], [stat]),
+        match(
+          "b",
+          [lab],
+          [{ ...stat, editionId: "another", creditsValue: credits }],
+        ),
+      ]);
+    // Twice would be 12, and the two rules would be met.
+    const brief = build(again("6.0"), [load("a", "10"), load("b", "9")]);
+    expect(brief.load).toMatchObject({
+      verdict: "no_cumple",
+      sources: [
+        { quote: "Carga mínima de 10 créditos." },
+        { quote: "Carga mínima de 9 créditos." },
+      ],
+    });
+    expect(copy(brief)).toContain("Carga mínima de 9 créditos.");
+    expect(write(brief, "es")).toContain("Carga mínima de 9 créditos.");
+    // With two amounts, none is chosen.
+    expect(build(again("7"), [load("a", "10")]).load).toMatchObject({
+      verdict: "no_se_puede_comprobar",
     });
   });
 

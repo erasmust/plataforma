@@ -227,7 +227,7 @@ export function speaker(t: BriefCopy, lang: Lang) {
           : t(`${lang}_leadDoubt`, { text: q.text });
       case "carga":
         return t(`${lang}_leadLoad`, {
-          known: q.source ? "true" : "false",
+          known: q.sources.length > 0 ? "true" : "false",
           total: q.total ? amount(q.total) : t(`${lang}_severalSystems`),
         });
       case "curso":
@@ -313,7 +313,7 @@ export function speaker(t: BriefCopy, lang: Lang) {
           ...(q.href ? [`${t(`${lang}_source`)}: ${q.href}`] : []),
         ];
       case "carga":
-        return rule(q.source);
+        return q.sources.flatMap(rule);
       case "curso":
         return q.courses.flatMap((c) =>
           c.href ? [`${c.title}, ${guideLine("destino", c)}: ${c.href}`] : [],

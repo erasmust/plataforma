@@ -4,7 +4,12 @@ import type {
   ProposalBlockItem,
   ProposalSnapshot,
 } from "@ea/mobility";
-import type { DraftCheck, FailedRule, RuleCheckType } from "../_frame/checks";
+import {
+  coursesOnce,
+  type DraftCheck,
+  type FailedRule,
+  type RuleCheckType,
+} from "../_frame/checks";
 import { knownDate } from "../_frame/paper";
 import { safeSourceHref } from "../proposal-ui";
 import { type EditionChange, guideHref } from "./edition-change";
@@ -55,23 +60,23 @@ function total(items: readonly ProposalBlockItem[]): Amount | null {
 
 /** A course in two equivalences counts once; with two amounts, none is chosen. */
 function wholeTotal(items: readonly ProposalBlockItem[]): Amount | null {
-  const courses = new Map<string, ProposalBlockItem>();
-  for (const item of items) {
-    const key = item.courseId ?? item.editionId ?? `${item.code}:${item.title}`;
-    const seen = courses.get(key);
-    if (seen && !same(total([seen]), total([item]))) return null;
-    courses.set(key, item);
-  }
-  return total([...courses.values()]);
+  const courses = coursesOnce(items);
+  return courses && total(courses);
 }
 
 const only = <T>(items: readonly T[]): T | null =>
   items.length === 1 ? (items[0] ?? null) : null;
 
-/** The rule to quote: one that is not met before one that is not known. */
-function worstOf(failed: readonly FailedRule[]) {
-  const worst = failed.find((f) => f.verdict === "no_cumple") ?? failed[0];
-  return worst ? { verdict: worst.verdict, source: worst.source } : null;
+/** Each rule once, and those that are not met before those not known. */
+function rulesOnce(failed: readonly FailedRule[]) {
+  const rules = new Map<string, Pick<FailedRule, "verdict" | "source">>();
+  for (const verdict of ["no_cumple", "no_se_puede_comprobar"] as const)
+    for (const { source, ...f } of failed) {
+      const key = JSON.stringify(source);
+      if (f.verdict === verdict && !rules.has(key))
+        rules.set(key, { verdict, source });
+    }
+  return [...rules.values()];
 }
 
 /**
@@ -196,12 +201,12 @@ export function proposalBrief(input: BriefInput): Brief {
     const byRule = (type: "block_credits" | "period" | "language") => {
       const check = rule(type);
       if (!check || check.noRule) return false;
-      const failed = worstOf(
+      const failed = rulesOnce(
         (check.blocks.find((b) => b.number === number)?.failed ?? []).filter(
           (f) => f.verdict === "no_cumple" || !explained(type, f.course),
         ),
       );
-      if (failed) points.push({ kind: "norma", type, ...failed });
+      for (const f of failed) points.push({ kind: "norma", type, ...f });
       return true;
     };
     const unknownRule = (type: "block_credits" | "period") =>
@@ -328,8 +333,9 @@ export function proposalBrief(input: BriefInput): Brief {
       load && load.verdict !== "cumple"
         ? {
             verdict: load.verdict,
-            source:
-              worstOf(load.blocks.flatMap((b) => b.failed))?.source ?? null,
+            sources: rulesOnce(load.blocks.flatMap((b) => b.failed)).flatMap(
+              (f) => (f.source && f.verdict === load.verdict ? [f.source] : []),
+            ),
           }
         : null,
     doubts: snapshot.doubts

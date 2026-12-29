@@ -108,7 +108,8 @@ export type Brief = {
   /** About the whole proposal. */
   load: {
     verdict: Exclude<Verdict, "cumple">;
-    source: RuleSource | null;
+    /** The rules with that verdict; none when no rule applies. */
+    sources: RuleSource[];
   } | null;
   doubts: { id: string; text: string; href: string | null }[];
   /** Courses whose guide is not the one of the academic year of the stay. */

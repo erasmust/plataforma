@@ -188,7 +188,7 @@ describe("proposalBrief (M6-34)", () => {
     });
     expect(brief.load).toEqual({
       verdict: "no_se_puede_comprobar",
-      source: null,
+      sources: [],
     });
     expect(brief.doubts).toEqual([]);
     // The same words the engine writes.

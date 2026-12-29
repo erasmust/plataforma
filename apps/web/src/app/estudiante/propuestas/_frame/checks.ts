@@ -120,6 +120,36 @@ function sideCredits(items: readonly Item[]) {
   }
 }
 
+/**
+ * Each course once: in two matches it is still taken once. Null when its
+ * editions differ in credits, because none can be chosen.
+ */
+export function coursesOnce<
+  T extends Pick<
+    Item,
+    | "courseId"
+    | "editionId"
+    | "code"
+    | "title"
+    | "creditsValue"
+    | "creditsSystem"
+  >,
+>(items: readonly T[]): T[] | null {
+  const courses = new Map<string, T>();
+  for (const item of items) {
+    const key = item.courseId ?? item.editionId ?? `${item.code}:${item.title}`;
+    const seen = courses.get(key);
+    if (
+      seen &&
+      (seen.creditsSystem !== item.creditsSystem ||
+        Number(seen.creditsValue) !== Number(item.creditsValue))
+    )
+      return null;
+    courses.set(key, item);
+  }
+  return [...courses.values()];
+}
+
 type SelectedEdition = { courseId: string; title: string; units: bigint };
 
 function currentEditions(
@@ -272,6 +302,7 @@ function ruleCheck(
 }
 
 export function draftChecks(input: DraftChecksInput): DraftCheck[] {
+  const planned = coursesOnce(input.blocks.flatMap((b) => b.destinationItems));
   const base = { asOf: input.asOf, scope: input.scope };
   const checks: DraftCheck[] = [selectionCheck(input)];
 
@@ -358,9 +389,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
             {
               ...base,
               proposal: {
-                planned: sideCredits(
-                  input.blocks.flatMap((b) => b.destinationItems),
-                ),
+                planned: planned && sideCredits(planned),
               },
             },
             ["minimum_load"],
