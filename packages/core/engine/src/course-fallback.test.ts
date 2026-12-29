@@ -534,11 +534,25 @@ describe("what can take its place", () => {
     expect(f.alternatives[0]?.words.every((w) => w.with === "destino")).toBe(
       true,
     );
-    // Like the one that falls, but nothing of it is seen in the origin guide.
-    expect(f.alternatives[0]).toMatchObject({ strength: "parcial" });
+    // Like the one that falls. The origin guide names nothing that we know,
+    // which is not the same as having nothing in common.
+    expect(f.alternatives[0]).toMatchObject({ strength: "por_comprobar" });
     expect(f.alternatives[0]?.doubts).toContainEqual({
-      code: "sin_comun",
+      code: "origen_sin_materia",
       courses: ["Unidad de grafos"],
+    });
+    const known = lose(
+      semester(
+        { o1: { subject: "ethics" } },
+        { d1: { subject: "graphs" }, x: { subject: "graphs" } },
+        [[["o1"], ["d1"]]],
+      ),
+      "d1",
+    );
+    expect(known.alternatives[0]).toMatchObject({ strength: "parcial" });
+    expect(known.alternatives[0]?.doubts).toContainEqual({
+      code: "sin_comun",
+      courses: ["Unidad o1"],
     });
   });
 
@@ -1266,6 +1280,100 @@ describe("a whole semester of 30 ECTS, one course less each time", () => {
         semesterFallback({ ...input, destinationEditions: [] }),
       ),
     ).toMatchObject({ cases: 4, kept: 0, unknown: 4 });
+  });
+});
+
+describe("subjects that the glossary does not have", () => {
+  /** Titles alone: neither guide has a syllabus. */
+  const falls = (origin: string, lost: string, free: Record<string, Guide>) =>
+    semesterFallback(
+      semester(
+        { o1: { title: origin } },
+        {
+          d1: { title: lost },
+          ...free,
+        },
+        [[["o1"], ["d1"]]],
+      ),
+    );
+
+  it("cannot be compared: neither «there is none» nor a lost case", () => {
+    const f = falls("Geología estructural", "Structural Geology", {
+      x: { subject: "graphs" },
+    });
+    expect(f.courses[0]).toMatchObject({
+      level: "no_se_puede_comprobar",
+      unread: "sin_materia",
+      alternatives: [],
+      unrelated: 1,
+    });
+    expect(semesterResilience(f)).toMatchObject({ kept: 0, unknown: 1 });
+  });
+
+  it("without guides it is another reason", () => {
+    const input = semester({ o1: {} }, { d1: {} }, [[["o1"], ["d1"]]]);
+    expect(
+      semesterFallback({ ...input, destinationEditions: [] }).courses[0],
+    ).toMatchObject({ level: "no_se_puede_comprobar", unread: "sin_guias" });
+  });
+
+  it("once one side is known, or nothing is left to look at, there is none", () => {
+    expect(
+      falls("Teoría de grafos", "Structural Geology", {
+        x: { subject: "ethics" },
+      }).courses[0],
+    ).toMatchObject({ level: "ninguno", unread: null });
+    // The only free guide is out because of its dates, whatever it is about.
+    expect(
+      falls("Geología estructural", "Structural Geology", {
+        x: { period: "S2" },
+      }).courses[0],
+    ).toMatchObject({ level: "ninguno", unread: null, unrelated: 0 });
+  });
+
+  it.each([
+    ["Structural Geology", "Structural Geology"],
+    ["Structural Geology", "Advanced Structural Geology"],
+    ["Structural Geology I", "Introduction to Structural Geology"],
+    ["Paleontología", "Paleontologia II"],
+  ])("«%s» and «%s» have the title in common", (lost, title) => {
+    const f = falls("Zzz", lost, { x: { title } }).courses[0];
+    expect(f?.alternatives).toHaveLength(1);
+    expect(f?.alternatives[0]?.words).toEqual([
+      { word: title, other: lost, with: "destino" },
+    ]);
+    // The origin was not read: it may be covered or not.
+    expect(f?.alternatives[0]).toMatchObject({
+      strength: "por_comprobar",
+      doubts: expect.arrayContaining([
+        { code: "origen_sin_materia", courses: ["Zzz"] },
+      ]),
+    });
+    expect(f?.level).toBe("propio");
+  });
+
+  it("covers the origin course whose title it has", () => {
+    expect(
+      falls("Paleontología", "Zzz", { x: { title: "Paleontología básica" } })
+        .courses[0]?.alternatives[0],
+    ).toMatchObject({ strength: "completa" });
+  });
+
+  it.each([
+    ["Structural Geology", "Historical Geology"],
+    ["Structural Geology", "Structural Geology of Iceland"],
+    ["Bachelor Thesis", "Bachelor Thesis"],
+    ["Research Project II", "Research Project"],
+    ["Prácticas externas", "Prácticas externas"],
+    ["Trabajo fin de grado", "Trabajo fin de grado"],
+    ["Special Topics", "Special Topics"],
+    ["Introduction to Design", "Design"],
+    ["Advanced Seminar", "Advanced Seminar"],
+    ["Introduction", "Introduction"],
+  ])("«%s» and «%s» say nothing", (lost, title) => {
+    const f = falls("Zzz", lost, { x: { title } }).courses[0];
+    expect(f?.alternatives).toEqual([]);
+    expect(f?.level).toBe("no_se_puede_comprobar");
   });
 });
 

@@ -406,6 +406,15 @@ type EvidenceText = Pick<
   "editionId" | "title" | "contents" | "learningOutcomes"
 >;
 
+/** What a title says: normalized, without particles nor course numbers. */
+export const titleWordsOf = (title: string): string[] =>
+  wordsOf(title).filter(
+    (word) =>
+      word.length >= MIN_TOKEN_LENGTH &&
+      !/^(\d+|[ivx]+)$/.test(word) &&
+      !STOPWORDS.has(word),
+  );
+
 function readEvidence(edition: EvidenceText): AcademicEvidence {
   const found = new Map<string, AcademicMention>();
   const titleWords = wordsOf(edition.title);
