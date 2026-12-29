@@ -29,6 +29,37 @@ type Row = typeof savedOffer.$inferSelect;
 type ReadClaims = (
   offers: readonly OfferDetail[],
 ) => Promise<OfferScopeData["claims"]>;
+// Fixed fixtures and legacy claims remain supported. A live review must
+// read its entire batch (including history) through this transaction.
+type Evidence =
+  | ReadClaims
+  | SavedOfferConditions
+  | {
+      readConditions: (
+        tx: DbTransaction,
+        offerIds: readonly string[],
+      ) => Promise<SavedOfferConditions>;
+    };
+const isolation = { isolationLevel: "repeatable read" } as const;
+
+// ON CONFLICT and row locks can raise 40001 when another writer wins.
+// Retry the whole operation once, never a statement or an uncertain commit.
+async function retrySerialization<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    const cause = error instanceof Error ? (error.cause ?? error) : error;
+    if (
+      cause &&
+      typeof cause === "object" &&
+      "code" in cause &&
+      cause.code === "40001"
+    )
+      return run();
+    throw error;
+  }
+}
+
 const selector = z.strictObject({
   offerId: z.uuid(),
   destinationInstitutionId: z.uuid(),
@@ -78,7 +109,7 @@ async function currentContext(tx: DbTransaction, userId: string) {
     .from(studentContext)
     .where(eq(studentContext.userId, userId))
     .for("share");
-  return context ?? null;
+  return context ? { ...context } : null;
 }
 
 type Pending = { committed?: DeadlineEvidence };
@@ -88,8 +119,7 @@ type HistoryEntry = DeadlineEvidence | Pending;
 // process-wide history. Losing it is equivalent to reading historical rows.
 export function createSavedOfferTrial() {
   const history = new Map<string, HistoryEntry>();
-  return (evidence: ReadClaims | SavedOfferConditions) =>
-    service(evidence, history);
+  return (evidence: Evidence) => service(evidence, history);
 }
 
 function evidenceKey(row: Row) {
@@ -158,18 +188,13 @@ function ownerScope(userId: string, s: OfferScope) {
 
 // Internal port only. Evidence comes from an editorial server reader, never
 // from the student's input. No real reader is enabled by this module.
-export function createSavedOfferService(
-  evidence: ReadClaims | SavedOfferConditions,
-) {
+export function createSavedOfferService(evidence: Evidence) {
   return createSavedOfferTrial()(evidence);
 }
 
-function service(
-  evidence: ReadClaims | SavedOfferConditions,
-  history: Map<string, HistoryEntry>,
-) {
+function service(evidence: Evidence, history: Map<string, HistoryEntry>) {
   const reader =
-    typeof evidence === "function"
+    typeof evidence === "function" || "readConditions" in evidence
       ? evidence
       : { verify: createSavedOfferReview(evidence) };
 
@@ -179,11 +204,16 @@ function service(
     context: OfferScopeData["context"],
     now: Date,
   ): Promise<Verify> {
-    const offers = await listOffers({ offerIds }, tx);
+    const offers = structuredClone(await listOffers({ offerIds }, tx));
     const data = { offers, context, asOf: madrid.format(now) };
-    if (typeof reader !== "function")
-      return (scope) => reader.verify(scope, data);
-    const claims = await reader(offers);
+    if (typeof reader !== "function") {
+      const verify =
+        "readConditions" in reader
+          ? createSavedOfferReview(await reader.readConditions(tx, offerIds))
+          : reader.verify;
+      return (scope) => verify(scope, data);
+    }
+    const claims = structuredClone(await reader(structuredClone(offers)));
     return (scope) => {
       const current = resolveOfferScope(scope, { ...data, claims });
       if (current.status !== "accredited") return current;
@@ -206,6 +236,21 @@ function service(
 
   async function save(actor: Actor, input: unknown, now = new Date()) {
     if (actor.kind !== "user") return anonymous;
+    const observed = new Date(now);
+    const owner = structuredClone(actor);
+    // A caller may reuse the form while the transaction waits or retries.
+    const parsed = selector.safeParse(input);
+    return retrySerialization(() => saveAttempt(owner, parsed, observed));
+  }
+
+  async function saveAttempt(
+    actor: Extract<Actor, { kind: "user" }>,
+    parsed: ReturnType<typeof selector.safeParse>,
+    now: Date,
+  ) {
+    // Keep comparisons local to this attempt. Only the live map receives
+    // commit and withdrawal notifications, never a restored snapshot.
+    const previous = new Map(history);
     const pending: Pending = {};
     let inserted: [string, DeadlineEvidence] | undefined;
     const transaction = getDb().transaction(async (tx) => {
@@ -213,7 +258,6 @@ function service(
       const context = await currentContext(tx, actor.userId);
       if (!context || !allowed(actor, actor.userId, context.institutionId, now))
         return denied;
-      const parsed = selector.safeParse(input);
       if (!parsed.success) return { ok: false, error: "invalid" } as const;
       const s = parsed.data;
       if (sameOfferInstitution(s)) return unavailable;
@@ -264,10 +308,10 @@ function service(
       return existing
         ? ({
             ok: true,
-            selection: originalSelection(existing, verify, history, resolved),
+            selection: originalSelection(existing, verify, previous, resolved),
           } as const)
         : unavailable;
-    });
+    }, isolation);
     const result = await transaction.catch((error: unknown) => {
       if (inserted && history.get(inserted[0]) === pending)
         history.delete(inserted[0]);
@@ -282,8 +326,15 @@ function service(
   }
 
   async function read(actor: Actor, now: Date, id?: string) {
+    const observed = new Date(now);
+    const owner = structuredClone(actor);
+    return retrySerialization(() => readAttempt(owner, observed, id));
+  }
+
+  async function readAttempt(actor: Actor, now: Date, id?: string) {
     if (actor.kind !== "user") return anonymous;
     return getDb().transaction(async (tx) => {
+      const previous = new Map(history);
       const context = await currentContext(tx, actor.userId);
       const rows = await tx
         .select()
@@ -317,9 +368,9 @@ function service(
       );
       return {
         ok: true,
-        selections: rows.map((row) => originalSelection(row, verify, history)),
+        selections: rows.map((row) => originalSelection(row, verify, previous)),
       } as const;
-    });
+    }, isolation);
   }
 
   async function get(actor: Actor, id: string, now = new Date()) {

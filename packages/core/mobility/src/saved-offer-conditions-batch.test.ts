@@ -609,3 +609,53 @@ it.each(["conditions", "claims"])(
     });
   },
 );
+
+it("retries a serialization failure with the original owner, membership, time and form", async () => {
+  const { full, reference } = readers(application);
+  const rows = storage();
+  const actor = structuredClone(owner);
+  const now = new Date(before);
+  const form = { ...selector };
+  const conflict = new Error("serialization failure", {
+    cause: { code: "40001" },
+  });
+  mocks.listOffers.mockClear().mockImplementationOnce(async () => {
+    actor.userId = "other";
+    for (const membership of actor.memberships)
+      membership.validFrom.setUTCFullYear(2027);
+    now.setTime(midnight.getTime());
+    form.siteId = randomUUID();
+    throw conflict;
+  });
+
+  expect(await full.save(actor, form, now)).toStrictEqual({
+    ok: true,
+    selection: { id: expect.any(String), original: reference, reason: null },
+  });
+  expect(mocks.listOffers).toHaveBeenCalledTimes(2);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    ...selector,
+    userId: owner.userId,
+    createdAt: before,
+    revision: reference.revision,
+  });
+});
+
+it("retries a read only once and propagates an uncertain outcome", async () => {
+  storage();
+  const { full } = readers(independent);
+  const saved = await save(full);
+  const conflict = { code: "40001", attempt: 1 };
+  const again = { code: "40001", attempt: 2 };
+  const disconnected = new Error("connection lost");
+  mocks.listOffers
+    .mockClear()
+    .mockRejectedValueOnce(conflict)
+    .mockRejectedValueOnce(again);
+  await expect(full.get(owner, saved.id, before)).rejects.toBe(again);
+  expect(mocks.listOffers).toHaveBeenCalledTimes(2);
+  mocks.listOffers.mockRejectedValueOnce(disconnected);
+  await expect(full.list(owner, before)).rejects.toBe(disconnected);
+  expect(mocks.listOffers).toHaveBeenCalledTimes(3);
+});
