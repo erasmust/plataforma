@@ -458,9 +458,9 @@ describe("AGH field evidence", () => {
         url: "https://university.test/synthetic.html",
       });
 
-      expect(extraction.extractorVersion).toContain("agh-sylabus-html@1.4.2");
+      expect(extraction.extractorVersion).toContain("agh-sylabus-html@1.4.3");
       expect(aghConnector.normalizer.version).toBe(
-        "agh-sylabus-html-norm@1.3.1",
+        "agh-sylabus-html-norm@1.3.2",
       );
       expect(extraction.fields.period).toBe("Semester 3");
       expect(evidenceFor(extraction, "period")).toEqual([

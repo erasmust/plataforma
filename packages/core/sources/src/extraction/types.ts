@@ -256,6 +256,8 @@ export type HtmlCreditFormat =
 
 export type HtmlCreditOptions = {
   htmlCreditFormat: HtmlCreditFormat;
+  /** In summary rows each headed cell owns its label and value. */
+  selfLabeledCell?: boolean;
   /** Exact ordinal metadata pair allowed beside a complete credit in the same row. */
   ordinalPeer?: { creditLabel: RegExp; label: string; value: string };
   /** Gate a mixed annotation or a "Title, amount" line. Never capture just a number. */

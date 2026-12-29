@@ -4324,11 +4324,13 @@ function readHtmlSections(
         ...(profile.pii?.inlineLabelPatterns ?? []),
       ]
     : undefined;
-  const creditLabels = htmlCreditRules(profile)?.flatMap(
-    ({ labelPattern, titleEvidence }) =>
-      [labelPattern, titleEvidence?.labelPattern].filter(
-        (p): p is RegExp => !!p,
-      ),
+  const creditRules = htmlCreditRules(profile);
+  const cellCreditLabels = creditRules?.flatMap(
+    ({ selfLabeledCell, labelPattern }) =>
+      selfLabeledCell && labelPattern ? [labelPattern] : [],
+  );
+  const creditLabels = creditRules?.flatMap(({ labelPattern, titleEvidence }) =>
+    [labelPattern, titleEvidence?.labelPattern].filter((p): p is RegExp => !!p),
   );
   const collectDeclarations = (label: string) =>
     profile.periodEvidence ||
@@ -4862,7 +4864,22 @@ function readHtmlSections(
         // Keep academic row serialization elsewhere, and keep source literals
         // in 1.7 separate so each can be cited with its own cell selector.
         const groupedRow = scoped && !alternatingPairs && cells.length > 2;
+        // A summary cell may contain several headings and numeric lines.
+        // Separate headed fields before the credit checks see a flattened row.
+        const selfLabeledCredits =
+          cellCreditLabels?.length &&
+          cells.some(({ lines }) =>
+            matchesAny(normalizePiiLabel(lines[0] ?? ""), cellCreditLabels),
+          ) &&
+          cells.every(({ node, lines }) => {
+            const header = node.firstElementChild;
+            return (
+              header?.classList.contains("row_header") &&
+              normalizeLine(header.text) === lines[0]
+            );
+          });
         const split =
+          selfLabeledCredits ||
           groupedRow ||
           (scoped &&
             (cells.length === 2 || alternatingPairs) &&
@@ -4910,6 +4927,13 @@ function readHtmlSections(
             const value = cells[i + 1];
             if (!label || !value) continue;
             const key = normalizePiiLabel(label.text);
+            // Even in a mixed row an empty credit cannot borrow the next cell.
+            if (
+              selfLabeledCredits ||
+              (matchesAny(key, cellCreditLabels) &&
+                label.node.querySelector(".row_header"))
+            )
+              continue;
             const column = cellOffsets[i + 1] ?? -1;
             if (
               cells.length === 2 ||

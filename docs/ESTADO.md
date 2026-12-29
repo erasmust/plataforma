@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-**Actualizado:** 28/12/2026
+**Actualizado:** 29/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
@@ -47,6 +47,8 @@
 **Pilotos de origen (#19).** Antes de decidir, cotejar los créditos y el periodo del listado con los de la extracción. Si el informe omite un valor por su formato, comprobarlo en el manifiesto privado. Al encolar con UAM o URJC, guardar el resumen y el manifiesto en archivos distintos y usar el JSON para la verificación sin conexión (#501). Si el listado UAM contiene filas contradictorias para el mismo código, contrastarlas en origen antes de repetir el descubrimiento. Comprobar por separado las guías con una extracción posterior a la decisión de su captura. En FU-01 1.11.0, cotejar la identificación y las citas con el original antes de decidir sobre las guías con el rótulo «Código Ético». Verificar los manifiestos con el curso y plan correspondientes antes de contrastar las guías en la cola de revisión con segundo factor. La cohorte y la vigencia del plan requieren comprobación aparte.
 
 **Guías de origen (#235).** En la próxima ventana de FU-02, [reanudar el inventario](../infra/README.md#inventario-y-manifiesto-de-ingestión) y comprobar si SIGMA acredita el total de 101/826. La causa de la respuesta histórica sigue abierta. Revisar por separado la [referencia de 101/458](https://github.com/erasmust/plataforma/issues/235#issuecomment-7868886133), excluida por idioma de interfaz. Quedan por acreditar la variante y los códigos. En FU-01, distinguir las incidencias sin código de las asignaturas sin guía. FU-01 `1.8.0` (#305) excluye el título de portada acreditado repetido en el margen superior de contenidos y resultados sobre PDF ficticios, con sus huellas y avisos comprobados; el [recuento sintético](https://github.com/erasmust/plataforma/issues/235#issuecomment-7896414414) está anotado en #235. Repetir después el cotejo privado de las 3.038 guías bajo D18. Mantener separadas las dudas de título de la URJC y las cuatro reservas de idioma de la UAM.
+
+**Créditos de AGH (I1-11, #21).** Antes de usar FU-07 `1.4.3` en la revisión de guías reales, cotejar el valor, la posición y el selector de cada cita con la celda original. La corrección se ha probado con fichas ficticias.
 
 **Créditos de Jönköping (#21).** Revisar por separado el título y la cifra en `hp`. Comprobar si la retirada de un contacto interrumpió una suma. Los ensayos se limitan a fichas ficticias.
 
@@ -172,6 +174,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 ## Últimos cambios
 
 - 29/12/2026 · I1-17. Se retiran los correos escritos con «[punto]» o con palabras y, en la UAM, el resto de un nombre que sigue en el párrafo siguiente.
+- 29/12/2026 · I1-11. En las pruebas de AGH, el lector distingue los créditos de las horas de la celda vecina y conserva ambas citas cuando dos declaraciones discrepan.
 - 29/12/2026 · M6-30. Un formulario enviado antes de que cargue la página ya no pone la contraseña en la dirección, y Erasmo, si ya estaba abierto, no se lleva lo que se escribe en la página.
 - 29/12/2026 · I1-17. Las guías ya leídas se vuelven a comprobar cada 30 días, 5 por plan y ejecución. Si el texto cambia, entra otra captura en la cola de revisión (D51).
 - 29/12/2026 · M6-24. Cerrar sesión lleva a la entrada y avisa a las demás pestañas aunque otra respuesta diga antes que ya no hay sesión.
@@ -180,4 +183,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 29/12/2026 · I1-21. Entra en el plan recoger requisitos previos y evaluación en las guías de destino, con cita y solo como información (D49).
 - 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
 - 29/12/2026 · I1-17. Las guías de la URJC con la plantilla de 2026/27 vuelven a leerse: antes, una fila de tutorías podía dejar vacía la guía entera. En la UAM, un título pegado por el docente ya no corta el temario.
-- 29/12/2026 · M6-30. Erasmo responde a las preguntas del estudiante con sus datos y las citas, sin IA, desde un botón presente en todas sus pantallas, salvo la bienvenida. Falta probarlo con estudiantes.
