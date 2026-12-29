@@ -1377,6 +1377,61 @@ describe("subjects that the glossary does not have", () => {
   });
 });
 
+describe("courses that an analysis recommends one by one", () => {
+  const evaluated = (
+    id: string,
+    originKeys: string[],
+    destinationKeys: string[],
+  ) => ({
+    id,
+    status: "recomendada" as const,
+    originKeys,
+    destinationKeys,
+    doubts: [],
+  });
+  const both = (list: ReturnType<typeof evaluated>[]) =>
+    semesterFallback(
+      semester(
+        { o1: { subject: "graphs" }, o2: { subject: "ethics" } },
+        {
+          d1: { credits: "12" },
+          x: { subject: "graphs" },
+          y: { subject: "ethics" },
+        },
+        [[["o1", "o2"], ["d1"]]],
+        { evaluated: list },
+      ),
+    ).courses[0];
+
+  it("still make a pair for a 2:1, not evaluated as such", () => {
+    const f = both([
+      evaluated("e1", ["o1"], ["x"]),
+      evaluated("e2", ["o2"], ["y"]),
+    ]);
+    expect(f?.alternatives.map((a) => [a.id, a.strength])).toEqual([
+      ["edition-x+edition-y", "completa"],
+      ["e1", "parcial"],
+      ["e2", "parcial"],
+    ]);
+    expect(f?.alternatives[0]?.evaluated).toBeNull();
+    expect(f?.level).toBe("propio");
+  });
+
+  it("also with one that nobody evaluated", () => {
+    const f = both([evaluated("e1", ["o1"], ["x"])]);
+    expect(f?.alternatives.map((a) => a.id)).toEqual([
+      "edition-x+edition-y",
+      "e1",
+      "edition-y",
+    ]);
+  });
+
+  it("the pair the analysis read is not offered as not evaluated", () => {
+    const f = both([evaluated("e1", ["o1"], ["x", "y"])]);
+    expect(f?.alternatives.map((a) => a.id)).toEqual(["e1"]);
+  });
+});
+
 describe("in any semester", () => {
   /** Small deterministic generator: the same cases in every run. */
   function random(seed: number) {

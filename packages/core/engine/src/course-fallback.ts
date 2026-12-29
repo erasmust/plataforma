@@ -958,6 +958,8 @@ const byUse = (a: FallbackAlternative, b: FallbackAlternative) =>
   totalsTier(a) - totalsTier(b) ||
   Number(!a.keepsSemesterCredits) - Number(!b.keepsSemesterCredits);
 
+const sameCourses = (keys: readonly string[]) => [...keys].sort().join("+");
+
 type Single = { entry: Ranked; alternative: FallbackAlternative };
 
 type Sifted = {
@@ -966,6 +968,10 @@ type Sifted = {
   fromAnalysis: FallbackAlternative[];
   /** No more than can be shown, and still without comparing the texts. */
   singles: Single[];
+  /** Read by an analysis, which offers them already: only for a pair. */
+  halves: Single[];
+  /** What each evaluated one adds, not to be offered as not evaluated. */
+  evaluated: ReadonlySet<string>;
   looked: number;
   unrelated: number;
 };
@@ -1050,6 +1056,7 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
   );
   // What an analysis read for these origin courses is not offered once more
   // as if nobody had looked at it.
+  const alone = new Set<string>();
   const evaluated = new Set<string>();
   const fromAnalysis = input.evaluated.flatMap((e) => {
     const added = e.destinationKeys.filter(
@@ -1063,11 +1070,11 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
       e.originKeys.some((key) => busyOrigins.has(key))
     )
       return [];
-    for (const key of added) evaluated.add(key);
+    for (const key of added) alone.add(key);
+    evaluated.add(sameCourses(added));
     return [alternativeOf(input, loss, entries, e, origins)];
   });
-  const singles = free
-    .filter((f) => !evaluated.has(f.candidate.edition.courseId))
+  const all = free
     .map((entry) => ({
       entry,
       alternative: alternativeOf(input, loss, [entry], null, origins),
@@ -1076,6 +1083,8 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
       (a, b) =>
         byUse(a.alternative, b.alternative) || b.entry.weight - a.entry.weight,
     );
+  const isRead = (x: Single) => alone.has(x.entry.candidate.edition.courseId);
+  const singles = all.filter((x) => !isRead(x));
   // For the pairs, some of each origin course have to be among them.
   const first = new Set(
     block.origin.flatMap((c) =>
@@ -1099,6 +1108,8 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
         (x) => x.alternative.strength === "parcial" && !first.has(x),
       ),
     ].slice(0, MAX_REPLACEMENTS),
+    halves: all.filter(isRead),
+    evaluated,
     looked,
     unrelated,
   };
@@ -1156,10 +1167,11 @@ function compare(
 
 function fallbackOf(
   input: SemesterFallbackInput,
-  { loss, discarded, fromAnalysis, singles, looked, unrelated }: Sifted,
+  sifted: Sifted,
   known: Known,
   closeness: ReturnType<typeof compare>,
 ): CourseFallback {
+  const { loss, discarded, fromAnalysis, singles, looked, unrelated } = sifted;
   const { course, block, remaining, others } = loss;
   const lostEdition = known.destination.get(course.key);
   const originEditions = known.originOf(block);
@@ -1168,7 +1180,10 @@ function fallbackOf(
     .map((x) => ({ ...x, score: closeness(loss, x.entry.candidate) }))
     .sort((a, b) => b.score - a.score);
   const pairs: FallbackAlternative[] = [];
-  const short = ranked.filter((x) => x.alternative.strength === "parcial");
+  // Those of the analysis first: somebody read them for this course.
+  const short = [...sifted.halves, ...ranked].filter(
+    (x) => x.alternative.strength === "parcial",
+  );
   const pool = [
     ...new Set(
       block.origin.flatMap((c) =>
@@ -1181,6 +1196,10 @@ function fallbackOf(
   if (!fromAnalysis.some((a) => a.strength !== "parcial"))
     for (const [i, first] of pool.entries())
       for (const second of pool.slice(i + 1)) {
+        const keys = [first, second].map(
+          (x) => x.entry.candidate.edition.courseId,
+        );
+        if (sifted.evaluated.has(sameCourses(keys))) continue;
         const pair = alternativeOf(
           input,
           loss,
