@@ -21,8 +21,8 @@ export const AGH_CONNECTOR_ID = "agh-sylabus-html" as const;
 export const AGH_MIN_INTERVAL_SECONDS = 5;
 export const AGH_DEFAULT_BASE_URL = "https://sylabusy.agh.edu.pl";
 export const AGH_LEGAL_NOTICE_URL = "https://sylabusy.agh.edu.pl/en";
-const AGH_PROFILE_VERSION = "1.4.2";
-export const AGH_NORMALIZER_VERSION = "agh-sylabus-html-norm@1.3.1";
+const AGH_PROFILE_VERSION = "1.4.3";
+export const AGH_NORMALIZER_VERSION = "agh-sylabus-html-norm@1.3.2";
 
 export const LODZ_CONNECTOR_ID = "lodz-sylabus-html" as const;
 /** FU-10: 1 request every 5 seconds. */
@@ -192,6 +192,9 @@ export function createSylabusPlExtractionProfile(
         {
           labelPattern: /^number\s+of\s+ects\s+credits$/i,
           htmlCreditFormat: "with_workload",
+          ...(options.profileId === AGH_CONNECTOR_ID && {
+            selfLabeledCell: true,
+          }),
           defaultCreditSystem: "ECTS",
         },
         {

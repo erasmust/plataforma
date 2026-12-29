@@ -75,6 +75,7 @@ async function extract(rows: string) {
   return {
     html,
     credits: extraction.extractedFields.credits,
+    period: extraction.extractedFields.period,
     quotes: fragments.filter((f) => f.field === "credits"),
     ...extraction.qualityReport,
     sections: output.document.sections,
@@ -88,6 +89,7 @@ describe("I1-11 · AGH credits in a summary table", () => {
       const result = await extract(summary(raw));
       expect(result.reasons).toEqual([]);
       expect(result.needsReview).toBe(false);
+      expect(result.period).toBe("Winter semester");
       expect(result.credits).toEqual({ value: "5", system: "ECTS", raw });
       expect(result.quotes.map((q) => q.text)).toEqual([raw]);
       for (const { locator, text } of result.quotes) {
@@ -113,6 +115,15 @@ describe("I1-11 · AGH credits in a summary table", () => {
     expect(result.credits).toBeNull();
     expect(result.quotes).toEqual([]);
     expect(result.needsReview).toBe(true);
+  });
+
+  it("keeps unrelated label and value cells in a mixed row", async () => {
+    const result = await extract(`<tr>
+      <td><div class="row_header">Semester</div></td><td>Winter semester</td>
+      ${creditCell("")}<td>28</td></tr>`);
+    expect(result.period).toBe("Winter semester");
+    expect(result.credits).toBeNull();
+    expect(result.quotes).toEqual([]);
   });
 
   it("reports both conflicting declarations without choosing one", async () => {
