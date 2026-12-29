@@ -56,4 +56,43 @@ describe("subjects two guides share", () => {
       sharedSubjects(guide("Zymurgy Workshop"), guide("Zymurgy Workshop")),
     ).toEqual([]);
   });
+
+  it("asks for the same subject, not for two that mention each other", () => {
+    expect(
+      sharedSubjects(
+        guide(
+          "Sistemas Operativos",
+          "Procesos, memoria y redes de ordenadores.",
+        ),
+        guide("Computer Networks", "Routing. Sockets of operating systems."),
+      ),
+    ).toEqual([]);
+  });
+
+  it("does not take one subject among several for the whole course", () => {
+    expect(
+      sharedSubjects(
+        guide("Redes de Computadores", "Bases de datos y sistemas operativos."),
+        guide("Databases, Operating Systems and Computer Networks"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("does not offer a thesis or a project on the subject as the course", () => {
+    expect(
+      sharedSubjects(
+        guide("Bases de Datos"),
+        guide("Master Thesis on Databases"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("does not take a method two different subjects use", () => {
+    expect(
+      sharedSubjects(
+        guide("Bases de Datos con Aprendizaje Automático"),
+        guide("Machine Learning in Agriculture"),
+      ),
+    ).toEqual([]);
+  });
 });

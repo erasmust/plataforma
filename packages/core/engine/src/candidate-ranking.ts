@@ -1056,42 +1056,40 @@ export function rankCandidateEditions(
   );
 }
 
-type GuideText = Pick<
-  AnalysisEditionInput,
-  "title" | "contents" | "learningOutcomes"
->;
-
 /**
- * The subjects two guides are both about, named in Spanish: the one in the
- * title of each guide has to appear in the other. It reads the concepts of the
- * ranking and changes no score. Empty when a title names no known subject, so
- * nothing is claimed about it. Takes one guide first to compare it with many.
+ * The subjects two guides are both about, named in Spanish: those in both
+ * titles, when they explain at least half of each. A subject that is only
+ * mentioned in the text of the other guide, nested in a longer expression or
+ * one among several is not what the course is about. It reads the concepts of
+ * the ranking and changes no score.
  */
-export function subjectsSharedWith(
-  guide: GuideText,
-): (other: GuideText) => string[] {
-  const read = (title: string, ...fields: string[]) =>
-    weightText(analyzeText(new Map(), title, ...fields), null);
-  const whole = ({ title, contents, learningOutcomes }: GuideText) =>
-    read(title, contents ?? "", learningOutcomes ?? "");
-  const named = (from: WeightedText, to: WeightedText) =>
-    [...from.titleConcepts.weights.keys()].filter(
-      (id) =>
-        to.concepts.weights.has(id) &&
-        conceptCredit(id, from, to) === 1 &&
-        conceptCredit(id, to, from) === 1,
+export function subjectsSharedWith(guide: {
+  title: string;
+}): (other: { title: string }) => string[] {
+  // One part for each subject, by its longest expression, and one for any other
+  // word: "computer networks" counts once, and so does "thesis".
+  const partsOf = ({ title }: { title: string }) =>
+    new Set(
+      analyzeText(new Map(), title).title.map(({ word, ids }) =>
+        ids[0] === undefined ? word : `#${ids[0]}`,
+      ),
     );
-  const own = whole(guide);
+  const own = partsOf(guide);
   const names: Readonly<Record<string, { es: string | string[] }>> = glossary;
   return (other) => {
-    // The title alone decides its subjects: most guides stop here, unread.
-    const titled = [...read(other.title).titleConcepts.weights.keys()];
-    if (!titled.some((id) => own.concepts.weights.has(id))) return [];
-    const theirs = whole(other);
-    const [there, back] = [named(own, theirs), named(theirs, own)];
-    if (there.length === 0 || back.length === 0) return [];
-    return [...new Set([...there, ...back])]
-      .flatMap((id) => [names[id]?.es ?? []].flat().slice(0, 1))
+    const theirs = partsOf(other);
+    const shared = [...own].filter((id) => id[0] === "#" && theirs.has(id));
+    // At least half of each title, and more than its other subjects: "vision
+    // with machine learning" is not about machine learning.
+    const explains = (parts: ReadonlySet<string>) => {
+      const subjects = [...parts].filter((id) => id[0] === "#");
+      return (
+        shared.length * 2 >= parts.size && shared.length * 2 > subjects.length
+      );
+    };
+    if (!explains(own) || !explains(theirs)) return [];
+    return shared
+      .flatMap((id) => [names[id.slice(1)]?.es ?? []].flat().slice(0, 1))
       .sort();
   };
 }
