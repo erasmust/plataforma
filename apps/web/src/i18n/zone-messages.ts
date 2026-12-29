@@ -24,6 +24,7 @@ export const ZONE_NAMESPACES = {
   portada: ["Common", "Home", "StudentShell"],
   catalogo: [
     "Common",
+    "Erasmo",
     "PublicCatalog",
     "SessionEnded",
     "SessionUnchecked",
@@ -36,6 +37,7 @@ export const ZONE_NAMESPACES = {
   cuenta: [
     "Common",
     "DeleteAccount",
+    "Erasmo",
     "FormErrors",
     "PasswordInput",
     "SessionEnded",
@@ -61,6 +63,7 @@ export const ZONE_NAMESPACES = {
     "Team",
   ],
   estudiante: [
+    "Erasmo",
     "FormErrors",
     "SessionEnded",
     "SessionUnchecked",

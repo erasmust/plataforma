@@ -1,5 +1,6 @@
 import { type AnalysisBlockStatus, sumExactCredits } from "@ea/engine";
 import { httpUrl } from "./alerts";
+import { cellHref } from "./cell-href";
 import type {
   Decimal,
   EvidencePanel,
@@ -70,9 +71,7 @@ export type MatrixRowView = {
 
 export type MatrixView = { columns: MatrixColumn[]; rows: MatrixRowView[] };
 
-export function cellHref(destinationId: string, courseId: string): string {
-  return `/estudiante?${new URLSearchParams({ destino: destinationId, asignatura: courseId })}`;
-}
+export { cellHref };
 
 function blockStatus(cell: Extract<MatrixCell, { kind: "bloque" }>) {
   return cell.isPartial ? "sin_evaluar" : cell.status;

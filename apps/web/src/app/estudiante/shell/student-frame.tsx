@@ -1,9 +1,11 @@
 import { type Actor, authorize, GLOBAL_RESOURCE } from "@ea/identity";
 import { getPublicDegree, listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext } from "@ea/mobility";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { PublicFrame } from "../../../components/public-frame";
 import { SessionGuard } from "../../../components/session-guard";
+import { ErasmoFloat } from "../_erasmo/erasmo-button";
+import { ErasmoPanel } from "../_erasmo/erasmo-panel";
 import { CommandPaletteProvider } from "./command-palette";
 import {
   type StudentContextSummary,
@@ -54,7 +56,7 @@ export async function StudentFrame({
   const navigation = studentNavigation(context?.degreePath);
   return (
     <SessionGuard accountId={accountIdOf(actor)} isPublic={isPublic}>
-      <CommandPaletteProvider navigation={navigation}>
+      <CommandPaletteProvider navigation={navigation} live={live}>
         <div className="group/frame min-h-screen lg:flex">
           {/* The welcome has no menu, only its own way out (M6-26). */}
           <div className="contents group-has-[[data-welcome]]/frame:hidden">
@@ -65,6 +67,14 @@ export async function StudentFrame({
             />
           </div>
           <StudentMain>{children}</StudentMain>
+          {actor.kind === "user" ? (
+            <div className="contents group-has-[[data-welcome]]/frame:hidden">
+              <ErasmoFloat />
+              <Suspense fallback={null}>
+                <ErasmoPanel accountId={actor.userId} />
+              </Suspense>
+            </div>
+          ) : null}
         </div>
       </CommandPaletteProvider>
     </SessionGuard>

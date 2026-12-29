@@ -172,7 +172,7 @@ async function Deadlines({
   if (data.state !== "agenda") {
     const profile = data.state === "profile";
     return (
-      <div className="px-4 pt-5 pb-28 sm:px-7 lg:px-9 lg:pt-7">
+      <div className="px-4 pt-5 pb-28 sm:px-7 lg:px-9 lg:pt-7 lg:pb-24">
         <Heading title={t("title")} today={today}>
           {t(data.state)}
         </Heading>

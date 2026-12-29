@@ -7,6 +7,8 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  Suspense,
+  use,
   useCallback,
   useContext,
   useEffect,
@@ -16,8 +18,17 @@ import {
   useState,
 } from "react";
 import { cn } from "../../../lib/utils";
+import { looksLikeQuestion } from "../_erasmo/question";
+import { askErasmo } from "../_erasmo/store";
 import { requestEvidenceReveal } from "../_home/reveal";
-import { type Command, type CommandGroup, searchCommands } from "./commands";
+import {
+  type Command,
+  type CommandGroup,
+  cellCommands,
+  type SearchIndex,
+  searchCommands,
+  withCommon,
+} from "./commands";
 import { requestExit } from "./exit-guard";
 import {
   ACCOUNT_SECURITY_PATH,
@@ -30,7 +41,8 @@ import {
  * search button of the top bar. It is a native modal dialog with an input
  * (`combobox`) and a list of results (`listbox`): arrows move, Enter opens,
  * Escape closes and the focus goes back where it was. It searches only what
- * is already on the client: the sections, plus what the page registers.
+ * is already on the client: the sections, the student's own courses and
+ * destinations, and what the page registers.
  */
 
 type Palette = {
@@ -177,7 +189,10 @@ const GROUP_LABEL = {
   asignaturas: "groupCourses",
   celdas: "groupCells",
   secciones: "groupSections",
-} as const satisfies Record<CommandGroup, string>;
+  erasmo: "groupErasmo",
+} as const satisfies Record<CommandGroup | "erasmo", string>;
+
+const ERASMO_ID = "erasmo";
 
 export type PaletteCommandRunner = {
   closeDialog: () => void;
@@ -220,6 +235,31 @@ export function runPaletteCommand(
     return "cancelled";
   leave();
   return "pushed";
+}
+
+type Live = Promise<{ search: SearchIndex } | null>;
+
+/** The student's courses and destinations, once the frame has them. */
+function CommonCommands({
+  live,
+  onReady,
+}: {
+  live: Live;
+  onReady: (commands: Command[]) => void;
+}) {
+  const t = useTranslations("StudentCommands");
+  const search = use(live)?.search;
+  useEffect(() => {
+    onReady(
+      search
+        ? [
+            ...search.commands,
+            ...cellCommands(search, (names) => t("cell", names)),
+          ]
+        : [],
+    );
+  }, [search, onReady, t]);
+  return null;
 }
 
 function CommandDialog({
@@ -268,10 +308,27 @@ function CommandDialog({
     [nav, navigation, t],
   );
 
-  const sections = useMemo(
+  const found = useMemo(
     () => searchCommands([...extra, ...sectionCommands], query),
     [extra, sectionCommands, query],
   );
+  const matches = found.reduce((sum, s) => sum + s.commands.length, 0);
+  // What was typed can always be asked: first when it reads as a question,
+  // last when it is a search. The welcome has no Erasmo.
+  const sections = useMemo(() => {
+    const text = query.trim();
+    if (!text || document.querySelector("[data-welcome]")) return found;
+    const command: Command = {
+      id: ERASMO_ID,
+      group: "acciones",
+      label: t("askErasmo", { query: text }),
+      href: "",
+    };
+    const erasmo = { group: "erasmo" as const, commands: [command] };
+    return looksLikeQuestion(text, matches)
+      ? [erasmo, ...found]
+      : [...found, erasmo];
+  }, [found, matches, query, t]);
   const flat = useMemo(() => sections.flatMap((s) => s.commands), [sections]);
   const current = flat[Math.min(active, flat.length - 1)];
   const optionId = (command: Command) => `${id}-${command.id}`;
@@ -296,6 +353,12 @@ function CommandDialog({
   });
 
   function choose(command: Command) {
+    if (command.id === ERASMO_ID) {
+      const text = query;
+      dialog.current?.close();
+      askErasmo(text);
+      return;
+    }
     runPaletteCommand(command, {
       closeDialog: () => dialog.current?.close(),
       locationHref: window.location.href,
@@ -425,7 +488,7 @@ function CommandDialog({
             })}
           </div>
         ))}
-        {flat.length === 0 ? (
+        {matches === 0 ? (
           <p className="px-2.5 py-6 text-center text-sm text-muted-foreground">
             {t("empty", { query: query.trim() })}
           </p>
@@ -433,7 +496,7 @@ function CommandDialog({
       </div>
 
       <p role="status" className="sr-only">
-        {query.trim() ? t("count", { count: flat.length }) : ""}
+        {query.trim() ? t("count", { count: matches }) : ""}
       </p>
       <p
         aria-hidden="true"
@@ -450,12 +513,17 @@ function CommandDialog({
 export function CommandPaletteProvider({
   children,
   navigation,
+  live,
 }: {
   children: ReactNode;
   navigation: readonly StudentNavItem[];
+  /** What the frame streams for its menu; the search only waits for it. */
+  live: Live;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [extra, setExtra] = useState<Command[]>([]);
+  const [page, setExtra] = useState<Command[]>([]);
+  const [common, setCommon] = useState<Command[]>([]);
+  const extra = useMemo(() => withCommon(page, common), [page, common]);
 
   const open = useCallback(() => {
     const el = dialog.current;
@@ -490,6 +558,9 @@ export function CommandPaletteProvider({
   return (
     <PaletteContext.Provider value={value}>
       {children}
+      <Suspense fallback={null}>
+        <CommonCommands live={live} onReady={setCommon} />
+      </Suspense>
       <CommandDialog dialog={dialog} extra={extra} navigation={navigation} />
     </PaletteContext.Provider>
   );

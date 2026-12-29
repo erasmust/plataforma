@@ -66,7 +66,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
     <aside
       id="por-que"
       aria-label={t("asideLabel")}
-      className="flex scroll-mt-16 flex-col border-t bg-background px-4 pt-6 pb-28 sm:px-7 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l @min-[980px]/page:pt-7 @min-[980px]/page:pb-8"
+      className="flex scroll-mt-16 flex-col border-t bg-background px-4 pt-6 pb-28 sm:px-7 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l @min-[980px]/page:pt-7 @min-[980px]/page:pb-24"
     >
       {block ? (
         <Joined

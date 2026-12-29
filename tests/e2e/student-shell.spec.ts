@@ -325,7 +325,11 @@ test.describe("student frame (M6-02)", () => {
 
     // Accents do not matter; both «contexto academico» and «perfil» find it.
     await input.fill("contexto academico");
-    await expect(palette.getByRole("option")).toHaveCount(1);
+    // The last option always asks Erasmo what was typed.
+    await expect(palette.getByRole("option")).toHaveText([
+      "Mi perfil",
+      "Preguntar a Erasmo: «contexto academico»",
+    ]);
     await expect(
       palette.getByRole("option", { name: "Mi perfil" }),
     ).toBeVisible();

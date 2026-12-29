@@ -1,10 +1,13 @@
 import type { Actor } from "@ea/identity";
+import { getTranslations } from "next-intl/server";
 import { type AlertView, alertsView } from "../_home/alerts";
 import { artFor } from "../_home/art";
 import { getStudentHome } from "../_home/get-student-home";
 import { type SinceItem, sinceLastVisit } from "../_home/since";
 import type { StudentHome } from "../_home/types";
+import type { SearchIndex } from "./commands";
 import { rememberedDestination } from "./remembered-destination";
+import { searchIndex } from "./search-index";
 
 export type SidebarProposal = {
   destination: string;
@@ -68,18 +71,24 @@ export function sidebarLive(home: StudentHome, accountId: string): SidebarLive {
   };
 }
 
+/** What the frame of every page has from one single read of the home. */
+export type FrameLive = SidebarLive & { search: SearchIndex };
+
 /** Never breaks the frame: without data the foot simply has none. */
-export async function loadSidebarLive(
-  actor: Actor,
-): Promise<SidebarLive | null> {
+export async function loadSidebarLive(actor: Actor): Promise<FrameLive | null> {
   if (actor.kind !== "user") return null;
   try {
-    return sidebarLive(
-      await getStudentHome(actor, {
-        remembered: await rememberedDestination(actor.userId),
-      }),
-      actor.userId,
-    );
+    const [home, t, status] = await Promise.all([
+      rememberedDestination(actor.userId).then((remembered) =>
+        getStudentHome(actor, { remembered }),
+      ),
+      getTranslations("StudentCommands"),
+      getTranslations("StudentHomeEvidence"),
+    ]);
+    return {
+      ...sidebarLive(home, actor.userId),
+      search: searchIndex(home, t, status),
+    };
   } catch (error) {
     console.error(
       "Sidebar data could not be loaded",

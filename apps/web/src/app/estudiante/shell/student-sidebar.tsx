@@ -9,6 +9,7 @@ import { Logotipo } from "../../../components/brand/logotipo";
 import { SignOutButton } from "../../../components/sign-out-button";
 import { ThemeToggle } from "../../../components/theme-toggle";
 import { cn } from "../../../lib/utils";
+import { ErasmoBarButton } from "../_erasmo/erasmo-button";
 import { CommandTrigger } from "./command-palette";
 import type { StudentContextSummary } from "./context-summary";
 import { requestExit } from "./exit-guard";
@@ -682,6 +683,7 @@ export function StudentSidebar(props: SidebarProps) {
         <SectionPages navigation={props.navigation} pathname={pathname} />
         <div className="ml-auto flex items-center gap-1">
           <CommandTrigger compact />
+          <ErasmoBarButton />
           <Link
             href={STUDENT_HOME_PATH}
             className={cn(

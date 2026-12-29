@@ -1,7 +1,9 @@
+import { cellHref } from "../_home/cell-href";
+
 /**
  * Command palette of the student area (M6-07, #168). Local only: it searches
- * the navigation and whatever the current page registers (the home registers
- * its destinations, courses, cells and actions). Nothing here calls the
+ * the navigation, the student's own courses and destinations, which the frame
+ * brings to every page, and whatever the current page registers. Nothing here calls the
  * server; every command is a link to a route that already authorises.
  */
 
@@ -79,6 +81,48 @@ export function scoreCommand(command: Command, query: string): number {
   // A whole-label prefix is the best possible match.
   if (label.startsWith(normalizeText(query))) score += 3;
   return score;
+}
+
+/**
+ * The student's own things, without repeating every name in every pair: the
+ * browser writes «course in destination» from the two lists.
+ */
+export type SearchIndex = {
+  commands: Command[];
+  /** Id, title and code. */
+  courses: [string, string, string][];
+  /** Id and name. */
+  destinations: [string, string][];
+  /** The word of each course (row) in each destination (column). */
+  status: string[][];
+};
+
+/** Each course in each destination. */
+export function cellCommands(
+  { courses, destinations, status }: SearchIndex,
+  label: (names: { course: string; destination: string }) => string,
+): Command[] {
+  return courses.flatMap(([courseId, course, code], row) =>
+    destinations.map(([destinationId, destination], column) => ({
+      id: `cell:${courseId}:${destinationId}`,
+      group: "celdas" as const,
+      label: label({ course, destination }),
+      hint: status[row]?.[column],
+      href: cellHref(destinationId, courseId),
+      keywords: [code],
+      reveal: true,
+    })),
+  );
+}
+
+/** What the page offers, and what every page does under another name. */
+export function withCommon(
+  page: readonly Command[],
+  common: readonly Command[],
+): Command[] {
+  const nameOf = (c: Command) => `${c.group}:${normalizeText(c.label)}`;
+  const own = new Set(page.map(nameOf));
+  return [...page, ...common.filter((c) => !own.has(nameOf(c)))];
 }
 
 export type CommandSection = { group: CommandGroup; commands: Command[] };

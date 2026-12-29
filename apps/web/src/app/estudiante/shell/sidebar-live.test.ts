@@ -6,6 +6,9 @@ const cookie = vi.hoisted(() => ({ value: "" }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => cookie }),
 }));
+vi.mock("next-intl/server", () => ({
+  getTranslations: async () => (key: string) => key,
+}));
 const { getStudentHome } = await import("../_home/get-student-home");
 const { loadSidebarLive, sidebarLive } = await import("./sidebar-live");
 

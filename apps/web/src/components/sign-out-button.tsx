@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
+import { forgetErasmo } from "../app/estudiante/_erasmo/store";
 import { requestExit } from "../app/estudiante/shell/exit-guard";
 import { authClient } from "../lib/auth-client";
 import { tellSignedOut } from "../lib/session-watch";
@@ -30,6 +31,7 @@ export function SignOutButton({
       throw error;
     }
     tellSignedOut();
+    forgetErasmo();
     // Full navigation: no page of the signed-in session stays in memory.
     window.location.assign("/entrar");
   }

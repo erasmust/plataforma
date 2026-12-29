@@ -435,7 +435,7 @@ export function MapPane({
       <div
         data-map-solid=""
         className={cn(
-          "absolute bottom-4 left-4 z-20 max-w-[calc(100%-2rem)]",
+          "absolute bottom-4 left-4 z-20 max-w-[calc(100%-2rem)] lg:max-w-[calc(100%-11rem)]",
           children && "max-md:hidden",
         )}
       >

@@ -1,6 +1,7 @@
 /**
  * erasmust isotipo (MA-06): the Lazo symbol (37) on its own, for narrow
  * places. Same drawing as in the logotipo; colours follow the theme tokens.
+ * Without a label it is decoration, next to a text that already says it.
  */
 export function Isotipo({
   label,
@@ -15,8 +16,9 @@ export function Isotipo({
       viewBox="0 6 103 86"
       width={size}
       height={(size * 86) / 103}
-      role="img"
-      aria-label={label}
+      role={label ? "img" : undefined}
+      aria-label={label || undefined}
+      aria-hidden={label ? undefined : true}
     >
       <circle cx="29" cy="20" r="10.3" style={{ fill: "var(--logo)" }} />
       <circle cx="73" cy="14" r="10.3" style={{ fill: "var(--logo-coral)" }} />

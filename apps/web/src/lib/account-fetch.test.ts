@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { accountFetch, setPageAccount } from "./account-fetch";
+import { accountFetch, onAccountWrite, setPageAccount } from "./account-fetch";
 import { PAGE_ACCOUNT_HEADER } from "./page-account";
 import { reportSessionEnded, restoreSession } from "./session-ended";
 
@@ -27,6 +27,22 @@ it("names the account of the page and keeps the other headers", async () => {
   await accountFetch("/api/x", { headers: { "content-type": "text/plain" } });
   expect(sent().get(PAGE_ACCOUNT_HEADER)).toBe("a");
   expect(sent().get("content-type")).toBe("text/plain");
+});
+
+it("tells of accepted changes only", async () => {
+  const seen = vi.fn();
+  const stop = onAccountWrite(seen);
+  vi.stubGlobal("fetch", async (url: string) =>
+    Response.json({}, { status: url === "/api/bad" ? 409 : 200 }),
+  );
+  await accountFetch("/api/x");
+  await accountFetch("/api/bad", { method: "PUT" });
+  expect(seen).not.toHaveBeenCalled();
+  await accountFetch("/api/x", { method: "PUT" });
+  expect(seen).toHaveBeenCalledWith("/api/x");
+  stop();
+  await accountFetch("/api/y", { method: "POST" });
+  expect(seen).toHaveBeenCalledTimes(1);
 });
 
 it.each([401, 412])(

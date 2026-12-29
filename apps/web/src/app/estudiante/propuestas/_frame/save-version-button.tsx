@@ -156,6 +156,7 @@ export function SaveVersionButton({
     <div className="flex flex-col gap-2">
       <Button
         type="button"
+        data-erasmo="version"
         onClick={save}
         disabled={
           pending || conflict || current?.kind === "saved" || reason !== null

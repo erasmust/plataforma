@@ -6,6 +6,8 @@ import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { requireAccess } from "../../lib/access";
 import { FAILED_LINK_PATH } from "../../lib/failed-link";
 import { DEFAULT_NEXT_PATH } from "../../lib/safe-redirect";
+import { ErasmoChips } from "./_erasmo/erasmo-button";
+import { homeSuggestions } from "./_erasmo/suggestions";
 import { getStudentHome } from "./_home/get-student-home";
 import { HomeActivity } from "./_home/home-activity";
 import { HomeCommands } from "./_home/home-commands";
@@ -98,7 +100,7 @@ async function HomeContent({
     <HomeInteractions
       className={
         onboarding
-          ? "mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pt-6 pb-28 sm:px-7 lg:py-[22px]"
+          ? "mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pt-6 pb-28 sm:px-7 lg:pt-[22px] lg:pb-24"
           : "@container/home"
       }
     >
@@ -110,7 +112,7 @@ async function HomeContent({
           coursesCleared={coursesCleared}
         />
       ) : (
-        <div className="grid min-h-screen @min-[820px]/home:grid-rows-[auto_1fr] @min-[820px]/home:grid-cols-[minmax(0,1fr)_276px] @min-[1000px]/home:grid-cols-[minmax(0,1fr)_316px]">
+        <div className="grid min-h-screen @min-[820px]/home:grid-rows-[auto_1fr] @min-[820px]/home:grid-cols-[minmax(0,1fr)_276px] @min-[1000px]/home:grid-cols-[minmax(0,1fr)_316px] beside-erasmo:grid-cols-1 beside-erasmo:grid-rows-none">
           <div className="mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 pt-4 pb-5 sm:px-5 sm:pt-[22px] @min-[1000px]/home:px-7">
             {coursesSaved ? (
               <Alert role="status">
@@ -121,6 +123,7 @@ async function HomeContent({
               </Alert>
             ) : null}
             <CommandBar />
+            <ErasmoChips items={homeSuggestions(home)} />
             <HomePreferences home={home} />
             <HomeHero home={home} />
             <div className="grid gap-5 @min-[1130px]/home:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
@@ -131,12 +134,12 @@ async function HomeContent({
             <HomeActivity home={home} />
             <HomeEvidence home={home} now={now} />
           </div>
-          <div className="grid content-start gap-[30px] border-t bg-surface px-4 pt-[26px] pb-8 @min-[820px]/home:row-span-2 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-t-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] lg:pb-10">
+          <div className="grid content-start gap-[30px] border-t bg-surface px-4 pt-[26px] pb-8 @min-[820px]/home:row-span-2 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-t-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] beside-erasmo:row-span-1 beside-erasmo:grid-cols-2 beside-erasmo:border-t beside-erasmo:border-l-0 lg:pb-10">
             <HomeMonth today={home.asOf} marks={deadlineMarks(home)} />
             <HomeDeadlines home={home} />
             <HomeProposal home={home} />
           </div>
-          <div className="mx-auto w-full max-w-[1240px] px-4 pt-4 pb-28 sm:px-5 lg:pb-11 @min-[1000px]/home:px-7">
+          <div className="mx-auto w-full max-w-[1240px] px-4 pt-4 pb-28 sm:px-5 lg:pb-24 @min-[1000px]/home:px-7">
             <HomeNotice />
           </div>
         </div>
@@ -162,7 +165,7 @@ async function HomeContent({
 
 function FirstVisit({ accountId }: { accountId: string }) {
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-28 sm:px-7 lg:pt-7 lg:pb-12">
+    <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-28 sm:px-7 lg:pt-7 lg:pb-24">
       <StudentWelcome accountId={accountId} />
       <HomeVisitRecorder />
     </div>

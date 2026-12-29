@@ -164,7 +164,7 @@ export function Planner({
   const active = items.find((item) => item.id === selected) ?? items[0];
   if (!active)
     return (
-      <div className="flex max-w-[860px] flex-col gap-8 px-4 pt-5 pb-28 sm:px-7 lg:px-9 lg:pt-7 lg:pb-12">
+      <div className="flex max-w-[860px] flex-col gap-8 px-4 pt-5 pb-28 sm:px-7 lg:px-9 lg:pt-7 lg:pb-24">
         {header}
         {children}
       </div>
@@ -302,7 +302,7 @@ export function Planner({
         {targets.length ? (
           <div
             ref={months}
-            className="min-w-0 border-t px-4 pt-7 pb-28 sm:px-7 @min-[900px]/page:border-t-0 @min-[900px]/page:pt-2 lg:px-9 lg:pb-12"
+            className="min-w-0 border-t px-4 pt-7 pb-28 sm:px-7 @min-[900px]/page:border-t-0 @min-[900px]/page:pt-2 lg:px-9 lg:pb-24"
           >
             <Calendar
               today={today}

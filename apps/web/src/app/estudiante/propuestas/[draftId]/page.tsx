@@ -293,7 +293,7 @@ async function Proposal({
         </div>
         <aside
           aria-label={t("aside")}
-          className="flex min-w-0 flex-col gap-8 border-t bg-surface px-4 pt-7 pb-28 sm:px-7 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l @min-[980px]/page:px-[26px] @min-[980px]/page:pb-8"
+          className="flex min-w-0 flex-col gap-8 border-t bg-surface px-4 pt-7 pb-28 sm:px-7 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l @min-[980px]/page:px-[26px] @min-[980px]/page:pb-24"
         >
           <ProposalChecks checks={checks} empty={draft.blocks.length === 0} />
           <ProposalSummary

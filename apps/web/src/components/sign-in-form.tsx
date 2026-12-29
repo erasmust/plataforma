@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useState } from "react";
+import { forgetErasmo } from "../app/estudiante/_erasmo/store";
 import { authClient } from "../lib/auth-client";
 import { forgetStudent } from "../lib/forget-browser";
 import { isNetworkError } from "../lib/network-error";
@@ -28,7 +29,10 @@ export function SignInForm({
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [pending, setPending] = useState(false);
   // A session that expired with no page open to see it ends up here.
-  useEffect(forgetStudent, []);
+  useEffect(() => {
+    forgetErasmo();
+    forgetStudent();
+  }, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
