@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { BriefLink } from "../_brief/brief-entry";
 import { ProposalExportButton } from "../proposal-export-button";
 import { RestoreVersion } from "./restore-version";
 import type { VersionChanges, VersionItem } from "./versions";
@@ -69,6 +70,9 @@ export async function ProposalVersions({
                     versionNumber={v.number}
                     filename={v.filename}
                   />
+                </span>
+                <span>
+                  <BriefLink versionId={v.id} number={v.number} />
                 </span>
                 {i > 0 || unsaved ? (
                   <RestoreVersion

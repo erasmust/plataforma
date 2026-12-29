@@ -1,5 +1,6 @@
 import type { ProposalVersionRecord } from "@ea/mobility";
 import { getFormatter, getTranslations } from "next-intl/server";
+import { BriefLink } from "./_brief/brief-entry";
 import { proposalPdfFilename } from "./pdf-filename";
 import { ProposalExportButton } from "./proposal-export-button";
 
@@ -78,6 +79,10 @@ export async function ProposalVersionsTable({
                   <span className="block text-sm font-semibold text-foreground">
                     {t("unofficialMark")}
                   </span>
+                  <BriefLink
+                    versionId={version.id}
+                    number={version.versionNumber}
+                  />
                 </td>
                 <td className="py-3">
                   <ProposalExportButton
