@@ -169,11 +169,26 @@ export {
   type SharedWord,
   semesterFallback,
   semesterResilience,
+  subjectReader,
+  type Totals,
 } from "./course-fallback.ts";
 export {
   computeGuideCoverage,
   selectCurrentEditionsPerCourse,
 } from "./coverage.ts";
+export {
+  type BalanceBlock,
+  type BalanceChange,
+  type BalanceDoubt,
+  type BalanceProposal,
+  type BlockSplit,
+  balanceProposals,
+  type CreditBalanceInput,
+  type SemesterTotals,
+  type SubjectReader,
+  semesterTotals,
+  splitBlock,
+} from "./credit-balance.ts";
 export {
   DEFAULT_EMBEDDING_SCHEMA_VERSION,
   type IndexEditionEmbeddingOptions,
