@@ -228,6 +228,7 @@ export function TwoFactorSetup({
           lead={t("TwoFactorSetup.offDescription")}
         >
           <form
+            method="post"
             onSubmit={onEnable}
             noValidate
             className="flex max-w-md flex-col items-start gap-5"
@@ -312,6 +313,7 @@ export function TwoFactorSetup({
             lead={t("TwoFactorSetup.backupCodesSectionDescription")}
           >
             <form
+              method="post"
               onSubmit={onRegenerateBackupCodes}
               noValidate
               className="flex max-w-md flex-col items-start gap-5"
@@ -341,6 +343,7 @@ export function TwoFactorSetup({
             lead={t("TwoFactorSetup.disableSectionDescription")}
           >
             <form
+              method="post"
               onSubmit={onDisable}
               noValidate
               className="flex max-w-md flex-col items-start gap-5"
@@ -447,6 +450,7 @@ function ScanStep({
           </code>
         </div>
         <form
+          method="post"
           onSubmit={onSubmit}
           noValidate
           className="flex max-w-md flex-col items-start gap-5"

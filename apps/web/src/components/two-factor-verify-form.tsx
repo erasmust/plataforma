@@ -66,6 +66,7 @@ export function TwoFactorVerifyForm({ next }: { next: string }) {
       }
     >
       <form
+        method="post"
         onSubmit={onSubmit}
         noValidate
         className="flex flex-col gap-5"

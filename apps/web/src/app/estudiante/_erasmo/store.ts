@@ -67,6 +67,8 @@ let account: string | null = null;
 /** Changes when the conversation starts again: late answers are dropped. */
 let round = 0;
 let opener: HTMLElement | null = null;
+/** Somebody has just opened it; finding it open after loading is not that. */
+let called = false;
 const listeners = new Set<() => void>();
 
 function set(change: Partial<ErasmoState>) {
@@ -138,6 +140,7 @@ export function startErasmo(accountId: string, wide: boolean): void {
 export function forgetErasmo(): void {
   account = null;
   round++;
+  called = false;
   state = EMPTY;
   try {
     window.sessionStorage.removeItem(KEY);
@@ -278,12 +281,26 @@ export function showErasmo(): void {
   // Safari does not focus a button that is clicked: the body is no opener.
   const from = document.activeElement;
   opener = from instanceof HTMLElement && from !== document.body ? from : null;
+  called = true;
   set({ open: true });
+}
+
+/** Whether it has been opened since the last time, to move the focus once. */
+export function takeCall(): boolean {
+  const was = called;
+  called = false;
+  return was;
+}
+
+/** Its panel is drawn again on another page while the focus was inside. */
+export function keepCall(): void {
+  called = state.open;
 }
 
 /** `silent`: the focus goes to the next page, not back to the button. */
 export function hideErasmo(silent = false): void {
   if (!state.open) return;
+  called = false;
   set({ open: false });
   // It has no opener when the page was loaded with it already open.
   const back = opener?.isConnected
@@ -340,4 +357,7 @@ export function noteDownload(): void {
 }
 
 export const pointAt = (spot: Spot | null) => set({ spot, lost: false });
-export const spotLost = () => set({ spot: null, lost: true, open: true });
+export function spotLost(): void {
+  if (!state.open) called = true;
+  set({ spot: null, lost: true, open: true });
+}

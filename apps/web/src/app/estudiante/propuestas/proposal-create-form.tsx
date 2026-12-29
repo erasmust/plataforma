@@ -168,7 +168,7 @@ export function ProposalCreateForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form method="post" onSubmit={handleSubmit} className="flex flex-col gap-5">
       <FormErrorSummary id="proposal-create-errors" errors={errors} />
       {errorKind === "conflict" && existingDraftId ? (
         <p className="text-sm">

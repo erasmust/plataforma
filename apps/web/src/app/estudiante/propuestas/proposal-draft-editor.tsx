@@ -447,7 +447,7 @@ export function ProposalDraftEditor({
       />
       {/* The save button is outside, linked by `form`: blocks and doubts have
           their own small forms, which cannot be nested in this one. */}
-      <form id={FORM_ID} onSubmit={handleSave}>
+      <form method="post" id={FORM_ID} onSubmit={handleSave}>
         <details
           open={detailsOpen}
           onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
@@ -593,7 +593,11 @@ export function ProposalDraftEditor({
             {t("addBlockHeading")}
           </summary>
           {originOptions.length > 0 && destinationOptions.length > 0 ? (
-            <form onSubmit={addBlock} className="flex flex-col gap-4 pt-1 pb-2">
+            <form
+              method="post"
+              onSubmit={addBlock}
+              className="flex flex-col gap-4 pt-1 pb-2"
+            >
               <p className="max-w-[62ch] text-sm text-pretty text-muted-foreground">
                 {t("addBlockDescription")}
               </p>
@@ -725,7 +729,11 @@ export function ProposalDraftEditor({
             })}
           </ul>
         )}
-        <form onSubmit={addDoubt} className="flex flex-col gap-2 pt-1">
+        <form
+          method="post"
+          onSubmit={addDoubt}
+          className="flex flex-col gap-2 pt-1"
+        >
           <Label htmlFor="new-doubt">{t("addDoubtLabel")}</Label>
           <textarea
             id="new-doubt"

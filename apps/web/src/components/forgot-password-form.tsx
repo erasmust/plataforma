@@ -87,6 +87,7 @@ export function ForgotPasswordForm() {
       description={t("ForgotPassword.description")}
     >
       <form
+        method="post"
         onSubmit={onSubmit}
         noValidate
         className="flex flex-col gap-5"
