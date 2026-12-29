@@ -462,6 +462,9 @@ describe("scrubPiiText (I1-06)", () => {
     "ana.ficticia{at}ejemplo.es",
     "ana.ficticia<at>ejemplo.es",
     "ana.ficticia[@]ejemplo.es",
+    "ana.ficticia@ejemplo.edu.ar",
+    "ana.ficticia(at)ejemplo.com.mx",
+    "ana.ficticia [arroba] ejemplo [punto] edu [punto] ar",
     "ana.ficticia@.ejemplo.es",
     "ana.ficticia[at]ejemplo.museum",
     "ana.ficticia @ ejemplo.es",
@@ -481,6 +484,7 @@ describe("scrubPiiText (I1-06)", () => {
     "Producto y = W @ x.reshape(3) en NumPy.",
     "Decorador @app.route en Flask y operador (@) numpy.matmul.",
     "A look at the dot com bubble.",
+    "Asigna z = A @ B.no y W @ df.at[0].",
     "Looking at big dot com companies.",
     "El signo arroba y punto es decir, el dominio.",
   ])("keeps academic prose: %s", (text) => {

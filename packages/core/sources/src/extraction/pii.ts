@@ -35,12 +35,13 @@ const EMAIL_PATTERN =
 // Disguised: spaces around the sign, or signs written as words in brackets.
 // Code reads the same («W @ x.reshape»), so the ending has to be a known one.
 const EMAIL_ENDING =
-  "(?:es|com|org|edu|net|eu|info|cat|eus|gal|at|be|ch|cz|de|dk|fi|fr|gr|hu|ie|it|nl|no|pl|pt|ro|se|uk)(?![a-z0-9-])";
+  "(?:es|com|org|edu|net|eu|info|cat|eus|gal|ch|cz|de|dk|fi|fr|gr|hu|ie|it|nl|pl|pt|ro|se|uk)(?![a-z0-9-])";
 const EMAIL_DOT = String.raw`(?:\.{1,3}|[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3})`;
 const EMAIL_AT = String.raw`[ \t]{0,3}(?:@|[[({<](?:at|arroba|@)[\])}>])[ \t]{0,3}`;
 const EMAIL_LOCAL = String.raw`(?<![a-z0-9._%+-])(?:mailto:)?(?:[a-z0-9_%+-]{1,64}[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3}){0,3}[a-z0-9._%+-]{1,64}`;
+// A known ending can be followed by the rest of the domain: «.edu.ar».
 const DISGUISED_EMAIL_PATTERN = new RegExp(
-  `${EMAIL_LOCAL}${EMAIL_AT}(?:[a-z0-9-]{1,63}${EMAIL_DOT}){1,8}${EMAIL_ENDING}`,
+  `${EMAIL_LOCAL}${EMAIL_AT}(?:[a-z0-9-]{1,63}${EMAIL_DOT}){1,8}${EMAIL_ENDING}(?:${EMAIL_DOT}[a-z0-9-]{1,63}(?![a-z0-9-])){0,8}`,
   "gi",
 );
 // Without brackets the words are ordinary prose: «look at the dot com bubble».
