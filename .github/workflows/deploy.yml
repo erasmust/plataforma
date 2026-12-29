@@ -228,8 +228,8 @@ jobs:
             exit 1
           fi
 
-          # Verify the standalone image serves static public assets (landing hero).
-          asset_url="$URL/images/landing/hero-01.webp"
+          # Verify the standalone image serves static public assets (illustration of the landing).
+          asset_url="$URL/images/cities/coimbra.webp"
           asset_meta=$(curl -sS --max-time 30 --output /dev/null \
             --write-out '%{http_code} %{content_type}' "$asset_url")
           asset_status=${asset_meta%% *}
