@@ -308,7 +308,7 @@ test.describe("a course that falls (M6-33)", () => {
     );
     await ml.getByText("2 con temas en común que no sirven").click();
     await expect(ml).toContainText("Se da en noruego");
-    await expect(ml).toContainText("Se da en el segundo semestre");
+    await expect(ml).toContainText("Se da en el otro semestre");
     await expect(ml).toContainText(
       "Tabla A, en destino: sale Machine Learning y entra Statistical Learning.",
     );

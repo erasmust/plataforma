@@ -500,11 +500,11 @@ async function Alternative({
           <li key={c.editionId}>
             {courses.length > 1 ? `${c.title}: ` : null}
             {[
+              t("period", { value: c.periodNormalized }),
               `${formatCredits(c.creditsValue)} ${c.creditsSystem}`,
               c.languages.length > 0
                 ? languageNames(c.languages)
                 : t("languageUnknown"),
-              t("period", { value: c.periodNormalized }),
             ].join(", ")}
             {safeSourceHref(c.sourceUrl) ? (
               <>

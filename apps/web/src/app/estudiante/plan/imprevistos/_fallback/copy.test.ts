@@ -169,6 +169,9 @@ describe("other sentences", () => {
     expect(why("no", "anual", "otro_periodo")).toBe(
       "Dura todo el curso y tú vas un semestre.",
     );
+    expect(why("no", "S2", "otro_periodo")).toBe(
+      "Se da en el otro semestre, cuando no estás.",
+    );
   });
 
   it("the dates of another year carry their year and no tense", () => {
