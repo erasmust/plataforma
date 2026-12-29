@@ -60,6 +60,8 @@ type SyntheticGuideSpec = {
   contentsSuffix?: string;
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 let serverUrl = "";
 let closeServer: () => Promise<void>;
 let tempDir = "";
@@ -908,6 +910,7 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
           institutionId: uamInstitutionId,
           expectedCount: 3,
           maxNewFetchesPerRun: 2,
+          recheckAfterDays: 30,
           retryFailed: true,
           retryUnavailable: false,
         },
@@ -971,6 +974,52 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
       absent: 0,
     });
     expect(requestLog.filter((r) => r.method === "POST")).toHaveLength(3);
+
+    // Before 30 days nothing is asked for again.
+    currentClockMs = Date.now() + 29 * DAY_MS;
+    await runOneCycle();
+    expect(requestLog.filter((r) => r.method === "POST")).toHaveLength(3);
+
+    // Later the guides visited first go first, within the cap of the run. The
+    // one that changed gets another capture and the reviewed one is kept.
+    const visited = requestLog
+      .filter((r) => r.method === "POST")
+      .map((r) => r.code);
+    const captures = async (code: string | null | undefined) => {
+      const queue = await listReviewQueue();
+      const sourceId = m2?.guides.find((g) => g.code === code)?.sourceId;
+      if (!sourceId) throw new Error("source");
+      const rows = await listCapturesForSource(sourceId);
+      return rows.map(({ id }) => ({
+        id,
+        waiting: queue.some((row) => row.id === id),
+      }));
+    };
+    const [reviewed] = await captures(visited[0]);
+    if (!reviewed) throw new Error("capture");
+    await recordCaptureReview({
+      captureId: reviewed.id,
+      decision: "rejected",
+    });
+    activeSpecs = activeSpecs.map((spec) =>
+      spec.code === visited[0]
+        ? { ...spec, contentsSuffix: "Tema nuevo: grafos dirigidos." }
+        : spec,
+    );
+    currentClockMs = Date.now() + 31 * DAY_MS;
+    await runOneCycle();
+    expect(
+      requestLog
+        .filter((r) => r.method === "POST")
+        .slice(3)
+        .map((r) => r.code),
+    ).toEqual(visited.slice(0, 2));
+    expect(await captures(visited[0])).toEqual([
+      { id: expect.any(String), waiting: true },
+      { id: reviewed.id, waiting: false },
+    ]);
+    expect(await captures(visited[1])).toHaveLength(1);
+    expect(JSON.stringify(logs)).toContain('"rechecked":2');
 
     // Structured logs contain verification summary and zero PII.
     const serializedLogs = JSON.stringify(logs);
