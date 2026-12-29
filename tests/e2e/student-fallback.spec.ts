@@ -52,7 +52,10 @@ const SYSTEMS =
 const NETWORKS = "Routing, congestion, sockets, ethernet and multicast.";
 
 /** 24 ECTS at home; 30 at the destination, with courses of 10 and of 5. */
-async function openFallback(page: Page) {
+async function openFallback(
+  page: Page,
+  school?: { erasmusCode: string; centre: string },
+) {
   const email = newEmail();
   await signUpAndVerify(page, email);
   const tag = randomUUID().slice(0, 6);
@@ -65,13 +68,17 @@ async function openFallback(page: Page) {
     });
   const home = await institution("FB-O", "Universidad del Sur", {
     country: "España",
+    ...(school ? { erasmusCode: school.erasmusCode } : {}),
   });
+  const centreId = school
+    ? await saveRecord("centre", { institutionId: home, name: school.centre })
+    : null;
   const away = await institution("FB-D", "Universidad del Fiordo", {
     country: "Noruega",
   });
   const degreeId = await saveRecord("degree", {
     institutionId: home,
-    centreId: null,
+    centreId,
     name: `Grado en Datos ${tag}`,
     level: "Grado",
   });
@@ -130,7 +137,9 @@ async function openFallback(page: Page) {
   };
   const english = (contents: string) => ({ language: "English", contents });
   const o = {
-    learning: await add(home, "O1", "Aprendizaje automático", "6"),
+    learning: await add(home, "O1", "Aprendizaje automático", "6", {
+      contents: "Árboles de decisión, redes neuronales y validación cruzada.",
+    }),
     statistics: await add(home, "O2", "Estadística", "6"),
     systems: await add(home, "O3", "Sistemas operativos", "6"),
     networks: await add(home, "O4", "Redes de ordenadores", "6"),
@@ -268,14 +277,26 @@ test.describe("a course that falls (M6-33)", () => {
     await expect(option).toContainText("Statistical Learning");
     await expect(option).toContainText("Sin evaluar.");
     await expect(option).toContainText("30 ECTS, sin perder créditos");
-    await expect(option).toContainText("como la que se cae");
+    // The words of both guides, each in its own language.
+    await expect(option).toContainText(
+      "Coincide con tus asignaturas en «cross-validation» («validación cruzada»), «decision trees» («Árboles de decisión»), «neural networks» («redes neuronales»).",
+    );
+    await expect(option).toContainText(
+      "Coincide con Machine Learning en «Regression», «clustering».",
+    );
     await ml.getByText("2 que se parecen y no sirven").click();
-    await expect(ml).toContainText("Se da en norwegian");
+    await expect(ml).toContainText("Se da en noruego");
     await expect(ml).toContainText("Se da en el segundo semestre");
-    await expect(ml).toContainText("Sale Machine Learning.");
-    await expect(ml).toContainText("Entra Statistical Learning.");
+    await expect(ml).toContainText(
+      "Tabla A, en destino: sale Machine Learning y entra Statistical Learning.",
+    );
     // Another university: none of the dates in the data is its own.
-    await expect(ml).toContainText("No tenemos con su fuente la fecha de");
+    await expect(ml).toContainText(
+      "No sabemos hasta cuándo puedes cambiar el acuerdo en",
+    );
+    // Nor its rule on the totals.
+    await expect(ml).not.toContainText("Total del acuerdo");
+    await expect(ml).not.toContainText("Pregunta a tu coordinación por");
     await expectNoAxeViolations(page);
 
     await list(page)
@@ -296,7 +317,7 @@ test.describe("a course that falls (M6-33)", () => {
     expect(after.ok && after.drafts.map((d) => [d.id, d.revision])).toEqual([
       [draft.id, draft.revision],
     ]);
-    await lab.getByRole("link", { name: "Ir a esa unión" }).click();
+    await lab.getByRole("link", { name: "tu semestre", exact: true }).click();
     await expect(
       page.getByRole("complementary", { name: "Asignatura elegida" }),
     ).toContainText("Redes de ordenadores");
@@ -304,6 +325,44 @@ test.describe("a course that falls (M6-33)", () => {
       .getByRole("link", { name: "Si se cae Wireless Laboratory" })
       .click();
     await expect(detail(page, "Wireless Laboratory")).toBeVisible();
+  });
+
+  test("a closed window is read first, and uneven totals are a question for the coordinator", async ({
+    page,
+  }) => {
+    // The window of the first semester of 2026-27 closed on 30 October 2026.
+    const { away } = await openFallback(page, {
+      erasmusCode: "E MADRID04",
+      centre: "Escuela Politécnica Superior",
+    });
+    await page.goto(`${PATH}?destino=${away}`);
+    await expect(page.getByRole("main")).toContainText(
+      /El plazo para cambiar el acuerdo terminó el 30 oct\.? 2026/,
+    );
+    await list(page)
+      .getByRole("link", { name: /^Machine Learning/ })
+      .click();
+    const ml = detail(page, "Machine Learning");
+    const option = ml
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("heading", { level: 4 }) })
+      .first();
+    // Still offered and still the one kept for this course.
+    await expect(option).toContainText("Statistical Learning");
+    await expect(option).toContainText(
+      "Pregunta a tu coordinación por los totales: 30 ECTS en destino y 24 en tu universidad.",
+    );
+    await expect(ml).toContainText("8 ECTS de diferencia: 20 en destino y 12");
+    const redo = page.getByRole("region", {
+      name: "Qué tendrías que rehacer",
+    });
+    await expect(redo.getByRole("listitem").first()).toContainText(
+      "Escribe a tu coordinación antes de cambiar nada.",
+    );
+    await expect(redo.locator("details")).toHaveCount(1);
+    await redo.getByText("Leer las 3 fuentes de estos pasos").click();
+    await expect(redo.locator("q").first()).toBeVisible();
+    await expectNoAxeViolations(page);
   });
 
   for (const colorScheme of ["light", "dark"] as const)
