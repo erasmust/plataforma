@@ -105,6 +105,18 @@ test("what clashes is joined one by one, never as something that fits", async ({
     page.getByRole("button", { name: "Completar con lo que encaja" }),
   ).toHaveCount(0);
 
+  // The rows keep their own height, however much the panel beside them grows.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const cards = page.locator("[data-origin], [data-destination]");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.first()).toBeVisible();
+  const heights = () =>
+    cards.evaluateAll((all) =>
+      all.map((c) => c.getBoundingClientRect().height),
+    );
+  const closed = await heights();
+  expect(Math.max(...closed)).toBeLessThan(120);
+
   // By hand: what clashes goes last, what is unknown does not.
   await aside.getByText("Unir con otra", { exact: true }).click();
   const byHand = aside.locator("details", { hasText: "Unir con otra" });
@@ -115,6 +127,7 @@ test("what clashes is joined one by one, never as something that fits", async ({
     "Computer Networks",
     "Databases",
   ]);
+  expect(await heights()).toEqual(closed);
   await expect(byHand.locator("li").first()).toContainText(
     "No consta en qué semestre se da. No consta el idioma.",
   );

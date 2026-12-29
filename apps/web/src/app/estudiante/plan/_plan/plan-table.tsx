@@ -208,7 +208,7 @@ export function PlanTable({
     <>
       <div
         ref={table}
-        className="relative hidden min-h-[430px] flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[clamp(64px,16cqi,190px)] @min-[620px]/plan:grid"
+        className="relative hidden grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[clamp(64px,16cqi,190px)] @min-[620px]/plan:grid"
       >
         <div className="flex min-w-0 flex-col gap-[9px]">
           <h2 className="font-sans text-sm font-normal text-muted-foreground">
