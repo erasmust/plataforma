@@ -154,6 +154,10 @@ export type SubjectReader = ReturnType<typeof subjectReader>;
 
 /** Combinations that are shown. */
 export const MAX_PROPOSALS = 3;
+/** Own courses not chosen in one: with more it would be another semester. */
+const MAX_UNASKED = 1;
+/** More than anything that is only named can weigh. */
+const PREFERRED = 1_000_000;
 /** Changes that are combined, and those of each kind with the same effect. */
 const POOL = 60;
 const POOL_ALIKE = 4;
@@ -224,6 +228,15 @@ const weightOf = (found: readonly SharedSubject[]) =>
   count(found, (f) => f.weight);
 
 /**
+ * How many own courses like this one the other has room for: as many as it is
+ * joined to, if its credits give for them. One always fits.
+ */
+const roomFor = (own: bigint, away: bigint, among: number) =>
+  own > 0n ? Math.max(1, Math.min(among, Number(away) / Number(own))) : 1;
+const roomOf = (o: SemesterCourse, d: SemesterCourse, among: number) =>
+  roomFor(hasUnits([o]), hasUnits([d]), among);
+
+/**
  * Up to three combinations of up to three changes, the best first. A change
  * that a combination could do without is never in it. Empty when the totals
  * already match or cannot be compared.
@@ -243,6 +256,7 @@ export function balanceProposals(
 
   const found = combinationsOf(poolOf(stepsOf(input, read), start), {
     start,
+    own,
     maximum,
   })
     .map(({ steps, left }) => {
@@ -331,7 +345,7 @@ type Combination = { steps: readonly Step[]; left: bigint };
  */
 function combinationsOf(
   pool: readonly Step[],
-  { start, maximum }: { start: bigint; maximum: bigint },
+  { start, own, maximum }: { start: bigint; own: bigint; maximum: bigint },
 ): Combination[] {
   const inside: Combination[] = [];
   // Leaving out half a semester to win three credits is not balancing it.
@@ -346,6 +360,9 @@ function combinationsOf(
     const difference = absolute(left);
     if (
       difference >= absolute(start) ||
+      // With nothing joined both totals match, and it is no answer.
+      steps.reduce((n, s) => n + s.own, own) <= 0n ||
+      count(steps, (s) => s.unasked) > MAX_UNASKED ||
       steps.reduce((n, s) => (s.own < 0n ? n - s.own : n), 0n) > most ||
       parts.some((part) => absolute(part) <= difference)
     )
@@ -403,24 +420,33 @@ const compatible = (a: Step, b: Step) =>
     mine.some((n) => b.in.includes(n) || b.out.includes(n)),
   );
 
-/** The first of each way of doing it, then others with other courses. */
+/**
+ * The first of each way of doing it, then others with other courses of the
+ * destination, and only then the same ones with another of the student's.
+ */
 function different<T extends { steps: readonly Step[] }>(
   sorted: readonly T[],
 ): T[] {
   const joined = (list: string[]) => list.sort(byText).join("+");
   const wayOf = ({ steps }: T) => joined(steps.map((s) => s.way));
-  const coursesOf = ({ steps }: T) =>
-    joined(steps.flatMap((s) => [...s.in, ...s.out].map((n) => n.id)));
+  const coursesOf = ({ steps }: T, side?: BalanceSide) =>
+    joined(
+      steps.flatMap((s) =>
+        [...s.in, ...s.out]
+          .filter((n) => !side || n.side === side)
+          .map((n) => n.id),
+      ),
+    );
+  const same: ((x: T, y: T) => boolean)[] = [
+    (x, y) => coursesOf(x) === coursesOf(y),
+    (x, y) => coursesOf(x, "destination") === coursesOf(y, "destination"),
+    (x, y) => wayOf(x) === wayOf(y),
+  ];
   const shown: T[] = [];
-  for (const apart of [true, false])
+  for (const strict of [3, 2, 1])
     for (const x of sorted) {
       if (shown.length === MAX_PROPOSALS) break;
-      if (
-        !shown.some(
-          (y) =>
-            coursesOf(y) === coursesOf(x) || (apart && wayOf(y) === wayOf(x)),
-        )
-      )
+      if (!shown.some((y) => same.slice(0, strict).some((is) => is(x, y))))
         shown.push(x);
     }
   return sorted.filter((x) => shown.includes(x));
@@ -510,9 +536,15 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
   const { free, inBlock } = nodesOf(input, read);
   const sharedWith = (node: Node, others: readonly Node[]) =>
     count(others, (o) => node.shares.get(o.id) ?? 0);
+  const isAlike = (n: Node, other: Node, among: number) => {
+    const common = n.common.get(other.id);
+    if (!common) return false;
+    const [o, d] = n.side === "origin" ? [n, other] : [other, n];
+    return isAbout(common, roomFor(o.units, d.units, among));
+  };
   /** Two when one of them is about it, one when they only name it. */
   const coverage = (n: Node, by: readonly Node[], among: number) =>
-    by.some((o) => isAbout(n.common.get(o.id), among))
+    by.some((o) => isAlike(n, o, among))
       ? 2
       : Number(by.some((o) => n.shares.has(o.id)));
   const steps: Step[] = [];
@@ -540,9 +572,10 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
     const after = [...inside.origin, ...inside.destination, ...brought].filter(
       (n) => !out.includes(n),
     );
-    const among = Math.max(...SIDES.map((side) => at(after, side).length));
-    const isKnown = (n: Node) =>
-      after.some((o) => isAbout(n.common.get(o.id), among));
+    // Room is shared among the own courses. Several of the destination do not
+    // make each other be more about one.
+    const among = at(after, "origin").length;
+    const isKnown = (n: Node) => after.some((o) => isAlike(n, o, among));
     steps.push({
       id: `${kind} ${block?.id ?? "nueva"} ${name(brought)} ${name(out)}`,
       kind,
@@ -586,8 +619,16 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
         const keeps = (now: readonly Node[]) =>
           facing.every(
             (n) =>
-              coverage(n, now, Math.max(now.length, facing.length)) >=
-              coverage(n, mine, Math.max(mine.length, facing.length)),
+              coverage(
+                n,
+                now,
+                side === "origin" ? now.length : facing.length,
+              ) >=
+              coverage(
+                n,
+                mine,
+                side === "origin" ? mine.length : facing.length,
+              ),
           );
         if (stay.length > 0 && keeps(stay))
           add("quitar", block, { out: [out] }, { size: size - 1 });
@@ -615,6 +656,7 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
     evaluated?: EvaluatedBlock,
   ) => {
     const both = [...own, ...away];
+    if (count(own, (n) => Number(!n.chosen)) > MAX_UNASKED) return;
     if (seen.has(setOf(both))) return;
     seen.add(setOf(both));
     add(
@@ -640,15 +682,21 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
   }
   const best = (nodes: readonly Node[], of: Node) =>
     nodes
-      .filter((n) => n.shares.has(of.id))
+      .flatMap((node) => {
+        const weight = node.shares.get(of.id);
+        return weight === undefined
+          ? []
+          : [{ node, weight, alike: Number(isAlike(node, of, 1)) }];
+      })
       .sort(
         (a, b) =>
-          coverage(b, [of], 1) - coverage(a, [of], 1) ||
-          Number(b.chosen) - Number(a.chosen) ||
-          a.open - b.open ||
-          sharedWith(b, [of]) - sharedWith(a, [of]) ||
-          byText(a.id, b.id),
-      );
+          b.alike - a.alike ||
+          Number(b.node.chosen) - Number(a.node.chosen) ||
+          a.node.open - b.node.open ||
+          b.weight - a.weight ||
+          byText(a.node.id, b.node.id),
+      )
+      .map(({ node }) => node);
   // For each own course, the best ones of each size: the rest of the
   // catalogue would only repeat the same with something worse.
   const answers = free.origin.map((o) => {
@@ -800,13 +848,13 @@ function partlyIn(
 ): SemesterCourse[] {
   const own = new Map(input.originEditions.map((e) => [e.courseId, e]));
   const away = new Map(input.destinationEditions.map((e) => [e.courseId, e]));
-  const among = Math.max(after.origin.length, after.destination.length);
+  const among = after.origin.length;
   const commonOf = (o: SemesterCourse, d: SemesterCourse) => {
     const [mine, theirs] = [own.get(o.key), away.get(d.key)];
     return mine && theirs ? read.between(theirs, mine, "origen") : undefined;
   };
   const about = (o: SemesterCourse, d: SemesterCourse) =>
-    isAbout(commonOf(o, d), among);
+    isAbout(commonOf(o, d), roomOf(o, d, among));
   const loose = added.destination.filter(
     (d) => !after.origin.some((o) => about(o, d)),
   );
@@ -914,7 +962,10 @@ export type BlockSplit =
   | { kind: "sin_tema"; courses: SemesterCourse[] }
   | {
       kind: "reparto";
-      groups: { origin: SemesterCourse[]; destination: SemesterCourse[] }[];
+      groups: (Match & {
+        /** Own courses that the others name and are not about. */
+        partly: SemesterCourse[];
+      })[];
     };
 
 /**
@@ -948,39 +999,53 @@ export function splitBlock(
     ]),
   );
   const about = (o: SemesterCourse, d: SemesterCourse, among: number) =>
-    isAbout(common.get(o)?.get(d), among);
+    isAbout(common.get(o)?.get(d), roomOf(o, d, among));
+  const mentions = (o: SemesterCourse, d: SemesterCourse) =>
+    weightOf(common.get(o)?.get(d)?.found ?? []);
   const alone = [
-    ...origin.filter((o) => !destination.some((d) => about(o, d, 2))),
-    ...destination.filter((d) => !origin.some((o) => about(o, d, 2))),
+    ...origin.filter((o) => !destination.some((d) => mentions(o, d) > 0)),
+    ...destination.filter((d) => !origin.some((o) => mentions(o, d) > 0)),
   ];
   if (alone.length > 0) return { kind: "sin_tema", courses: alone };
 
-  const weight = (o: SemesterCourse, d: SemesterCourse) =>
-    weightOf(common.get(o)?.get(d)?.found ?? []);
-  // Each part has to stand by itself. In one for two there is room for a
-  // course that is only half about the other, and not in one for one.
-  for (const among of [2, 1]) {
-    const groups = matchesOf(
+  const partlyOf = (g: Match) => {
+    const among = g.origin.length;
+    const loose = g.destination.filter(
+      (d) => !g.origin.some((o) => about(o, d, among)),
+    );
+    return g.origin.filter(
+      (o) =>
+        !g.destination.some((d) => about(o, d, among)) ||
+        loose.some((d) => mentions(o, d) > 0),
+    );
+  };
+  const splits = [
+    // Only with what is about the same. With two own courses there is room
+    // for one that is half about each.
+    matchesOf(
       origin,
       destination,
-      (o, d) => (about(o, d, among) ? weight(o, d) : 0),
-      (o, d) => (about(o, d, 2) ? weight(o, d) : 0),
-    );
-    const placed = count(groups, (g) => g.origin.length + g.destination.length);
-    if (
-      groups.length > 1 &&
-      placed === origin.length + destination.length &&
-      groups.every((g) => {
-        const size = Math.max(g.origin.length, g.destination.length);
-        return (
-          g.origin.every((o) => g.destination.some((d) => about(o, d, size))) &&
-          g.destination.every((d) => g.origin.some((o) => about(o, d, size)))
-        );
-      })
-    )
-      return { kind: "reparto", groups };
-  }
-  return { kind: "minima" };
+      (o, d) => (about(o, d, 1) ? mentions(o, d) : 0),
+      (o, d) => (about(o, d, 2) ? mentions(o, d) : 0),
+    ),
+    // Then also with what they only name, which goes last and is said.
+    matchesOf(
+      origin,
+      destination,
+      (o, d) =>
+        mentions(o, d) && mentions(o, d) + (about(o, d, 1) ? PREFERRED : 0),
+      mentions,
+    ),
+  ].map((groups) => groups.map((g) => ({ ...g, partly: partlyOf(g) })));
+  const groups = splits.find(
+    (split, i) =>
+      split.length > 1 &&
+      (i > 0 ||
+        (split.every((g) => g.partly.length === 0) &&
+          count(split, (g) => g.origin.length + g.destination.length) ===
+            origin.length + destination.length)),
+  );
+  return groups ? { kind: "reparto", groups } : { kind: "minima" };
 }
 
 type Match = { origin: SemesterCourse[]; destination: SemesterCourse[] };

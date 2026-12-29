@@ -391,6 +391,126 @@ describe("combinations that bring the totals closer", () => {
     expect(propose(input).flatMap(names)).toContain("quitar d2");
   });
 
+  it("a semester with nothing joined is no answer, nor hides the others", () => {
+    const found = propose(
+      semester(
+        { o1: { about: ["graphs"] }, o2: { about: ["ethics"] } },
+        {
+          d1: { credits: "10", about: ["graphs"] },
+          d2: { credits: "10", about: ["ethics"] },
+        },
+        [
+          [["o1"], ["d1"]],
+          [["o2"], ["d2"]],
+        ],
+      ),
+    );
+    expect(found.map(names)).toEqual([["separar o1:d1"], ["separar o2:d2"]]);
+  });
+
+  it("brings one course that was not chosen, not another semester", () => {
+    const input = semester(
+      {
+        o1: { about: ["graphs"] },
+        o2: { about: ["networks"] },
+        o3: { about: ["networks"] },
+        o4: { about: ["ethics"] },
+        o5: { about: ["ethics"] },
+        o6: { about: ["graphs"] },
+      },
+      {
+        d1: { credits: "10", about: ["graphs"] },
+        d2: { credits: "10", about: ["networks"] },
+        d3: { credits: "10", about: ["ethics"] },
+      },
+      [[["o1"], ["d1"]]],
+      { chosen: new Set(["o1"]) },
+    );
+    // 10 for 6: with four more of the plan they would match, 30 for 30.
+    const found = propose(input);
+    expect(found.map(names)).toContainEqual(["anadir o6"]);
+    for (const p of found)
+      expect(
+        p.changes
+          .flatMap((c) => c.in.origin)
+          .filter((c) => !input.chosen.has(c.key)).length,
+      ).toBeLessThan(2);
+  });
+
+  it("the three are not the same course with a different partner", () => {
+    const found = propose(
+      semester(
+        {
+          o1: { about: ["graphs"] },
+          o2: { about: ["networks"] },
+          o3: { about: ["networks"] },
+          o4: { about: ["networks"] },
+          o5: { about: ["ethics"] },
+          o6: { about: ["ethics"] },
+        },
+        {
+          d1: { credits: "8", about: ["graphs"] },
+          d2: { credits: "10", about: ["networks"] },
+          d3: { credits: "10", about: ["ethics"] },
+        },
+        [[["o1"], ["d1"]]],
+      ),
+    );
+    expect(
+      new Set(
+        found.map((p) =>
+          p.changes.flatMap((c) => c.in.destination.map((d) => d.key)).join(),
+        ),
+      ).size,
+    ).toBeGreaterThan(1);
+  });
+
+  it("two that are a third about a course are not about it together", () => {
+    const [first] = propose(
+      semester(
+        { o1: { about: ["graphs"] }, o2: { about: ["ethics"] } },
+        {
+          d1: { credits: "4", about: ["graphs"] },
+          d2: { credits: "4", about: ["ethics", "networks", "kernels"] },
+          d3: { credits: "4", about: ["ethics", "vision", "inference"] },
+        },
+        [[["o1"], ["d1"]]],
+      ),
+    );
+    expect(names(first)).toEqual(["unir o2:d2+d3"]);
+    expect(first?.doubts).toContainEqual({
+      code: "comun_en_parte",
+      courses: ["Unidad o2"],
+    });
+  });
+
+  it("a course has the room that its credits give", () => {
+    const doubts = (credits: string, others: string) => {
+      const [first] = propose(
+        semester(
+          {
+            o1: { about: ["graphs"] },
+            o2: { about: ["graphs", "networks", "kernels"] },
+            o3: { about: ["inference"] },
+          },
+          {
+            d1: { credits, about: ["graphs", "vision", "ethics"] },
+            d3: { credits: others, about: ["inference"] },
+          },
+          [
+            [["o1"], ["d1"]],
+            [["o3"], ["d3"]],
+          ],
+        ),
+      );
+      expect(names(first)).toEqual(["anadir o2"]);
+      return codes(first);
+    };
+    // 18 for 12 both times. A third of 12 is most of what one of 6 needs.
+    expect(doubts("12", "6")).not.toContain("comun_en_parte");
+    expect(doubts("8", "10")).toContain("comun_en_parte");
+  });
+
   it("never takes out a lot of the student's to win a little", () => {
     const pairs = { o1: "graphs", o2: "networks", o3: "ethics" } as const;
     const input = semester(
@@ -908,14 +1028,28 @@ describe("the smallest matches", () => {
     ).toHaveLength(2);
   });
 
-  it("a mention is not enough to make a match of its own", () => {
-    const many: Subject[] = ["ethics", "networks", "kernels", "vision"];
+  it("a mention only makes a match of its own if it is said", () => {
+    const input = semester(
+      { o1: { about: ["graphs"] }, o2: { about: ["ethics"] } },
+      {
+        d1: { about: ["graphs"] },
+        d2: { about: ["ethics", "networks", "kernels", "vision"] },
+      },
+      [
+        [
+          ["o1", "o2"],
+          ["d1", "d2"],
+        ],
+      ],
+    );
+    const [block] = input.blocks;
+    if (!block) throw new Error("block");
     expect(
-      split(
-        { o1: { about: ["graphs"] }, o2: { about: ["ethics"] } },
-        { d1: { about: ["graphs"] }, d2: { about: [...many, "inference"] } },
-      ),
-    ).toEqual(["o2", "d2"]);
+      splitBlock(block, input, subjectReader(input.destinationEditions)),
+    ).toMatchObject({
+      kind: "reparto",
+      groups: [{ partly: [] }, { partly: [{ key: "o2" }] }],
+    });
   });
 
   it("one for several cannot be smaller, nor what nothing says how", () => {
