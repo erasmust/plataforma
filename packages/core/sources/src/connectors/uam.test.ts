@@ -822,6 +822,16 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       );
     });
 
+    it("reads a field whose term takes two lines", async () => {
+      const output = await extract(
+        "<p>Profesora: Persona</p><dl><dt>Número<br>de créditos ECTS</dt><dd>6.0</dd></dl>",
+      );
+      expect(JSON.stringify(output)).toMatch(/Número\s*de créditos ECTS/);
+      expect(output.qualityReport.reasons).not.toContain(
+        "ambiguous_name_boundary",
+      );
+    });
+
     it("withholds a surname written as a term", async () => {
       const output = await extract(
         "<p>Profesora: Persona</p><dl><dt>Reservada</dt><dd>Tema 2. Grafos</dd></dl>",
