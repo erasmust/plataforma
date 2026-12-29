@@ -124,6 +124,11 @@ const contentsHeadings = [contentsHeading, /contenidos?/i];
 const trainingActivities =
   /^IV\s*\.\s*B\s*\.?\s*[-–—]\s*(?:actividades formativas|training activities)\s*[:.]?$/iu;
 
+// Hours, weekly plan, assessment rules, resources and staff: tutoring rows
+// there name nobody, and no field reads them.
+const unreadTail =
+  /^(?:IV\s*\.\s*B|V|VI|VII|VIII|IX)\s*\.?\s*[-–—]\s*(?:actividades formativas|training activities|tiempo de trabajo|metodolog[ií]a|m[eé]todos? de evaluaci[oó]n|recursos|profesorado)(?!\p{L})/iu;
+
 function languageComparisonKey(text: string): string {
   const name = text.toLowerCase().replace(/\.$/, "");
   if (/^(?:castellano|español|spanish)$/.test(name)) return "español";
@@ -153,7 +158,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.10.0",
+  version: "1.11.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -165,6 +170,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     coverHeading: cover,
     footer: /^Vicerrectorado\s+de\s+.+$/i,
   },
+  pdfUnreadTail: unreadTail,
   pdfRunningTitle: {
     excludeFromHeadings: [...outcomesHeadings, ...contentsHeadings],
     placeholderPatterns: [/^no\s+procede\.?$/i],
