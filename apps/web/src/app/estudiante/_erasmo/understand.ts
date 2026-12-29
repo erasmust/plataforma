@@ -12,6 +12,8 @@ export type Question = Omit<Entities, "rest"> & {
   also: Intent | null;
   /** «Allí», «¿y los plazos?»: it goes on about the same destination. */
   goesOn: boolean;
+  /** Little more than a name, «en Brno»: the question before, about it. */
+  onlyNames: boolean;
   /** «Esa asignatura», «¿y su guía?»: about the same course. */
   sameCourse: boolean;
   /** A button of the line that says what it is about. */
@@ -42,7 +44,6 @@ const REPEATABLE: ReadonlySet<Intent> = new Set([
   "fit",
   "guides",
   "credits",
-  "deadlines",
   "questions",
   "analysis",
 ]);
@@ -87,8 +88,9 @@ export function understand(text: string, names: Names, last?: Ask): Question {
   if (
     last &&
     (REPEATABLE.has(last.intent) ||
-      // The next step is one of a destination, never of a course.
-      (last.intent === "next" && !clues.course)) &&
+      // The next step and the dates are of a destination, never of a course.
+      ((last.intent === "next" || last.intent === "deadlines") &&
+        !clues.course)) &&
     named &&
     (found.intent === "unknown" ||
       (found.intent === "fit" && found.score < 3)) &&
@@ -117,6 +119,7 @@ export function understand(text: string, names: Names, last?: Ask): Question {
     ...(found.intent === "action" ? taskOf(found.task, clues) : {}),
     ...entities,
     goesOn: FOLLOW_UP.test(plain(words(text))) || THERE.test(question),
+    onlyNames: AROUND_A_NAME.test(question),
     sameCourse: same,
     also: partsOf(text, names).find((i) => i !== found.intent) ?? null,
     // «¿Bolonia o Brno?» can only be one thing; in a longer question, two

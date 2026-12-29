@@ -100,6 +100,20 @@ type Trap = [
 const TRAPS: Trap[] = [
   [
     "base",
+    "me convalidaron redes en bolonia?",
+    ["decision"],
+    /universidad/,
+    /¿Te refieres/,
+  ],
+  [
+    "base",
+    "¿Me han reconocido Redes en Bolonia?",
+    ["decision"],
+    /universidad/,
+    /¿Te refieres/,
+  ],
+  [
+    "base",
     "Statistical Learning en Brno",
     ["fit"],
     /El análisis de Brno \(demostración\) no propone «Statistical Learning».*asignatura de Bolonia/,
@@ -1565,6 +1579,33 @@ async function talk(name: keyof typeof WORLDS, questions: string[]) {
 }
 
 it.each<[keyof typeof WORLDS, string[], RegExp[]]>([
+  // A whole question is not about the course of the one before.
+  [
+    "base",
+    ["encaja redes en bolonia", "que encaja en brno"],
+    [/^\{Redes I · Bolonia/, /^\{Brno/],
+  ],
+  [
+    "base",
+    ["encaja redes en bolonia", "que asignaturas puedo cursar en brno"],
+    [/^\{Redes I · Bolonia/, /^\{Brno/],
+  ],
+  [
+    "base",
+    ["encaja redes en bolonia", "que condicionales tengo en brno"],
+    [/^\{Redes I · Bolonia/, /^\{Brno/],
+  ],
+  [
+    "base",
+    ["encaja redes en bolonia", "y en brno?", "en bolonia"],
+    [/^\{Redes I · Bolonia/, /^\{Redes I · Brno/, /^\{Redes I · Bolonia/],
+  ],
+  // The dates are of a destination, never of a course.
+  [
+    "base",
+    ["plazos de bolonia", "statistical learning en brno"],
+    [/^\{Bolonia/, /no propone «Statistical Learning»/],
+  ],
   [
     "base",
     ["analisis de Dresde", "qué encaja allí", "y con redes?"],

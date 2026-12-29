@@ -47,7 +47,7 @@ analizando analizar anadir apartado aprobada aprobado aprobar aprueba asignatura
 asignaturas ayuda ayudar ayudarme beca becas borrador borradores buscar
 calendario cambiar catalogo coincide comparar comparacion compara compararlos
 condicional condicionales comprobar convalida convalidan convalidar convalidacion
-convocatoria coordinacion coordinador coordinadora corresponde correspondencia
+convalidado convalidada convalidaron convocatoria coordinacion coordinador coordinadora corresponde correspondencia
 creditos cuadra cuando cuanto cuantos cursar decide decidir descargar
 destino destinos diferencia diferencias documento documentos donde duda dudas
 elegir elegido eliminar empezar empiezo encaja encajan encajar encajaria
@@ -57,7 +57,7 @@ faltan fecha fechas finalistas guarda guardado guardados guardar guia guias
 hacer incompleta informacion learning limite mapa mejor motivo necesito norma
 normas normativa pendiente pendientes perfil plazo plazos pregunta preguntar
 preguntas prepara preparar programa propuesta propuestas puedes puedo
-reconoce reconocen reconocer reconocida reconocimiento recomendada recomendadas
+reconoce reconocen reconocer reconocida reconocido reconocieron reconocimiento recomendada recomendadas
 recomienda reglamento regla reglas requisito requisitos residencia seguro
 semestre siguiente solicitud subir temario terminar universidad version
 versiones visado

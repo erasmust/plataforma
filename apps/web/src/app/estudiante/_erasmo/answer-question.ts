@@ -448,7 +448,9 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
         d.institutionId === last?.destinationId &&
         !question.against.includes(d.institutionId),
     )?.institutionId ?? null;
-  const unclear = toClarify(question, home);
+  // Who decides does not depend on which course it is.
+  const unclear =
+    question.intent === "decision" ? null : toClarify(question, home);
   if (unclear)
     return kept ? { ...unclear, subject: { destinationId: kept } } : unclear;
   const other = await aboutTheirs(question, asked);
@@ -460,7 +462,11 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
       : question.intent;
 
   // «¿Y en Brno?» keeps the course; «¿y Redes?», the destination.
-  const before = last?.intent === intent ? last : undefined;
+  // «¿Qué encaja en Brno?» is a whole question: it is not about that course.
+  const before =
+    last?.intent === intent && (question.goesOn || question.onlyNames)
+      ? last
+      : undefined;
   const [named] = destinations;
   const destinationId =
     named ??
@@ -607,6 +613,7 @@ function fromAsk(home: StudentHome, wanted: Ask): Question {
     elsewhere: null,
     stranger: false,
     also: null,
+    onlyNames: false,
     sure: true,
   };
 }
