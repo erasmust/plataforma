@@ -97,7 +97,7 @@ async function HomeContent({
     <HomeInteractions
       className={
         onboarding
-          ? "mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pt-6 pb-28 sm:px-7 lg:py-[22px]"
+          ? "mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pt-6 pb-28 sm:px-7 lg:pt-[22px] lg:pb-24"
           : "@container/home"
       }
     >
@@ -136,7 +136,7 @@ async function HomeContent({
             <HomeDeadlines home={home} />
             <HomeProposal home={home} />
           </div>
-          <div className="mx-auto w-full max-w-[1240px] px-4 pt-4 pb-28 sm:px-5 lg:pb-11 @min-[1000px]/home:px-7">
+          <div className="mx-auto w-full max-w-[1240px] px-4 pt-4 pb-28 sm:px-5 lg:pb-24 @min-[1000px]/home:px-7">
             <HomeNotice />
           </div>
         </div>
@@ -157,7 +157,7 @@ async function HomeContent({
 
 function FirstVisit({ accountId }: { accountId: string }) {
   return (
-    <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-28 sm:px-7 lg:pt-7 lg:pb-12">
+    <div className="mx-auto w-full max-w-[1240px] px-4 pt-5 pb-28 sm:px-7 lg:pt-7 lg:pb-24">
       <StudentWelcome accountId={accountId} />
       <HomeVisitRecorder />
     </div>

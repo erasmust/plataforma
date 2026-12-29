@@ -251,7 +251,7 @@ export default async function OwnGuidesPage() {
 
         <aside
           aria-labelledby="con-tus-guias"
-          className="border-t bg-background px-4 pt-7 pb-28 sm:px-7 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l lg:pb-12"
+          className="border-t bg-background px-4 pt-7 pb-28 sm:px-7 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l lg:pb-24"
         >
           <h2
             id="con-tus-guias"

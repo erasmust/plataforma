@@ -171,7 +171,7 @@ export async function PlanScreen({
                 destination={destination.name}
               />
             </div>
-            <footer className="-mx-4 mt-[22px] flex flex-wrap items-center gap-2.5 border-t bg-surface px-4 py-3.5 sm:-mx-7 sm:px-7 lg:-mx-9 lg:px-9 @min-[980px]/page:sticky @min-[980px]/page:bottom-0 @min-[980px]/page:z-10">
+            <footer className="-mx-4 mt-[22px] flex flex-wrap items-center gap-2.5 border-t bg-surface px-4 py-3.5 sm:-mx-7 sm:px-7 lg:-mx-9 lg:pr-40 lg:pl-9 @min-[980px]/page:sticky @min-[980px]/page:bottom-0 @min-[980px]/page:z-10">
               <p className="flex-[1_1_260px] text-pretty text-muted-foreground">
                 {[
                   t("left", { count: view.loose }),

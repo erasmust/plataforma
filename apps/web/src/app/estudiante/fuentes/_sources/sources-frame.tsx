@@ -42,7 +42,7 @@ export function SourcesFrame({
         </div>
       </div>
       <div
-        className={`min-w-0 px-4 pt-4 pb-28 sm:px-7 lg:block lg:px-9 lg:pt-8 lg:pb-12 ${asked ? "" : "max-lg:hidden"}`}
+        className={`min-w-0 px-4 pt-4 pb-28 sm:px-7 lg:block lg:px-9 lg:pt-8 lg:pb-24 ${asked ? "" : "max-lg:hidden"}`}
       >
         <Link
           href={back.href}
