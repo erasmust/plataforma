@@ -56,6 +56,10 @@ export function speaker(t: BriefCopy, lang: Lang) {
   const courses = (items: readonly BriefCourse[]) =>
     list.format(items.map(course));
 
+  /** Always inside a sentence. */
+  const stayPeriod = (period: string) =>
+    t(`${lang}_period`, { value: period }).toLocaleLowerCase(lang);
+
   const difference = (x: EditionDifference) => {
     const [from, to] =
       x.kind === "creditos"
@@ -63,10 +67,7 @@ export function speaker(t: BriefCopy, lang: Lang) {
         : x.kind === "practicas"
           ? [number(x.from), number(x.to)]
           : x.kind === "semestre"
-            ? [
-                t(`${lang}_period`, { value: x.from }),
-                t(`${lang}_period`, { value: x.to }),
-              ]
+            ? [stayPeriod(x.from), stayPeriod(x.to)]
             : lang === "en"
               ? [x.english.from, x.english.to]
               : [x.from, x.to];
@@ -320,9 +321,6 @@ export function speaker(t: BriefCopy, lang: Lang) {
         );
     }
   }
-
-  const stayPeriod = (period: Brief["period"]) =>
-    t(`${lang}_period`, { value: period });
 
   return {
     amount,

@@ -2516,7 +2516,7 @@
     "loadPoint": "{known, select, no_cumple {La carga total no llega al mínimo de esta norma:} no_se_puede_comprobar {La carga mínima no se puede comprobar con esta norma:} other {La carga mínima no se puede comprobar: no consta una norma con fuente.}}",
     "openQuote": "Ver la cita",
     "es_noYear": "el curso de la estancia",
-    "es_period": "{value, select, S1 {primer semestre} S2 {segundo semestre} anual {curso completo} other {periodo sin confirmar}}",
+    "es_period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo sin confirmar}}",
     "es_severalSystems": "créditos que no se pueden sumar",
     "es_difference": "{kind, select, creditos {créditos, de {from} a {to}} practicas {prácticas, de {from} a {to} horas} semestre {semestre, de {from} a {to}} other {idioma, de {from} a {to}}}",
     "es_guideReadOn": "la guía de {year} leída el {date}",
