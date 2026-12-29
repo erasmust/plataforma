@@ -8,7 +8,7 @@ import {
 import { createExtractionNormalizer, extractDocument } from "./extractor.ts";
 import { MAX_HTML_BYTES, MAX_HTML_DEPTH } from "./html-parser.ts";
 import { MAX_PDF_BYTES, MAX_PDF_PAGES } from "./pdf-parser.ts";
-import { scrubPiiText } from "./pii.ts";
+import { hasEmail, scrubPiiText } from "./pii.ts";
 import { buildSyntheticPdf } from "./test-pdf.ts";
 import type { ConnectorExtractionProfile } from "./types.ts";
 
@@ -501,6 +501,9 @@ describe("scrubPiiText (I1-06)", () => {
     "Calcula W @ x.lt(0) en pandas.",
     "Python 3.2 at python.org, e.g. at uni.edu.",
     "Consulta la documentación at python.org.",
+    "El operador arroba multiplica matrices. Se explica en el punto dos.",
+    "Repasa el punto 3 y el producto W @ x en NumPy.",
+    "Ampliado en el punto 2.4 at the end.",
     "Decorador @app.route en Flask y operador (@) numpy.matmul.",
     "A look at the dot com bubble.",
     "Asigna z = A @ B.no y W @ df.at[0].",
@@ -512,6 +515,33 @@ describe("scrubPiiText (I1-06)", () => {
       text,
       breakdown: { emails: 0 },
     });
+  });
+
+  it("removes an address whatever way each sign is written", () => {
+    const left: string[] = [];
+    const dots = [".", " punto ", "[punto]", " (punto) ", " [dot] ", " dot "];
+    const signs = [
+      "@",
+      " @ ",
+      " arroba ",
+      "[arroba]",
+      " (at) ",
+      " <@> ",
+      " at ",
+    ];
+    for (const nameDot of dots)
+      for (const sign of signs)
+        for (const dot of dots)
+          for (const domain of [["es"], ["no"], ["com"], ["edu", "ar"]]) {
+            // The only one left: it reads the same as «A @ B.no».
+            if (sign === " @ " && dot === "." && domain[0] === "no") continue;
+            const address = `ana${nameDot}ficticia${sign}${["ejemplo", ...domain].join(dot)}`;
+            const text = `Escribe a ${address}`;
+            const result = scrubPiiText(text);
+            if (/ana|ficticia|ejemplo/.test(result.text) || !hasEmail(text))
+              left.push(address);
+          }
+    expect(left).toEqual([]);
   });
 
   it("reads long repeated fragments without backtracking", () => {

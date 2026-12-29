@@ -30,35 +30,45 @@ import type {
 } from "./types.ts";
 
 // Anchor at the start of a token and bound each component to avoid rescanning long words.
-const EMAIL_LOCAL = String.raw`(?<![a-z0-9._%+-])(?:mailto:)?(?:[a-z0-9._%+-]{1,64}[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3}){0,3}[a-z0-9._%+-]{1,64}`;
+// Each sign of an address can be written its own way: «ana punto x [arroba] y.es».
+const EMAIL_BRACKET_DOT = String.raw`[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3}`;
+const EMAIL_WORD_DOT = String.raw`[ \t]{1,3}(?:dot|punto)[ \t]{1,3}`;
+const EMAIL_WRITTEN_DOT = `(?:${EMAIL_BRACKET_DOT}|${EMAIL_WORD_DOT})`;
+const EMAIL_DOT = String.raw`(?:\.{1,3}|${EMAIL_WRITTEN_DOT})`;
+const EMAIL_START = "(?<![a-z0-9._%+-])";
+// Words that are prose next to «punto», «arroba» or «at», never part of a name.
+const EMAIL_PROSE =
+  "(?!(?:an?|the|every|each|any|this|that|y|e|o|el|la|un|una|con|en|de)[ \\t])";
+const EMAIL_WRITTEN_PART = `${EMAIL_PROSE}[a-z0-9._%+-]{1,64}${EMAIL_WRITTEN_DOT}`;
+const EMAIL_LOCAL = `${EMAIL_START}(?:mailto:)?(?:${EMAIL_WRITTEN_PART}){0,3}[a-z0-9._%+-]{1,64}`;
 const EMAIL_PATTERN = new RegExp(
   String.raw`${EMAIL_LOCAL}(?:@|[ \t]{0,3}(?:\[(?:at|arroba)\]|\((?:at|arroba)\))[ \t]{0,3})[a-z0-9.-]{1,253}(?:\.|[ \t]{0,3}(?:\[(?:dot|punto)\]|\((?:dot|punto)\))[ \t]{0,3})[a-z]{2,63}(?![a-z0-9-])`,
   "gi",
 );
-// Disguised: spaces around the sign, or signs written as words in brackets.
-// Code reads the same («W @ x.reshape»), so the ending has to be a known one.
-// «x.lt(0)» is a comparison, not an address in Lithuania.
-const EMAIL_ENDING =
+// Code reads the same as a sign between spaces («W @ x.reshape»), so there the
+// ending has to be a known one: «B.no» and «x.lt(0)» are code.
+const EMAIL_KNOWN_ENDING =
   "(?:es|com|org|edu|net|eu|info|cat|eus|gal|be|bg|ch|cy|cz|de|dk|ee|fi|fr|gr|hr|hu|ie|it|lt(?!\\()|lu|lv|mt|nl|pl|pt|ro|se|sk|tr|uk)(?![a-z0-9-])";
-const EMAIL_BRACKET_DOT = String.raw`(?:\.{1,3}|[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3})`;
-const EMAIL_WORD_DOT = String.raw`[ \t]{1,3}(?:dot|punto)[ \t]{1,3}`;
-const EMAIL_AT = String.raw`[ \t]{0,3}(?:@|[[({<](?:at|arroba|@)[\])}>])[ \t]{0,3}`;
-// Each separator can be written its own way: «ana arroba uam.es».
-const EMAIL_DOMAIN = `(?:[a-z0-9-]{1,63}(?:${EMAIL_BRACKET_DOT}|${EMAIL_WORD_DOT})){1,8}${EMAIL_ENDING}`;
-// A known ending can be followed by the rest of the domain: «.edu.ar». After a
-// word it has to be short: «punto final» is prose.
-const EMAIL_REST = `(?:${EMAIL_BRACKET_DOT}[a-z0-9-]{1,63}(?![a-z0-9-])|${EMAIL_WORD_DOT}[a-z]{2,3}(?![a-z0-9-])){0,8}`;
+// A written sign leaves no doubt: any country.
+const EMAIL_ENDING =
+  "(?:[a-z]{2}|com|org|edu|net|info|cat|eus|gal|gov|int)(?![a-z0-9-])";
+const EMAIL_LABELS = `(?:[a-z0-9-]{1,63}${EMAIL_DOT}){0,7}[a-z0-9-]{1,63}`;
+const EMAIL_DOMAIN = `${EMAIL_LABELS}${EMAIL_DOT}${EMAIL_ENDING}`;
+const EMAIL_KNOWN_DOMAIN = String.raw`${EMAIL_LABELS}(?:\.{1,3}${EMAIL_KNOWN_ENDING}|${EMAIL_WRITTEN_DOT}${EMAIL_ENDING})`;
+// The ending can be followed by the rest of the domain: «.edu.ar». After a word
+// it has to be short: «punto final» is prose.
+const EMAIL_REST = String.raw`(?:(?:\.{1,3}|${EMAIL_BRACKET_DOT})[a-z0-9-]{1,63}(?![a-z0-9-])|${EMAIL_WORD_DOT}[a-z]{2,3}(?![a-z0-9-])){0,8}`;
 const DISGUISED_EMAIL_PATTERN = new RegExp(
-  `${EMAIL_LOCAL}${EMAIL_AT}${EMAIL_DOMAIN}${EMAIL_REST}`,
+  String.raw`${EMAIL_LOCAL}(?:(?:@|[ \t]{0,3}[[({<](?:at|arroba|@)[\])}>][ \t]{0,3})${EMAIL_DOMAIN}|[ \t]{0,3}@[ \t]{0,3}${EMAIL_KNOWN_DOMAIN})${EMAIL_REST}`,
   "gi",
 );
 // Without brackets the words are ordinary prose: «look at the dot com bubble».
 // The English one needs a name that is not a plain word before it, and one with
 // letters around a dot if the domain is written as usual: «3.2 at python.org».
-const EMAIL_PROSE =
-  "(?!(?:an?|the|every|each|any|this|that|y|e|o|el|la|un|una|con|en|de)[ \\t])";
+const EMAIL_WORD_AT = String.raw`[ \t]{1,3}at[ \t]{1,3}${EMAIL_PROSE}`;
+const EMAIL_DOTTED_NAME = `(?:(?:${EMAIL_WRITTEN_PART}){1,3}[a-z0-9._%+-]{1,64}|[a-z0-9_%+-]{0,63}[a-z][._][a-z][a-z0-9._%+-]{0,62}[a-z0-9])`;
 const SPELLED_EMAIL_PATTERN = new RegExp(
-  String.raw`(?:(?:(?<![a-z0-9._%+-])[a-z0-9_%+-]{1,64}${EMAIL_WORD_DOT}){0,3}${EMAIL_LOCAL}[ \t]{1,3}arroba[ \t]{1,3}${EMAIL_PROSE}${EMAIL_DOMAIN}|(?<![a-z0-9._%+-])(?:(?=[a-z%+-]{0,64}[0-9._])[a-z0-9._%+-]{1,64}[ \t]{1,3}at[ \t]{1,3}${EMAIL_PROSE}[a-z0-9.-]{1,63}(?:${EMAIL_WORD_DOT}[a-z0-9-]{1,63}){0,3}${EMAIL_WORD_DOT}${EMAIL_ENDING}|[a-z0-9_%+-]{0,63}[a-z][._][a-z][a-z0-9._%+-]{0,62}[a-z0-9][ \t]{1,3}at[ \t]{1,3}${EMAIL_PROSE}${EMAIL_DOMAIN}))${EMAIL_REST}`,
+  String.raw`(?:${EMAIL_LOCAL}[ \t]{1,3}arroba[ \t]{1,3}${EMAIL_PROSE}${EMAIL_DOMAIN}|${EMAIL_START}(?:${EMAIL_DOTTED_NAME}${EMAIL_WORD_AT}${EMAIL_DOMAIN}|(?=[a-z%+-]{0,64}[0-9._])[a-z0-9._%+-]{1,64}${EMAIL_WORD_AT}${EMAIL_LABELS}${EMAIL_WORD_DOT}${EMAIL_ENDING}))${EMAIL_REST}`,
   "gi",
 );
 // The disguised ones first: the plain one would take only a part of them.
