@@ -126,6 +126,7 @@ export async function MotorQuestion({
   const t = await getTranslations("StudentMotor");
   const tb = await getTranslations("StudentMotorBlocks");
   const th = await getTranslations("StudentHomeMatrix");
+  const tf = await getTranslations("StudentFit");
   if (headline.kind !== "resultado" || !blocks)
     return (
       <h1 className="font-display text-[23px] leading-[1.45] text-pretty wrap-break-word text-foreground md:text-[30px] md:leading-[42px]">
@@ -195,6 +196,9 @@ export async function MotorQuestion({
               detail={[
                 row.kind === "bloque" ? joinCourses(row.destination) : null,
                 tb("status", { value: status }),
+                ...(row.kind === "bloque"
+                  ? row.clashes.map((value) => tf("clash", { value }))
+                  : []),
                 row.kind === "bloque" && row.review ? tb("review") : null,
                 row.kind === "bloque" && row.inProposal
                   ? tb("inProposal")

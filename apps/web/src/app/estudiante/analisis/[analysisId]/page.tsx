@@ -14,6 +14,9 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { pageAddress } from "../../../../lib/return-path";
+import { type Alternative, findAlternative } from "../../_fit/find-alternative";
+import { clashes } from "../../_fit/fit-text";
+import { loadFits, loadStudentRules } from "../../_fit/load";
 import { isOutdated, stillHolds } from "../../_home/course-result";
 import { HomeNotice } from "../../_home/home-proposal";
 import { parseExplorerQuery } from "../../comparar/_explorer/explorer";
@@ -22,6 +25,7 @@ import {
   loadExplorer,
 } from "../../comparar/_explorer/load-explorer";
 import { PAGE } from "../../comparar/_explorer/page-class";
+import { planHref } from "../../plan/_plan/join";
 import { RememberDestination } from "../../shell/remember-destination";
 import {
   motorBlocks,
@@ -105,6 +109,7 @@ async function AnalysisDetail({
 }) {
   const { bloque } = await searchParams;
   const tm = await getTranslations("StudentMotor");
+  const tf = await getTranslations("StudentFit");
   const editionIds = new Set<string>();
   const fragmentIds = new Set<string>();
   for (const block of analysis.blocks) {
@@ -219,7 +224,21 @@ async function AnalysisDetail({
   const originRecord = institutions.find(
     (entry) => entry.id === analysis.originInstitutionId,
   );
-  const inUse = await analysisEditionsInUse(analysis, context, blockEditions);
+  const suggested = new Set(
+    analysis.blocks.flatMap((b) => b.destinationCourseEditionIds),
+  );
+  const [inUse, rules] = await Promise.all([
+    analysisEditionsInUse(analysis, context, blockEditions),
+    context ? loadStudentRules(context) : null,
+  ]);
+  const fits =
+    context && rules
+      ? await loadFits(
+          context,
+          rules,
+          blockEditions.filter((e) => suggested.has(e.editionId)),
+        )
+      : new Map();
   const blocks = motorBlocks({
     analysis,
     destination: {
@@ -236,9 +255,31 @@ async function AnalysisDetail({
     originTotal:
       header.headline.kind === "resultado" ? header.headline.total : null,
     drafts,
+    fits,
     stillHolds: (ids) => stillHolds(analysis, context, ids, inUse),
     selected: typeof bloque === "string" ? bloque : null,
   });
+
+  // Only when the suggestion in view clashes: it reads the whole catalogue.
+  const shown = blocks?.detail?.kind === "bloque" ? blocks.detail : null;
+  const alternative: Alternative | null =
+    context && rules && shown?.fits.some(({ fit }) => clashes(fit).length > 0)
+      ? await findAlternative({
+          context,
+          student: context,
+          rules,
+          destinationId: analysis.destinationInstitutionId,
+          originCourseIds: shown.courseIds,
+          taken: [
+            ...blockEditions
+              .filter((e) => suggested.has(e.editionId))
+              .map((e) => e.courseId),
+            ...(draft?.blocks ?? []).flatMap((b) =>
+              b.destinationItems.flatMap((i) => i.courseId ?? []),
+            ),
+          ],
+        })
+      : null;
 
   const review = motorReview({ analysis, editions }) ?? [];
   const outdated = context !== null && isOutdated(analysis, context);
@@ -296,6 +337,16 @@ async function AnalysisDetail({
             },
             ...others.map((d) => ({ ...d, current: false })),
           ]}
+          alternative={
+            alternative && {
+              found: alternative.found,
+              href: planHref(
+                analysis.destinationInstitutionId,
+                shown?.courseIds[0],
+              ),
+              label: tf("joinInPlan"),
+            }
+          }
           // Only when this one has nothing firm to offer.
           elsewhere={
             status === "recomendada"

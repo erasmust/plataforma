@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { AlternativeLine } from "../../_fit/alternative-line";
+import { FitLine } from "../../_fit/fit-line";
 import { AddToProposal } from "../../_home/add-to-proposal";
 import { DestinationArt } from "../../_home/destination-art";
 import { formatCredits as credits } from "../../_home/hero";
@@ -9,6 +11,7 @@ import { VERDICT_TEXT, VerdictIcon } from "../../_home/status-icon";
 import { languageNames } from "../../languages";
 import { DETAIL_HEADING_ID, DetailFocus } from "./block-list-keys";
 import {
+  groupRules,
   type MotorBlocks,
   type MotorCitation,
   type MotorDetail,
@@ -127,10 +130,16 @@ async function Guide({
   side,
   institution,
   rationales,
+  told,
+  read,
 }: {
   side: MotorSide;
   institution: string;
   rationales: ReadonlyMap<number, string>;
+  /** Courses whose semester and language are already said in the answer. */
+  told: ReadonlySet<string>;
+  /** Without a reading no guide is quoted, and the answer already says so. */
+  read: boolean;
 }) {
   const t = await getTranslations("StudentMotorBlocks");
   return (
@@ -173,7 +182,7 @@ async function Guide({
             />
           ))}
         </ol>
-      ) : (
+      ) : !read ? null : (
         <p className="flex min-h-[46px] items-center border-t px-3.5 py-2.5 text-muted-foreground sm:px-[22px]">
           {t("noQuote")}
         </p>
@@ -184,25 +193,25 @@ async function Guide({
           return (
             <li
               key={course.editionId}
-              className="flex flex-wrap items-center gap-x-5"
+              className="flex min-h-8 flex-wrap items-center gap-x-5"
             >
               {side.courses.length > 1 ? (
                 <span className="basis-full pt-1 text-xs text-muted-foreground">
                   {course.title}
                 </span>
               ) : null}
-              <Datum known={course.languages.length > 0}>
-                {course.languages.length
-                  ? languageNames(course.languages)
-                  : t("languageUnknown")}
-              </Datum>
-              <Datum
-                known={
-                  course.period !== null && course.period !== "desconocido"
-                }
-              >
-                {t("period", { value: course.period ?? "desconocido" })}
-              </Datum>
+              {told.has(course.editionId) ? null : (
+                <>
+                  <Datum known={course.languages.length > 0}>
+                    {course.languages.length
+                      ? languageNames(course.languages)
+                      : t("languageUnknown")}
+                  </Datum>
+                  <Datum known={course.period !== "desconocido"}>
+                    {t("period", { value: course.period })}
+                  </Datum>
+                </>
+              )}
               {guide?.href ? (
                 <span className="sm:ml-auto">
                   <ExternalLink href={guide.href}>
@@ -238,6 +247,7 @@ async function FaceToFace({
   const t = await getTranslations("StudentMotorBlocks");
   const { reading } = detail;
   const rationales = rationalesOf(detail);
+  const told = new Set(detail.fits.map((f) => f.editionId));
   return (
     <section aria-label={t("guidesLabel")} className="flex flex-col gap-3">
       <div className="@container -mx-4 bg-background p-3.5 sm:mx-0 sm:rounded-xl sm:px-7 sm:py-[26px]">
@@ -248,23 +258,23 @@ async function FaceToFace({
               side={side}
               institution={institutions[side.side]}
               rationales={rationales}
+              told={told}
+              read={reading.kind === "activa"}
             />
           ))}
           <CitationThreads />
         </div>
       </div>
-      <p className="text-sm text-pretty text-muted-foreground">
-        {t(
-          reading.kind === "apagada"
-            ? "readingOff"
-            : reading.items.length > 0
-              ? "readingKind"
-              : "readingNone",
-        )}
-      </p>
+      {reading.kind === "activa" ? (
+        <p className="text-sm text-pretty text-muted-foreground">
+          {t(reading.items.length > 0 ? "readingKind" : "readingNone")}
+        </p>
+      ) : null}
     </section>
   );
 }
+
+const typeList = new Intl.ListFormat("es", { type: "conjunction" });
 
 /** Rules as rows: the verdict in view, its quote and source one tap away. */
 export async function RuleList({ rules }: { rules: MotorRule[] }) {
@@ -272,12 +282,17 @@ export async function RuleList({ rules }: { rules: MotorRule[] }) {
   const te = await getTranslations("StudentHomeEvidence");
   return (
     <ul className="flex flex-col">
-      {rules.map((r, i) => {
+      {groupRules(rules).map((r, i) => {
         const head = (
           <>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-semibold">
-                {te("ruleType", { value: r.type })}
+                {typeList.format(
+                  r.types.map((value, at) => {
+                    const name = te("ruleType", { value });
+                    return at === 0 ? name : name.toLowerCase();
+                  }),
+                )}
               </span>
               <span className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
                 <span
@@ -299,7 +314,7 @@ export async function RuleList({ rules }: { rules: MotorRule[] }) {
         return (
           <li
             // biome-ignore lint/suspicious/noArrayIndexKey: verdicts have no id and keep their order
-            key={`${r.type}:${i}`}
+            key={`${r.types[0]}:${i}`}
             className="border-b last:border-b-0"
           >
             {r.quote || r.href ? (
@@ -371,7 +386,13 @@ export async function DoubtList({
  */
 const DETAIL_STATUS_ID = "detalle-estado";
 
-async function Answer({ detail }: { detail: MotorDetail }) {
+async function Answer({
+  detail,
+  alternative,
+}: {
+  detail: MotorDetail;
+  alternative: MotorAlternative | null;
+}) {
   const t = await getTranslations("StudentMotorBlocks");
   const block = detail.kind === "bloque" ? detail : null;
   const v = block?.verdict;
@@ -416,16 +437,42 @@ async function Answer({ detail }: { detail: MotorDetail }) {
               destination: detail.destination,
             })
           : v
-            ? t(`verdict_${v.kind}`, {
-                checks: "checks" in v ? v.checks : 0,
-                warnings: "warnings" in v ? v.warnings : 0,
-              })
+            ? v.kind === "sin_evaluar_ia"
+              ? t("readingOff")
+              : t(`verdict_${v.kind}`, {
+                  checks: "checks" in v ? v.checks : 0,
+                  warnings: "warnings" in v ? v.warnings : 0,
+                })
             : null}
       </p>
       {block?.cannotAdd ? (
         <p className="mt-1.5 max-w-[62ch] text-sm text-pretty text-muted-foreground">
           {t(`cannotAdd_${block.cannotAdd}`)}
         </p>
+      ) : null}
+      {block && block.fits.length > 0 ? (
+        <div className="mt-2 flex max-w-[100ch] flex-col">
+          {block.fits.map(({ editionId, title, fit }) => (
+            <div key={editionId}>
+              {block.fits.length > 1 ? (
+                <p className="text-sm font-semibold wrap-break-word">{title}</p>
+              ) : null}
+              <FitLine fit={fit} course={title} />
+            </div>
+          ))}
+          {alternative ? (
+            <AlternativeLine
+              found={alternative.found}
+              link={
+                alternative.href ? (
+                  <Link href={alternative.href} className={linkClass}>
+                    {alternative.label}
+                  </Link>
+                ) : null
+              }
+            />
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
@@ -469,6 +516,14 @@ async function Elsewhere({
   );
 }
 
+/** Another course for the block in view, when its suggestion clashes. */
+export type MotorAlternative = {
+  found: Parameters<typeof AlternativeLine>[0]["found"];
+  /** To join it by hand. */
+  href: string | null;
+  label: string;
+};
+
 export type MotorElsewhere = {
   id: string;
   name: string;
@@ -483,6 +538,7 @@ export async function MotorBlocksView({
   headline,
   destinations,
   elsewhere,
+  alternative,
   notice,
 }: {
   view: MotorBlocks;
@@ -491,6 +547,8 @@ export async function MotorBlocksView({
   headline: Parameters<typeof MotorQuestion>[0]["headline"];
   destinations: MotorDestination[];
   elsewhere: MotorElsewhere[];
+  /** Null when nothing clashes: it is not looked for. */
+  alternative: MotorAlternative | null;
   /** What changed since the analysis, between the question and its answer. */
   notice?: React.ReactNode;
 }) {
@@ -517,7 +575,7 @@ export async function MotorBlocksView({
           className="home-evidence flex flex-col gap-[26px]"
         >
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-            <Answer detail={d} />
+            <Answer detail={d} alternative={alternative} />
             <div className="flex flex-wrap items-end gap-2">
               {block ? (
                 <AddToProposal
@@ -585,9 +643,14 @@ export async function MotorBlocksView({
                     <h3 id="dudas" className={sectionTitle}>
                       {te("doubtsTitle")}
                     </h3>
+                    {block.missing ? (
+                      <p className="text-sm text-pretty text-muted-foreground">
+                        {t("missing", { value: block.missing })}
+                      </p>
+                    ) : null}
                     {block.doubts.length > 0 ? (
                       <DoubtList doubts={block.doubts} />
-                    ) : (
+                    ) : block.missing ? null : (
                       <p className="py-2.5 text-muted-foreground">
                         {t("noDoubts")}
                       </p>
