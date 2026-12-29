@@ -832,6 +832,15 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       );
     });
 
+    it("reads a long term once", async () => {
+      const started = performance.now();
+      const output = await extract(
+        `<p>Profesora: Persona</p><dl><dt>${"Reservada<br>".repeat(4_000)}</dt><dd>Tema 2. Grafos</dd></dl>`,
+      );
+      expect(performance.now() - started).toBeLessThan(4_000);
+      expect(JSON.stringify(output)).not.toContain("Reservada");
+    });
+
     it("withholds a surname written as a term", async () => {
       const output = await extract(
         "<p>Profesora: Persona</p><dl><dt>Reservada</dt><dd>Tema 2. Grafos</dd></dl>",

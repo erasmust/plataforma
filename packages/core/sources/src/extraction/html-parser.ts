@@ -2056,16 +2056,18 @@ function stripWrappedNames(
   const academicLabels = Object.values(fields).flatMap((selectors) =>
     selectors.flatMap(({ labelPattern }) => labelPattern ?? []),
   );
-  // The whole term, which can take more than one line.
-  const namesField = (term: HTMLElement | null) =>
-    term !== null &&
-    matchesAny(
-      normalizeLine(term.structuredText.replace(/\s+/g, " ")).replace(
-        /\s*:$/,
-        "",
-      ),
-      academicLabels,
-    );
+  // The whole term, which can take more than one line. Read once.
+  const fieldTerms = new Map<HTMLElement, boolean>();
+  const namesField = (term: HTMLElement | null) => {
+    if (!term) return false;
+    let known = fieldTerms.get(term);
+    if (known === undefined) {
+      const text = normalizeLine(term.structuredText.replace(/\s+/g, " "));
+      known = matchesAny(text.replace(/\s*:$/, ""), academicLabels);
+      fieldTerms.set(term, known);
+    }
+    return known;
+  };
   const privateNodes = new Set<Node>();
   let state: "label" | "name" | null = null;
   extractInlineLinesFromElement(root, excludeLinePatterns, {
