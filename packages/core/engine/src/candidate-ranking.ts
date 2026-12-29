@@ -417,41 +417,37 @@ export function createCandidateRankingCorpus(
   return buildCorpusFromAnalyzed(destinationEditions.map(analyzeEdition));
 }
 
-/**
- * Directional BM25 normalised to `[0, 1]`: the IDF-weighted share of query
- * terms found in the document, each term saturated at 1.
- */
-function directionalBm25(
-  query: AnalyzedText,
-  document: AnalyzedText,
-  corpus: CandidateRankingCorpus | null,
-  averageLength: number,
-): number {
-  const lengthRatio = averageLength > 0 ? document.length / averageLength : 1;
-  const lengthNorm = BM25_K1 * (1 - BM25_B + BM25_B * lengthRatio);
-  let matched = 0;
-  let possible = 0;
-  for (const [term, queryFrequency] of query.terms) {
-    const weight =
-      ((queryFrequency * (BM25_K3 + 1)) / (queryFrequency + BM25_K3)) *
-      inverseDocumentFrequency(corpus, "term", term);
-    possible += weight;
-    const tf = document.terms.get(term) ?? 0;
-    if (tf > 0) {
-      matched += weight * Math.min(1, (tf * (BM25_K1 + 1)) / (tf + lengthNorm));
-    }
-  }
-  return possible > 0 ? matched / possible : 0;
-}
+type WeightedBag = {
+  readonly weights: ReadonlyMap<string, number>;
+  readonly total: number;
+};
 
-type WeightedText = AnalyzedText & { readonly gramNormSquared: number };
+type WeightedText = {
+  readonly length: number;
+  readonly terms: ReadonlyMap<string, number>;
+  readonly query: WeightedBag;
+  readonly grams: ReadonlyMap<string, number>;
+  readonly gramNormSquared: number;
+  readonly concepts: WeightedBag;
+  readonly titleConcepts: WeightedBag;
+};
 
-/** Compute each guide's TF-IDF weights and squared norm once per catalogue,
- * not once per pair. Keep the same unrounded products as the single-pair API. */
-function weightGrams(
+/** All IDF lookups depend only on the guide and the eligible catalogue.
+ * Keep the unrounded weights for reuse across all its pairs. */
+function weightText(
   text: AnalyzedText,
   corpus: CandidateRankingCorpus | null,
 ): WeightedText {
+  const query = new Map<string, number>();
+  let queryTotal = 0;
+  for (const [term, frequency] of text.terms) {
+    const weight =
+      ((frequency * (BM25_K3 + 1)) / (frequency + BM25_K3)) *
+      inverseDocumentFrequency(corpus, "term", term);
+    query.set(term, weight);
+    queryTotal += weight;
+  }
+
   const grams = new Map<string, number>();
   let gramNormSquared = 0;
   for (const [gram, frequency] of text.grams) {
@@ -461,62 +457,100 @@ function weightGrams(
     grams.set(gram, weight);
     gramNormSquared += weight * weight;
   }
-  return { ...text, grams, gramNormSquared };
-}
 
-/** TF-IDF cosine over character 4-grams, in [0, 1]. */
-function ngramCosine(left: WeightedText, right: WeightedText): number {
-  if (!left.gramNormSquared || !right.gramNormSquared) return 0;
-  let dot = 0;
-  for (const [gram, weight] of left.grams) {
-    const other = right.grams.get(gram);
-    if (other !== undefined) dot += weight * other;
-  }
-  return dot / Math.sqrt(left.gramNormSquared * right.gramNormSquared);
-}
-
-/**
- * Weighted Dice over unique concepts. Also measure the overlap of titles
- * separately: a detailed syllabus and a title-only entry can still agree on
- * the subject. Without a title match only the full-text channel contributes.
- */
-function conceptSimilarity(
-  left: AnalyzedText,
-  right: AnalyzedText,
-  corpus: CandidateRankingCorpus | null,
-  lengthFactor: number,
-): number {
-  let shared = 0;
-  let total = 0;
-  let sharedTitle = 0;
+  const concepts = new Map<string, number>();
+  const titles = new Map<string, number>();
+  let conceptTotal = 0;
   let titleTotal = 0;
-  for (const [id, weight] of left.concepts) {
+  for (const [id, fieldWeight] of text.concepts) {
     const idf = inverseDocumentFrequency(corpus, "concept", id);
-    const other = right.concepts.get(id) ?? 0;
-    shared += idf * Math.min(weight, other);
-    total += idf * weight;
-    if (weight === TITLE_REPEAT) {
+    concepts.set(id, idf * fieldWeight);
+    conceptTotal += idf * fieldWeight;
+    if (fieldWeight === TITLE_REPEAT) {
       // Dampen IDF in short titles so an unseen qualifier does not
       // overwhelm the subject shared with a more general title.
+      titles.set(id, Math.sqrt(idf));
       titleTotal += Math.sqrt(idf);
-      if (other === TITLE_REPEAT) sharedTitle += Math.sqrt(idf);
     }
   }
-  for (const [id, weight] of right.concepts) {
-    const idf = inverseDocumentFrequency(corpus, "concept", id);
-    total += idf * weight;
-    if (weight === TITLE_REPEAT) titleTotal += Math.sqrt(idf);
+  return {
+    length: text.length,
+    terms: text.terms,
+    query: { weights: query, total: queryTotal },
+    grams,
+    gramNormSquared,
+    concepts: { weights: concepts, total: conceptTotal },
+    titleConcepts: { weights: titles, total: titleTotal },
+  };
+}
+
+/** IDF-weighted share of query terms found, each term saturated at 1. */
+function directionalBm25(
+  query: WeightedBag,
+  document: WeightedText,
+  averageLength: number,
+): number {
+  const lengthRatio = averageLength > 0 ? document.length / averageLength : 1;
+  const lengthNorm = BM25_K1 * (1 - BM25_B + BM25_B * lengthRatio);
+  let matched = 0;
+  for (const [term, weight] of query.weights) {
+    const tf = document.terms.get(term) ?? 0;
+    if (tf > 0) {
+      matched += weight * Math.min(1, (tf * (BM25_K1 + 1)) / (tf + lengthNorm));
+    }
   }
-  const whole = total > 0 ? (2 * shared) / total : 0;
-  if (titleTotal === 0) return whole * lengthFactor;
-  const titles = (2 * sharedTitle) / titleTotal;
-  return (titles + whole * lengthFactor) / 2;
+  return query.total > 0 ? matched / query.total : 0;
+}
+
+/** Index the smaller origin set once. For each destination gram visit only
+ * the origins containing it. Sum in destination order for both APIs. */
+function indexOriginGrams(origins: readonly WeightedText[]) {
+  const index = new Map<string, { position: number; weight: number }[]>();
+  for (const [position, origin] of origins.entries()) {
+    for (const [gram, weight] of origin.grams) {
+      const entries = index.get(gram);
+      if (entries) entries.push({ position, weight });
+      else index.set(gram, [{ position, weight }]);
+    }
+  }
+  return (destination: WeightedText) => {
+    const dots = new Float64Array(origins.length);
+    for (const [gram, weight] of destination.grams) {
+      const entries = index.get(gram);
+      if (!entries) continue;
+      for (const entry of entries) {
+        dots[entry.position] =
+          (dots[entry.position] ?? 0) + weight * entry.weight;
+      }
+    }
+    return dots;
+  };
+}
+
+function gramDot(left: WeightedText, right: WeightedText): number {
+  let dot = 0;
+  for (const [gram, weight] of right.grams) {
+    const other = left.grams.get(gram);
+    if (other !== undefined) dot += weight * other;
+  }
+  return dot;
+}
+
+function weightedDice(left: WeightedBag, right: WeightedBag): number {
+  const total = left.total + right.total;
+  if (total === 0) return 0;
+  let shared = 0;
+  for (const [id, weight] of left.weights) {
+    shared += Math.min(weight, right.weights.get(id) ?? 0);
+  }
+  return (2 * shared) / total;
 }
 
 function lexicalSimilarity(
   left: WeightedText,
   right: WeightedText,
   corpus: CandidateRankingCorpus | null,
+  dot = gramDot(left, right),
 ): number {
   if (left.length === 0 || right.length === 0) return 0;
   const averageLength =
@@ -524,10 +558,11 @@ function lexicalSimilarity(
       ? corpus.averageLength
       : (left.length + right.length) / 2;
   const bm25 =
-    (directionalBm25(left, right, corpus, averageLength) +
-      directionalBm25(right, left, corpus, averageLength)) /
+    (directionalBm25(left.query, right, averageLength) +
+      directionalBm25(right.query, left, averageLength)) /
     2;
-  const ngram = ngramCosine(left, right);
+  const norm = Math.sqrt(left.gramNormSquared * right.gramNormSquared);
+  const ngram = norm > 0 ? dot / norm : 0;
   const surface = LEXICAL_BM25_WEIGHT * bm25 + LEXICAL_NGRAM_WEIGHT * ngram;
   // Allow different translation lengths and title repetition. Beyond
   // a fourfold difference, also discount disproportionately long
@@ -536,7 +571,12 @@ function lexicalSimilarity(
     Math.min(left.length, right.length) / Math.max(left.length, right.length);
   const lengthFactor = Math.min(1, Math.sqrt(4 * lengthRatio));
   const literal = surface * lengthFactor;
-  const concepts = conceptSimilarity(left, right, corpus, lengthFactor);
+  // A detailed syllabus and a title-only entry can still agree on the subject.
+  const whole = weightedDice(left.concepts, right.concepts) * lengthFactor;
+  const concepts =
+    left.titleConcepts.total + right.titleConcepts.total > 0
+      ? (weightedDice(left.titleConcepts, right.titleConcepts) + whole) / 2
+      : whole;
   const score = literal + CONCEPT_WEIGHT * Math.max(0, concepts - literal);
   return roundScore(clampUnit(score));
 }
@@ -553,8 +593,8 @@ export function computeMultilingualLexicalSimilarity(
   rightText: string,
 ): number {
   return lexicalSimilarity(
-    weightGrams(analyzeText("", leftText), null),
-    weightGrams(analyzeText("", rightText), null),
+    weightText(analyzeText("", leftText), null),
+    weightText(analyzeText("", rightText), null),
     null,
   );
 }
@@ -684,8 +724,8 @@ export function computePairHybridScore(
 ): PairHybridScore {
   const corpus = input.corpus ?? null;
   const lexicalScore = lexicalSimilarity(
-    weightGrams(analyzeEdition(input.origin), corpus),
-    weightGrams(analyzeEdition(input.destination), corpus),
+    weightText(analyzeEdition(input.origin), corpus),
+    weightText(analyzeEdition(input.destination), corpus),
     corpus,
   );
   const vectorScore = vectorSimilarityFor(
@@ -728,18 +768,20 @@ function scoreDestinationAgainstOrigins(
     edition: AnalysisEditionInput;
     analyzed: WeightedText;
   }[],
+  gramDots: ReturnType<typeof indexOriginGrams>,
   corpus: CandidateRankingCorpus,
   vectorsByEditionId: ReadonlyMap<string, readonly number[]> | undefined,
   weights: HybridWeights,
 ): RankedCandidateScoreWithPairs {
-  const weighted = weightGrams(destination.analyzed, corpus);
+  const weighted = weightText(destination.analyzed, corpus);
+  const dots = gramDots(weighted);
   let best: PairHybridScore | null = null;
   let bestOrigin: AnalysisEditionInput | null = null;
   const pairScoresByOriginEditionId = new Map<string, PairHybridScore>();
 
-  for (const origin of origins) {
+  for (const [position, origin] of origins.entries()) {
     const score = blend(
-      lexicalSimilarity(origin.analyzed, weighted, corpus),
+      lexicalSimilarity(origin.analyzed, weighted, corpus, dots[position]),
       vectorSimilarityFor(
         origin.edition.editionId,
         destination.edition.editionId,
@@ -785,13 +827,15 @@ export function rankCandidateEditionsWithPairScores(
   const corpus = buildCorpusFromAnalyzed(destinations.map((d) => d.analyzed));
   const origins = input.originEditions.map((edition) => ({
     edition,
-    analyzed: weightGrams(analyzeEdition(edition), corpus),
+    analyzed: weightText(analyzeEdition(edition), corpus),
   }));
 
+  const gramDots = indexOriginGrams(origins.map((origin) => origin.analyzed));
   const ranked = destinations.map((destination) => ({
     result: scoreDestinationAgainstOrigins(
       destination,
       origins,
+      gramDots,
       corpus,
       input.vectorsByEditionId,
       weights,
