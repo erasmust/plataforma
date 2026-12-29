@@ -30,15 +30,18 @@ import type {
 } from "./types.ts";
 
 // Anchor at the start of a token and bound each component to avoid rescanning long words.
-const EMAIL_PATTERN =
-  /(?<![a-z0-9._%+-])(?:mailto:)?[a-z0-9._%+-]{1,64}(?:@|[ \t]{0,3}(?:\[(?:at|arroba)\]|\((?:at|arroba)\))[ \t]{0,3})[a-z0-9.-]{1,253}(?:\.|[ \t]{0,3}(?:\[(?:dot|punto)\]|\((?:dot|punto)\))[ \t]{0,3})[a-z]{2,63}(?![a-z0-9-])/gi;
+const EMAIL_LOCAL = String.raw`(?<![a-z0-9._%+-])(?:mailto:)?(?:[a-z0-9._%+-]{1,64}[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3}){0,3}[a-z0-9._%+-]{1,64}`;
+const EMAIL_PATTERN = new RegExp(
+  String.raw`${EMAIL_LOCAL}(?:@|[ \t]{0,3}(?:\[(?:at|arroba)\]|\((?:at|arroba)\))[ \t]{0,3})[a-z0-9.-]{1,253}(?:\.|[ \t]{0,3}(?:\[(?:dot|punto)\]|\((?:dot|punto)\))[ \t]{0,3})[a-z]{2,63}(?![a-z0-9-])`,
+  "gi",
+);
 // Disguised: spaces around the sign, or signs written as words in brackets.
 // Code reads the same («W @ x.reshape»), so the ending has to be a known one.
+// «x.lt(0)» is a comparison, not an address in Lithuania.
 const EMAIL_ENDING =
-  "(?:es|com|org|edu|net|eu|info|cat|eus|gal|be|bg|ch|cy|cz|de|dk|ee|fi|fr|gr|hr|hu|ie|it|lt|lu|lv|mt|nl|pl|pt|ro|se|sk|tr|uk)(?![a-z0-9-])";
+  "(?:es|com|org|edu|net|eu|info|cat|eus|gal|be|bg|ch|cy|cz|de|dk|ee|fi|fr|gr|hr|hu|ie|it|lt(?!\\()|lu|lv|mt|nl|pl|pt|ro|se|sk|tr|uk)(?![a-z0-9-])";
 const EMAIL_DOT = String.raw`(?:\.{1,3}|[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3})`;
 const EMAIL_AT = String.raw`[ \t]{0,3}(?:@|[[({<](?:at|arroba|@)[\])}>])[ \t]{0,3}`;
-const EMAIL_LOCAL = String.raw`(?<![a-z0-9._%+-])(?:mailto:)?(?:[a-z0-9_%+-]{1,64}[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3}){0,3}[a-z0-9._%+-]{1,64}`;
 // A known ending can be followed by the rest of the domain: «.edu.ar».
 const DISGUISED_EMAIL_PATTERN = new RegExp(
   `${EMAIL_LOCAL}${EMAIL_AT}(?:[a-z0-9-]{1,63}${EMAIL_DOT}){1,8}${EMAIL_ENDING}(?:${EMAIL_DOT}[a-z0-9-]{1,63}(?![a-z0-9-])){0,8}`,

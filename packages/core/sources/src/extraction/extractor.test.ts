@@ -473,6 +473,8 @@ describe("scrubPiiText (I1-06)", () => {
     "ana.ficticia arroba ejemplo punto com punto mx",
     "ana.ficticia [arroba] ejemplo [punto] be",
     "ana.ficticia (arroba) ejemplo (punto) no",
+    "ana.ficticia [punto] prueba [arroba] ejemplo [punto] no",
+    "ana.ficticia [punto] prueba [arroba] ejemplo [punto] lt",
     "ana.ficticia arroba ejemplo punto be",
     "ana.ficticia at ejemplo dot edu dot ar",
   ])("removes a disguised address: %s", (address) => {
@@ -487,6 +489,7 @@ describe("scrubPiiText (I1-06)", () => {
     "Se marca con un punto es decir, una coordenada.",
     "Look at example.com for the exercises.",
     "Producto y = W @ x.reshape(3) en NumPy.",
+    "Calcula W @ x.lt(0) en pandas.",
     "Decorador @app.route en Flask y operador (@) numpy.matmul.",
     "A look at the dot com bubble.",
     "Asigna z = A @ B.no y W @ df.at[0].",
