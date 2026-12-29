@@ -262,6 +262,16 @@ describe("URJC syllabus tables", () => {
     },
   );
 
+  it("gives a line at a border to its own cell in any drawing order", async () => {
+    const low = cells.map((item) =>
+      item.text === "propiedades." ? { ...item, y: 671 } : item,
+    );
+    for (const drawn of [boxes, boxes.toReversed()]) {
+      const result = await extract([[...before, ...low, ...after]], [drawn]);
+      expect(topics(result.fields.contents)).toEqual(byCell);
+    }
+  });
+
   it("does not let an empty cell move a topic after its description", async () => {
     const drawn: Box[] = [
       [40, 716, 160, 8],
