@@ -241,11 +241,14 @@ async function Course({
   cell,
   index,
   kind,
+  inStep,
 }: {
   row: MatrixRowView;
   cell: CellView;
   index: number;
   kind: SegmentKind | undefined;
+  /** The next step already asks for this one: it is not asked for twice. */
+  inStep: boolean;
 }) {
   const t = await getTranslations("StudentHomeDestinations");
   const tMatrix = await getTranslations("StudentHomeMatrix");
@@ -257,8 +260,9 @@ async function Course({
   const sameSystem = destinationSystem === row.system;
   const recommended = cell.status === "recomendada";
   // Beyond what is recommended, the row says its status and what to do.
-  const action =
-    cell.status === "condicional"
+  const action = inStep
+    ? null
+    : cell.status === "condicional"
       ? "review"
       : cell.status === "sin_cubrir"
         ? "search"
@@ -360,10 +364,12 @@ async function Courses({
   view,
   destination,
   kindOf,
+  stepCourse,
 }: {
   view: MatrixView;
   destination: string;
   kindOf: Map<string, SegmentKind>;
+  stepCourse: string | null;
 }) {
   const t = await getTranslations("StudentHomeDestinations");
   const column = view.columns.findIndex((c) => c.current);
@@ -371,7 +377,7 @@ async function Courses({
     <div className="flex min-w-0 flex-1 flex-col">
       <ol
         aria-label={t("coursesLabel", { destination })}
-        className="grid min-w-0 grow auto-rows-fr grid-cols-[minmax(0,1fr)]"
+        className="grid min-w-0 grow @min-[600px]/home:auto-rows-fr grid-cols-[minmax(0,1fr)]"
       >
         {view.rows.map((row, index) => {
           const cell = row.cells[column];
@@ -382,6 +388,7 @@ async function Courses({
               cell={cell}
               index={index}
               kind={kindOf.get(row.courseId)}
+              inStep={row.courseId === stepCourse}
             />
           ) : null;
         })}
@@ -413,6 +420,7 @@ export async function HomeSemester({
   const system = focus?.totals?.system || home.origin?.creditsSystem || "";
   const result = balance.kind === "resultado" ? balance : null;
   const view = matrixView(home);
+  const step = home.nextStep;
   const rowOf = new Map(view.rows.map((row, index) => [row.courseId, index]));
   const kindOf = new Map(result?.courses.map((c) => [c.courseId, c.kind]));
   const analyzedAt = result ? focus?.analysis?.completedAt : null;
@@ -453,6 +461,11 @@ export async function HomeSemester({
           view={view}
           destination={balance.destination}
           kindOf={kindOf}
+          stepCourse={
+            "courseId" in step && step.destinationId === focus?.institutionId
+              ? step.courseId
+              : null
+          }
         />
       </div>
       {result ? (
