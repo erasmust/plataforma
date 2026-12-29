@@ -709,6 +709,15 @@ test("the answers of the welcome go with the session", async ({ page }) => {
   ).toBeChecked();
   expect(await kept(page, "sessionStorage")).toContain(degreeId);
 
+  // Also from the plain address of the home, and Back is not undone.
+  await page.goto("/estudiante");
+  await expect(title(page, "¿Cuándo te ves fuera?")).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: "Segundo semestre" }),
+  ).toBeChecked();
+  await page.goto("/estudiante?paso=titulacion");
+  await expect(title(page, "¿Cuándo te ves fuera?")).toHaveCount(0);
+
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await expectPath(page, "/entrar");
   expect(await kept(page, "sessionStorage")).not.toContain(degreeId);

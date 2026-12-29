@@ -117,6 +117,22 @@ export type WelcomeAnswers = {
   reached: WelcomeScreen;
 };
 
+/**
+ * Where to go on when the student comes back to the home, whose address names
+ * no screen, with answers kept in this tab. Null to stay: an address that
+ * names one is respected, and with nothing answered the first one is right.
+ */
+export function resumeScreen(
+  requested: string | null,
+  answers: WelcomeAnswers | null,
+  first: WelcomeScreen,
+): WelcomeScreen | null {
+  if (requested !== null || !answers) return null;
+  const { draft, confirmedDegreeId, reached } = answers;
+  const last = resolveScreen(reached, draft, confirmedDegreeId, first, reached);
+  return last === first ? null : last;
+}
+
 const ANSWERS_VERSION = 1;
 
 export function storeAnswers(

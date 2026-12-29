@@ -55,6 +55,7 @@ import {
   keepOffered,
   resolveScreen,
   restoreAnswers,
+  resumeScreen,
   stepOfScreen,
   storeAnswers,
   validateWhen,
@@ -237,6 +238,14 @@ function WelcomeQuestions({
       router.replace(`?paso=${screen}`, { scroll: false });
     }
   }, [hydrated, router, requested, screen]);
+
+  // Only on arrival: the browser's Back to the first screen stays there.
+  const resume = useRef(resumeScreen(requested, restored, first));
+  useEffect(() => {
+    if (!resume.current) return;
+    router.replace(`?paso=${resume.current}`, { scroll: false });
+    resume.current = null;
+  }, [router]);
 
   const query = coursesQuery(draft);
   const ready = catalog?.query === query;
