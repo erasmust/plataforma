@@ -58,7 +58,7 @@ const LEVEL_ICON = {
 export async function FallbackScreen({ loaded }: { loaded: LoadedFallback }) {
   const t = await getTranslations("StudentFallback");
   const { view, destination, draft } = loaded;
-  const own = view.courses.filter((c) => c.level === "propio").length;
+  const own = view.courses.filter((c) => listLevel(c) === "propio").length;
   const resilience = semesterResilience(view);
   return (
     <div className="@container/page">
