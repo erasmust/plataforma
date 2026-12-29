@@ -6,6 +6,7 @@ import {
   type KeyboardEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -28,6 +29,7 @@ import {
   type Failure,
   greet,
   hideErasmo,
+  keepCall,
   newConversation,
   noteDownload,
   pointAt,
@@ -466,6 +468,15 @@ export function ErasmoPanel({ accountId }: { accountId: string }) {
     if (!open && el.open) el.close();
     // Not on every render: Escape closes it before `open` changes.
   }, [open, wide]);
+
+  // Another section draws its own panel. Before this one goes, note whether the
+  // focus was inside, so that the keyboard does not start again from the top.
+  useLayoutEffect(
+    () => () => {
+      if (document.activeElement?.closest("[data-erasmo-panel]")) keepCall();
+    },
+    [],
+  );
 
   // Opening moves the focus in, and so does changing from one element to the
   // other. Finding it open after loading does not: it would take what is being

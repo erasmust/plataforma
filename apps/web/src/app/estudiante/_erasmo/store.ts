@@ -292,9 +292,15 @@ export function takeCall(): boolean {
   return was;
 }
 
+/** Its panel is drawn again on another page while the focus was inside. */
+export function keepCall(): void {
+  called = state.open;
+}
+
 /** `silent`: the focus goes to the next page, not back to the button. */
 export function hideErasmo(silent = false): void {
   if (!state.open) return;
+  called = false;
   set({ open: false });
   // It has no opener when the page was loaded with it already open.
   const back = opener?.isConnected

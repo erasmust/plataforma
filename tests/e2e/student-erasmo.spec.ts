@@ -119,6 +119,19 @@ test("answers beside the page, with its quotes, and survives a change of page", 
   await expect(opener(page)).toBeFocused();
 });
 
+test("keeps the focus when the next page draws it again", async ({ page }) => {
+  await demoStudent(page);
+  await page.goto("/estudiante");
+  await opener(page).click();
+  await field(page).fill("ajustes");
+  await page.keyboard.press("Enter");
+  const link = column(page).getByRole("link", { name: /Ajustes/ });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expectPath(page, "/cuenta/seguridad");
+  await expect(field(page)).toBeFocused();
+});
+
 test("the search passes a question on, and stays a search for the rest", async ({
   page,
 }) => {
