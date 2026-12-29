@@ -369,6 +369,13 @@ export type VerifiedSourceTargetManifest =
   | UrjcBatchVerificationManifest
   | UamOfferVerificationManifest;
 
+/** Guides with a good reading whose last visit did not get another one. */
+function failedVisits(guides: readonly GuideInspection[]): number {
+  return guides.filter(
+    ({ capture, lastAttempt }) => capture && lastAttempt?.outcome === "failed",
+  ).length;
+}
+
 function emitGuideVerificationLogs(
   log: Logger | undefined,
   eventName: string,
@@ -395,6 +402,8 @@ function emitGuideVerificationLogs(
       needsReview: guide.extraction?.qualityReport.needsReview ?? null,
       inReviewQueue: guide.review?.inReviewQueue ?? false,
       latestDecision: guide.review?.latestDecision ?? null,
+      lastVisit: guide.lastAttempt?.outcome ?? null,
+      lastVisitError: guide.lastAttempt?.errorCode ?? null,
       blockingReasons:
         guide.blockingReasons.length > 0
           ? guide.blockingReasons.join("|")
@@ -651,6 +660,7 @@ export async function verifyConfiguredSourceTargets(
         maxFragments: manifest.qualitySummary.fragmentCountRange?.max ?? null,
         allCleanReady: manifest.allCleanReady,
         allPendingInReviewQueue: manifest.allPendingInReviewQueue,
+        lastVisitFailed: failedVisits(manifest.guides),
       });
 
       emitGuideVerificationLogs(
@@ -721,6 +731,7 @@ export async function verifyConfiguredSourceTargets(
       maxFragments: manifest.qualitySummary.fragmentCountRange?.max ?? null,
       allCleanReady: manifest.allCleanReady,
       allPendingInReviewQueue: manifest.allPendingInReviewQueue,
+      lastVisitFailed: failedVisits(manifest.guides),
     });
 
     emitGuideVerificationLogs(

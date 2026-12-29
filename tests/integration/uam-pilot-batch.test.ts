@@ -1029,6 +1029,8 @@ describe("UAM pilot batch automation (I1-09, FU-02)", () => {
     // guide is asked for again when its turn comes.
     expect(await captures(visited[1])).toHaveLength(1);
     expect(m3?.counts).toMatchObject({ extracted: 3, readyForReview: 3 });
+    expect(JSON.stringify(logs)).toContain('"lastVisitFailed":1');
+    expect(JSON.stringify(logs)).toContain("GUIDE_TEXT_MISSING");
     currentClockMs = Date.now() + 62 * DAY_MS;
     await runOneCycle();
     expect(
