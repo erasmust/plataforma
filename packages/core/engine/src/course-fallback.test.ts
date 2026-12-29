@@ -1432,6 +1432,46 @@ describe("courses that an analysis recommends one by one", () => {
   });
 });
 
+describe("what still has something in the way", () => {
+  const graphs = (free: Record<string, Guide>, d1: Guide = {}) =>
+    semesterFallback(
+      semester(
+        { o1: { subject: "graphs", title: "Teoría de grafos" } },
+        { d1, ...free },
+        [[["o1"], ["d1"]]],
+        { balance: { maximum: "1", system: "ECTS" } },
+      ),
+    );
+  const same = { subject: "graphs", title: "Teoría de grafos" } as const;
+
+  it.each([
+    ["a language out of the profile", { languages: ["Noruego"] }],
+    ["an unknown language", { languages: [] }],
+    ["an unknown period", { period: "desconocido" as const }],
+  ])("%s goes behind, however close the guide is", (_, doubt) => {
+    const f = graphs(
+      { x: { ...same, ...doubt }, y: { subject: "graphs", title: "Otra" } },
+      { languages: ["Inglés", "Noruego"] },
+    ).courses[0];
+    expect(f?.alternatives.map((a) => a.courses[0]?.courseId)).toEqual([
+      "y",
+      "x",
+    ]);
+    expect(f?.reserve?.courses[0]?.courseId).toBe("y");
+    // Also behind one that asks for the exception on the totals.
+    const g = graphs(
+      { x: { ...same, ...doubt }, y: { subject: "graphs", credits: "7" } },
+      { languages: ["Inglés", "Noruego"] },
+    ).courses[0];
+    expect(g?.reserve?.courses[0]?.courseId).toBe("y");
+  });
+
+  it("is kept in reserve when there is nothing else", () => {
+    const f = graphs({ x: { ...same, languages: [] } }).courses[0];
+    expect(f?.reserve?.courses[0]?.courseId).toBe("x");
+  });
+});
+
 describe("in any semester", () => {
   /** Small deterministic generator: the same cases in every run. */
   function random(seed: number) {

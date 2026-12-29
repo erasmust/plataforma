@@ -952,10 +952,27 @@ function totalsTier(a: FallbackAlternative): 0 | 1 | 2 {
   return doubt.balance.state === "fuera" ? 2 : 1;
 }
 
+/** Doubts that may leave the replacement out: it cannot be counted on yet. */
+const OPEN = new Set<FallbackDoubt["code"]>([
+  "periodo_desconocido",
+  "tu_periodo_desconocido",
+  "otro_semestre",
+  "anual",
+  "idioma_desconocido",
+  "idioma_fuera",
+  "norma",
+]);
+const isOpen = (a: FallbackAlternative) =>
+  totalsTier(a) === 2 || a.doubts.some((d) => OPEN.has(d.code));
+
+/** Behind goes what has something in the way, and in each half the totals. */
+const USE_TIERS = [0, 1, 2, 3, 4] as const;
+const useTier = (a: FallbackAlternative) => totalsTier(a) + (isOpen(a) ? 2 : 0);
+
 /** What the student could go on with first; `sort` keeps the rest as it was. */
 const byUse = (a: FallbackAlternative, b: FallbackAlternative) =>
   STRENGTH[a.strength] - STRENGTH[b.strength] ||
-  totalsTier(a) - totalsTier(b) ||
+  useTier(a) - useTier(b) ||
   Number(!a.keepsSemesterCredits) - Number(!b.keepsSemesterCredits);
 
 const sameCourses = (keys: readonly string[]) => [...keys].sort().join("+");
@@ -1298,14 +1315,14 @@ function fallbackOf(
  * One replacement for each course, and no course for two: if two fall, both
  * plans still hold. It gives a reserve to as many courses as single
  * replacements allow (augmenting paths), and only then tries the pairs. Those
- * that leave the totals of the agreement as the rule asks go first, however
- * close the others are.
+ * with nothing in the way of their language, their period or the totals of the
+ * agreement go first, however close the others are.
  */
 function keepReserves(courses: readonly CourseFallback[]): CourseFallback[] {
   const options = courses.map((c) =>
     c.alternatives
       .filter((a) => a.strength !== "parcial")
-      .sort((a, b) => totalsTier(a) - totalsTier(b)),
+      .sort((a, b) => useTier(a) - useTier(b)),
   );
   const single = options.map((list) =>
     list.filter((a) => a.courses.length === 1),
@@ -1316,7 +1333,7 @@ function keepReserves(courses: readonly CourseFallback[]): CourseFallback[] {
   const assign = (index: number, tier: number, tried: Set<string>): boolean => {
     for (const option of single[index] ?? []) {
       const [key] = keysOf(option);
-      if (!key || tried.has(key) || totalsTier(option) > tier) continue;
+      if (!key || tried.has(key) || useTier(option) > tier) continue;
       tried.add(key);
       const other = holder.get(key);
       if (other !== undefined && !assign(other, tier, tried)) continue;
@@ -1333,7 +1350,7 @@ function keepReserves(courses: readonly CourseFallback[]): CourseFallback[] {
       n: single[index]?.length ?? 0,
     }))
     .sort((a, b) => a.n - b.n || (a.key < b.key ? -1 : Number(a.key > b.key)));
-  for (const tier of [0, 1, 2])
+  for (const tier of USE_TIERS)
     for (const { index } of order)
       if (!given.has(index)) assign(index, tier, new Set());
   for (const { index } of order) {
@@ -1403,19 +1420,6 @@ export type SemesterResilience = {
   /** Cases that could not be checked: neither kept nor lost. */
   unknown: number;
 };
-
-/** Doubts that may leave the replacement out: it cannot be counted on yet. */
-const OPEN = new Set<FallbackDoubt["code"]>([
-  "periodo_desconocido",
-  "tu_periodo_desconocido",
-  "otro_semestre",
-  "anual",
-  "idioma_desconocido",
-  "idioma_fuera",
-  "norma",
-]);
-const isOpen = (a: FallbackAlternative) =>
-  totalsTier(a) === 2 || a.doubts.some((d) => OPEN.has(d.code));
 
 /**
  * «Conserva 30 ECTS en 4 de 5 casos»: a count of the cases that were checked,
