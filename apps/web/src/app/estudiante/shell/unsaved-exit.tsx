@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button";
+import { useInterruption } from "../../../lib/session-ended";
 import { guardExits, type Leave } from "./exit-guard";
 
 /**
@@ -24,6 +25,8 @@ export function UnsavedExit({
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const [leave, setLeave] = useState<{ go: Leave } | null>(null);
+  // Its notice covers the page: the question waits until the session is back.
+  const interrupted = useInterruption() !== null;
   const [failed, setFailed] = useState(0);
   const release = useRef<(() => void) | null>(null);
 
@@ -42,7 +45,7 @@ export function UnsavedExit({
   }, [when, router, failed]);
 
   useEffect(() => {
-    if (!leave || saving) return;
+    if (!leave || saving || interrupted) return;
     if (when) {
       if (!dialog.current?.open) dialog.current?.showModal();
       return;
@@ -51,7 +54,7 @@ export function UnsavedExit({
     dialog.current?.close();
     setLeave(null);
     void Promise.resolve(leave.go()).catch(() => {});
-  }, [leave, saving, when]);
+  }, [leave, saving, when, interrupted]);
 
   function stay() {
     setLeave(null);
@@ -88,11 +91,13 @@ export function UnsavedExit({
         {t("unsavedBody")}
       </p>
       <div className="mt-5 flex flex-wrap justify-end gap-3">
-        <Button type="button" variant="outline" onClick={stay}>
+        {/* First, so that it is the one with the focus when it opens. */}
+        <Button type="button" onClick={stay}>
           {t("unsavedStay")}
         </Button>
         <Button
           type="button"
+          variant="outline"
           onClick={() => {
             const go = leave?.go;
             setLeave(null);
