@@ -765,7 +765,6 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       "<h4>Equipo docente</h4><h4>Teoría</h4><p>Persona Reservada</p>",
       "<h4>Profesorado</h4><p>dato</p><h4>Grupo 1</h4><p>Persona Reservada</p>",
       "<h4>Profesorado</h4><h4>Persona Reservada, lunes</h4>",
-      "<h4>Profesora: Persona</h4><h4>Reservada</h4>",
       "<h4>Coordinadora</h4><h4>Reservada</h4>",
     ])("withholds a possible person and asks for review: %s", async (block) => {
       const output = await extract(`<p>Programa</p>${block}`);
@@ -775,6 +774,44 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       );
       expect(output.qualityReport.reasons).toContain(
         "doubtful:contents:pasted_headings",
+      );
+    });
+
+    // The surname does not say whose it is. Only the line before does.
+    it.each([
+      "<h4>Profesora: Persona</h4><h4>Reservada</h4>",
+      "<h4>Profesora: Persona</h4><p>Reservada</p>",
+      "<p>Profesora: Persona</p><p>Reservada de la Reservada</p>",
+      "<p>Profesora: Persona<br>Reservada</p>",
+      "<h4>Coordinador: Persona</h4><div>Reservada</div>",
+      "<h4>Profesora: Persona</h4><ul><li>Reservada Reservada</li></ul>",
+      "<h4>Profesora: Persona Reservada</h4><p>Reservada</p>",
+      "<h4>Profesora</h4><p>Persona</p><p>Reservada</p>",
+      "<p>Profesora: Persona</p><p>Reservada</p><p>Reservada</p>",
+    ])("withholds the rest of a name in the next block: %s", async (block) => {
+      const output = await extract(
+        `<p>Programa</p>${block}<p>Tema 2. Grafos</p>`,
+      );
+      expect(output.fields.contents).toBe("Programa\nTema 2. Grafos");
+      expect(JSON.stringify(output)).not.toMatch(/Persona|Reservada/);
+      expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
+    it("asks for review when prose follows a staff line", async () => {
+      const output = await extract(
+        "<p>Profesora: Persona</p><p>Se estudian los grafos dirigidos.</p>",
+      );
+      expect(output.fields.contents).toBe("Se estudian los grafos dirigidos.");
+      expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
+    it("needs no review when a numbered topic follows a staff line", async () => {
+      const output = await extract(
+        "<p>Profesora: Persona</p><p>Tema 1. Grafos dirigidos</p>",
+      );
+      expect(output.fields.contents).toBe("Tema 1. Grafos dirigidos");
+      expect(output.qualityReport.reasons).not.toContain(
+        "ambiguous_name_boundary",
       );
     });
 

@@ -6,6 +6,7 @@ import {
   parseHtmlDocument,
 } from "../extraction/html-parser.ts";
 import {
+  isWrappedNamePart,
   sanitizeDocumentPii,
   scrubPiiText,
   sumPiiBreakdown,
@@ -35,7 +36,7 @@ export const UAM_MIN_INTERVAL_SECONDS = 5;
 export const UAM_DEFAULT_BASE_URL =
   "https://secretaria-virtual.uam.es/doa/consultaPublica";
 export const UAM_LEGAL_NOTICE_URL = "https://www.uam.es/uam/aviso-legal";
-export const UAM_NORMALIZER_VERSION = "uam-sigma-html-norm@1.4.2";
+export const UAM_NORMALIZER_VERSION = "uam-sigma-html-norm@1.4.3";
 
 const UAM_PII_PARAM_NAME_PATTERN =
   /(?:docent|profesor|coord|email|mail|telef|phone|persona|usuario|teacher|lecturer)/i;
@@ -201,7 +202,7 @@ const uamSubsections: SubsectionRules = {
  */
 export const uamExtractionProfile: ConnectorExtractionProfile = {
   profileId: UAM_CONNECTOR_ID,
-  version: "1.6.0",
+  version: "1.7.0",
   format: "html",
   originalHtmlAnchors: true,
   compactInlineImages: true,
@@ -244,6 +245,13 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
       UAM_PERSONAL_ROLE_LABEL,
     ],
     htmlNameLabels: [UAM_PERSONAL_NAME_LABEL],
+    htmlWrappedName: {
+      // One capitalized word is enough here: a staff line comes just before.
+      mayBeName: (line) =>
+        isWrappedNamePart(line) &&
+        (mayBeName(line) || /^\p{Lu}\S*$/u.test(line)),
+      independent: new RegExp(`^\\d|${UAM_TOPIC_LABEL.source}`, "iu"),
+    },
     // This narrow exception applies inside a possible contact column only.
     // Keep an ambiguous row label for review without copying free text.
     htmlTeachingRows: {
