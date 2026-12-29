@@ -97,7 +97,7 @@ function RuleCourses({
   }
   return (
     <details className="group text-xs text-ink-2">
-      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-accent-text hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6 [&::-webkit-details-marker]:hidden">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-accent-text hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-6 [&::-webkit-details-marker]:hidden">
         <svg
           width="10"
           height="10"
@@ -513,7 +513,7 @@ async function Detail({
             <h2
               id={DETAIL_HEADING_ID}
               tabIndex={-1}
-              className="scroll-mt-20 font-display text-[25px] leading-[1.2] font-semibold [overflow-wrap:anywhere] text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="scroll-mt-20 font-display text-[25px] leading-[1.2] font-semibold [overflow-wrap:anywhere] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {row.name}
             </h2>
@@ -805,7 +805,7 @@ async function ExplorerScreen({
           <h2
             id="resultados"
             tabIndex={-1}
-            className="sr-only font-display text-lg font-bold text-foreground focus:not-sr-only focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            className="sr-only font-display text-lg font-bold text-foreground focus:not-sr-only focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           >
             {t("count", { count: view.rows.length })}
           </h2>

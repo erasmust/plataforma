@@ -212,7 +212,7 @@ export function LandingHeader({
             <Link
               href="/registro"
               onClick={closeForNavigation}
-              className="inline-flex h-[35px] items-center justify-center rounded-full border border-action bg-action px-4 text-xs font-medium text-on-action transition-[transform,translate,color,background-color,border-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-action-hover hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              className="relative inline-flex h-[35px] after:absolute after:inset-x-0 after:-inset-y-[6px] items-center justify-center rounded-full border border-action bg-action px-4 whitespace-nowrap max-[359px]:px-3 text-xs font-medium text-on-action transition-[transform,translate,color,background-color,border-color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:border-action-hover hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
               {t("navSignUp")}
             </Link>
@@ -225,7 +225,7 @@ export function LandingHeader({
               aria-label={drawerOpen ? t("closeMenu") : t("openMenu")}
               onClick={() => setDrawerOpen((open) => !open)}
               className={cn(
-                "relative inline-flex h-[35px] w-12 cursor-pointer items-center justify-center rounded-full border transition-[transform,translate,scale,opacity,width,border-color,background-color,color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
+                "relative inline-flex h-[35px] w-12 after:absolute after:inset-x-0 after:-inset-y-[6px] cursor-pointer items-center justify-center rounded-full border transition-[transform,translate,scale,opacity,width,border-color,background-color,color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring",
                 transparentOverHero
                   ? "border-foreground/70 bg-background/35 text-foreground hover:border-foreground hover:bg-background/55"
                   : "border-border-strong bg-background text-foreground hover:border-action hover:bg-stone",

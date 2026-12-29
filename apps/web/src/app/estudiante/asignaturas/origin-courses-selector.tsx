@@ -49,7 +49,7 @@ type ModalState =
 type SaveErrorKind = "generic" | "reference" | "conflict" | null;
 
 const LINK_CLASS =
-  "inline-flex min-h-11 min-w-11 items-center rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 md:min-h-6 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 min-w-11 items-center rounded-sm text-sm font-semibold text-accent-text underline underline-offset-4 md:pointer-fine:min-h-6 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 function SearchIcon() {
   return (
@@ -583,7 +583,7 @@ export function OriginCoursesSelector({
         aria-label={t("removeCourseAria", { title: item.title })}
         onClick={() => removeFromSummary(item.courseId)}
         disabled={saving}
-        className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-lg leading-none text-accent-text hover:bg-stone focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:size-9"
+        className="-mr-2 grid size-11 shrink-0 place-items-center rounded-full text-lg leading-none text-accent-text hover:bg-stone focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:opacity-50 md:pointer-fine:size-9"
       >
         ×
       </button>
@@ -707,7 +707,7 @@ export function OriginCoursesSelector({
                 type="button"
                 variant="outline"
                 onClick={() => window.location.reload()}
-                className="min-h-11 md:min-h-10"
+                className="min-h-11 md:pointer-fine:min-h-10"
               >
                 {t("reloadButton")}
               </Button>
@@ -978,7 +978,7 @@ export function OriginCoursesSelector({
                                   event.currentTarget,
                                 )
                               }
-                              className="grid size-11 place-items-center rounded-full text-accent-text hover:bg-surface md:size-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                              className="grid size-11 place-items-center rounded-full text-accent-text hover:bg-surface md:pointer-fine:size-9 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                               <GuideFileIcon />
                             </button>

@@ -172,6 +172,31 @@ test.describe("study plan (M6-25)", () => {
     await expect(page).toHaveURL(/\/estudiante\/propuestas\/[0-9a-f-]{36}$/);
   });
 
+  test("without seeing the ribbons nor using a mouse, a change says what it joined and keeps the place", async ({
+    page,
+  }) => {
+    await openPlan(page);
+    const course = page.getByRole("main").getByRole("link", {
+      name: /^Redes I/,
+    });
+    await expect(course).toHaveAccessibleName(/Sin unir$/);
+    const title = aside(page).getByRole("heading", { level: 2 });
+    await aside(page)
+      .getByRole("button", { name: "Unir con Reti di Calcolatori" })
+      .focus();
+    await page.keyboard.press("Enter");
+    await expect(course).toHaveAccessibleName(/Unida con Reti di Calcolatori$/);
+    await expect(
+      page.getByRole("main").getByRole("link", { name: /^Reti di Calc/ }),
+    ).toHaveAccessibleName(/Unida con Redes I$/);
+    // The button is gone with the offer: the course takes the focus.
+    await expect(title).toBeFocused();
+    await status(page).getByRole("button", { name: "Deshacer" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(course).toHaveAccessibleName(/Sin unir$/);
+    await expect(page.locator("body")).not.toBeFocused();
+  });
+
   test("a course is joined by dragging its port onto another one", async ({
     page,
   }) => {
@@ -581,6 +606,12 @@ test.describe("study plan (M6-25)", () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(1)).toContainText("Sistemas Operativos");
     await expect(rows.nth(1)).toContainText("Recomendada");
+    // Stacked on a phone, each course still says on which side it is.
+    const side = rows.nth(1).getByText("Lo que cursaría en destino");
+    await expect(side).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(side).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(
       sheet.getByText(/^Guías docentes de Bolonia \(demostración\)/),
     ).toBeVisible();

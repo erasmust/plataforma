@@ -18,7 +18,7 @@ const DIFFERENCE_TEXT = {
 } as const;
 
 const pill =
-  "flex min-h-11 items-center gap-2 rounded-md px-3 text-sm md:min-h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "flex min-h-11 items-center gap-2 rounded-md px-3 text-sm md:pointer-fine:min-h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export async function ProposalTabs({ frame }: { frame: ProposalFrame }) {
   const t = await getTranslations("StudentProposalFrame");

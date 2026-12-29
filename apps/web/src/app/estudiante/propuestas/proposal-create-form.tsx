@@ -307,7 +307,7 @@ export function ProposalCreateForm({
       <Button
         type="submit"
         disabled={submitting || !destinationId}
-        className="min-h-11 self-start md:min-h-10"
+        className="min-h-11 self-start md:pointer-fine:min-h-10"
       >
         {submitting ? t("createSubmitting") : t("createSubmit")}
       </Button>

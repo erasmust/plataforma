@@ -107,6 +107,13 @@ export function DocumentDetail({
           </span>
         </h2>
         <p className="mt-1.5 text-muted-foreground">{item.title}</p>
+        {item.behind ? (
+          <p className="mt-3 text-sm text-pretty text-status-conditional">
+            {item.behind.kind === "newer"
+              ? t("behindNewer", { number: item.behind.number })
+              : t("behindChanged")}
+          </p>
+        ) : null}
         {item.proposalHref ? (
           <Link href={item.proposalHref} className={`mt-1 ${TEXT_LINK}`}>
             {t("openProposal")}

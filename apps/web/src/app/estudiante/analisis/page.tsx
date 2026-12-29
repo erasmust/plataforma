@@ -21,6 +21,7 @@ import {
   analysisList,
   type ListStatus,
   latestByDestination,
+  suggestedDestination,
 } from "./_motor/list";
 import { provenTotalsFor } from "./_motor/proven-totals";
 import { ReanalyzeButton } from "./_motor/reanalyze-button";
@@ -299,7 +300,7 @@ async function AnalysisList({
             <p className="text-pretty text-ink-2">{ta("noContextBody")}</p>
             <Link
               href="/estudiante/contexto"
-              className="inline-flex min-h-11 items-center self-start rounded-sm font-medium md:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center self-start rounded-sm font-medium md:pointer-fine:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {ta("configureContextLink")}
             </Link>
@@ -311,13 +312,16 @@ async function AnalysisList({
             </p>
             <Link
               href="/estudiante/asignaturas"
-              className="inline-flex min-h-11 items-center self-start rounded-sm font-medium md:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="inline-flex min-h-11 items-center self-start rounded-sm font-medium md:pointer-fine:min-h-6 text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {ta("chooseCoursesLink")}
             </Link>
           </div>
         ) : destinationOptions.length > 0 ? (
-          <AnalysisRequestForm destinations={destinationOptions} />
+          <AnalysisRequestForm
+            destinations={destinationOptions}
+            suggested={suggestedDestination(destinationOptions, analyses)}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">
             {ta("noDestinations")}

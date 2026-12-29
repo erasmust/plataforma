@@ -43,7 +43,7 @@ const FOCUS =
 function Thumb({ name, quiet = false }: { name: string; quiet?: boolean }) {
   return (
     <span
-      className={`h-11 w-[52px] shrink-0 overflow-hidden rounded-[5px] md:h-10 [&_svg]:size-5 md:@max-[860px]/dest:hidden ${quiet ? "opacity-75 saturate-[.35]" : ""}`}
+      className={`h-11 w-[52px] shrink-0 overflow-hidden rounded-[5px] md:pointer-fine:h-10 [&_svg]:size-5 md:@max-[860px]/dest:hidden ${quiet ? "opacity-75 saturate-[.35]" : ""}`}
     >
       <DestinationArt name={name} />
     </span>
@@ -71,7 +71,7 @@ async function DestinationLink({
     >
       <Thumb name={row.name} quiet={quiet} />
       <span className="flex min-w-0 flex-col">
-        <span className="text-base leading-snug font-semibold wrap-break-word text-foreground underline-offset-4 group-hover:underline max-md:text-[17px] md:@max-[720px]/dest:text-sm">
+        <span className="text-base leading-snug font-semibold wrap-break-word max-md:hyphens-auto text-foreground underline-offset-4 group-hover:underline max-md:text-[17px] md:@max-[720px]/dest:text-sm md:@max-[720px]/dest:tracking-tight">
           {row.name}
         </span>
         <span className="text-xs text-muted-foreground md:@max-[720px]/dest:sr-only">
@@ -111,15 +111,17 @@ function RowHead({
 }
 
 const headCell =
-  "border-b px-2 pt-2 pb-2.5 text-left align-top text-sm md:@max-[860px]/dest:px-1.5 md:@max-[860px]/dest:text-[13px] font-semibold text-foreground";
+  "border-b px-2 pt-2 pb-2.5 text-left align-top text-sm md:@max-[860px]/dest:px-1.5 md:@max-[760px]/dest:px-1 md:@max-[860px]/dest:text-[13px] font-semibold text-foreground";
 const cell =
-  "md:border-b md:px-2 md:@max-[860px]/dest:px-1.5 md:py-1.5 md:align-middle";
+  "md:border-b md:px-2 md:@max-[860px]/dest:px-1.5 md:@max-[760px]/dest:px-1 md:py-1.5 md:align-middle";
 /** Columns that go when there is no room for them. */
 const PLACES = "md:@max-[900px]/dest:hidden";
 const STAY = "@max-[1020px]/dest:hidden";
 
+const SORT_HINT = "explorer-sort-hint";
+
 /** Heading of a column: a link that orders by it or turns it round. */
-async function SortHead({
+function SortHead({
   sort,
   view,
   path,
@@ -134,7 +136,6 @@ async function SortHead({
   children: ReactNode;
   note?: ReactNode;
 }) {
-  const t = await getTranslations("StudentExplorer");
   const { query } = view;
   const on = query.sort === sort;
   // Names go up from A; every other column goes down from the most.
@@ -151,9 +152,9 @@ async function SortHead({
         href={sortHref(path, query, sort)}
         scroll={false}
         replace
+        aria-describedby={SORT_HINT}
         className={`group inline-flex max-md:hidden min-h-6 max-w-full items-start gap-1 rounded-sm underline-offset-4 hover:underline ${FOCUS}`}
       >
-        <span className="sr-only">{t("sortBy")} </span>
         <span className="line-clamp-3 min-w-0 wrap-break-word">{children}</span>
         {on ? (
           <Icon
@@ -187,6 +188,10 @@ export async function FitTable({
   const sorted = { view, path };
   return (
     <div className="md:overflow-x-auto md:border-t">
+      {/* Described and not named by it: a reader repeats the name on each cell. */}
+      <span id={SORT_HINT} hidden>
+        {t("sortHint")}
+      </span>
       <table
         aria-label={t("tableLabel")}
         className="block w-full md:table md:border-separate md:border-spacing-0"
@@ -252,7 +257,7 @@ export async function FitTable({
               <tr
                 key={row.id}
                 data-glide={row.id}
-                className={`grid grid-cols-5 gap-x-1.5 rounded-lg border bg-surface px-3.5 pt-3 pb-2.5 md:table-row md:bg-transparent ${row.selected ? "border-action" : ""}`}
+                className={`grid grid-cols-6 gap-x-2.5 rounded-lg border bg-surface px-3.5 pt-3 pb-2.5 md:table-row md:bg-transparent ${row.selected ? "border-action" : ""}`}
               >
                 <th
                   scope="row"
@@ -289,11 +294,11 @@ export async function FitTable({
                     return (
                       <td
                         key={c.courseId}
-                        className={`flex min-w-0 flex-col py-1.5 md:table-cell ${cell} ${tone || (query.must.includes(c.courseId) ? "md:bg-accent-soft" : "")}`}
+                        className={`col-span-2 flex min-w-0 flex-col py-1.5 max-md:*:last:mt-auto max-[359px]:col-span-3 md:table-cell ${cell} ${tone || (query.must.includes(c.courseId) ? "md:bg-accent-soft" : "")}`}
                       >
                         <span
                           aria-hidden="true"
-                          className="truncate text-xs text-muted-foreground md:hidden"
+                          className="line-clamp-2 text-xs wrap-break-word text-muted-foreground md:hidden"
                         >
                           {title}
                         </span>
@@ -310,11 +315,13 @@ export async function FitTable({
                     );
                   })
                 )}
-                <td className={`col-span-3 self-center pt-2 ${cell} ${tone}`}>
+                <td
+                  className={`col-span-3 self-center pt-2 max-md:col-start-1 ${cell} ${tone}`}
+                >
                   <Figure row={row} />
                 </td>
                 <td
-                  className={`col-span-2 self-center pt-2 text-sm max-md:text-right ${cell} ${tone} ${PLACES}`}
+                  className={`col-span-3 self-center pt-2 text-sm max-md:text-right ${cell} ${tone} ${PLACES}`}
                 >
                   {row.status === "sin_oferta" ? (
                     <span className="text-muted-foreground">

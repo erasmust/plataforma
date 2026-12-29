@@ -143,3 +143,12 @@ export function analysisList(input: AnalysisListInput): AnalysisListRow[] {
     };
   });
 }
+
+/** The destination the form offers first: one without an analysis, if any. */
+export function suggestedDestination(
+  options: readonly { id: string }[],
+  analyses: readonly { destinationInstitutionId: string }[],
+): string | undefined {
+  const analyzed = new Set(analyses.map((a) => a.destinationInstitutionId));
+  return options.find((option) => !analyzed.has(option.id))?.id;
+}

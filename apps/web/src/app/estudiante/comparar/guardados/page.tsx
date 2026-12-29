@@ -140,7 +140,7 @@ async function FinalistCard({
         {a.kind === "sin_analisis" ? (
           <Link
             href={row.href}
-            className={`inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-4 hover:text-accent-text md:min-h-8 ${FOCUS}`}
+            className={`inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-4 hover:text-accent-text md:pointer-fine:min-h-8 ${FOCUS}`}
           >
             {t("open")}
             <span className="sr-only">: {row.name}</span>
@@ -148,7 +148,7 @@ async function FinalistCard({
         ) : (
           <Link
             href={a.href}
-            className={`inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-4 hover:text-accent-text md:min-h-8 ${FOCUS}`}
+            className={`inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline decoration-border-strong underline-offset-4 hover:text-accent-text md:pointer-fine:min-h-8 ${FOCUS}`}
           >
             {t("openAnalysis")}
             <span className="sr-only">: {row.name}</span>

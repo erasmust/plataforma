@@ -21,7 +21,7 @@ async function Destination({ tab }: { tab: DestinationTab }) {
         href={tab.href}
         scroll={false}
         data-select=""
-        className={`flex min-h-10 max-w-full flex-wrap items-center gap-x-[7px] rounded-md bg-accent-soft px-[9px] py-1 font-medium text-foreground transition-colors hover:bg-tint data-[pending-on]:bg-tint md:min-h-[30px] ${FOCUS}`}
+        className={`flex min-h-11 max-w-full flex-wrap items-center gap-x-[7px] rounded-md bg-accent-soft px-[9px] py-1 font-medium text-foreground transition-colors hover:bg-tint data-[pending-on]:bg-tint md:pointer-fine:min-h-[30px] ${FOCUS}`}
       >
         <span className="min-w-0 wrap-break-word">{tab.name}</span>
         {m.kind === "resultado" ? (
@@ -78,7 +78,7 @@ export async function HomeDestinations({ home }: { home: StudentHome }) {
       ) : null}
       <Link
         href={compare?.href ?? EXPLORER_PATH}
-        className={`ml-0.5 inline-flex min-h-10 items-center rounded-sm text-muted-foreground underline-offset-[3px] hover:text-foreground hover:underline md:min-h-[30px] ${FOCUS}`}
+        className={`ml-0.5 inline-flex min-h-11 items-center rounded-sm font-medium text-accent-text underline-offset-[3px] hover:text-accent-hover hover:underline md:pointer-fine:min-h-[30px] ${FOCUS}`}
       >
         {t(compare?.key ?? "addDestination")}
       </Link>

@@ -177,6 +177,11 @@ async function CourseCell({
           {found}{" "}
         </span>
       ) : null}
+      {cell.sharedWith.length > 0 ? (
+        <span className="text-[13px] text-muted-foreground">
+          {t("fitShared", { courses: names.format(cell.sharedWith) })}
+        </span>
+      ) : null}
       {measured ? (
         <CreditTicks credits={course.credits} status={cell.status} />
       ) : null}
@@ -434,6 +439,7 @@ export async function ExplorerComparison({
         JSON.stringify([
           c.status,
           c.titles,
+          c.sharedWith,
           c.questions,
           c.needsReview,
           c.previous,
@@ -562,7 +568,7 @@ export async function ExplorerComparison({
             href={explorerHref(path, q, { onlyChanges: !q.onlyChanges })}
             replace
             scroll={false}
-            className={`flex min-h-11 items-center gap-2.5 rounded-md text-[15px] text-foreground md:min-h-9 ${FOCUS}`}
+            className={`flex min-h-11 items-center gap-2.5 rounded-md text-[15px] text-foreground md:pointer-fine:min-h-9 ${FOCUS}`}
           >
             <span
               aria-hidden="true"
@@ -661,7 +667,7 @@ export async function ExplorerComparison({
                 >
                   <Link
                     href={row.href}
-                    className={`inline-flex min-h-11 items-center rounded-sm text-[19px] leading-[1.15] font-semibold tracking-[-0.03em] [overflow-wrap:anywhere] text-foreground decoration-border-strong underline-offset-4 hover:underline md:min-h-0 md:text-[24px] ${FOCUS}`}
+                    className={`inline-flex min-h-11 items-center rounded-sm text-[19px] leading-[1.15] font-semibold tracking-[-0.03em] hyphens-auto [overflow-wrap:anywhere] text-foreground decoration-border-strong underline-offset-4 hover:underline md:min-h-0 md:text-[24px] ${FOCUS}`}
                   >
                     {row.name}
                   </Link>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { SAVED_PATH } from "../comparar/_explorer/paths";
 import { countryName } from "./country";
 import { DestinationArt } from "./destination-art";
 import {
@@ -120,9 +121,20 @@ export async function HomeSaved({ home }: { home: StudentHome }) {
         <h2 id="guardados" className={BLOCK_TITLE}>
           {t("title")}
         </h2>
-        <Link href={compare.href} className={HEADER_LINK}>
-          {t(compare.key)}
-        </Link>
+        <span className="flex flex-wrap items-baseline gap-x-4">
+          {compare.key === "compare" && cards.length > 2 ? (
+            // Only where some of them are left out.
+            <Link
+              href={SAVED_PATH}
+              className={`${HEADER_LINK} ${cards.length > 3 ? "" : "@min-[600px]/home:hidden"}`}
+            >
+              {t("seeAll", { count: cards.length })}
+            </Link>
+          ) : null}
+          <Link href={compare.href} className={HEADER_LINK}>
+            {t(compare.key)}
+          </Link>
+        </span>
       </div>
       <nav aria-label={tDest("tabsLabel")}>
         <ul className="grid grid-cols-2 gap-3.5 @min-[600px]/home:grid-cols-3 @min-[1130px]/home:gap-5">

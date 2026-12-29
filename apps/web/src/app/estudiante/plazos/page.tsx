@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { type ReactNode, Suspense } from "react";
 import { requireAccess } from "../../../lib/access";
+import { Chevron } from "../propuestas/_frame/chevron";
 import {
   STUDENT_CONTEXT_PATH,
   STUDENT_DEADLINES_PATH,
@@ -93,7 +94,7 @@ function Filters({
                 ? `${STUDENT_DEADLINES_PATH}?destino=${encodeURIComponent(d.id)}`
                 : STUDENT_DEADLINES_PATH
             }
-            className={`inline-flex min-h-11 items-center rounded-[7px] border px-3.5 py-1 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 ${active ? "border-accent-text bg-accent-soft font-semibold text-accent-text" : "hover:bg-stone"}`}
+            className={`inline-flex min-h-11 items-center rounded-[7px] border px-3.5 py-1 text-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pointer-fine:min-h-9 ${active ? "border-accent-text bg-accent-soft font-semibold text-accent-text" : "hover:bg-stone"}`}
           >
             {d.name || t("unknown")}
           </Link>
@@ -104,8 +105,9 @@ function Filters({
   return (
     <>
       <div className="hidden sm:block">{nav}</div>
-      <details key={selected?.id ?? ""} className="sm:hidden">
-        <summary className="w-fit min-h-11 cursor-pointer rounded-md border border-border-control bg-surface px-3 py-2.5 text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <details key={selected?.id ?? ""} className="group sm:hidden">
+        <summary className="flex w-fit min-h-11 cursor-pointer list-none items-center gap-2 rounded-md border border-border-control bg-surface px-3 py-2.5 text-sm font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          <Chevron />
           <span className="sr-only">{t("filter")} </span>
           {selected ? selected.name || t("unknown") : t("all")}
         </summary>

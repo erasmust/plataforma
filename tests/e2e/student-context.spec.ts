@@ -625,9 +625,7 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
 
       // Navigate to /estudiante/comparar and confirm the empty-context alert is gone.
       await page.goto("/estudiante/comparar");
-      await expect(
-        page.getByText("Configura primero tu contexto académico"),
-      ).toHaveCount(0);
+      await expect(page.getByText("Completa primero tu perfil")).toHaveCount(0);
 
       // Return to /estudiante/contexto, verify confirming university change warns about selected courses, then self-delete.
       await page.goto(CONTEXT_PATH);
@@ -653,6 +651,11 @@ test.describe("student profile onboarding and context UI (I2-08, M6-12)", () => 
           level: 1,
         }),
       ).toBeVisible();
+      // The answers say what is missing to whoever comes to them by keyboard.
+      await page.getByRole("button", { name: "Ver resumen" }).click();
+      await expect(
+        page.getByRole("group", { name: "¿Qué titulación estudias?" }),
+      ).toHaveAccessibleDescription("Elige una opción para continuar.");
       await page
         .getByRole("radio", { name: new RegExp(`Grado Beta Uno ${suffix}`) })
         .check();

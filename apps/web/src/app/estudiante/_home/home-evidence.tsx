@@ -25,7 +25,7 @@ const KNOWN_REASONS = new Set([
 ]);
 
 const linkClass =
-  "inline-flex min-h-11 items-center rounded-sm text-xs font-medium md:min-h-6 text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex min-h-11 items-center rounded-sm text-xs font-medium md:pointer-fine:min-h-6 text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 async function SourceLink({ href, label }: { href: string; label: string }) {
   const t = await getTranslations("StudentHomeEvidence");
@@ -299,7 +299,7 @@ export async function HomeEvidence({
       <h3
         id="evidencia"
         tabIndex={-1}
-        className="scroll-mt-6 font-display text-lg font-bold text-balance text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="scroll-mt-6 font-display text-lg font-bold text-balance text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {ev.kind === "bloque" ? (
           <>

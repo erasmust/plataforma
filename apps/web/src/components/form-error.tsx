@@ -49,7 +49,7 @@ export function FormErrorSummary({
         {errors.link ? (
           <Link
             href={errors.link.href}
-            className="inline-flex min-h-11 items-center underline underline-offset-4 md:min-h-6"
+            className="inline-flex min-h-11 items-center underline underline-offset-4 md:pointer-fine:min-h-6"
           >
             {errors.link.label}
           </Link>

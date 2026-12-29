@@ -43,13 +43,9 @@ export function DestinationInterestToggle({
           disabled={board.busy(item.id)}
           data-interest=""
           aria-pressed={interestId !== null}
-          aria-label={t(
-            interestId ? "removeInterestNamed" : "addInterestNamed",
-            {
-              destination: item.name,
-            },
-          )}
-          className="flex size-11 items-center justify-center rounded-md text-accent-text hover:bg-stone md:h-9 md:w-8 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          // The same name saved or not: `aria-pressed` says which.
+          aria-label={t("interestNamed", { destination: item.name })}
+          className="flex size-11 items-center justify-center rounded-md text-accent-text hover:bg-stone md:pointer-fine:h-9 md:pointer-fine:w-8 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <Icon
             name="bookmark"
@@ -67,7 +63,7 @@ export function DestinationInterestToggle({
         type="button"
         size="sm"
         variant="outline"
-        className="min-h-11 bg-surface px-3.5 md:min-h-9"
+        className="min-h-11 bg-surface px-3.5 md:pointer-fine:min-h-9"
         onClick={handleClick}
         disabled={board.busy(item.id)}
       >

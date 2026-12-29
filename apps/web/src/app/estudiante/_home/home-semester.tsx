@@ -123,10 +123,11 @@ async function CreditRing({
               type="button"
               data-link-status={s.kind}
               aria-pressed="false"
-              className="flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-sm px-1.5 text-left text-muted-foreground hover:bg-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent-text md:min-h-7"
+              className="flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-sm px-1.5 text-left text-muted-foreground hover:bg-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-accent-soft aria-pressed:font-semibold aria-pressed:text-accent-text md:pointer-fine:min-h-7"
             >
               <span
                 aria-hidden="true"
+                data-swatch=""
                 className="size-2 shrink-0 rounded-full"
                 style={{ background: SEGMENT_COLOR[s.kind] }}
               />

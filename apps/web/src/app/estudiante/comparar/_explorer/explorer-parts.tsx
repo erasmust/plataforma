@@ -36,10 +36,10 @@ const STATUS: Record<
 };
 
 export const chip =
-  "inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9";
+  "inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-9";
 
 export const buttonClass =
-  "inline-flex min-h-11 items-center justify-center rounded-md px-3.5 py-1 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9";
+  "inline-flex min-h-11 items-center justify-center rounded-md px-3.5 py-1 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-9";
 /** One main action per screen. */
 export const primaryButton = "bg-action text-on-action hover:bg-action-hover";
 export const quietButton =
@@ -49,7 +49,7 @@ export const linkClass =
   "rounded-sm font-medium text-accent-text underline underline-offset-2 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** The same link standing alone: 44 px on a phone, never under 24. */
-export const targetLink = `${linkClass} inline-flex min-h-11 items-center md:min-h-6`;
+export const targetLink = `${linkClass} inline-flex min-h-11 items-center md:pointer-fine:min-h-6`;
 
 export async function Status({ status }: { status: ExplorerStatus }) {
   const t = await getTranslations("StudentExplorer");
@@ -100,7 +100,7 @@ export async function Figure({
   if (a.kind !== "resultado")
     return size === "large" ? (
       <span className="flex flex-col gap-1.5">
-        <span className="text-[22px] leading-tight font-semibold tracking-[-0.03em] text-foreground md:text-[30px]">
+        <span className="text-[22px] leading-tight font-semibold tracking-[-0.03em] text-foreground lg:text-[30px]">
           {t("analysis", { kind: a.kind })}
         </span>
         <span className="text-sm text-pretty text-muted-foreground">
@@ -218,7 +218,6 @@ export async function FitStatus({
   // Nothing found is a word, not an empty measure.
   const ticks =
     cell.status !== "sin_cubrir" && hasTicks(credits) ? credits : null;
-  const measured = cell.status in TICK;
   const doubt = cell.status === "condicional" || cell.doubts > 0;
   const body = (
     <>
@@ -231,13 +230,14 @@ export async function FitStatus({
           {doubt ? (
             <span
               aria-hidden="true"
+              data-swatch=""
               className="size-1.5 rounded-full bg-status-conditional"
             />
           ) : null}
         </span>
       ) : null}
       <span
-        className={`text-xs ${measured && ticks && compact ? "max-md:sr-only md:@max-[860px]/dest:sr-only" : ""} ${cell.status === "condicional" ? "text-status-conditional" : "text-muted-foreground"}`}
+        className={`text-xs ${cell.status === "condicional" ? "text-status-conditional" : "text-muted-foreground"}`}
       >
         {t("fitStatus", { value: cell.status })}
         {cell.doubts > 0 ? (
@@ -262,7 +262,7 @@ export async function FitStatus({
     </>
   );
   const className =
-    "flex min-h-11 flex-col items-start justify-center md:min-h-9";
+    "flex min-h-11 flex-col items-start justify-center md:pointer-fine:min-h-9";
   // In the table, what was found is shown on the pointer or the focus.
   const found = compact ? cell.titles.join(" + ") : "";
   const tip = found
@@ -322,7 +322,7 @@ export async function CompareTick({
   const on = query.compare.includes(row.id);
   const box = <Check on={on} />;
   const className =
-    "flex size-11 shrink-0 items-center justify-center rounded-md md:h-10 md:w-7";
+    "flex size-11 shrink-0 items-center justify-center rounded-md md:pointer-fine:h-10 md:pointer-fine:w-7";
   if (!on && query.compare.length >= MAX_COMPARED)
     return (
       <span className={`${className} opacity-40`}>

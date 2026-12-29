@@ -8,7 +8,7 @@ import { joinCourses, StatusDot } from "../../analisis/_motor/motor-header";
 import { ReanalyzeButton } from "../../analisis/_motor/reanalyze-button";
 import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
 import { safeSourceHref } from "../../propuestas/proposal-ui";
-import { itemKey } from "./join";
+import { itemKey, PLAN_COURSE_ID } from "./join";
 import { JoinByHand } from "./join-by-hand";
 import type { LoadedPlan } from "./load-plan";
 import type { LooseReason, PlanCourse, PlanOrigin } from "./plan";
@@ -177,7 +177,11 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
 
 function Title({ children }: { children: ReactNode }) {
   return (
-    <h2 className="mt-0.5 font-display text-[22px] leading-[1.22] font-semibold tracking-[-0.025em] text-balance wrap-break-word text-foreground">
+    <h2
+      id={PLAN_COURSE_ID}
+      tabIndex={-1}
+      className="mt-0.5 scroll-mt-16 rounded-sm font-display text-[22px] leading-[1.22] font-semibold tracking-[-0.025em] text-balance wrap-break-word text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
       {children}
     </h2>
   );
@@ -276,7 +280,7 @@ async function Joined({
                   href={safeSourceHref(c.sourceUrl) ?? undefined}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-0.5 inline-flex min-h-11 items-center self-start rounded-sm text-xs text-muted-foreground underline underline-offset-4 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-6"
+                  className="mt-0.5 inline-flex min-h-11 items-center self-start rounded-sm text-xs text-muted-foreground underline underline-offset-4 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-6"
                 >
                   {c.capturedAt
                     ? t("sourceOf", {

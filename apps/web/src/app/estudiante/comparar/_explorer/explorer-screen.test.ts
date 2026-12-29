@@ -254,7 +254,7 @@ describe("destinations chosen to compare (M6-20)", () => {
     const different = await changes("sin_candidatas_por_norma");
     expect(different).toContain("Faltan sus guías docentes.");
     expect(different).toContain(
-      "Las normas citadas no dejan ninguna asignatura candidata.",
+      "Una primera comprobación con las normas citadas no deja ninguna asignatura candidata.",
     );
     expect(await changes("sin_guias")).not.toContain(
       "Faltan sus guías docentes.",
@@ -342,6 +342,21 @@ describe("the title of the comparison (M6-25)", () => {
     expect(html).toContain("¿Hay prácticas?");
     expect(html).toContain("Hace falta un análisis completo para saberlo.");
     expect(html).toContain("/estudiante/analisis/a?bloque=b");
+  });
+
+  it("says that two courses share one equivalence", async () => {
+    const html = await render(both, {
+      cells: {
+        bo: {
+          ...unknownCell("net"),
+          status: "recomendada",
+          href: "/estudiante/analisis/a?bloque=b",
+          titles: ["Statistical Learning"],
+          sharedWith: ["Inteligencia Artificial"],
+        },
+      },
+    });
+    expect(html).toContain("Una sola equivalencia con Inteligencia Artificial");
   });
 
   it("asks for the other destination instead of an empty table", async () => {

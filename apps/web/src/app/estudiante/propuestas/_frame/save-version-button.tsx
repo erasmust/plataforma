@@ -162,7 +162,7 @@ export function SaveVersionButton({
         }
         aria-busy={pending}
         aria-describedby={reason ? "save-version-reason" : undefined}
-        className="min-h-11 w-full px-4 md:min-h-10"
+        className="min-h-11 w-full px-4 md:pointer-fine:min-h-10"
       >
         {pending ? t("saving") : t("saveVersion")}
       </Button>

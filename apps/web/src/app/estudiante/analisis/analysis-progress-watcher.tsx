@@ -63,7 +63,7 @@ export function AnalysisProgressWatcher({
         size="sm"
         onClick={handleManualRefresh}
         disabled={checking}
-        className="min-h-11 md:min-h-9"
+        className="min-h-11 md:pointer-fine:min-h-9"
       >
         {checking ? t("progressRefreshing") : t("progressRefresh")}
       </Button>

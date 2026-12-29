@@ -57,6 +57,17 @@ export function LandingPrinciples() {
   const [pausedByInteraction, setPausedByInteraction] = useState(false);
   const [pausedManually, setPausedManually] = useState(false);
 
+  // It starts paused for whoever asks for less motion, and can be resumed.
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => {
+      if (media.matches) setPausedManually(true);
+    };
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
   const showPrevious = useCallback(() => {
     setState((prev) => ({
       activeIndex:

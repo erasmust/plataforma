@@ -42,7 +42,7 @@ const linkClass =
   "rounded-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /** A link on its own line: a full touch target on a phone. */
-const lineLinkClass = `inline-flex min-h-11 items-center text-sm md:min-h-6 ${linkClass}`;
+const lineLinkClass = `inline-flex min-h-11 items-center text-sm md:pointer-fine:min-h-6 ${linkClass}`;
 
 async function ExternalLink({
   href,
@@ -82,6 +82,7 @@ async function Datum({
     <span className="inline-flex min-h-8 items-center gap-2 text-sm">
       <span
         aria-hidden="true"
+        data-swatch=""
         className={`size-2 shrink-0 rounded-full ${known ? "bg-status-recommended-bar" : "border-[1.5px] border-muted-foreground"}`}
       />
       <span className={known ? "" : "text-muted-foreground"}>{children}</span>
@@ -390,7 +391,7 @@ async function Answer({ detail }: { detail: MotorDetail }) {
         id={DETAIL_HEADING_ID}
         tabIndex={-1}
         aria-describedby={DETAIL_STATUS_ID}
-        className="mt-2 scroll-mt-20 rounded-sm font-display text-[25px] leading-[1.15] font-semibold tracking-[-0.035em] text-balance wrap-break-word text-foreground focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring md:text-[34px]"
+        className="mt-2 scroll-mt-20 rounded-sm font-display text-[25px] leading-[1.15] font-semibold tracking-[-0.035em] text-balance wrap-break-word text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring md:text-[34px]"
       >
         {detail.kind === "bloque" ? (
           <>
@@ -615,7 +616,7 @@ function DataLink({ label }: { label: string }) {
   return (
     <a
       href="#datos"
-      className="inline-flex min-h-11 items-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:min-h-9"
+      className="inline-flex min-h-11 items-center rounded-md border border-border-strong bg-surface px-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-9"
     >
       {label}
     </a>

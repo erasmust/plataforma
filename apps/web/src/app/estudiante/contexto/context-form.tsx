@@ -66,7 +66,7 @@ import {
   TOUCH_LINK_CLASS,
 } from "./profile-sections";
 import { buildProfileSummaryRows } from "./profile-summary";
-import { StepFields } from "./step-fields";
+import { STEP_ERROR_ID, StepFields } from "./step-fields";
 
 export type {
   ContextDegreeOption,
@@ -582,7 +582,11 @@ export function StudentContextForm({
                 />
 
                 {stepError ? (
-                  <p role="alert" className="font-semibold text-destructive">
+                  <p
+                    id={STEP_ERROR_ID}
+                    role="alert"
+                    className="font-semibold text-destructive"
+                  >
                     {t(`validation_${stepError}`)}
                   </p>
                 ) : null}

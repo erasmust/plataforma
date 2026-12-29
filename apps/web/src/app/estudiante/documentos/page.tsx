@@ -66,7 +66,7 @@ async function Documents({
     version !== undefined && !result.versions.some((v) => v.id === version);
   const index = documentIndex(
     unavailable ? [] : result.versions,
-    new Set(drafts.ok ? drafts.drafts.map((d) => d.id) : []),
+    drafts.ok ? drafts.drafts : [],
   );
   if (index.documents.length)
     return (

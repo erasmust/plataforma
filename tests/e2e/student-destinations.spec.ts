@@ -193,10 +193,29 @@ test("the table shows how each course fits and compares destinations side by sid
   await expect(pending.getByRole("listitem")).toHaveCount(1);
   await expect(pending).toContainText("Dresde");
   await expect(pending).toContainText(
-    "Las normas citadas no dejan ninguna asignatura candidata.",
+    "Una primera comprobación con las normas citadas no deja ninguna asignatura candidata.",
+  );
+
+  // What a heading does is its description, not part of its name.
+  const plazas = table.getByRole("columnheader", { name: "Plazas" });
+  await expect(plazas).toHaveAccessibleName("Plazas");
+  await expect(plazas.getByRole("link")).toHaveAccessibleDescription(
+    "Ordena la tabla por esta columna",
   );
 
   expect(await smallTargets(page, 24)).toEqual([]);
+
+  // With less room, the status words do not push the figure out of sight.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await expect
+    .poll(() =>
+      table.evaluate((el) => {
+        const box = el.parentElement;
+        return box ? box.scrollWidth - box.clientWidth : -1;
+      }),
+    )
+    .toBe(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   // Left out by the search: its own block, with the reason.
   await page.goto(`${COMPARISON_PATH}?filtro=ingles`);
@@ -296,6 +315,9 @@ test("the table shows how each course fits and compares destinations side by sid
     page.getByRole("link", { name: /^Quitar Bolonia.* de la comparación$/ }),
   ).toBeVisible();
   await expect(page.getByText("Marca otro destino")).toBeVisible();
+  // On a phone the status is a word too, not only a bar and its colour.
+  const word = bologna.getByText("Recomendada", { exact: true }).first();
+  expect((await word.boundingBox())?.width).toBeGreaterThan(40);
   await checkAxe(page);
   expect(await smallTargets(page, 44)).toEqual([]);
 });
@@ -470,8 +492,10 @@ test("the detail opens beside the table, follows the arrows and closes; columns 
   await rows.filter({ hasText: "Brno" }).focus();
   await page.keyboard.press("g");
   await expect(
-    page.getByRole("button", { name: /^Añadir Brno.* a destinos en estudio$/ }),
-  ).toBeVisible();
+    page.getByRole("button", {
+      name: /^Guardar Brno.* en destinos en estudio$/,
+    }),
+  ).toHaveAttribute("aria-pressed", "false");
 
   // A destination that is no longer there does not take a place.
   const gone = "00000000-0000-4000-8000-000000000000";
@@ -665,7 +689,7 @@ test("the saved destinations keep notes, up to three finalists and a way back (M
     );
   };
   const before = await saved();
-  await first.getByRole("button", { name: /^Quitar/ }).click();
+  await first.getByRole("button", { name: /^Guardar/, pressed: true }).click();
   await expect(page.getByRole("status")).toContainText([
     /Has quitado .+ de tus guardados/,
   ]);
@@ -720,9 +744,13 @@ test("taking a destination out of the table or its sheet can be undone with its 
 
   await page.goto(COMPARISON_PATH);
   const remove = page.getByRole("button", {
-    name: /^Quitar Brno.* en estudio$/,
+    name: /^Guardar Brno.* en estudio$/,
+    pressed: true,
   });
-  const add = page.getByRole("button", { name: /^Añadir Brno.* en estudio$/ });
+  const add = page.getByRole("button", {
+    name: /^Guardar Brno.* en estudio$/,
+    pressed: false,
+  });
   const undo = page.getByRole("button", { name: "Deshacer" });
   await remove.first().click();
   await expect(
@@ -776,7 +804,7 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
   const undo = (page: Page) => page.getByRole("button", { name: "Deshacer" });
   const bookmark = (page: Page, name: string) =>
     page.getByRole("button", {
-      name: new RegExp(`^(Quitar|Añadir) ${name}.* en estudio$`),
+      name: new RegExp(`^Guardar ${name}.* en estudio$`),
     });
 
   async function interests(page: Page) {
@@ -1024,7 +1052,12 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     const before = await noted(page);
     // A finalist has no bookmark: it is taken out after leaving them.
     await card.getByRole("button", { name: /^Quitar de finalistas/ }).click();
-    await card.getByRole("button", { name: /^Quitar .+ en estudio$/ }).click();
+    await card
+      .getByRole("button", {
+        name: /^Guardar .+ en estudio$/,
+        pressed: true,
+      })
+      .click();
     await undo(page).click();
     await expect(page.getByText(/^Brno.+ vuelve a estar en/)).toBeVisible();
     expect((await noted(page))[0]?.notes).toBe(before[0]?.notes);
@@ -1093,7 +1126,10 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     await expect(brno).toHaveAttribute("aria-pressed", "false");
     await expect(brno).toBeEnabled();
     const other = page
-      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .getByRole("button", {
+        name: /^Guardar .+ en estudio$/,
+        pressed: true,
+      })
       .first();
     await context.setOffline(true);
     await other.click();
@@ -1130,7 +1166,7 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     await page.setViewportSize({ width: 390, height: 500 });
     await page.goto(`${COMPARISON_PATH}/guardados`);
     const last = page
-      .getByRole("button", { name: /^(Quitar|Añadir) .+ en estudio$/ })
+      .getByRole("button", { name: /^Guardar .+ en estudio$/ })
       .last();
     const was = await last.getAttribute("aria-pressed");
     if (was === "false") {
@@ -1138,7 +1174,10 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
       await expect(page.getByText(/^Has guardado/)).toBeVisible();
     }
     const removable = page
-      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .getByRole("button", {
+        name: /^Guardar .+ en estudio$/,
+        pressed: true,
+      })
       .last();
     await removable.scrollIntoViewIfNeeded();
     await expect(removable).toBeEnabled();
@@ -1182,7 +1221,10 @@ test.describe("undoing a removal when something goes wrong (M6-25)", () => {
     // Its card may be gone: then, to the title of the page.
     await page.goto(`${COMPARISON_PATH}/guardados`);
     await page
-      .getByRole("button", { name: /^Quitar .+ en estudio$/ })
+      .getByRole("button", {
+        name: /^Guardar .+ en estudio$/,
+        pressed: true,
+      })
       .first()
       .click();
     await expect(undo(page)).toBeVisible();
@@ -1250,6 +1292,18 @@ test("the map says in which countries a course fits, with the list beside it (M7
   const map = page.getByRole("region", { name: "Mapa de destinos" });
   const list = page.getByRole("list", { name: "Destinos" });
   await expect(list.getByRole("listitem")).toHaveCount(4);
+  // The keyboard goes as the page reads: the map and then its list.
+  expect(
+    await map.evaluate(
+      (el, other) =>
+        Boolean(
+          other &&
+            el.compareDocumentPosition(other) &
+              Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      await list.elementHandle(),
+    ),
+  ).toBe(true);
   const italy = map.getByRole("link", { name: /^Italia/ });
   await expect(italy).toHaveAccessibleName(/1 destino, recomendada/);
   await expect(

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { publicSourceLink } from "../../equipo/source-link";
+import { Chevron } from "../propuestas/_frame/chevron";
 import type { AgendaEvent } from "./agenda";
 import { dayMonth, eventLabel, interval, timing, weekday } from "./wording";
 
@@ -33,7 +34,7 @@ function Citation({
           className={
             main
               ? "mt-5 flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-action px-4 font-semibold text-on-action hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              : `mt-1 inline-flex min-h-11 items-center gap-1.5 pl-4 text-sm sm:min-h-8 ${link}`
+              : `mt-1 inline-flex min-h-11 items-center gap-1.5 pl-4 text-sm sm:pointer-fine:min-h-8 ${link}`
           }
           href={href}
           target="_blank"
@@ -143,8 +144,11 @@ export function EventDetail({
             {t("alternative")}
           </p>
         ) : null}
-        <details className="mt-1">
-          <summary className={`w-fit cursor-pointer py-3 sm:py-1.5 ${link}`}>
+        <details className="group mt-1">
+          <summary
+            className={`flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 md:pointer-fine:min-h-8 [&::-webkit-details-marker]:hidden ${link}`}
+          >
+            <Chevron />
             {t("scope", { count: e.scope.length })}
           </summary>
           <ul className="divide-y">

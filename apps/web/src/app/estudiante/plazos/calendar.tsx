@@ -35,9 +35,10 @@ const reachClass: Record<Reach, string> = {
 };
 
 const mark: Record<DayMark, string> = {
-  closing: "bg-action text-on-action hover:bg-action-hover",
-  opening: "border-2 border-action text-accent-text hover:bg-accent-soft",
-  past: "border border-border-strong text-muted-foreground hover:bg-stone",
+  closing: "bg-action text-on-action group-hover/day:bg-action-hover",
+  opening:
+    "border-2 border-action text-accent-text group-hover/day:bg-accent-soft",
+  past: "border border-border-strong text-muted-foreground group-hover/day:bg-stone",
 };
 /** Below the day, clear of the mark of a step and of its selection ring. */
 const todayMark = "h-[3px] w-5 rounded-full bg-coral";
@@ -110,8 +111,12 @@ function Month({
                 const day = Number(date.slice(-2));
                 const now = date === today;
                 const shape =
-                  "mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full sm:h-[30px] sm:max-w-[30px]";
-                const cell = `relative mx-auto max-w-11 sm:max-w-9 ${now ? "pb-2.5" : ""}`;
+                  "mx-auto grid h-11 w-full max-w-11 place-items-center rounded-full sm:pointer-fine:h-[30px] sm:pointer-fine:max-w-[30px]";
+                // A column can be narrower than the target is tall: the target
+                // keeps its height and the circle inside is always round.
+                const circle =
+                  "relative grid aspect-square w-full place-items-center rounded-full";
+                const cell = `relative mx-auto max-w-11 sm:pointer-fine:max-w-9 ${now ? "pb-2.5" : ""}`;
                 const bar = now ? (
                   <span
                     aria-hidden="true"
@@ -150,18 +155,28 @@ function Month({
                           date: full.format(new Date(date)),
                         })}
                         onClick={() => press(date, items)}
-                        className={`cursor-pointer font-bold ${shape} ${mark[dayMark(date, items, today)]} ${current ? "outline-2 outline-offset-2 outline-accent-text focus-visible:outline-offset-4" : ""} ${focus}`}
+                        className={`group/day cursor-pointer font-bold ${shape} ${focus}`}
                       >
-                        {day}
+                        <span
+                          data-day-mark=""
+                          className={`${circle} ${mark[dayMark(date, items, today)]} ${current ? "outline-2 outline-offset-2 outline-accent-text group-focus-visible/day:outline-none" : ""}`}
+                        >
+                          {day}
+                        </span>
                       </button>
                       {bar}
-                      {/* The name of the button already says how many. */}
+                      {/* The name of the button already says how many: outside
+                          it, over the corner of its circle. */}
                       {several ? (
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border border-border-strong bg-surface text-xs font-bold text-foreground"
+                          className={`pointer-events-none absolute inset-x-0 top-0 ${shape}`}
                         >
-                          {items.length}
+                          <span className={circle}>
+                            <span className="absolute -top-2.5 -right-2.5 grid size-5 place-items-center rounded-full border border-border-strong bg-surface text-xs font-bold text-foreground">
+                              {items.length}
+                            </span>
+                          </span>
                         </span>
                       ) : null}
                     </div>
