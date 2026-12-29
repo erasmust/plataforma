@@ -2071,8 +2071,9 @@ function stripWrappedNames(
         }
         ambiguous = true;
         // Its own rules decide what hangs from a heading: without it, the text
-        // below would read as part of the section.
-        if (block.closest("h1,h2,h3,h4,h5,h6") || !wrapped.mayBeName(line)) {
+        // below would read as part of the section. The same goes for a term,
+        // which names the value after it.
+        if (block.closest("h1,h2,h3,h4,h5,h6,dt") || !wrapped.mayBeName(line)) {
           state = null;
           return;
         }
@@ -2081,7 +2082,13 @@ function stripWrappedNames(
       }
     },
   });
-  for (const node of privateNodes) node.parentNode?.removeChild(node);
+  // removeChild filters all siblings. Filter once even for a long list.
+  for (const parent of new Set([...privateNodes].map((n) => n.parentNode))) {
+    if (parent)
+      parent.childNodes = parent.childNodes.filter(
+        (node) => !privateNodes.has(node),
+      );
+  }
   return { dropped, ambiguous };
 }
 

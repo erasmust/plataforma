@@ -47,7 +47,7 @@ const DISGUISED_EMAIL_PATTERN = new RegExp(
 // Without brackets the words are ordinary prose: «look at the dot com bubble».
 // The English one needs a name that is not a plain word before it.
 const SPELLED_EMAIL_PATTERN = new RegExp(
-  String.raw`(?<![a-z0-9._%+-])(?:(?=[a-z%+-]{0,64}[0-9._])[a-z0-9._%+-]{1,64}[ \t]{1,3}at|[a-z0-9._%+-]{1,64}[ \t]{1,3}arroba)[ \t]{1,3}(?!(?:an?|the|every|each|any|this|that|y|e|o|el|la|un|una|con|en|de)[ \t])[a-z0-9.-]{1,63}(?:[ \t]{1,3}(?:dot|punto)[ \t]{1,3}[a-z0-9-]{1,63}){0,3}[ \t]{1,3}(?:dot|punto)[ \t]{1,3}${EMAIL_ENDING}`,
+  String.raw`(?<![a-z0-9._%+-])(?:(?=[a-z%+-]{0,64}[0-9._])[a-z0-9._%+-]{1,64}[ \t]{1,3}at|[a-z0-9._%+-]{1,64}[ \t]{1,3}arroba)[ \t]{1,3}(?!(?:an?|the|every|each|any|this|that|y|e|o|el|la|un|una|con|en|de)[ \t])[a-z0-9.-]{1,63}(?:[ \t]{1,3}(?:dot|punto)[ \t]{1,3}[a-z0-9-]{1,63}){0,3}[ \t]{1,3}(?:dot|punto)[ \t]{1,3}${EMAIL_ENDING}(?:[ \t]{1,3}(?:dot|punto)[ \t]{1,3}[a-z]{2,3}(?![a-z0-9-])){0,3}`,
   "gi",
 );
 // The disguised ones first: the plain one would take only a part of them.

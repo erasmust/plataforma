@@ -470,6 +470,8 @@ describe("scrubPiiText (I1-06)", () => {
     "ana.ficticia @ ejemplo.es",
     "ana.ficticia arroba ejemplo punto es",
     "ana.ficticia AT inf DOT ejemplo DOT es",
+    "ana.ficticia arroba ejemplo punto com punto mx",
+    "ana.ficticia at ejemplo dot edu dot ar",
   ])("removes a disguised address: %s", (address) => {
     const result = scrubPiiText(`Dudas: ${address}, en horario de clase.`);
     expect(result.text).toBe("Dudas: , en horario de clase.");
@@ -487,6 +489,7 @@ describe("scrubPiiText (I1-06)", () => {
     "Asigna z = A @ B.no y W @ df.at[0].",
     "Looking at big dot com companies.",
     "El signo arroba y punto es decir, el dominio.",
+    "Escribe arroba punto es punto final.",
   ])("keeps academic prose: %s", (text) => {
     expect(scrubPiiText(text)).toMatchObject({
       text,
