@@ -44,6 +44,8 @@ export function calendarFile(
   events: readonly CalendarEvent[],
   now: Date,
 ): string {
+  // An event that is imported again replaces the one with its UID if it is newer.
+  const sequence = Math.floor(now.getTime() / 60_000);
   const stamp = `${now.toISOString().slice(0, 19).replace(/[-:]/g, "")}Z`;
   return [
     "BEGIN:VCALENDAR",
@@ -54,6 +56,7 @@ export function calendarFile(
       "BEGIN:VEVENT",
       `UID:${e.id}@erasmust`,
       `DTSTAMP:${stamp}`,
+      `SEQUENCE:${sequence}`,
       `DTSTART;VALUE=DATE:${compact(e.from)}`,
       // The end of an all-day event is the day after its last one.
       `DTEND;VALUE=DATE:${compact(nextDay(e.to ?? e.from))}`,
