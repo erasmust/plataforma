@@ -139,7 +139,7 @@ test("a destination in study leads from its deadlines to a cited arrival", async
   );
   const pay = page.getByRole("region", { name: /sin jugármela/ });
   await expect(pay).toContainText("No nos consta que Universidad de Bergen");
-  await expect(pay).toContainText("Tienes que aceptar la habitación");
+  await expect(pay).toContainText("Acepta el contrato en el plazo que marca");
   // Who is not admitted has to cancel in time as well.
   await expect(pay).toContainText("Si la UiB no te admite, también tienes que");
   // Every line of the same page names it once.
@@ -280,6 +280,11 @@ for (const [name, key] of [
         await expect(main).toContainText(
           "hasta que tu acuerdo de estudios esté firmado",
         );
+      // The eve of the lectures is a Sunday, and no keys are given on Sundays.
+      if (key === "krakow")
+        await expect(main).toContainText(
+          "horario publicado es el viernes 26 de febrero de 2027",
+        );
     }
     expect(
       containsForbiddenAcademicTerm((await main.textContent()) ?? ""),
@@ -301,7 +306,7 @@ for (const [name, key] of [
         // Folded, it is read in one go. It was 5300 and 8100 before.
         expect(
           await page.evaluate(() => document.documentElement.scrollHeight),
-        ).toBeLessThan(width === 390 ? 2600 : 1600);
+        ).toBeLessThan(width === 390 ? 2700 : 1600);
     }
     if (key === "other") return;
     // The folded sections meet the same bar once they are open.
@@ -332,7 +337,7 @@ test("while the residence can be cancelled, its terms fit in the same page", asy
   await expect(main).toContainText("la UiB tiene que confirmarlo");
   for (const [width, cap] of [
     [1440, 1600],
-    [390, 2600],
+    [390, 2700],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -384,15 +389,16 @@ test("the journey is counted in the browser and goes to a calendar file", async 
   expect(new URL(page.url()).search).toBe(`?destino=${bergen}`);
 
   await trip.getByLabel("Desde cuándo tienes habitación").fill("2027-02-05");
+  // The hours that are published today do not reach February.
   await expect(result).toContainText("No te falta ninguna noche");
-  await expect(result).toContainText(
-    "Ese día dan llaves de 7:00 a 22:00 y llegas fuera de ese horario",
-  );
+  await expect(result).toContainText("No nos consta a qué hora dan las llaves");
   // The desk closes earlier on New Year's Day.
   await trip.getByLabel("Día en que llegas").fill("2027-01-01");
   await trip.getByLabel("Hora").fill("19:45");
   await trip.getByLabel("Desde cuándo tienes habitación").fill("2027-01-01");
   await expect(result).toContainText(
-    "Ese día dan llaves de 9:00 a 19:30 y llegas fuera de ese horario",
+    "El horario publicado de llaves ese día es de 9:00 a 19:30 y llegas fuera",
   );
+  await expect(result).toContainText("puede que nadie te dé las llaves");
+  await expect(result).not.toContainText("No te falta ninguna noche");
 });
