@@ -7,6 +7,7 @@ import { type ReactNode, useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
+import { keepDestination } from "../shell/keep-destination";
 import { Icon } from "./icons";
 import { ProposalMark } from "./status-icon";
 import { BUTTON } from "./ui";
@@ -47,6 +48,7 @@ export function AddToProposal({
   blockIndex,
   originTitles,
   main = false,
+  destinationId,
   children,
 }: {
   add: Add | null;
@@ -57,6 +59,8 @@ export function AddToProposal({
   originTitles: string[];
   /** The main action of the page: a filled button and, once in, its link. */
   main?: boolean;
+  /** The one in view, for a page that can also choose it on its own. */
+  destinationId?: string | null;
   /** Secondary actions beside the button (the engine link). */
   children?: ReactNode;
 }) {
@@ -115,6 +119,7 @@ export function AddToProposal({
       }
       // The draft (or the analysis) is not what this page showed: ask the
       // server for the current page, which also marks the cell when added.
+      if (destinationId) keepDestination(destinationId);
       router.refresh();
     } catch {
       setState({ kind: "error" });

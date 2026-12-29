@@ -139,7 +139,10 @@ async function HomeContent({
         </div>
       )}
       {onboarding ? <HomeNotice /> : null}
-      <HomeAnalysisWatcher watched={watchedAnalyses(home)} />
+      <HomeAnalysisWatcher
+        watched={watchedAnalyses(home)}
+        destinationId={home.focus.destinationId}
+      />
       {asked && asked === home.focus.destinationId ? (
         <RememberDestination accountId={actor.userId} destinationId={asked} />
       ) : null}

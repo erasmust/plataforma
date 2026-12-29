@@ -546,6 +546,8 @@ test.describe("study plan (M6-25)", () => {
         [actor.userId, draft.destinationInstitutionId],
       )
       .finally(() => db.end());
+    // The page is ready once its address says which semester it is.
+    await expect(page).toHaveURL(/[?&]destino=/);
     await page.reload();
     const again = aside(page).getByRole("button", {
       name: "Volver a analizar",

@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { accountFetch } from "../../../lib/account-fetch";
 import { isSessionEnded, reportSessionEnded } from "../../../lib/session-ended";
+import { keepDestination } from "../shell/keep-destination";
 import { pollDelay, type WatchedAnalysis } from "./watch";
 
 /**
@@ -22,8 +23,11 @@ const ANNOUNCEMENT_MS = 8_000;
 
 export function HomeAnalysisWatcher({
   watched,
+  destinationId = null,
 }: {
   watched: WatchedAnalysis[];
+  /** The one in view, for a page that can also choose it on its own. */
+  destinationId?: string | null;
 }) {
   const router = useRouter();
   const t = useTranslations("StudentHomeWatcher");
@@ -58,6 +62,7 @@ export function HomeAnalysisWatcher({
                 destination: w.destination,
                 failed: status === "failed",
               });
+              if (destinationId) keepDestination(destinationId);
               router.refresh();
               return;
             }
@@ -75,7 +80,7 @@ export function HomeAnalysisWatcher({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [key, router]);
+  }, [key, router, destinationId]);
 
   useEffect(() => {
     if (!outcome) return;
