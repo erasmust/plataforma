@@ -98,7 +98,7 @@ describe("language extraction outside FU-03, FU-09 and FU-10", () => {
     expect.soft(result.fields.languages).toEqual([language]);
     expect.soft(result.qualityReport.needsReview).toBe(false);
     expect(await computeFingerprints(input, uamHtmlNormalizer)).toMatchObject({
-      normalizerVersion: "uam-sigma-html-norm@1.4.2",
+      normalizerVersion: "uam-sigma-html-norm@1.4.3",
       normalizedTextSha256:
         "150190d9b212af3732f0e12f125dccb569badc9ad4bbcfb61698e652213bbc71",
     });

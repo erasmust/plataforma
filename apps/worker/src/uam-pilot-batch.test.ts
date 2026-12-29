@@ -30,9 +30,10 @@ it("reuses retained UAM normalizers but never raw bytes as normalized captures",
     "uam-sigma-html-norm@1.3.0",
     "uam-sigma-html-norm@1.4.0",
     "uam-sigma-html-norm@1.4.1",
+    "uam-sigma-html-norm@1.4.2",
   ]);
-  expect(UAM_BATCH_SPEC.normalizerVersion).toBe("uam-sigma-html-norm@1.4.2");
-  expect(EXPECTED_UAM_EXTRACTOR_VERSION).toMatch(/uam-sigma-html@1\.6\.0$/);
+  expect(UAM_BATCH_SPEC.normalizerVersion).toBe("uam-sigma-html-norm@1.4.3");
+  expect(EXPECTED_UAM_EXTRACTOR_VERSION).toMatch(/uam-sigma-html@1\.7\.0$/);
 });
 
 function makeDiscoveredGuide(
