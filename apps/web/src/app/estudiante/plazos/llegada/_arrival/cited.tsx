@@ -33,13 +33,15 @@ export function Citation({
           {t("source", { publisher: source.publisher })}
         </summary>
         <div className="mt-1 mb-2 border-l-2 border-art pl-3.5 text-sm">
-          {[...new Set(facts.map((fact) => fact.quote))].map((quote) => (
-            <blockquote key={quote} className="mb-1.5">
-              <q className="leading-relaxed text-ink-quote [quotes:'«'_'»']">
-                {quote}
-              </q>
-            </blockquote>
-          ))}
+          {[...new Set(facts.flatMap((f) => [f.quote, ...(f.more ?? [])]))].map(
+            (quote) => (
+              <blockquote key={quote} className="mb-1.5">
+                <q className="leading-relaxed text-ink-quote [quotes:'«'_'»']">
+                  {quote}
+                </q>
+              </blockquote>
+            ),
+          )}
           <p className="text-muted-foreground">
             {t("scope", { scope: source.scope })}.{" "}
             {t("checked", {

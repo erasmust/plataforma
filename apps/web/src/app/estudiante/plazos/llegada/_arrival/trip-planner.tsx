@@ -5,8 +5,15 @@ import { useId, useState } from "react";
 import { Button } from "../../../../../components/ui/button";
 import { Input } from "../../../../../components/ui/input";
 import { fullDay, weekday } from "../../wording";
+import type { KeyDesk } from "./arrival-data";
 import { type CalendarEvent, calendarFile } from "./calendar-file";
-import { dueDay, isDay, nightsWithoutHousing, tripWarnings } from "./trip";
+import {
+  deskHours,
+  dueDay,
+  isDay,
+  nightsWithoutHousing,
+  tripWarnings,
+} from "./trip";
 
 /** A cited deadline that has no day until there is an arrival. */
 export type TripDeadline = {
@@ -19,6 +26,7 @@ export type TripDeadline = {
 };
 
 const and = new Intl.ListFormat("es", { type: "conjunction" });
+const hour = (time: string) => time.replace(/^0/, "");
 const day = (iso: string) => `${weekday(iso)} ${Number(iso.slice(8))}`;
 
 /**
@@ -28,11 +36,14 @@ const day = (iso: string) => `${weekday(iso)} ${Number(iso.slice(8))}`;
 export function TripPlanner({
   activity,
   housingStart,
+  desk,
   events,
   deadlines,
 }: {
   activity: string | null;
   housingStart: string | null;
+  /** Where the keys are given, only while its source holds. */
+  desk: KeyDesk | null;
   events: CalendarEvent[];
   deadlines: TripDeadline[];
 }) {
@@ -44,7 +55,7 @@ export function TripPlanner({
   const trip = { day: arrival, time: time || null, housing };
   const ready = isDay(arrival) && isDay(housing);
   const nights = nightsWithoutHousing(trip);
-  const warnings = tripWarnings(trip, activity);
+  const warnings = tripWarnings(trip, activity, (on) => deskHours(desk, on));
   const dated = isDay(arrival)
     ? deadlines
         .map((d) => ({
@@ -56,7 +67,8 @@ export function TripPlanner({
   const all: CalendarEvent[] = [
     ...events,
     ...dated.map(({ id: key, on, title, description, url }) => ({
-      id: `${key}-${on}`,
+      // Without the day: another arrival moves the event, it does not add one.
+      id: key,
       from: on,
       title,
       description,
@@ -137,7 +149,9 @@ export function TripPlanner({
       </div>
       <div role="status" className="mt-4 flex flex-col gap-2 text-sm">
         {!ready ? (
-          <p className="text-muted-foreground">{t("empty")}</p>
+          <p className="text-muted-foreground">
+            {t(isDay(housing) ? "emptyDay" : "empty")}
+          </p>
         ) : nights.length ? (
           <div className="rounded-md border border-status-conditional-border bg-status-conditional-bg px-3.5 py-3 text-status-conditional">
             <p className="text-base font-semibold">
@@ -160,8 +174,15 @@ export function TripPlanner({
           </p>
         )}
         {warnings.map((warning) => (
-          <p key={warning} className="border-l-2 border-art pl-3 text-pretty">
-            {t(warning, { activity: activity ? fullDay(activity) : "" })}
+          <p
+            key={warning.kind}
+            className="border-l-2 border-art pl-3 text-pretty"
+          >
+            {t(warning.kind, {
+              activity: activity ? fullDay(activity) : "",
+              open: "open" in warning ? hour(warning.open) : "",
+              close: "close" in warning ? hour(warning.close) : "",
+            })}
           </p>
         ))}
         {dated.length ? (

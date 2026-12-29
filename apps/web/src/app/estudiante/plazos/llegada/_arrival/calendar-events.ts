@@ -1,30 +1,40 @@
 import type { useTranslations } from "next-intl";
 import { fullDay } from "../../wording";
-import { arrivalData, type Fact, type Milestone } from "./arrival-data";
+import { formalityGroups, isCurrent } from "./arrival";
+import {
+  type ArrivalPeriod,
+  arrivalData,
+  type Fact,
+  type Formality,
+} from "./arrival-data";
 import type { CalendarEvent } from "./calendar-file";
 import type { KnownArrival } from "./load-arrival";
 import type { TripDeadline } from "./trip-planner";
 
 type Copy = ReturnType<typeof useTranslations<"StudentArrival">>;
 
-const holds = (fact: Fact, day: string) =>
-  day <= (arrivalData.sources[fact.source]?.reviewBy ?? "");
+const holds = (fact: Fact, day: string) => isCurrent(arrivalData, fact, day);
 
-function described(t: Copy, fact: Fact, extra?: string) {
+/** The words of a source and who says them, as they go into an event. */
+function cited(t: Copy, fact: Fact): string[] {
   const source = arrivalData.sources[fact.source];
-  return {
-    description: [
-      fact.text,
-      ...(extra ? [extra] : []),
-      `«${fact.quote}»`,
-      t("eventSource", {
-        publisher: source?.publisher ?? "",
-        date: source ? fullDay(source.checkedAt) : "",
-      }),
-    ].join("\n"),
-    url: source?.url ?? "",
-  };
+  return [
+    ...[fact.quote, ...(fact.more ?? [])].map((quote) => `«${quote}»`),
+    t("eventSource", {
+      publisher: source?.publisher ?? "",
+      date: source ? fullDay(source.checkedAt) : "",
+    }),
+  ];
 }
+
+const described = (t: Copy, fact: Fact, extra?: string) => ({
+  description: [fact.text, ...(extra ? [extra] : []), ...cited(t, fact)].join(
+    "\n",
+  ),
+  url: arrivalData.sources[fact.source]?.url ?? "",
+});
+
+type Extra = { to?: string; extra?: string; period?: ArrivalPeriod };
 
 /** Only days to come, each with a source that still holds. */
 export function calendarEvents(t: Copy, a: KnownArrival): CalendarEvent[] {
@@ -35,10 +45,11 @@ export function calendarEvents(t: Copy, a: KnownArrival): CalendarEvent[] {
     fact: Fact,
     from: string,
     title: string,
-    { to, extra }: { to?: string; extra?: string } = {},
+    { to, extra, period = a.period }: Extra = {},
   ) =>
     events.push({
-      id: `${a.destination.id}-${a.academicYear}-${a.period}-${id}`,
+      // It names the event for good: the day may change, the event does not.
+      id: `${a.destination.id}-${a.academicYear}-${period}-${id}`,
       from,
       ...(to ? { to } : {}),
       title,
@@ -46,16 +57,22 @@ export function calendarEvents(t: Copy, a: KnownArrival): CalendarEvent[] {
       fact,
     });
   if (a.choice.state === "published") {
-    a.choice.semester.milestones.forEach((m: Milestone, i) => {
-      if (m.from)
-        add(
-          `${m.kind}-${i}`,
-          m,
-          m.from,
-          t("eventMilestone", { city, what: t(m.kind) }),
-          m.to ? { to: m.to } : {},
-        );
-    });
+    for (const { period, milestones } of [
+      a.choice.semester,
+      ...(a.later ? [a.later] : []),
+    ])
+      for (const m of milestones)
+        if (m.from)
+          add(
+            m.kind,
+            m,
+            m.from,
+            t("eventMilestone", { city, what: t(m.kind) }),
+            {
+              period,
+              ...(m.to ? { to: m.to } : {}),
+            },
+          );
     const first = a.dates?.firstActivity;
     if (first && (a.window.state === "window" || a.window.state === "gap"))
       add("latest", first, a.window.latest, t("eventLatest", { city }), {
@@ -102,23 +119,39 @@ export function calendarEvents(t: Copy, a: KnownArrival): CalendarEvent[] {
     .map(({ fact: _, ...event }) => event);
 }
 
-/** Deadlines counted from the arrival, for the browser to date them. */
+/**
+ * Deadlines counted from the arrival, for the browser to date them. When the
+ * profile does not say how long the stay is, one event tells every case.
+ */
 export function tripDeadlines(t: Copy, a: KnownArrival): TripDeadline[] {
   const country = arrivalData.countries[a.destination.country];
-  // The student's own case is unknown: only what holds for the planned stay.
-  const semesters = a.wholeYear ? 2 : 1;
-  return [
-    ...(country?.formalities ?? []).flatMap((f, i) =>
-      f.due && holds(f, a.today) && (!f.semesters || f.semesters === semesters)
-        ? [
-            {
-              id: `${a.destination.id}-formality-${i}`,
-              title: `${t(f.topic)} (${t(f.audience === "nonEu" ? "nonEuCase" : "euCase")})`,
-              ...described(t, f),
-              due: f.due,
-            },
-          ]
-        : [],
-    ),
-  ];
+  if (!country) return [];
+  const { yours, nonEu } = formalityGroups(country, a.stay);
+  const events = new Map<string, Formality[]>();
+  for (const f of [...yours, ...nonEu]) {
+    if (!f.due || !holds(f, a.today)) continue;
+    if (f.dueFact && !holds(f.dueFact, a.today)) continue;
+    const id = `${a.destination.id}-${a.academicYear}-${f.topic}-${f.audience}`;
+    events.set(id, [...(events.get(id) ?? []), f]);
+  }
+  return [...events].flatMap(([id, cases]) => {
+    const [first] = cases;
+    if (!first?.due) return [];
+    const { topic, audience, due, dueFact } = first;
+    return [
+      {
+        id,
+        title: `${t(topic)} (${t(audience === "nonEu" ? "nonEuCase" : "euCase")})`,
+        description: [
+          ...cases.flatMap((f) => [
+            cases.length > 1 ? `${f.stay}: ${f.text}` : f.text,
+            ...cited(t, f),
+          ]),
+          ...(dueFact ? [dueFact.text, ...cited(t, dueFact)] : []),
+        ].join("\n"),
+        url: arrivalData.sources[first.source]?.url ?? "",
+        due,
+      },
+    ];
+  });
 }

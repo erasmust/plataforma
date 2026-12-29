@@ -17,6 +17,7 @@ import {
   bookingToday,
   chooseSemester,
   housingDates,
+  isCurrent,
   keyDates,
   matchDestination,
   nextDay,
@@ -104,6 +105,13 @@ export async function loadArrival(
     period,
     /** Leaving in the first semester for the whole course. */
     wholeYear: planned === "anual" && period === "S1",
+    /** Semesters of the stay in the profile; null when it does not say. */
+    stay:
+      planned === "anual"
+        ? (2 as const)
+        : planned === "desconocido"
+          ? null
+          : (1 as const),
     periodUnknown: planned === "desconocido",
     institution: {
       id,
@@ -128,23 +136,36 @@ export async function loadArrival(
     period,
     today,
   );
+  // A whole course goes on: its second semester counts, if it is published.
+  const following = base.wholeYear
+    ? chooseSemester(destination, academicYear, "S2")
+    : null;
+  const later = following?.state === "published" ? following.semester : null;
+  const { desk } = destination.housing;
   return {
     ...base,
     destination,
     choice,
-    dates:
-      choice.state === "none"
-        ? null
-        : keyDates(arrivalData, choice.semester, today),
+    later,
+    desk: desk && isCurrent(arrivalData, desk, today) ? desk : null,
+    dates: choice.state === "none" ? null : keyDates(choice.semester),
     window: arrivalWindow({
       choice,
       data: arrivalData,
-      contractStart: housing.contract?.from ?? null,
+      contract: housing.contract,
       today,
     }),
     housing,
     booking: bookingToday(housing),
-    next: nextDay({ choice, data: arrivalData, housing, today }),
+    next: nextDay({
+      semesters: [
+        ...(choice.state === "published" ? [choice.semester] : []),
+        ...(later ? [later] : []),
+      ],
+      data: arrivalData,
+      housing,
+      today,
+    }),
   };
 }
 

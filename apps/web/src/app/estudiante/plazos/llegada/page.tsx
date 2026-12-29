@@ -92,8 +92,9 @@ function Header({ a, city }: { a: LoadedArrival; city: string }) {
     <header>
       <Title>{t("title", { city })}</Title>
       <p className="mt-1.5 max-w-[62ch] text-pretty text-muted-foreground">
+        {/* With several destinations, the chosen one is named right below. */}
+        {a.options.length > 1 ? null : `${a.institution.name}. `}
         {t("course", {
-          institution: a.institution.name,
           semester: t(a.wholeYear ? "wholeYear" : a.period),
           year: a.academicYear.replace("-", "/"),
         })}
@@ -237,8 +238,11 @@ async function Arrival({
                 w.state === "window" || w.state === "gap" ? w.activity : null
               }
               housingStart={
-                w.state === "past" ? null : (a.housing.contract?.from ?? null)
+                w.state === "past" || a.housing.contract?.expired
+                  ? null
+                  : (a.housing.contract?.from ?? null)
               }
+              desk={a.desk}
               events={calendarEvents(t, a)}
               deadlines={tripDeadlines(t, a)}
             />

@@ -50,7 +50,7 @@ export function Section({
         <h2
           id={id}
           tabIndex={-1}
-          className="scroll-mt-4 rounded-sm font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-balance focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="scroll-mt-4 rounded-sm font-display text-lg leading-tight sm:text-xl font-semibold tracking-[-0.02em] text-balance focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {title}
         </h2>
@@ -144,6 +144,8 @@ function WindowAnswer({ a }: { a: KnownArrival }) {
         }),
         true,
       );
+    case "expired":
+      return box(t("windowExpired"), t("windowExpiredWhy"), true);
     case "past":
       return box(t("past"), t("pastWhy", { activity: fullDay(w.activity) }));
     case "gap":
@@ -172,7 +174,7 @@ function WindowAnswer({ a }: { a: KnownArrival }) {
         `${
           w.earliest
             ? t("whyBetween", { from: dated(w.earliest), activity })
-            : t("whyBy", { activity })
+            : t(w.housingExpired ? "whyByExpired" : "whyBy", { activity })
         }${w.undatedWelcome ? ` ${t("undatedWelcome")}` : ""} ${t("keysFirst")}`,
       );
     }
@@ -201,7 +203,9 @@ export function NextDate({ a }: { a: KnownArrival }) {
       <h2 id="proximo" className="text-sm font-semibold text-muted-foreground">
         {t("next")}
       </h2>
-      {next ? (
+      {next === "expired" ? (
+        <p className="pb-1.5 text-pretty">{t("nextExpired")}</p>
+      ) : next ? (
         <>
           <p className="font-display text-lg font-semibold first-letter:uppercase">
             {t("nextDay", {
@@ -238,6 +242,18 @@ export function DatesSection({ a }: { a: KnownArrival }) {
     ) : null;
   const { officialStart, firstActivity, firstMandatory } = dates;
   const proof = firstActivity?.attendanceFact;
+  const others = (milestones: readonly Milestone[]): SourcedRow[] =>
+    milestones
+      .filter((m) => m !== officialStart && m !== firstActivity)
+      .map((m) => ({
+        key: `${m.kind}-${m.from}`,
+        facts: [m],
+        children: (
+          <DateRow label={t(m.kind)} day={dayOf(m, true)}>
+            {m.text}
+          </DateRow>
+        ),
+      }));
   const rows: SourcedRow[] = [
     {
       key: "officialStart",
@@ -283,17 +299,7 @@ export function DatesSection({ a }: { a: KnownArrival }) {
         </DateRow>
       ),
     },
-    ...choice.semester.milestones
-      .filter((m) => m !== officialStart && m !== firstActivity)
-      .map((m) => ({
-        key: `${m.kind}-${m.from}`,
-        facts: [m],
-        children: (
-          <DateRow label={t(m.kind)} day={dayOf(m, true)}>
-            {m.text}
-          </DateRow>
-        ),
-      })),
+    ...others(choice.semester.milestones),
   ];
   const year = course(choice.semester.academicYear);
   return (
@@ -303,16 +309,22 @@ export function DatesSection({ a }: { a: KnownArrival }) {
       line={
         choice.state === "reference"
           ? t("datesReference", { year, planned: course(a.academicYear) })
-          : [
-              firstActivity?.from
-                ? t("datesActivity", { date: dayAndMonth(firstActivity.from) })
-                : t("noActivity"),
-              firstMandatory?.from
-                ? t("datesMandatory", {
-                    date: dayAndMonth(firstMandatory.from),
-                  })
-                : t("datesNoMandatory"),
-            ].join(" ")
+          : firstActivity?.from &&
+              firstActivity.from > today &&
+              !isCurrent(arrivalData, firstActivity, today)
+            ? t("datesExpired")
+            : [
+                firstActivity?.from
+                  ? t("datesActivity", {
+                      date: dayAndMonth(firstActivity.from),
+                    })
+                  : t("noActivity"),
+                firstMandatory?.from
+                  ? t("datesMandatory", {
+                      date: dayAndMonth(firstMandatory.from),
+                    })
+                  : t("datesNoMandatory"),
+              ].join(" ")
       }
     >
       {choice.state === "reference" ? (
@@ -321,6 +333,12 @@ export function DatesSection({ a }: { a: KnownArrival }) {
         </p>
       ) : null}
       <SourcedRows rows={rows} today={today} />
+      {a.later ? (
+        <div>
+          <h3 className="mb-2 text-base font-semibold">{t("S2")}</h3>
+          <SourcedRows rows={others(a.later.milestones)} today={today} />
+        </div>
+      ) : null}
       <Missing items={destination.missing} />
     </Fold>
   );
@@ -358,6 +376,7 @@ function useBookingRows(a: KnownArrival): SourcedRow[] {
   const t = useTranslations("StudentArrival");
   const { booking: b } = a;
   const { name, commitments } = a.destination.housing;
+  const { cancellation } = a.housing;
   const row = (
     key: string,
     facts: Fact[],
@@ -395,12 +414,15 @@ function useBookingRows(a: KnownArrival): SourcedRow[] {
       : b.kind === "conditional"
         ? [
             row(
-              "before",
+              "until",
               [b.before],
-              t("conditional", { date: fullDay(b.until) }),
+              t(b.expired ? "termsExpired" : "conditional", {
+                date: fullDay(b.until),
+              }),
+              ...(b.expired ? [t("termsExpiredWhy")] : []),
               b.before.text,
             ),
-            row("after", [b.after], t("afterThat"), b.after.text),
+            plain(b.after),
           ]
         : b.kind === "bound"
           ? [
@@ -408,12 +430,11 @@ function useBookingRows(a: KnownArrival): SourcedRow[] {
                 "after",
                 [b.after],
                 t("bound", { date: fullDay(b.since) }),
-                t("boundWhy"),
                 b.after.text,
               ),
             ]
           : [row("terms", [], t("terms"), t("termsWhy"))];
-  const later = b.kind === "notYet" ? a.housing.cancellation : null;
+  const later = b.kind === "notYet" ? cancellation : null;
   return [
     ...rows,
     ...commitments.map(plain),
@@ -422,7 +443,7 @@ function useBookingRows(a: KnownArrival): SourcedRow[] {
           row(
             "later",
             [later.after],
-            t("ifNotCancelled", { date: fullDay(later.date) }),
+            t("lastDay", { date: fullDay(later.date) }),
             later.after.text,
           ),
         ]
@@ -499,15 +520,22 @@ export function HousingSection({ a }: { a: KnownArrival }) {
   const t = useTranslations("StudentArrival");
   const { destination, today } = a;
   const { housing: h } = destination;
-  const { apply, confirm, contract, reference } = a.housing;
-  const end =
-    a.choice.state === "published"
-      ? stayEnd(a.choice.semester.milestones)
+  const { apply, cancellation, confirm, contract, reference } = a.housing;
+  // A whole course ends with its second semester, if it is published.
+  const last = a.wholeYear
+    ? a.later
+    : a.choice.state === "published"
+      ? a.choice.semester
       : null;
+  const end = last ? stayEnd(last.milestones) : null;
   const start =
     a.window.state === "window" ? (a.window.earliest ?? a.window.latest) : null;
   const stay = start && end ? { start, end } : null;
   const year = course(a.academicYear);
+  const keys = [
+    ...h.arrival.filter((f) => !f.period || f.period === a.period),
+    ...(h.desk ? [h.desk] : []),
+  ];
   const applying: SourcedRow = {
     key: "apply",
     facts: apply ? [apply] : reference ? [reference.fact] : [],
@@ -519,7 +547,11 @@ export function HousingSection({ a }: { a: KnownArrival }) {
             to: fullDay(apply.to),
           })}
           .{" "}
-          <strong className="font-semibold">{t(`${apply.state}State`)}.</strong>
+          {apply.expired ? null : (
+            <strong className="font-semibold">
+              {t(`${apply.state}State`)}.
+            </strong>
+          )}
         </p>
         {apply.academicYear ? null : (
           <p className="text-sm text-muted-foreground">{t("yearless")}</p>
@@ -543,13 +575,15 @@ export function HousingSection({ a }: { a: KnownArrival }) {
       id="alojamiento"
       title={t("housing")}
       line={
-        apply
-          ? `${t("applyLine", {
-              name: h.name,
-              from: dayAndMonth(apply.from),
-              to: dayAndMonth(apply.to),
-            })} ${t(`${apply.state}State`)}.`
-          : t("noApplyLine", { name: h.name, year })
+        apply?.expired
+          ? t("applyExpired", { name: h.name })
+          : apply
+            ? `${t("applyLine", {
+                name: h.name,
+                from: dayAndMonth(apply.from),
+                to: dayAndMonth(apply.to),
+              })} ${t(`${apply.state}State`)}.`
+            : t("noApplyLine", { name: h.name, year })
       }
     >
       <div>
@@ -585,10 +619,18 @@ export function HousingSection({ a }: { a: KnownArrival }) {
         />
         <Outside href={h.url}>{t("goHousing")}</Outside>
       </div>
-      {h.arrival.length ? (
+      {cancellation && !cancellation.past ? (
+        <div>
+          <h3 className="mb-2 text-base font-semibold">
+            {t("cancelSteps", { date: fullDay(cancellation.date) })}
+          </h3>
+          <FactList facts={cancellation.steps} today={today} />
+        </div>
+      ) : null}
+      {keys.length ? (
         <div>
           <h3 className="mb-2 text-base font-semibold">{t("keys")}</h3>
-          <FactList facts={h.arrival} today={today} />
+          <FactList facts={keys} today={today} />
         </div>
       ) : null}
       <Missing items={h.missing} />
@@ -707,7 +749,7 @@ export function PaperworkSection({ a }: { a: KnownArrival }) {
   const { today } = a;
   const country = arrivalData.countries[a.destination.country];
   if (!country) return null;
-  const planned = a.periodUnknown ? null : a.wholeYear ? 2 : 1;
+  const planned = a.stay;
   const { yours, longer, shorter, nonEu } = formalityGroups(country, planned);
   const due = yours.find((f) => f.due && isCurrent(arrivalData, f, today))?.due;
   return (

@@ -10,6 +10,7 @@ import {
   matchDestination,
   nextDay,
   portalHref,
+  sourcesToReread,
 } from "./arrival";
 import {
   type ArrivalData,
@@ -21,6 +22,7 @@ import {
 import { calendarFile } from "./calendar-file";
 import {
   addMonths,
+  deskHours,
   dueDay,
   isDay,
   nightsWithoutHousing,
@@ -47,9 +49,7 @@ const windowOf = (
   arrivalWindow({
     choice: chooseSemester(destination, year, period),
     data,
-    contractStart:
-      housingDates(data, destination, year, period, today).contract?.from ??
-      null,
+    contract: housingDates(data, destination, year, period, today).contract,
     today,
   });
 
@@ -144,7 +144,7 @@ describe("M6-35 · the start of the semester is not the first obligation", () =>
   const dates = (d: Destination, year: string, period: "S1" | "S2") => {
     const choice = chooseSemester(d, year, period);
     if (choice.state === "none") throw new Error("no semester");
-    return keyDates(arrivalData, choice.semester, TODAY);
+    return keyDates(choice.semester);
   };
 
   it("keeps the three dates of Bergen apart, each with its own source", () => {
@@ -188,13 +188,9 @@ describe("M6-35 · the start of the semester is not the first obligation", () =>
         source: "agh-before",
       },
     });
-    const after = keyDates(arrivalData, semester, TODAY);
+    const after = keyDates(semester);
     expect(after.officialStart?.from).toBe("2027-03-01");
     expect(after.firstMandatory?.from).toBe("2027-02-22");
-    // Its proof expires like any other.
-    expect(
-      keyDates(arrivalData, semester, "2027-07-01").firstMandatory,
-    ).toBeNull();
   });
 });
 
@@ -206,6 +202,7 @@ describe("M6-35 · arrival window", () => {
       latest: "2027-01-05",
       activity: "2027-01-06",
       undatedWelcome: false,
+      housingExpired: false,
     });
   });
 
@@ -216,6 +213,7 @@ describe("M6-35 · arrival window", () => {
       latest: "2027-02-28",
       activity: "2027-03-01",
       undatedWelcome: true,
+      housingExpired: false,
     });
   });
 
@@ -228,7 +226,7 @@ describe("M6-35 · arrival window", () => {
       "window",
     );
     expect(windowOf(krakow, "2026-27", "S2", "2026-12-31", data)).toEqual({
-      state: "unknown",
+      state: "expired",
     });
   });
 
@@ -237,6 +235,8 @@ describe("M6-35 · arrival window", () => {
       state: "past",
       activity: "2027-01-06",
     });
+    // Nor when the page of the welcome has expired: that day it already was.
+    expect(windowOf(bergen, "2026-27", "S2", "2027-02-02").state).toBe("past");
   });
 
   it("detects a room that starts after the first activity", () => {
@@ -252,7 +252,7 @@ describe("M6-35 · arrival window", () => {
           semester: { ...base, milestones: [monday] },
         },
         data: arrivalData,
-        contractStart: "2027-02-09",
+        contract: { from: "2027-02-09", expired: false },
         today: TODAY,
       }),
     ).toEqual({
@@ -275,7 +275,9 @@ describe("M6-35 · nights without a room", () => {
       "2027-02-07",
       "2027-02-08",
     ]);
-    expect(tripWarnings(trip, "2027-02-08")).toEqual(["housingAfterActivity"]);
+    expect(tripWarnings(trip, "2027-02-08", () => null)).toEqual([
+      { kind: "housingAfterActivity" },
+    ]);
   });
 
   it("counts the running night when landing before dawn", () => {
@@ -287,9 +289,36 @@ describe("M6-35 · nights without a room", () => {
   it("has no gap once the room is yours, but looks at when keys are given", () => {
     const late = { day: "2027-02-13", time: "23:30", housing: "2027-02-07" };
     expect(nightsWithoutHousing(late)).toEqual([]);
-    expect(tripWarnings(late, "2027-02-08")).toEqual([
-      "arrivalAfterActivity",
-      "lateKeys",
+    const hours = { open: "09:00", close: "20:00" };
+    expect(tripWarnings(late, "2027-02-08", () => hours)).toEqual([
+      { kind: "arrivalAfterActivity" },
+      { kind: "keysOutside", ...hours },
+    ]);
+  });
+
+  it("takes the hours of the key desk from the source, holidays included", () => {
+    const desk = bergen.housing.desk ?? null;
+    const keys = (day: string, time: string, from = desk) =>
+      tripWarnings({ day, time, housing: "2026-12-20" }, null, (on) =>
+        deskHours(from, on),
+      );
+    // New Year's Day closes at 19:30, before any usual hour.
+    expect(keys("2027-01-01", "19:45")).toEqual([
+      { kind: "keysOutside", open: "09:00", close: "19:30" },
+    ]);
+    expect(keys("2027-01-01", "15:10")).toEqual([
+      { kind: "keysHours", open: "09:00", close: "19:30" },
+    ]);
+    // Monday 4 is an ordinary day again; Saturday and Sunday have their own.
+    expect(keys("2027-01-04", "21:30")).toMatchObject([{ kind: "keysHours" }]);
+    expect(keys("2027-01-09", "08:30")).toMatchObject([{ open: "09:00" }]);
+    expect(keys("2027-01-10", "20:00")).toMatchObject([
+      { kind: "keysOutside" },
+    ]);
+    expect(keys("2026-12-25", "12:00")).toEqual([{ kind: "keysClosed" }]);
+    // No source, no hour of our own.
+    expect(keys("2027-01-01", "12:00", null)).toEqual([
+      { kind: "keysUnknown" },
     ]);
   });
 
@@ -320,12 +349,26 @@ describe("M6-35 · what booking today would mean", () => {
     expect(today("2027-04-01")).toMatchObject({
       kind: "conditional",
       until: "2027-06-24",
-      before: { source: "sammen-guarantee" },
+      expired: false,
+      before: { source: "uib-housing" },
     });
   });
 
-  it("stops saying anything once the source has expired", () => {
-    expect(today("2027-06-16")).toEqual({ kind: "unknown" });
+  it("keeps the last day to cancel once its source has expired, and says so", () => {
+    for (const day of ["2027-05-02", "2027-06-16", "2027-06-24"])
+      expect(today(day), day).toMatchObject({
+        kind: "conditional",
+        until: "2027-06-24",
+        expired: true,
+      });
+    expect(today("2027-06-25")).toMatchObject({ kind: "bound" });
+  });
+
+  it("asks who is not admitted to cancel in time too", () => {
+    const [, refused] = bergen.housing.commitments;
+    expect(refused?.text).toContain("24 de junio");
+    expect(refused?.text).toContain("30 de noviembre");
+    expect(refused?.text).toContain("debes el alquiler");
   });
 
   it("warns that there is no way back after the last day to cancel", () => {
@@ -363,13 +406,16 @@ describe("M6-35 · the nearest day", () => {
     period: "S1" | "S2",
     today: string,
   ) => {
+    const choice = chooseSemester(destination, year, period);
     const found = nextDay({
-      choice: chooseSemester(destination, year, period),
+      semesters: choice.state === "published" ? [choice.semester] : [],
       data: arrivalData,
       housing: housingDates(arrivalData, destination, year, period, today),
       today,
     });
-    return found && [found.kind, found.day, found.yearless];
+    return found && found !== "expired"
+      ? [found.kind, found.day, found.yearless]
+      : found;
   };
 
   it("goes from asking for a room to the enrolment as the days pass", () => {
@@ -388,6 +434,28 @@ describe("M6-35 · the nearest day", () => {
       true,
     ]);
     expect(next(krakow, "2027-28", "S1", TODAY)).toBeNull();
+  });
+
+  it("tells a day that has expired from one that nobody published", () => {
+    expect(next(bergen, "2027-28", "S1", "2027-06-16")).toBe("expired");
+  });
+});
+
+describe("M6-35 · sources to read again", () => {
+  it("lists each source from the day after its last one, with its address", () => {
+    expect(sourcesToReread(arrivalData, "2027-01-31")).toEqual([]);
+    expect(sourcesToReread(arrivalData, "2027-02-01")).toEqual([
+      "- sammen-hours: vale hasta el 2027-01-31. Sammen, organización de bienestar estudiantil, https://sammen.no/en/aapningstider",
+    ]);
+    expect(sourcesToReread(arrivalData, "2027-02-02")).toHaveLength(2);
+    expect(sourcesToReread(arrivalData, "2028-01-01")).toHaveLength(
+      Object.keys(arrivalData.sources).length,
+    );
+  });
+
+  it("reads the residence again before its deadlines of May and June", () => {
+    for (const key of ["uib-housing", "sammen-guarantee", "sammen-moving-in"])
+      expect(arrivalData.sources[key]?.reviewBy, key).toBe("2027-05-01");
   });
 });
 
@@ -466,7 +534,7 @@ describe("M6-35 · calendar file", () => {
     expect(file).toContain(
       "DTSTART;VALUE=DATE:20270913\r\nDTEND;VALUE=DATE:20270918",
     );
-    expect(file).toContain("DTSTAMP:20261229T100000Z");
+    expect(file).toContain("DTSTAMP:20261229T100000Z\r\nSEQUENCE:");
     expect(file.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
     expect(file.endsWith("END:VCALENDAR\r\n")).toBe(true);
   });

@@ -82,29 +82,22 @@ const byDay = (a: Milestone, b: Milestone) =>
 /**
  * Three dates that are easily taken for one another. Each is only filled in by
  * a source that says so: the official start is never read as an obligation.
+ * An expired one stays, marked as such: it does not become something unknown.
  */
-export function keyDates(
-  data: ArrivalData,
-  semester: Semester,
-  today: string,
-): {
+export function keyDates(semester: Semester): {
   officialStart: Milestone | null;
   firstActivity: Milestone | null;
   firstMandatory: Milestone | null;
 } {
-  const current = semester.milestones.filter((m) => isCurrent(data, m, today));
-  const dated = current.filter((m) => m.from).sort(byDay);
+  const dated = semester.milestones.filter((m) => m.from).sort(byDay);
   return {
-    officialStart: current.find((m) => m.kind === "officialStart") ?? null,
+    officialStart:
+      semester.milestones.find((m) => m.kind === "officialStart") ?? null,
     firstActivity:
       dated.find((m) => m.kind === "welcome" || m.kind === "lectures") ?? null,
     firstMandatory:
-      dated.find(
-        (m) =>
-          m.attendance === "mandatory" &&
-          m.attendanceFact &&
-          isCurrent(data, m.attendanceFact, today),
-      ) ?? null,
+      dated.find((m) => m.attendance === "mandatory" && m.attendanceFact) ??
+      null,
   };
 }
 
@@ -113,17 +106,23 @@ export function yearlyDate(academicYear: string, value: YearlyDay): string {
   return `${Number(academicYear.slice(0, 4)) + value.year}-${value.day}`;
 }
 
-type DatedWindow = HousingWindow & {
-  from: string;
-  to: string;
-  state: "before" | "open" | "closed";
-};
+/** Its source has to be read again: it is shown as such and not relied on. */
+type Expires = { expired: boolean };
+
+type DatedWindow = HousingWindow &
+  Expires & {
+    from: string;
+    to: string;
+    state: "before" | "open" | "closed";
+  };
 
 export type HousingDates = {
   apply: DatedWindow | null;
   confirm: DatedWindow | null;
-  contract: (HousingContract & { from: string }) | null;
-  cancellation: (HousingCancellation & { date: string; past: boolean }) | null;
+  contract: (HousingContract & Expires & { from: string }) | null;
+  cancellation:
+    | (HousingCancellation & Expires & { date: string; past: boolean })
+    | null;
   /** How it was the last course with dates, when this one has none yet. */
   reference: {
     academicYear: string;
@@ -145,25 +144,18 @@ export function housingDates(
   const here = (term: { period: ArrivalPeriod; academicYear?: string }) =>
     term.period === period &&
     (!term.academicYear || term.academicYear === academicYear);
+  const expired = (...facts: Fact[]) =>
+    facts.some((fact) => !isCurrent(data, fact, today));
   const windowOf = (kind: HousingWindow["kind"]): DatedWindow | null => {
-    const w = housing.windows.find(
-      (x) => x.kind === kind && here(x) && isCurrent(data, x, today),
-    );
+    const w = housing.windows.find((x) => x.kind === kind && here(x));
     if (!w) return null;
     const from = on(w.open);
     const to = on(w.close);
     const state = today < from ? "before" : today > to ? "closed" : "open";
-    return { ...w, from, to, state };
+    return { ...w, from, to, state, expired: expired(w) };
   };
-  const contract = housing.contracts.find(
-    (c) => here(c) && isCurrent(data, c, today),
-  );
-  const cancellation = housing.cancellation.find(
-    (c) =>
-      here(c) &&
-      isCurrent(data, c.before, today) &&
-      isCurrent(data, c.after, today),
-  );
+  const contract = housing.contracts.find(here);
+  const cancellation = housing.cancellation.find(here);
   const apply = windowOf("apply");
   const last = housing.windows
     .flatMap((w) =>
@@ -178,12 +170,15 @@ export function housingDates(
   return {
     apply,
     confirm: windowOf("confirm"),
-    contract: contract ? { ...contract, from: on(contract.start) } : null,
+    contract: contract
+      ? { ...contract, from: on(contract.start), expired: expired(contract) }
+      : null,
     cancellation: cancellation
       ? {
           ...cancellation,
           date: on(cancellation.by),
           past: today > on(cancellation.by),
+          expired: expired(cancellation.before, cancellation.after),
         }
       : null,
     reference:
@@ -199,8 +194,10 @@ export function housingDates(
 }
 
 export type ArrivalWindow =
-  /** The year is not published, or its dates have expired. */
+  /** The year is not published. */
   | { state: "unknown" }
+  /** It was, but those dates have to be read again. */
+  | { state: "expired" }
   | { state: "past"; activity: string }
   | {
       state: "window";
@@ -210,6 +207,8 @@ export type ArrivalWindow =
       activity: string;
       /** There is a welcome without days: it may come before `activity`. */
       undatedWelcome: boolean;
+      /** There is a first day of the room, but it has to be read again. */
+      housingExpired: boolean;
     }
   /** The room starts when the first activity has already begun, or that day. */
   | { state: "gap"; housing: string; latest: string; activity: string };
@@ -217,18 +216,22 @@ export type ArrivalWindow =
 export function arrivalWindow({
   choice,
   data,
-  contractStart,
+  contract,
   today,
 }: {
   choice: SemesterChoice;
   data: ArrivalData;
-  contractStart: string | null;
+  contract: { from: string; expired: boolean } | null;
   today: string;
 }): ArrivalWindow {
   if (choice.state !== "published") return { state: "unknown" };
-  const activity = keyDates(data, choice.semester, today).firstActivity?.from;
+  const first = keyDates(choice.semester).firstActivity;
+  const activity = first?.from;
   if (!activity) return { state: "unknown" };
+  // What has already happened does not need to be read again.
   if (activity <= today) return { state: "past", activity };
+  if (!isCurrent(data, first, today)) return { state: "expired" };
+  const contractStart = contract && !contract.expired ? contract.from : null;
   const latest = addDays(activity, -1);
   if (contractStart && contractStart > latest)
     return { state: "gap", housing: contractStart, latest, activity };
@@ -240,24 +243,38 @@ export function arrivalWindow({
     undatedWelcome: choice.semester.milestones.some(
       (m) => m.kind === "welcome" && !m.from,
     ),
+    housingExpired: contract?.expired ?? false,
   };
 }
 
 /** What booking the official residence today would mean, from cited terms only. */
 export type BookingToday =
   | { kind: "notYet"; opens: string }
-  | { kind: "conditional"; until: string; before: Fact; after: Fact }
+  | {
+      kind: "conditional";
+      until: string;
+      before: Fact;
+      after: Fact;
+      /** What is known has to be read again before relying on it. */
+      expired: boolean;
+    }
   | { kind: "bound"; since: string; after: Fact }
   | { kind: "unknown" };
 
 export function bookingToday(dates: HousingDates): BookingToday {
-  if (dates.apply?.state === "before")
+  if (dates.apply?.state === "before" && !dates.apply.expired)
     return { kind: "notYet", opens: dates.apply.from };
   const c = dates.cancellation;
   if (!c) return { kind: "unknown" };
   return c.past
     ? { kind: "bound", since: c.date, after: c.after }
-    : { kind: "conditional", until: c.date, before: c.before, after: c.after };
+    : {
+        kind: "conditional",
+        until: c.date,
+        before: c.before,
+        after: c.after,
+        expired: c.expired,
+      };
 }
 
 /** The nearest day with something to do: the residence or the enrolment. */
@@ -270,16 +287,17 @@ export type NextDay = {
 };
 
 export function nextDay({
-  choice,
+  semesters,
   data,
   housing,
   today,
 }: {
-  choice: SemesterChoice;
+  /** The published ones of the stay: two for a whole course. */
+  semesters: readonly Semester[];
   data: ArrivalData;
   housing: HousingDates;
   today: string;
-}): NextDay | null {
+}): NextDay | "expired" | null {
   const { apply, confirm, cancellation } = housing;
   const of = (
     kind: NextDay["kind"],
@@ -298,19 +316,18 @@ export function nextDay({
     ...(cancellation
       ? [of("cancel", cancellation.date, cancellation.after, cancellation)]
       : []),
-    ...(choice.state === "published"
-      ? choice.semester.milestones.flatMap((m) =>
-          m.kind === "enrolment" && m.from && isCurrent(data, m, today)
-            ? [of("enrolment", m.from, m, choice.semester)]
-            : [],
-        )
-      : []),
-  ];
-  return (
-    days
-      .filter((d) => d.day >= today)
-      .sort((a, b) => a.day.localeCompare(b.day))[0] ?? null
-  );
+    ...semesters.flatMap((semester) =>
+      semester.milestones.flatMap((m) =>
+        m.kind === "enrolment" && m.from
+          ? [of("enrolment", m.from, m, semester)]
+          : [],
+      ),
+    ),
+  ].filter((d) => d.day >= today);
+  const current = days
+    .filter((d) => isCurrent(data, d.fact, today))
+    .sort((a, b) => a.day.localeCompare(b.day))[0];
+  return current ?? (days.length ? "expired" : null);
 }
 
 /**

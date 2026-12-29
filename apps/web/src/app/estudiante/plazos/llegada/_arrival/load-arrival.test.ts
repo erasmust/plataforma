@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { loadArrival } from "./load-arrival";
+import { calendarEvents, tripDeadlines } from "./calendar-events";
+import { type KnownArrival, loadArrival } from "./load-arrival";
 
 const reads = vi.hoisted(() => ({
   profile: vi.fn(),
@@ -49,11 +50,21 @@ const institution = (id: string, erasmusCode: string | null) => ({
 });
 const block = (status: string) => ({ status });
 
-async function arrival(asked = none) {
-  const loaded = await loadArrival(actor, asked, now);
+async function arrival(asked = none, at = now) {
+  const loaded = await loadArrival(actor, asked, at);
   if (loaded.state !== "arrival") throw new Error(loaded.state);
   return loaded;
 }
+
+const known = async (...args: Parameters<typeof arrival>) => {
+  const loaded = await arrival(...args);
+  if (!loaded.destination) throw new Error("no data");
+  return loaded as KnownArrival;
+};
+/** The key of each text, as the calendar only puts them together. */
+const copy = ((key: string) => key) as unknown as Parameters<
+  typeof calendarEvents
+>[0];
 
 describe("M6-35 · arrival reads", () => {
   beforeEach(() => {
@@ -117,6 +128,85 @@ describe("M6-35 · arrival reads", () => {
       period: "S2",
       wholeYear: false,
     });
+  });
+
+  const planned = (period: string) =>
+    reads.profile.mockResolvedValue({
+      ok: true,
+      context: { academicYear: "2026-27", period },
+    });
+
+  it("goes on into the second semester of a whole course", async () => {
+    planned("anual");
+    const a = await known();
+    expect(a.next).toMatchObject({ kind: "enrolment", day: "2027-02-01" });
+    expect(a.later?.period).toBe("S2");
+    const days = calendarEvents(copy, a).map((e) => [e.id, e.from]);
+    expect(days).toContainEqual([
+      "bergen-uib-2026-27-S2-enrolment",
+      "2027-02-01",
+    ]);
+    expect(days).toContainEqual([
+      "bergen-uib-2026-27-S2-officialEnd",
+      "2027-06-20",
+    ]);
+    planned("S1");
+    expect(await known()).toMatchObject({ later: null, next: null });
+  });
+
+  it("gives every event a name of its own that no date changes", async () => {
+    for (const period of ["S1", "S2", "anual", "desconocido"]) {
+      planned(period);
+      const a = await known();
+      const ids = [...calendarEvents(copy, a), ...tripDeadlines(copy, a)].map(
+        (e) => e.id,
+      );
+      expect(new Set(ids).size, period).toBe(ids.length);
+      // Only the course is in the name, never a day.
+      expect(ids.filter((id) => /\d{4}-\d{2}-\d{2}/.test(id))).toEqual([]);
+    }
+  });
+
+  it("dates the registration once, with the words that give the three months", async () => {
+    for (const [period, cases] of [
+      ["S2", 1],
+      ["anual", 1],
+      ["desconocido", 2],
+    ] as const) {
+      planned(period);
+      const [event, ...rest] = tripDeadlines(copy, await known());
+      expect(rest, period).toEqual([]);
+      expect(event?.due).toEqual({ months: 3 });
+      expect(event?.description).toContain("within three months of your");
+      expect(event?.description.match(/UDI/g)?.length, period).toBeGreaterThan(
+        cases - 1,
+      );
+      expect(
+        [/Un semestre: /, /Dos semestres o más: /].map((stay) =>
+          stay.test(event?.description ?? ""),
+        ),
+        period,
+      ).toEqual(cases === 2 ? [true, true] : [false, false]);
+    }
+  });
+
+  it("does not contradict itself when its sources expire", async () => {
+    // The welcome has expired, but it had already happened.
+    expect(await known(none, new Date("2027-02-02T12:00:00Z"))).toMatchObject({
+      window: { state: "past" },
+      desk: null,
+    });
+    reads.profile.mockResolvedValue({
+      ok: true,
+      context: { academicYear: "2027-28", period: "S1" },
+    });
+    const june = await known(none, new Date("2027-06-16T12:00:00Z"));
+    expect(june).toMatchObject({
+      next: "expired",
+      booking: { kind: "conditional", until: "2027-06-24", expired: true },
+      housing: { apply: { state: "closed", expired: true } },
+    });
+    expect(calendarEvents(copy, june)).toEqual([]);
   });
 
   it("lists what is still open before paying, and never takes admission for granted", async () => {

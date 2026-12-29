@@ -18,7 +18,13 @@ export type Source = {
   reviewBy: string;
 };
 
-export type Fact = { text: string; quote: string; source: string };
+export type Fact = {
+  text: string;
+  quote: string;
+  /** Other passages of the same page, when one does not hold the whole text. */
+  more?: string[];
+  source: string;
+};
 
 export type MilestoneKind =
   | "officialStart"
@@ -64,8 +70,19 @@ export type HousingContract = Fact &
   };
 export type HousingCancellation = HousingTerm & {
   by: YearlyDay;
+  /** Who can cancel in time, and how: every page that says a part of it. */
   before: Fact;
+  steps: Fact[];
   after: Fact;
+};
+
+/** Where the keys are handed over: `days` go from 1, Monday, to 7. */
+export type KeyDesk = Fact & {
+  hours: { days: number[]; open: string; close: string }[];
+  except: ({ from: string; to: string } & (
+    | { open: string; close: string }
+    | { closed: true }
+  ))[];
 };
 
 export type Housing = {
@@ -76,7 +93,9 @@ export type Housing = {
   contracts: HousingContract[];
   cancellation: HousingCancellation[];
   commitments: Fact[];
-  arrival: Fact[];
+  /** With a period, only for who arrives then. */
+  arrival: (Fact & { period?: ArrivalPeriod })[];
+  desk?: KeyDesk;
   missing: string[];
 };
 
@@ -103,6 +122,8 @@ export type Formality = Fact & {
   /** Only for a stay of one semester, of two, or longer than two (3). */
   semesters?: 1 | 2 | 3;
   due?: { days: number } | { months: number };
+  /** Who gives that deadline, when the quote of the formality does not. */
+  dueFact?: Fact;
 };
 
 export type Country = {
@@ -139,6 +160,7 @@ export type ArrivalData = {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const YEARLY = /^\d{2}-\d{2}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function realDay(value: unknown): value is string {
   if (typeof value !== "string" || !DAY.test(value)) return false;
@@ -180,6 +202,9 @@ export function arrivalDataProblems(input: unknown): string[] {
   const fact = (value: Fact, where: string) => {
     text(`${where}.text`, value?.text);
     text(`${where}.quote`, value?.quote);
+    value?.more?.forEach((quote, i) => {
+      text(`${where}.more[${i}]`, quote);
+    });
     if (!Object.hasOwn(sources, value?.source ?? ""))
       fail(where, `unknown source ${value?.source}`);
     else used.add(value.source);
@@ -232,6 +257,9 @@ export function arrivalDataProblems(input: unknown): string[] {
       if (f.due) {
         const amount = "days" in f.due ? f.due.days : f.due.months;
         if (!Number.isInteger(amount) || amount < 1) fail(at, "wrong deadline");
+        if (f.dueFact) fact(f.dueFact, `${at}.dueFact`);
+        else if (!/month|day|mes|día/.test(f.quote))
+          fail(at, "deadline without a quote");
       }
     });
     list(`${where}.health`, entry.health, fact);
@@ -261,6 +289,9 @@ export function arrivalDataProblems(input: unknown): string[] {
       if (seen.has(key)) fail(at, "repeated semester");
       seen.add(key);
       if (!s.milestones?.length) fail(at, "no dates");
+      // The kind names the event in the student's calendar.
+      if (new Set(s.milestones?.map((m) => m.kind)).size < s.milestones?.length)
+        fail(at, "repeated kind of date");
       list(`${at}.milestones`, s.milestones, (m, on) => {
         fact(m, on);
         oneOf(`${on}.kind`, m.kind, [
@@ -274,8 +305,7 @@ export function arrivalDataProblems(input: unknown): string[] {
         if (m.from !== null && !realDay(m.from)) fail(on, "not a day");
         if (m.to && (!realDay(m.to) || !m.from || m.to < m.from))
           fail(on, "ends before it starts");
-        if (m.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(m.time))
-          fail(on, "not a time");
+        if (m.time && !TIME.test(m.time)) fail(on, "not a time");
         if (m.kind === "welcome")
           oneOf(`${on}.attendance`, m.attendance, [
             "mandatory",
@@ -309,10 +339,33 @@ export function arrivalDataProblems(input: unknown): string[] {
       term(c, at);
       yearly(c.by, `${at}.by`);
       fact(c.before, `${at}.before`);
+      if (!c.steps?.length) fail(at, "cancellation without its steps");
+      list(`${at}.steps`, c.steps, fact);
       fact(c.after, `${at}.after`);
     });
     list(`${housing}.commitments`, h?.commitments, fact);
-    list(`${housing}.arrival`, h?.arrival, fact);
+    list(`${housing}.arrival`, h?.arrival, (f, at) => {
+      fact(f, at);
+      if (f.period) period(f.period, at);
+    });
+    if (h?.desk) {
+      const at = `${housing}.desk`;
+      fact(h.desk, at);
+      const span = (v: { open: string; close: string }, on: string) => {
+        if (!TIME.test(v.open) || !TIME.test(v.close) || v.close <= v.open)
+          fail(on, "not opening hours");
+      };
+      list(`${at}.hours`, h.desk.hours, (v, on) => {
+        span(v, on);
+        if (v.days.some((day) => ![1, 2, 3, 4, 5, 6, 7].includes(day)))
+          fail(on, "not a day of the week");
+      });
+      list(`${at}.except`, h.desk.except, (v, on) => {
+        if (!realDay(v.from) || !realDay(v.to) || v.to < v.from)
+          fail(on, "not a period");
+        if (!("closed" in v)) span(v, on);
+      });
+    }
     list(`${housing}.missing`, h?.missing, (m, at) => text(at, m));
     list(`${where}.portals`, d.portals, (p, at) => {
       text(`${at}.name`, p.name);
