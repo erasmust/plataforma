@@ -661,3 +661,44 @@ test("is not in the welcome nor for visitors, and signing out forgets it", async
     await page.evaluate(() => sessionStorage.getItem("erasmust-erasmo")),
   ).toBeNull();
 });
+
+test("explains a word with its official quote and says it when it does not know", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante/plazos");
+  await opener(page).click();
+  const ask = async (question: string) => {
+    await field(page).fill(question);
+    await page.keyboard.press("Enter");
+  };
+  await ask("¿Qué es un ECTS?");
+  await column(page)
+    .getByText(/^Ver l.*cita/)
+    .click();
+  await expect(
+    column(page)
+      .getByText(/Real Decreto 1125\/2003/)
+      .first(),
+  ).toBeVisible();
+  await accessible(page);
+
+  await ask("me faltan creditos");
+  await expect(
+    column(page)
+      .getByRole("link", { name: /Redes I/ })
+      .first(),
+  ).toBeVisible();
+
+  // Close to what it knows, but another thing: it never answers for it.
+  await ask("¿hay ascensor en la residencia?");
+  await expect(
+    column(page).getByText("¿hay ascensor en la residencia?"),
+  ).toBeVisible();
+  await expect(
+    column(page)
+      .getByRole("status")
+      .filter({ hasText: "De alojamiento no tengo datos" }),
+  ).toHaveCount(1);
+  await accessible(page);
+});
