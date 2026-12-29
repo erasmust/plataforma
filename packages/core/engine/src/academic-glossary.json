@@ -1,0 +1,3962 @@
+{
+  "algorithms": {
+    "es": ["algoritmos", "algoritmo"],
+    "en": ["algorithms", "algorithm"],
+    "it": ["algoritmi", "algoritmo"],
+    "fr": ["algorithmes", "algorithme"],
+    "de": ["Algorithmen", "Algorithmus"],
+    "pt": ["algoritmos", "algoritmo"]
+  },
+  "algorithm-analysis": {
+    "es": ["análisis de algoritmos", "análisis algorítmico"],
+    "en": [
+      "analysis of algorithms",
+      "algorithm analysis",
+      "algorithmic analysis",
+      "analysis of an algorithm"
+    ],
+    "it": "analisi degli algoritmi",
+    "fr": "analyse des algorithmes",
+    "de": "Algorithmenanalyse",
+    "pt": "análise de algoritmos"
+  },
+  "algorithm-design": {
+    "es": "diseño de algoritmos",
+    "en": ["algorithm design", "design of algorithms"],
+    "it": "progettazione di algoritmi",
+    "fr": "conception d'algorithmes",
+    "de": "Algorithmenentwurf",
+    "pt": "projeto de algoritmos"
+  },
+  "complexity": {
+    "es": ["complejidad computacional", "complejidad algorítmica"],
+    "en": ["computational complexity", "algorithmic complexity"],
+    "it": "complessità computazionale",
+    "fr": "complexité algorithmique",
+    "de": "Berechnungskomplexität",
+    "pt": "complexidade computacional"
+  },
+  "time-complexity": {
+    "es": "complejidad temporal",
+    "en": "time complexity"
+  },
+  "sorting": {
+    "es": ["algoritmos de ordenación", "algoritmos de ordenamiento"],
+    "en": "sorting algorithms",
+    "it": "algoritmi di ordinamento",
+    "fr": "algorithmes de tri",
+    "de": "Sortieralgorithmen",
+    "pt": "algoritmos de ordenação"
+  },
+  "binary-search": {
+    "es": "búsqueda binaria",
+    "en": "binary search",
+    "it": "ricerca binaria",
+    "fr": "recherche dichotomique",
+    "de": "binäre Suche",
+    "pt": "busca binária"
+  },
+  "divide-conquer": {
+    "es": "divide y vencerás",
+    "en": "divide and conquer",
+    "it": "divide et impera",
+    "fr": "diviser pour régner",
+    "de": "Teile und herrsche",
+    "pt": "dividir para conquistar"
+  },
+  "greedy": {
+    "es": ["algoritmos voraces", "algoritmos avariciosos"],
+    "en": "greedy algorithms"
+  },
+  "dynamic-programming": {
+    "es": "programación dinámica",
+    "en": "dynamic programming",
+    "it": "programmazione dinamica",
+    "fr": "programmation dynamique",
+    "de": "dynamische Programmierung",
+    "pt": "programação dinâmica"
+  },
+  "recursion": {
+    "es": ["recursión", "recursividad"],
+    "en": "recursion",
+    "it": "ricorsione",
+    "fr": "récursivité",
+    "de": "Rekursion",
+    "pt": "recursão"
+  },
+  "data-structures": {
+    "es": ["estructuras de datos", "estructura de datos"],
+    "en": ["data structures", "data structure"],
+    "it": ["strutture dati", "strutture di dati"],
+    "fr": "structures de données",
+    "de": "Datenstrukturen",
+    "pt": "estruturas de dados"
+  },
+  "linked-lists": {
+    "es": ["listas enlazadas", "lista enlazada"],
+    "en": ["linked lists", "linked list"],
+    "it": "liste concatenate",
+    "fr": "listes chaînées",
+    "de": "verkettete Listen",
+    "pt": "listas ligadas"
+  },
+  "hash-tables": {
+    "es": ["tablas hash", "tabla hash", "tablas de dispersión"],
+    "en": ["hash tables", "hash table"],
+    "it": "tabelle hash",
+    "fr": "tables de hachage",
+    "de": "Hashtabellen",
+    "pt": "tabelas hash"
+  },
+  "binary-trees": {
+    "es": ["árboles binarios", "árbol binario"],
+    "en": ["binary trees", "binary tree"],
+    "it": "alberi binari",
+    "fr": "arbres binaires",
+    "de": "Binärbäume",
+    "pt": "árvores binárias"
+  },
+  "balanced-trees": {
+    "es": ["árboles equilibrados", "árboles balanceados"],
+    "en": "balanced trees"
+  },
+  "priority-queues": {
+    "es": "colas de prioridad",
+    "en": "priority queues"
+  },
+  "graph-algorithms": {
+    "es": ["algoritmos de grafos", "algoritmos sobre grafos"],
+    "en": "graph algorithms",
+    "it": "algoritmi su grafi",
+    "fr": "algorithmes de graphes",
+    "de": "Graphalgorithmen",
+    "pt": "algoritmos em grafos"
+  },
+  "shortest-path": {
+    "es": ["caminos mínimos", "camino mínimo", "rutas más cortas"],
+    "en": ["shortest paths", "shortest path"]
+  },
+  "spanning-trees": {
+    "es": ["árboles de expansión", "árboles generadores"],
+    "en": "spanning trees"
+  },
+  "computer-science": {
+    "es": ["informática", "ciencias de la computación"],
+    "en": ["computer science", "informatics"],
+    "it": "informatica",
+    "fr": "informatique",
+    "de": "Informatik",
+    "pt": ["informática", "ciência da computação"]
+  },
+  "programming": {
+    "es": [
+      "programación informática",
+      "programación de computadores",
+      "programación de ordenadores",
+      "programación"
+    ],
+    "en": ["computer programming", "programming"],
+    "it": ["programmazione informatica", "programmazione"],
+    "fr": ["programmation informatique", "programmation"],
+    "de": "Programmierung",
+    "pt": ["programação de computadores", "programação"]
+  },
+  "programming-languages": {
+    "es": "lenguajes de programación",
+    "en": "programming languages",
+    "it": "linguaggi di programmazione",
+    "fr": "langages de programmation",
+    "de": "Programmiersprachen",
+    "pt": "linguagens de programação"
+  },
+  "object-oriented": {
+    "es": "programación orientada a objetos",
+    "en": "object oriented programming",
+    "it": "programmazione orientata agli oggetti",
+    "fr": "programmation orientée objet",
+    "de": "objektorientierte Programmierung",
+    "pt": "programação orientada a objetos"
+  },
+  "functional-programming": {
+    "es": "programación funcional",
+    "en": "functional programming",
+    "it": "programmazione funzionale",
+    "fr": "programmation fonctionnelle",
+    "de": "funktionale Programmierung",
+    "pt": "programação funcional"
+  },
+  "logic-programming": {
+    "es": "programación lógica",
+    "en": "logic programming",
+    "it": "programmazione logica",
+    "fr": "programmation logique",
+    "de": "logische Programmierung",
+    "pt": "programação lógica"
+  },
+  "parallel-programming": {
+    "es": "programación paralela",
+    "en": "parallel programming",
+    "it": "programmazione parallela",
+    "fr": "programmation parallèle",
+    "de": "parallele Programmierung",
+    "pt": "programação paralela"
+  },
+  "concurrent-programming": {
+    "es": "programación concurrente",
+    "en": "concurrent programming",
+    "it": "programmazione concorrente",
+    "fr": "programmation concurrente",
+    "de": "nebenläufige Programmierung",
+    "pt": "programação concorrente"
+  },
+  "web-programming": {
+    "es": "programación web",
+    "en": "web programming",
+    "it": "programmazione web",
+    "fr": "programmation web",
+    "de": "Webprogrammierung",
+    "pt": "programação web"
+  },
+  "software-engineering": {
+    "es": ["ingeniería del software", "ingeniería de software"],
+    "en": "software engineering",
+    "it": "ingegneria del software",
+    "fr": "génie logiciel",
+    "de": "Softwaretechnik",
+    "pt": "engenharia de software"
+  },
+  "software-design": {
+    "es": ["diseño de software", "diseño del software"],
+    "en": "software design",
+    "it": "progettazione del software",
+    "fr": "conception de logiciels",
+    "de": "Softwareentwurf",
+    "pt": "projeto de software"
+  },
+  "software-architecture": {
+    "es": ["arquitectura de software", "arquitectura del software"],
+    "en": "software architecture",
+    "it": "architettura del software",
+    "fr": "architecture logicielle",
+    "de": "Softwarearchitektur",
+    "pt": "arquitetura de software"
+  },
+  "design-patterns": {
+    "es": "patrones de diseño",
+    "en": "design patterns",
+    "it": "pattern di progettazione",
+    "fr": "patrons de conception",
+    "de": "Entwurfsmuster",
+    "pt": "padrões de projeto"
+  },
+  "requirements": {
+    "es": "ingeniería de requisitos",
+    "en": "requirements engineering",
+    "it": "ingegneria dei requisiti",
+    "fr": "ingénierie des exigences",
+    "pt": "engenharia de requisitos"
+  },
+  "software-testing": {
+    "es": ["pruebas de software", "pruebas del software"],
+    "en": "software testing",
+    "it": "test del software",
+    "fr": "tests logiciels",
+    "de": "Softwaretests",
+    "pt": "testes de software"
+  },
+  "unit-tests": {
+    "es": "pruebas unitarias",
+    "en": ["unit tests", "unit testing"],
+    "it": "test unitari",
+    "fr": "tests unitaires",
+    "de": "Modultests",
+    "pt": "testes unitários"
+  },
+  "version-control": {
+    "es": "control de versiones",
+    "en": "version control",
+    "it": "controllo di versione",
+    "fr": "gestion de versions",
+    "de": "Versionsverwaltung",
+    "pt": "controle de versão"
+  },
+  "source-code": {
+    "es": "código fuente",
+    "en": "source code",
+    "it": "codice sorgente",
+    "fr": "code source",
+    "de": "Quellcode",
+    "pt": "código fonte"
+  },
+  "debugging": {
+    "es": ["depuración de código", "depuración de programas"],
+    "en": "debugging"
+  },
+  "compilers": {
+    "es": ["compiladores", "compilador"],
+    "en": ["compilers", "compiler", "compiler construction"],
+    "it": "compilatori",
+    "fr": "compilateurs",
+    "de": "Compilerbau",
+    "pt": "compiladores"
+  },
+  "formal-languages": {
+    "es": "lenguajes formales",
+    "en": "formal languages",
+    "it": "linguaggi formali",
+    "fr": "langages formels",
+    "de": "formale Sprachen",
+    "pt": "linguagens formais"
+  },
+  "automata": {
+    "es": ["autómatas", "teoría de autómatas"],
+    "en": ["automata", "automata theory"],
+    "it": "automi",
+    "fr": "automates",
+    "de": "Automatentheorie",
+    "pt": "autômatos"
+  },
+  "regular-expressions": {
+    "es": "expresiones regulares",
+    "en": "regular expressions",
+    "it": "espressioni regolari",
+    "fr": "expressions régulières",
+    "de": "reguläre Ausdrücke",
+    "pt": "expressões regulares"
+  },
+  "computability": {
+    "es": "computabilidad",
+    "en": "computability",
+    "it": "calcolabilità",
+    "fr": "calculabilité",
+    "de": "Berechenbarkeit",
+    "pt": "computabilidade"
+  },
+  "formal-verification": {
+    "es": "verificación formal",
+    "en": "formal verification",
+    "it": "verifica formale",
+    "fr": "vérification formelle",
+    "de": "formale Verifikation",
+    "pt": "verificação formal"
+  },
+  "operating-systems": {
+    "es": ["sistemas operativos", "sistema operativo"],
+    "en": ["operating systems", "operating system"],
+    "it": ["sistemi operativi", "sistema operativo"],
+    "fr": ["systèmes d'exploitation", "système d'exploitation"],
+    "de": ["Betriebssysteme", "Betriebssystem"],
+    "pt": ["sistemas operacionais", "sistemas operativos"]
+  },
+  "scheduling": {
+    "es": [
+      "planificación de procesos",
+      "planificación de la CPU",
+      "planificación de CPU"
+    ],
+    "en": ["process scheduling", "CPU scheduling"]
+  },
+  "virtual-memory": {
+    "es": "memoria virtual",
+    "en": "virtual memory",
+    "it": "memoria virtuale",
+    "fr": "mémoire virtuelle",
+    "de": "virtueller Speicher",
+    "pt": "memória virtual"
+  },
+  "memory-management": {
+    "es": ["gestión de memoria", "gestión de la memoria"],
+    "en": "memory management",
+    "it": "gestione della memoria",
+    "fr": "gestion de la mémoire",
+    "de": "Speicherverwaltung",
+    "pt": "gestão de memória"
+  },
+  "file-systems": {
+    "es": [
+      "sistemas de ficheros",
+      "sistemas de archivos",
+      "sistema de archivos"
+    ],
+    "en": ["file systems", "file system", "filesystems"],
+    "it": "file system",
+    "fr": "systèmes de fichiers",
+    "de": "Dateisysteme",
+    "pt": ["sistemas de arquivos", "sistemas de ficheiros"]
+  },
+  "distributed-systems": {
+    "es": "sistemas distribuidos",
+    "en": "distributed systems",
+    "it": "sistemi distribuiti",
+    "fr": "systèmes distribués",
+    "de": "verteilte Systeme",
+    "pt": "sistemas distribuídos"
+  },
+  "parallel-computing": {
+    "es": ["computación paralela", "cálculo paralelo"],
+    "en": "parallel computing",
+    "it": "calcolo parallelo",
+    "fr": "calcul parallèle",
+    "de": "Parallelrechnen",
+    "pt": "computação paralela"
+  },
+  "cloud-computing": {
+    "es": "computación en la nube",
+    "en": "cloud computing",
+    "fr": "informatique en nuage",
+    "pt": "computação em nuvem"
+  },
+  "high-performance-computing": {
+    "es": [
+      "computación de altas prestaciones",
+      "computación de alto rendimiento"
+    ],
+    "en": "high performance computing",
+    "it": "calcolo ad alte prestazioni",
+    "fr": "calcul haute performance",
+    "de": "Hochleistungsrechnen",
+    "pt": "computação de alto desempenho"
+  },
+  "virtualization": {
+    "es": "virtualización",
+    "en": ["virtualization", "virtualisation"],
+    "it": "virtualizzazione",
+    "fr": "virtualisation",
+    "de": "Virtualisierung",
+    "pt": "virtualização"
+  },
+  "fault-tolerance": {
+    "es": "tolerancia a fallos",
+    "en": "fault tolerance",
+    "it": "tolleranza ai guasti",
+    "fr": "tolérance aux pannes",
+    "de": "Fehlertoleranz",
+    "pt": "tolerância a falhas"
+  },
+  "real-time": {
+    "es": ["sistemas de tiempo real", "sistemas en tiempo real"],
+    "en": "real time systems",
+    "it": "sistemi in tempo reale",
+    "fr": "systèmes temps réel",
+    "de": "Echtzeitsysteme",
+    "pt": "sistemas de tempo real"
+  },
+  "embedded-systems": {
+    "es": ["sistemas empotrados", "sistemas embebidos"],
+    "en": "embedded systems",
+    "it": "sistemi embedded",
+    "fr": "systèmes embarqués",
+    "de": "eingebettete Systeme",
+    "pt": ["sistemas embarcados", "sistemas embebidos"]
+  },
+  "computer-architecture": {
+    "es": [
+      "arquitectura de computadores",
+      "arquitectura de ordenadores",
+      "arquitectura de computadoras"
+    ],
+    "en": "computer architecture",
+    "it": "architettura degli elaboratori",
+    "fr": "architecture des ordinateurs",
+    "de": "Rechnerarchitektur",
+    "pt": "arquitetura de computadores"
+  },
+  "microprocessors": {
+    "es": ["microprocesadores", "microprocesador"],
+    "en": "microprocessors",
+    "it": "microprocessori",
+    "fr": "microprocesseurs",
+    "de": "Mikroprozessoren",
+    "pt": "microprocessadores"
+  },
+  "microcontrollers": {
+    "es": "microcontroladores",
+    "en": "microcontrollers",
+    "it": "microcontrollori",
+    "fr": "microcontrôleurs",
+    "de": "Mikrocontroller",
+    "pt": "microcontroladores"
+  },
+  "computer-graphics": {
+    "es": ["gráficos por computador", "informática gráfica"],
+    "en": "computer graphics",
+    "it": "grafica computerizzata",
+    "fr": "infographie",
+    "de": "Computergrafik",
+    "pt": "computação gráfica"
+  },
+  "virtual-reality": {
+    "es": "realidad virtual",
+    "en": "virtual reality",
+    "it": "realtà virtuale",
+    "fr": "réalité virtuelle",
+    "de": "virtuelle Realität",
+    "pt": "realidade virtual"
+  },
+  "augmented-reality": {
+    "es": "realidad aumentada",
+    "en": "augmented reality",
+    "it": "realtà aumentata",
+    "fr": "réalité augmentée",
+    "de": "erweiterte Realität",
+    "pt": "realidade aumentada"
+  },
+  "interaction": {
+    "es": ["interacción persona ordenador", "interacción humano computadora"],
+    "en": "human computer interaction",
+    "it": "interazione uomo macchina",
+    "fr": "interaction homme machine",
+    "de": "Mensch Computer Interaktion",
+    "pt": "interação humano computador"
+  },
+  "user-interface": {
+    "es": ["interfaces de usuario", "interfaz de usuario"],
+    "en": ["user interfaces", "user interface"],
+    "it": "interfacce utente",
+    "fr": "interfaces utilisateur",
+    "de": "Benutzeroberflächen",
+    "pt": "interfaces de usuário"
+  },
+  "cybersecurity": {
+    "es": ["ciberseguridad", "seguridad informática"],
+    "en": ["cybersecurity", "cyber security", "computer security"],
+    "it": "sicurezza informatica",
+    "fr": "cybersécurité",
+    "de": "Cybersicherheit",
+    "pt": "cibersegurança"
+  },
+  "information-security": {
+    "es": "seguridad de la información",
+    "en": "information security",
+    "it": "sicurezza delle informazioni",
+    "fr": "sécurité de l'information",
+    "de": "Informationssicherheit",
+    "pt": "segurança da informação"
+  },
+  "access-control": {
+    "es": ["control de acceso", "control de accesos"],
+    "en": "access control",
+    "it": "controllo degli accessi",
+    "fr": "contrôle d'accès",
+    "de": "Zugriffskontrolle",
+    "pt": "controle de acesso"
+  },
+  "authentication": {
+    "es": "autenticación",
+    "en": "authentication",
+    "it": "autenticazione",
+    "fr": "authentification",
+    "de": "Authentifizierung",
+    "pt": "autenticação"
+  },
+  "databases": {
+    "es": ["bases de datos", "base de datos"],
+    "en": ["databases", "database", "data bases"],
+    "it": ["basi di dati", "base di dati", "basi dati"],
+    "fr": ["bases de données", "base de données"],
+    "de": ["Datenbanken", "Datenbank", "Datenbanksysteme", "Datenbanksystem"],
+    "pt": ["bases de dados", "banco de dados", "bancos de dados"]
+  },
+  "relational-model": {
+    "es": "modelo relacional",
+    "en": "relational model",
+    "it": "modello relazionale",
+    "fr": "modèle relationnel",
+    "de": "relationales Modell",
+    "pt": "modelo relacional"
+  },
+  "relational-algebra": {
+    "es": "álgebra relacional",
+    "en": "relational algebra",
+    "it": "algebra relazionale",
+    "fr": "algèbre relationnelle",
+    "de": "relationale Algebra",
+    "pt": "álgebra relacional"
+  },
+  "database-design": {
+    "es": "diseño de bases de datos",
+    "en": "database design",
+    "it": "progettazione di basi di dati",
+    "fr": "conception de bases de données",
+    "de": "Datenbankentwurf",
+    "pt": "projeto de bancos de dados"
+  },
+  "relational-databases": {
+    "es": "bases de datos relacionales",
+    "en": "relational databases",
+    "it": "basi di dati relazionali",
+    "fr": "bases de données relationnelles",
+    "de": "relationale Datenbanken",
+    "pt": "bancos de dados relacionais"
+  },
+  "query-optimization": {
+    "es": "optimización de consultas",
+    "en": ["query optimization", "query optimisation"]
+  },
+  "data-storage": {
+    "es": "almacenamiento de datos",
+    "en": "data storage",
+    "it": "memorizzazione dei dati",
+    "fr": "stockage de données",
+    "de": "Datenspeicherung",
+    "pt": "armazenamento de dados"
+  },
+  "data-warehouse": {
+    "es": ["almacenes de datos", "almacén de datos"],
+    "en": ["data warehouses", "data warehouse", "data warehousing"]
+  },
+  "data-engineering": {
+    "es": "ingeniería de datos",
+    "en": "data engineering",
+    "it": "ingegneria dei dati",
+    "fr": "ingénierie des données",
+    "pt": "engenharia de dados"
+  },
+  "data-science": {
+    "es": ["ciencia de datos", "ciencias de datos"],
+    "en": "data science",
+    "it": "scienza dei dati",
+    "fr": "science des données",
+    "de": "Datenwissenschaft",
+    "pt": "ciência de dados"
+  },
+  "data-analysis": {
+    "es": "análisis de datos",
+    "en": "data analysis",
+    "it": "analisi dei dati",
+    "fr": ["analyse de données", "analyse des données"],
+    "de": "Datenanalyse",
+    "pt": "análise de dados"
+  },
+  "data-mining": {
+    "es": "minería de datos",
+    "en": "data mining",
+    "fr": "fouille de données",
+    "pt": "mineração de dados"
+  },
+  "big-data": {
+    "es": ["datos masivos", "macrodatos"],
+    "en": "big data",
+    "fr": "données massives"
+  },
+  "data-visualization": {
+    "es": "visualización de datos",
+    "en": ["data visualization", "data visualisation"],
+    "it": "visualizzazione dei dati",
+    "fr": "visualisation de données",
+    "de": "Datenvisualisierung",
+    "pt": "visualização de dados"
+  },
+  "data-cleaning": {
+    "es": "limpieza de datos",
+    "en": ["data cleaning", "data cleansing"],
+    "it": "pulizia dei dati",
+    "fr": "nettoyage des données",
+    "de": "Datenbereinigung",
+    "pt": "limpeza de dados"
+  },
+  "data-quality": {
+    "es": ["calidad de datos", "calidad de los datos"],
+    "en": "data quality",
+    "it": "qualità dei dati",
+    "fr": "qualité des données",
+    "de": "Datenqualität",
+    "pt": "qualidade dos dados"
+  },
+  "data-modeling": {
+    "es": ["modelado de datos", "modelización de datos"],
+    "en": ["data modeling", "data modelling"],
+    "it": "modellazione dei dati",
+    "fr": "modélisation des données",
+    "de": "Datenmodellierung",
+    "pt": "modelagem de dados"
+  },
+  "information-retrieval": {
+    "es": "recuperación de información",
+    "en": "information retrieval",
+    "it": "recupero dell'informazione",
+    "fr": "recherche d'information",
+    "pt": "recuperação de informação"
+  },
+  "information-systems": {
+    "es": "sistemas de información",
+    "en": "information systems",
+    "it": "sistemi informativi",
+    "fr": "systèmes d'information",
+    "de": "Informationssysteme",
+    "pt": "sistemas de informação"
+  },
+  "artificial-intelligence": {
+    "es": "inteligencia artificial",
+    "en": "artificial intelligence",
+    "it": "intelligenza artificiale",
+    "fr": "intelligence artificielle",
+    "de": "künstliche Intelligenz",
+    "pt": "inteligência artificial"
+  },
+  "machine-learning": {
+    "es": [
+      "aprendizaje automático",
+      "aprendizaje de máquinas",
+      "aprendizaje de máquina"
+    ],
+    "en": "machine learning",
+    "it": "apprendimento automatico",
+    "fr": "apprentissage automatique",
+    "de": "maschinelles Lernen",
+    "pt": [
+      "aprendizado de máquina",
+      "aprendizagem automática",
+      "aprendizagem de máquina"
+    ]
+  },
+  "deep-learning": {
+    "es": "aprendizaje profundo",
+    "en": "deep learning",
+    "it": "apprendimento profondo",
+    "fr": "apprentissage profond",
+    "de": "tiefes Lernen",
+    "pt": ["aprendizado profundo", "aprendizagem profunda"]
+  },
+  "supervised-learning": {
+    "es": "aprendizaje supervisado",
+    "en": "supervised learning",
+    "it": "apprendimento supervisionato",
+    "fr": "apprentissage supervisé",
+    "de": "überwachtes Lernen",
+    "pt": "aprendizagem supervisionada"
+  },
+  "unsupervised-learning": {
+    "es": "aprendizaje no supervisado",
+    "en": "unsupervised learning",
+    "it": "apprendimento non supervisionato",
+    "fr": "apprentissage non supervisé",
+    "de": "unüberwachtes Lernen",
+    "pt": "aprendizagem não supervisionada"
+  },
+  "reinforcement-learning": {
+    "es": "aprendizaje por refuerzo",
+    "en": "reinforcement learning",
+    "it": "apprendimento per rinforzo",
+    "fr": "apprentissage par renforcement",
+    "de": "bestärkendes Lernen",
+    "pt": "aprendizado por reforço"
+  },
+  "neural-networks": {
+    "es": ["redes neuronales", "red neuronal"],
+    "en": ["neural networks", "neural network"],
+    "it": "reti neurali",
+    "fr": "réseaux de neurones",
+    "de": "neuronale Netze",
+    "pt": ["redes neurais", "redes neuronais", "rede neuronal"]
+  },
+  "decision-trees": {
+    "es": "árboles de decisión",
+    "en": "decision trees",
+    "it": "alberi decisionali",
+    "fr": "arbres de décision",
+    "de": "Entscheidungsbäume",
+    "pt": "árvores de decisão"
+  },
+  "random-forests": {
+    "es": "bosques aleatorios",
+    "en": ["random forests", "random forest"],
+    "fr": "forêts aléatoires",
+    "pt": "florestas aleatórias"
+  },
+  "support-vector-machines": {
+    "es": ["máquinas de vectores de soporte", "máquinas de soporte vectorial"],
+    "en": "support vector machines"
+  },
+  "feature-selection": {
+    "es": "selección de características",
+    "en": "feature selection"
+  },
+  "dimensionality-reduction": {
+    "es": ["reducción de dimensionalidad", "reducción de la dimensionalidad"],
+    "en": "dimensionality reduction",
+    "it": "riduzione della dimensionalità",
+    "fr": "réduction de dimension",
+    "de": "Dimensionsreduktion",
+    "pt": "redução de dimensionalidade"
+  },
+  "cluster-analysis": {
+    "es": ["análisis de conglomerados", "análisis de clústeres"],
+    "en": ["cluster analysis", "clustering"],
+    "de": "Clusteranalyse",
+    "pt": "análise de agrupamentos"
+  },
+  "pattern-recognition": {
+    "es": "reconocimiento de patrones",
+    "en": "pattern recognition",
+    "it": "riconoscimento di pattern",
+    "fr": "reconnaissance de formes",
+    "de": "Mustererkennung",
+    "pt": "reconhecimento de padrões"
+  },
+  "computer-vision": {
+    "es": [
+      "visión por computador",
+      "visión artificial",
+      "visión por computadora"
+    ],
+    "en": "computer vision",
+    "it": "visione artificiale",
+    "fr": "vision par ordinateur",
+    "de": "maschinelles Sehen",
+    "pt": "visão computacional"
+  },
+  "image-processing": {
+    "es": ["procesamiento de imágenes", "tratamiento de imágenes"],
+    "en": "image processing",
+    "it": "elaborazione delle immagini",
+    "fr": "traitement d'images",
+    "de": "Bildverarbeitung",
+    "pt": "processamento de imagens"
+  },
+  "natural-language": {
+    "es": [
+      "procesamiento del lenguaje natural",
+      "procesamiento de lenguaje natural"
+    ],
+    "en": "natural language processing",
+    "it": "elaborazione del linguaggio naturale",
+    "fr": "traitement automatique du langage naturel",
+    "de": "natürliche Sprachverarbeitung",
+    "pt": "processamento de linguagem natural"
+  },
+  "language-models": {
+    "es": "modelos de lenguaje",
+    "en": "language models",
+    "it": "modelli linguistici",
+    "fr": "modèles de langue",
+    "de": "Sprachmodelle",
+    "pt": "modelos de linguagem"
+  },
+  "speech-recognition": {
+    "es": ["reconocimiento del habla", "reconocimiento de voz"],
+    "en": "speech recognition",
+    "it": "riconoscimento vocale",
+    "fr": "reconnaissance vocale",
+    "de": "Spracherkennung",
+    "pt": "reconhecimento de fala"
+  },
+  "recommenders": {
+    "es": ["sistemas de recomendación", "sistemas recomendadores"],
+    "en": ["recommender systems", "recommendation systems"],
+    "it": "sistemi di raccomandazione",
+    "fr": "systèmes de recommandation",
+    "de": "Empfehlungssysteme",
+    "pt": "sistemas de recomendação"
+  },
+  "knowledge-representation": {
+    "es": "representación del conocimiento",
+    "en": "knowledge representation",
+    "it": "rappresentazione della conoscenza",
+    "fr": "représentation des connaissances",
+    "de": "Wissensrepräsentation",
+    "pt": "representação do conhecimento"
+  },
+  "expert-systems": {
+    "es": "sistemas expertos",
+    "en": "expert systems",
+    "it": "sistemi esperti",
+    "fr": "systèmes experts",
+    "de": "Expertensysteme",
+    "pt": "sistemas especialistas"
+  },
+  "genetic-algorithms": {
+    "es": "algoritmos genéticos",
+    "en": "genetic algorithms",
+    "it": "algoritmi genetici",
+    "fr": "algorithmes génétiques",
+    "de": "genetische Algorithmen",
+    "pt": "algoritmos genéticos"
+  },
+  "fuzzy-logic": {
+    "es": "lógica difusa",
+    "en": "fuzzy logic",
+    "it": "logica sfumata",
+    "fr": "logique floue",
+    "pt": "lógica difusa"
+  },
+  "overfitting": {
+    "es": "sobreajuste",
+    "en": "overfitting",
+    "fr": "surapprentissage",
+    "de": "Überanpassung",
+    "pt": "sobreajuste"
+  },
+  "cross-validation": {
+    "es": "validación cruzada",
+    "en": "cross validation",
+    "it": "validazione incrociata",
+    "fr": "validation croisée",
+    "de": "Kreuzvalidierung",
+    "pt": "validação cruzada"
+  },
+  "mathematics": {
+    "es": "matemáticas",
+    "en": "mathematics",
+    "it": "matematica",
+    "fr": "mathématiques",
+    "de": "Mathematik",
+    "pt": "matemática"
+  },
+  "applied-math": {
+    "es": "matemáticas aplicadas",
+    "en": "applied mathematics",
+    "it": "matematica applicata",
+    "fr": "mathématiques appliquées",
+    "de": "angewandte Mathematik",
+    "pt": "matemática aplicada"
+  },
+  "discrete-math": {
+    "es": ["matemática discreta", "matemáticas discretas"],
+    "en": ["discrete mathematics", "discrete math"],
+    "it": "matematica discreta",
+    "fr": "mathématiques discrètes",
+    "de": "diskrete Mathematik",
+    "pt": "matemática discreta"
+  },
+  "algebra": {
+    "es": "álgebra",
+    "en": "algebra",
+    "it": "algebra",
+    "fr": "algèbre",
+    "de": "Algebra",
+    "pt": "álgebra"
+  },
+  "linear-algebra": {
+    "es": "álgebra lineal",
+    "en": "linear algebra",
+    "it": "algebra lineare",
+    "fr": "algèbre linéaire",
+    "de": "lineare Algebra",
+    "pt": "álgebra linear"
+  },
+  "abstract-algebra": {
+    "es": "álgebra abstracta",
+    "en": "abstract algebra",
+    "it": "algebra astratta",
+    "fr": "algèbre abstraite",
+    "de": "abstrakte Algebra",
+    "pt": "álgebra abstrata"
+  },
+  "group-theory": {
+    "es": "teoría de grupos",
+    "en": "group theory",
+    "it": "teoria dei gruppi",
+    "fr": "théorie des groupes",
+    "de": "Gruppentheorie",
+    "pt": "teoria dos grupos"
+  },
+  "number-theory": {
+    "es": "teoría de números",
+    "en": "number theory",
+    "it": "teoria dei numeri",
+    "fr": "théorie des nombres",
+    "de": "Zahlentheorie",
+    "pt": "teoria dos números"
+  },
+  "set-theory": {
+    "es": "teoría de conjuntos",
+    "en": "set theory",
+    "it": "teoria degli insiemi",
+    "fr": "théorie des ensembles",
+    "de": "Mengenlehre",
+    "pt": "teoria dos conjuntos"
+  },
+  "graph-theory": {
+    "es": "teoría de grafos",
+    "en": "graph theory",
+    "it": "teoria dei grafi",
+    "fr": "théorie des graphes",
+    "de": "Graphentheorie",
+    "pt": "teoria dos grafos"
+  },
+  "combinatorics": {
+    "es": "combinatoria",
+    "en": "combinatorics",
+    "it": "combinatoria",
+    "fr": "combinatoire",
+    "de": "Kombinatorik",
+    "pt": "combinatória"
+  },
+  "mathematical-logic": {
+    "es": "lógica matemática",
+    "en": "mathematical logic",
+    "it": "logica matematica",
+    "fr": "logique mathématique",
+    "de": "mathematische Logik",
+    "pt": "lógica matemática"
+  },
+  "propositional-logic": {
+    "es": "lógica proposicional",
+    "en": "propositional logic",
+    "it": "logica proposizionale",
+    "fr": "logique propositionnelle",
+    "de": "Aussagenlogik",
+    "pt": "lógica proposicional"
+  },
+  "predicate-logic": {
+    "es": "lógica de predicados",
+    "en": "predicate logic",
+    "it": "logica dei predicati",
+    "fr": "logique des prédicats",
+    "de": "Prädikatenlogik",
+    "pt": "lógica de predicados"
+  },
+  "induction": {
+    "es": "inducción matemática",
+    "en": "mathematical induction"
+  },
+  "vector-spaces": {
+    "es": ["espacios vectoriales", "espacio vectorial"],
+    "en": ["vector spaces", "vector space"],
+    "it": "spazi vettoriali",
+    "fr": "espaces vectoriels",
+    "de": "Vektorräume",
+    "pt": "espaços vetoriais"
+  },
+  "linear-maps": {
+    "es": ["aplicaciones lineales", "transformaciones lineales"],
+    "en": ["linear maps", "linear transformations"],
+    "it": "applicazioni lineari",
+    "fr": "applications linéaires",
+    "de": "lineare Abbildungen",
+    "pt": "transformações lineares"
+  },
+  "matrix-algebra": {
+    "es": "álgebra matricial",
+    "en": "matrix algebra",
+    "it": "algebra matriciale",
+    "fr": "algèbre matricielle",
+    "de": "Matrizenalgebra",
+    "pt": "álgebra matricial"
+  },
+  "matrix-multiplication": {
+    "es": ["multiplicación de matrices", "producto de matrices"],
+    "en": "matrix multiplication"
+  },
+  "eigenvalues": {
+    "es": ["autovalores", "valores propios", "autovalor"],
+    "en": ["eigenvalues", "eigenvalue"],
+    "it": "autovalori",
+    "fr": "valeurs propres",
+    "de": "Eigenwerte",
+    "pt": "autovalores"
+  },
+  "eigenvectors": {
+    "es": ["autovectores", "vectores propios"],
+    "en": "eigenvectors",
+    "it": "autovettori",
+    "fr": "vecteurs propres",
+    "de": "Eigenvektoren",
+    "pt": "autovetores"
+  },
+  "diagonalization": {
+    "es": "diagonalización",
+    "en": ["diagonalization", "diagonalisation"],
+    "it": "diagonalizzazione",
+    "fr": "diagonalisation",
+    "de": "Diagonalisierung",
+    "pt": "diagonalização"
+  },
+  "quadratic-forms": {
+    "es": "formas cuadráticas",
+    "en": "quadratic forms",
+    "it": "forme quadratiche",
+    "fr": "formes quadratiques",
+    "de": "quadratische Formen",
+    "pt": "formas quadráticas"
+  },
+  "polynomials": {
+    "es": ["polinomios", "polinomio"],
+    "en": ["polynomials", "polynomial"],
+    "it": "polinomi",
+    "fr": "polynômes",
+    "de": "Polynome",
+    "pt": "polinômios"
+  },
+  "linear-equations": {
+    "es": "ecuaciones lineales",
+    "en": "linear equations",
+    "it": "equazioni lineari",
+    "fr": "équations linéaires",
+    "de": "lineare Gleichungen",
+    "pt": "equações lineares"
+  },
+  "geometry": {
+    "es": "geometría",
+    "en": "geometry",
+    "it": "geometria",
+    "fr": "géométrie",
+    "de": "Geometrie",
+    "pt": "geometria"
+  },
+  "analytic-geometry": {
+    "es": "geometría analítica",
+    "en": ["analytic geometry", "analytical geometry"],
+    "it": "geometria analitica",
+    "fr": "géométrie analytique",
+    "de": "analytische Geometrie",
+    "pt": "geometria analítica"
+  },
+  "differential-geometry": {
+    "es": "geometría diferencial",
+    "en": "differential geometry",
+    "it": "geometria differenziale",
+    "fr": "géométrie différentielle",
+    "de": "Differentialgeometrie",
+    "pt": "geometria diferencial"
+  },
+  "topology": {
+    "es": "topología",
+    "en": "topology",
+    "it": "topologia",
+    "fr": "topologie",
+    "de": "Topologie",
+    "pt": "topologia"
+  },
+  "trigonometry": {
+    "es": "trigonometría",
+    "en": "trigonometry",
+    "it": "trigonometria",
+    "fr": "trigonométrie",
+    "de": "Trigonometrie",
+    "pt": "trigonometria"
+  },
+  "calculus": {
+    "es": [
+      "cálculo",
+      "cálculo infinitesimal",
+      "cálculo diferencial e integral"
+    ],
+    "en": ["calculus", "infinitesimal calculus"],
+    "it": "calcolo infinitesimale",
+    "fr": "calcul infinitésimal",
+    "de": "Infinitesimalrechnung",
+    "pt": "cálculo infinitesimal"
+  },
+  "differential-calculus": {
+    "es": "cálculo diferencial",
+    "en": "differential calculus",
+    "it": "calcolo differenziale",
+    "fr": "calcul différentiel",
+    "de": "Differentialrechnung",
+    "pt": "cálculo diferencial"
+  },
+  "integral-calculus": {
+    "es": "cálculo integral",
+    "en": "integral calculus",
+    "it": "calcolo integrale",
+    "fr": "calcul intégral",
+    "de": "Integralrechnung",
+    "pt": "cálculo integral"
+  },
+  "multivariable-calculus": {
+    "es": ["cálculo multivariable", "cálculo en varias variables"],
+    "en": ["multivariable calculus", "multivariate calculus"]
+  },
+  "vector-calculus": {
+    "es": "cálculo vectorial",
+    "en": "vector calculus",
+    "it": "calcolo vettoriale",
+    "fr": "calcul vectoriel",
+    "de": "Vektorrechnung",
+    "pt": "cálculo vetorial"
+  },
+  "partial-derivatives": {
+    "es": "derivadas parciales",
+    "en": "partial derivatives",
+    "it": "derivate parziali",
+    "fr": "dérivées partielles",
+    "de": "partielle Ableitungen",
+    "pt": "derivadas parciais"
+  },
+  "multiple-integrals": {
+    "es": "integrales múltiples",
+    "en": "multiple integrals",
+    "it": "integrali multipli",
+    "fr": "intégrales multiples",
+    "de": "Mehrfachintegrale",
+    "pt": "integrais múltiplas"
+  },
+  "line-integrals": {
+    "es": "integrales de línea",
+    "en": "line integrals",
+    "it": "integrali di linea",
+    "fr": "intégrales curvilignes",
+    "de": "Kurvenintegrale",
+    "pt": "integrais de linha"
+  },
+  "power-series": {
+    "es": "series de potencias",
+    "en": "power series",
+    "it": "serie di potenze",
+    "fr": "séries entières",
+    "de": "Potenzreihen",
+    "pt": "séries de potências"
+  },
+  "real-analysis": {
+    "es": "análisis real",
+    "en": "real analysis",
+    "it": "analisi reale",
+    "fr": "analyse réelle",
+    "de": "reelle Analysis",
+    "pt": "análise real"
+  },
+  "mathematical-analysis": {
+    "es": "análisis matemático",
+    "en": "mathematical analysis",
+    "it": "analisi matematica",
+    "fr": "analyse mathématique",
+    "pt": "análise matemática"
+  },
+  "complex-analysis": {
+    "es": ["análisis complejo", "análisis de variable compleja"],
+    "en": ["complex analysis", "complex variables"],
+    "it": "analisi complessa",
+    "fr": "analyse complexe",
+    "de": "Funktionentheorie",
+    "pt": "análise complexa"
+  },
+  "complex-numbers": {
+    "es": "números complejos",
+    "en": "complex numbers",
+    "it": "numeri complessi",
+    "fr": "nombres complexes",
+    "de": "komplexe Zahlen",
+    "pt": "números complexos"
+  },
+  "functional-analysis": {
+    "es": "análisis funcional",
+    "en": "functional analysis",
+    "it": "analisi funzionale",
+    "fr": "analyse fonctionnelle",
+    "de": "Funktionalanalysis",
+    "pt": "análise funcional"
+  },
+  "measure-theory": {
+    "es": "teoría de la medida",
+    "en": "measure theory",
+    "it": "teoria della misura",
+    "fr": "théorie de la mesure",
+    "de": "Maßtheorie",
+    "pt": "teoria da medida"
+  },
+  "differential-equations": {
+    "es": ["ecuaciones diferenciales", "ecuación diferencial"],
+    "en": ["differential equations", "differential equation"],
+    "it": "equazioni differenziali",
+    "fr": "équations différentielles",
+    "de": "Differentialgleichungen",
+    "pt": "equações diferenciais"
+  },
+  "ode": {
+    "es": "ecuaciones diferenciales ordinarias",
+    "en": "ordinary differential equations",
+    "it": "equazioni differenziali ordinarie",
+    "fr": "équations différentielles ordinaires",
+    "de": "gewöhnliche Differentialgleichungen",
+    "pt": "equações diferenciais ordinárias"
+  },
+  "pde": {
+    "es": [
+      "ecuaciones en derivadas parciales",
+      "ecuaciones diferenciales parciales"
+    ],
+    "en": "partial differential equations",
+    "it": "equazioni alle derivate parziali",
+    "fr": "équations aux dérivées partielles",
+    "de": "partielle Differentialgleichungen",
+    "pt": "equações diferenciais parciais"
+  },
+  "boundary-value": {
+    "es": ["problemas de contorno", "problemas de valores en la frontera"],
+    "en": "boundary value problems"
+  },
+  "dynamical-systems": {
+    "es": "sistemas dinámicos",
+    "en": ["dynamical systems", "dynamic systems"],
+    "it": "sistemi dinamici",
+    "fr": "systèmes dynamiques",
+    "de": "dynamische Systeme",
+    "pt": "sistemas dinâmicos"
+  },
+  "nonlinear-systems": {
+    "es": "sistemas no lineales",
+    "en": ["nonlinear systems", "non linear systems"],
+    "it": "sistemi non lineari",
+    "fr": "systèmes non linéaires",
+    "de": "nichtlineare Systeme",
+    "pt": "sistemas não lineares"
+  },
+  "numerical-analysis": {
+    "es": ["análisis numérico", "cálculo numérico"],
+    "en": "numerical analysis",
+    "it": "analisi numerica",
+    "fr": "analyse numérique",
+    "de": "Numerische Mathematik",
+    "pt": "análise numérica"
+  },
+  "numerical-methods": {
+    "es": "métodos numéricos",
+    "en": "numerical methods",
+    "it": "metodi numerici",
+    "fr": "méthodes numériques",
+    "de": "numerische Methoden",
+    "pt": "métodos numéricos"
+  },
+  "interpolation": {
+    "es": "interpolación",
+    "en": "interpolation",
+    "it": "interpolazione",
+    "fr": "interpolation",
+    "de": "Interpolation",
+    "pt": "interpolação"
+  },
+  "numerical-integration": {
+    "es": "integración numérica",
+    "en": "numerical integration",
+    "it": "integrazione numerica",
+    "fr": "intégration numérique",
+    "de": "numerische Integration",
+    "pt": "integração numérica"
+  },
+  "iterative-methods": {
+    "es": "métodos iterativos",
+    "en": "iterative methods",
+    "it": "metodi iterativi",
+    "fr": "méthodes itératives",
+    "de": "iterative Verfahren",
+    "pt": "métodos iterativos"
+  },
+  "least-squares": {
+    "es": "mínimos cuadrados",
+    "en": "least squares",
+    "it": "minimi quadrati",
+    "fr": "moindres carrés",
+    "de": "kleinste Quadrate",
+    "pt": "mínimos quadrados"
+  },
+  "optimization": {
+    "es": "optimización",
+    "en": ["optimization", "optimisation"],
+    "it": "ottimizzazione",
+    "fr": "optimisation",
+    "de": "Optimierung",
+    "pt": ["otimização", "optimização"]
+  },
+  "convex-optimization": {
+    "es": "optimización convexa",
+    "en": ["convex optimization", "convex optimisation"],
+    "it": "ottimizzazione convessa",
+    "fr": "optimisation convexe",
+    "de": "konvexe Optimierung",
+    "pt": "otimização convexa"
+  },
+  "combinatorial-optimization": {
+    "es": "optimización combinatoria",
+    "en": ["combinatorial optimization", "combinatorial optimisation"],
+    "it": "ottimizzazione combinatoria",
+    "fr": "optimisation combinatoire",
+    "de": "kombinatorische Optimierung",
+    "pt": "otimização combinatória"
+  },
+  "linear-programming": {
+    "es": "programación lineal",
+    "en": "linear programming",
+    "it": "programmazione lineare",
+    "fr": "programmation linéaire",
+    "de": "lineare Programmierung",
+    "pt": "programação linear"
+  },
+  "integer-programming": {
+    "es": "programación entera",
+    "en": "integer programming",
+    "it": "programmazione intera",
+    "fr": "programmation en nombres entiers",
+    "de": "ganzzahlige Programmierung",
+    "pt": "programação inteira"
+  },
+  "operations-research": {
+    "es": ["investigación operativa", "investigación de operaciones"],
+    "en": ["operations research", "operational research"],
+    "it": "ricerca operativa",
+    "fr": "recherche opérationnelle",
+    "de": "Operations Research",
+    "pt": ["pesquisa operacional", "investigação operacional"]
+  },
+  "queueing": {
+    "es": "teoría de colas",
+    "en": ["queueing theory", "queuing theory"],
+    "it": "teoria delle code",
+    "fr": "théorie des files d'attente",
+    "de": "Warteschlangentheorie",
+    "pt": "teoria das filas"
+  },
+  "mathematical-modeling": {
+    "es": ["modelización matemática", "modelado matemático"],
+    "en": ["mathematical modeling", "mathematical modelling"],
+    "it": "modellazione matematica",
+    "fr": "modélisation mathématique",
+    "de": "mathematische Modellierung",
+    "pt": "modelagem matemática"
+  },
+  "probability": {
+    "es": ["probabilidad", "probabilidades"],
+    "en": ["probability", "probabilities"],
+    "it": "probabilità",
+    "fr": ["probabilité", "probabilités"],
+    "de": ["Wahrscheinlichkeit", "Stochastik"],
+    "pt": "probabilidade"
+  },
+  "probability-theory": {
+    "es": [
+      "teoría de la probabilidad",
+      "teoría de probabilidades",
+      "teoría de probabilidad"
+    ],
+    "en": ["probability theory", "theory of probability"],
+    "it": "teoria della probabilità",
+    "fr": "théorie des probabilités",
+    "de": ["Wahrscheinlichkeitstheorie", "Wahrscheinlichkeitsrechnung"],
+    "pt": "teoria das probabilidades"
+  },
+  "conditional-probability": {
+    "es": ["probabilidad condicionada", "probabilidad condicional"],
+    "en": "conditional probability",
+    "it": "probabilità condizionata",
+    "fr": "probabilité conditionnelle",
+    "de": "bedingte Wahrscheinlichkeit",
+    "pt": "probabilidade condicional"
+  },
+  "random-variables": {
+    "es": ["variables aleatorias", "variable aleatoria"],
+    "en": ["random variables", "random variable"],
+    "it": "variabili aleatorie",
+    "fr": "variables aléatoires",
+    "de": "Zufallsvariablen",
+    "pt": "variáveis aleatórias"
+  },
+  "probability-distributions": {
+    "es": ["distribuciones de probabilidad", "distribución de probabilidad"],
+    "en": ["probability distributions", "probability distribution"],
+    "it": "distribuzioni di probabilità",
+    "fr": "lois de probabilité",
+    "de": "Wahrscheinlichkeitsverteilungen",
+    "pt": "distribuições de probabilidade"
+  },
+  "normal-distribution": {
+    "es": ["distribución normal", "distribución gaussiana"],
+    "en": ["normal distribution", "Gaussian distribution"],
+    "it": "distribuzione normale",
+    "fr": "loi normale",
+    "de": "Normalverteilung",
+    "pt": "distribuição normal"
+  },
+  "binomial-distribution": {
+    "es": "distribución binomial",
+    "en": "binomial distribution",
+    "it": "distribuzione binomiale",
+    "fr": "loi binomiale",
+    "de": "Binomialverteilung",
+    "pt": "distribuição binomial"
+  },
+  "expectation": {
+    "es": ["esperanza matemática", "valor esperado"],
+    "en": ["mathematical expectation", "expected value"],
+    "it": "valore atteso",
+    "fr": "espérance mathématique",
+    "de": "Erwartungswert",
+    "pt": "valor esperado"
+  },
+  "variance": {
+    "es": "varianza",
+    "en": "variance",
+    "it": "varianza",
+    "fr": "variance",
+    "de": "Varianz",
+    "pt": "variância"
+  },
+  "covariance": {
+    "es": "covarianza",
+    "en": "covariance",
+    "it": "covarianza",
+    "fr": "covariance",
+    "de": "Kovarianz",
+    "pt": "covariância"
+  },
+  "standard-deviation": {
+    "es": ["desviación típica", "desviación estándar"],
+    "en": "standard deviation",
+    "it": "deviazione standard",
+    "fr": "écart type",
+    "de": "Standardabweichung",
+    "pt": "desvio padrão"
+  },
+  "correlation": {
+    "es": "correlación",
+    "en": "correlation",
+    "it": "correlazione",
+    "fr": "corrélation",
+    "de": "Korrelation",
+    "pt": "correlação"
+  },
+  "central-limit": {
+    "es": ["teorema central del límite", "teorema del límite central"],
+    "en": "central limit theorem",
+    "it": "teorema del limite centrale",
+    "fr": "théorème central limite",
+    "de": "zentraler Grenzwertsatz",
+    "pt": "teorema central do limite"
+  },
+  "large-numbers": {
+    "es": "ley de los grandes números",
+    "en": "law of large numbers",
+    "it": "legge dei grandi numeri",
+    "fr": "loi des grands nombres",
+    "de": "Gesetz der großen Zahlen",
+    "pt": "lei dos grandes números"
+  },
+  "stochastic-processes": {
+    "es": ["procesos estocásticos", "proceso estocástico"],
+    "en": ["stochastic processes", "stochastic process"],
+    "it": "processi stocastici",
+    "fr": "processus stochastiques",
+    "de": "stochastische Prozesse",
+    "pt": "processos estocásticos"
+  },
+  "statistics": {
+    "es": ["estadística", "estadísticas"],
+    "en": "statistics",
+    "it": "statistica",
+    "fr": ["statistique", "statistiques"],
+    "de": "Statistik",
+    "pt": "estatística"
+  },
+  "descriptive-statistics": {
+    "es": "estadística descriptiva",
+    "en": "descriptive statistics",
+    "it": "statistica descrittiva",
+    "fr": "statistique descriptive",
+    "de": "deskriptive Statistik",
+    "pt": "estatística descritiva"
+  },
+  "statistical-inference": {
+    "es": ["inferencia estadística", "estadística inferencial"],
+    "en": ["statistical inference", "inferential statistics"],
+    "it": "inferenza statistica",
+    "fr": "inférence statistique",
+    "de": "schließende Statistik",
+    "pt": "inferência estatística"
+  },
+  "mathematical-statistics": {
+    "es": "estadística matemática",
+    "en": "mathematical statistics",
+    "it": "statistica matematica",
+    "fr": "statistique mathématique",
+    "de": "mathematische Statistik",
+    "pt": "estatística matemática"
+  },
+  "statistical-modeling": {
+    "es": ["modelización estadística", "modelado estadístico"],
+    "en": ["statistical modeling", "statistical modelling"],
+    "it": "modellazione statistica",
+    "fr": "modélisation statistique",
+    "de": "statistische Modellierung",
+    "pt": "modelagem estatística"
+  },
+  "sampling-theory": {
+    "es": ["teoría del muestreo", "muestreo estadístico"],
+    "en": ["sampling theory", "statistical sampling"]
+  },
+  "confidence-intervals": {
+    "es": ["intervalos de confianza", "intervalo de confianza"],
+    "en": ["confidence intervals", "confidence interval"],
+    "it": "intervalli di confidenza",
+    "fr": "intervalles de confiance",
+    "de": "Konfidenzintervalle",
+    "pt": "intervalos de confiança"
+  },
+  "hypothesis-testing": {
+    "es": [
+      "contrastes de hipótesis",
+      "contraste de hipótesis",
+      "pruebas de hipótesis"
+    ],
+    "en": ["hypothesis testing", "hypothesis tests"],
+    "it": "test di ipotesi",
+    "fr": "tests d'hypothèses",
+    "de": "Hypothesentests",
+    "pt": "testes de hipóteses"
+  },
+  "maximum-likelihood": {
+    "es": "máxima verosimilitud",
+    "en": "maximum likelihood",
+    "it": "massima verosimiglianza",
+    "fr": "maximum de vraisemblance",
+    "pt": "máxima verossimilhança"
+  },
+  "linear-regression": {
+    "es": "regresión lineal",
+    "en": "linear regression",
+    "it": "regressione lineare",
+    "fr": "régression linéaire",
+    "de": "lineare Regression",
+    "pt": "regressão linear"
+  },
+  "multiple-regression": {
+    "es": "regresión múltiple",
+    "en": "multiple regression",
+    "it": "regressione multipla",
+    "fr": "régression multiple",
+    "de": "multiple Regression",
+    "pt": "regressão múltipla"
+  },
+  "logistic-regression": {
+    "es": "regresión logística",
+    "en": "logistic regression",
+    "it": "regressione logistica",
+    "fr": "régression logistique",
+    "de": "logistische Regression",
+    "pt": "regressão logística"
+  },
+  "regression-analysis": {
+    "es": ["análisis de regresión", "regresión estadística"],
+    "en": "regression analysis",
+    "it": "analisi di regressione",
+    "fr": "analyse de régression",
+    "de": "Regressionsanalyse",
+    "pt": "análise de regressão"
+  },
+  "variance-analysis": {
+    "es": ["análisis de varianza", "análisis de la varianza"],
+    "en": ["analysis of variance", "anova"],
+    "it": "analisi della varianza",
+    "fr": "analyse de la variance",
+    "de": "Varianzanalyse",
+    "pt": "análise de variância"
+  },
+  "experimental-design": {
+    "es": ["diseño de experimentos", "diseño experimental"],
+    "en": ["design of experiments", "experimental design"],
+    "it": "disegno sperimentale",
+    "fr": "plans d'expériences",
+    "de": "Versuchsplanung",
+    "pt": "planejamento de experimentos"
+  },
+  "multivariate-analysis": {
+    "es": ["análisis multivariante", "análisis multivariado"],
+    "en": "multivariate analysis",
+    "it": "analisi multivariata",
+    "fr": "analyse multivariée",
+    "de": "multivariate Analyse",
+    "pt": "análise multivariada"
+  },
+  "principal-components": {
+    "es": "análisis de componentes principales",
+    "en": "principal component analysis",
+    "it": "analisi delle componenti principali",
+    "fr": "analyse en composantes principales",
+    "de": "Hauptkomponentenanalyse",
+    "pt": "análise de componentes principais"
+  },
+  "factor-analysis": {
+    "es": "análisis factorial",
+    "en": "factor analysis",
+    "it": "analisi fattoriale",
+    "fr": "analyse factorielle",
+    "de": "Faktorenanalyse",
+    "pt": "análise fatorial"
+  },
+  "time-series": {
+    "es": ["series temporales", "series de tiempo"],
+    "en": "time series",
+    "it": "serie storiche",
+    "fr": "séries temporelles",
+    "de": "Zeitreihen",
+    "pt": "séries temporais"
+  },
+  "survival-analysis": {
+    "es": "análisis de supervivencia",
+    "en": "survival analysis",
+    "it": "analisi di sopravvivenza",
+    "fr": "analyse de survie",
+    "de": "Überlebenszeitanalyse",
+    "pt": "análise de sobrevivência"
+  },
+  "nonparametric": {
+    "es": "estadística no paramétrica",
+    "en": ["nonparametric statistics", "non parametric statistics"]
+  },
+  "biostatistics": {
+    "es": "bioestadística",
+    "en": "biostatistics",
+    "it": "biostatistica",
+    "fr": "biostatistique",
+    "de": "Biostatistik",
+    "pt": "bioestatística"
+  },
+  "causality": {
+    "es": "inferencia causal",
+    "en": "causal inference",
+    "it": "inferenza causale",
+    "fr": "inférence causale",
+    "pt": "inferência causal"
+  },
+  "missing-data": {
+    "es": ["datos faltantes", "valores perdidos"],
+    "en": ["missing data", "missing values"]
+  },
+  "sample-size": {
+    "es": ["tamaño muestral", "tamaño de la muestra"],
+    "en": "sample size",
+    "it": "dimensione del campione",
+    "fr": "taille de l'échantillon",
+    "de": "Stichprobengröße",
+    "pt": "tamanho da amostra"
+  },
+  "physics": {
+    "es": "física",
+    "en": "physics",
+    "it": "fisica",
+    "fr": "physique",
+    "de": "Physik",
+    "pt": "física"
+  },
+  "applied-physics": {
+    "es": "física aplicada",
+    "en": "applied physics",
+    "it": "fisica applicata",
+    "fr": "physique appliquée",
+    "de": "angewandte Physik",
+    "pt": "física aplicada"
+  },
+  "classical-mechanics": {
+    "es": "mecánica clásica",
+    "en": "classical mechanics",
+    "it": "meccanica classica",
+    "fr": "mécanique classique",
+    "de": "klassische Mechanik",
+    "pt": "mecânica clássica"
+  },
+  "quantum-mechanics": {
+    "es": "mecánica cuántica",
+    "en": "quantum mechanics",
+    "it": "meccanica quantistica",
+    "fr": "mécanique quantique",
+    "de": "Quantenmechanik",
+    "pt": "mecânica quântica"
+  },
+  "quantum-physics": {
+    "es": "física cuántica",
+    "en": "quantum physics",
+    "it": "fisica quantistica",
+    "fr": "physique quantique",
+    "de": "Quantenphysik",
+    "pt": "física quântica"
+  },
+  "particle-physics": {
+    "es": "física de partículas",
+    "en": "particle physics",
+    "it": "fisica delle particelle",
+    "fr": "physique des particules",
+    "de": "Teilchenphysik",
+    "pt": "física de partículas"
+  },
+  "nuclear-physics": {
+    "es": "física nuclear",
+    "en": "nuclear physics",
+    "it": "fisica nucleare",
+    "fr": "physique nucléaire",
+    "de": "Kernphysik",
+    "pt": "física nuclear"
+  },
+  "atomic-physics": {
+    "es": "física atómica",
+    "en": "atomic physics",
+    "it": "fisica atomica",
+    "fr": "physique atomique",
+    "de": "Atomphysik",
+    "pt": "física atômica"
+  },
+  "solid-state": {
+    "es": ["física del estado sólido", "física de estado sólido"],
+    "en": "solid state physics",
+    "it": "fisica dello stato solido",
+    "fr": "physique du solide",
+    "de": "Festkörperphysik",
+    "pt": "física do estado sólido"
+  },
+  "statistical-physics": {
+    "es": "física estadística",
+    "en": "statistical physics",
+    "it": "fisica statistica",
+    "fr": "physique statistique",
+    "de": "statistische Physik",
+    "pt": "física estatística"
+  },
+  "relativity": {
+    "es": ["relatividad", "teoría de la relatividad"],
+    "en": ["relativity", "theory of relativity"],
+    "it": "relatività",
+    "fr": "relativité",
+    "de": "Relativitätstheorie",
+    "pt": "relatividade"
+  },
+  "astrophysics": {
+    "es": "astrofísica",
+    "en": "astrophysics",
+    "it": "astrofisica",
+    "fr": "astrophysique",
+    "de": "Astrophysik",
+    "pt": "astrofísica"
+  },
+  "astronomy": {
+    "es": "astronomía",
+    "en": "astronomy",
+    "it": "astronomia",
+    "fr": "astronomie",
+    "de": "Astronomie",
+    "pt": "astronomia"
+  },
+  "cosmology": {
+    "es": "cosmología",
+    "en": "cosmology",
+    "it": "cosmologia",
+    "fr": "cosmologie",
+    "de": "Kosmologie",
+    "pt": "cosmologia"
+  },
+  "kinematics": {
+    "es": "cinemática",
+    "en": "kinematics",
+    "it": "cinematica",
+    "fr": "cinématique",
+    "de": "Kinematik",
+    "pt": "cinemática"
+  },
+  "rigid-bodies": {
+    "es": ["sólido rígido", "cuerpo rígido"],
+    "en": ["rigid body", "rigid bodies"],
+    "it": "corpo rigido",
+    "fr": "corps rigide",
+    "de": "Starrkörper",
+    "pt": "corpo rígido"
+  },
+  "angular-momentum": {
+    "es": "momento angular",
+    "en": "angular momentum",
+    "it": "momento angolare",
+    "fr": "moment cinétique",
+    "de": "Drehimpuls",
+    "pt": "momento angular"
+  },
+  "linear-momentum": {
+    "es": ["cantidad de movimiento", "momento lineal"],
+    "en": "linear momentum",
+    "it": "quantità di moto",
+    "fr": "quantité de mouvement",
+    "pt": "momento linear"
+  },
+  "kinetic-energy": {
+    "es": "energía cinética",
+    "en": "kinetic energy",
+    "it": "energia cinetica",
+    "fr": "énergie cinétique",
+    "de": "kinetische Energie",
+    "pt": "energia cinética"
+  },
+  "potential-energy": {
+    "es": "energía potencial",
+    "en": "potential energy",
+    "it": "energia potenziale",
+    "fr": "énergie potentielle",
+    "de": "potentielle Energie",
+    "pt": "energia potencial"
+  },
+  "energy-conservation": {
+    "es": "conservación de la energía",
+    "en": "conservation of energy",
+    "it": "conservazione dell'energia",
+    "fr": "conservation de l'énergie",
+    "de": "Energieerhaltung",
+    "pt": "conservação da energia"
+  },
+  "gravitation": {
+    "es": "gravitación",
+    "en": "gravitation",
+    "it": "gravitazione",
+    "fr": "gravitation",
+    "de": "Gravitation",
+    "pt": "gravitação"
+  },
+  "harmonic-motion": {
+    "es": "movimiento armónico simple",
+    "en": "simple harmonic motion",
+    "it": "moto armonico semplice",
+    "fr": "mouvement harmonique simple",
+    "pt": "movimento harmônico simples"
+  },
+  "oscillations": {
+    "es": "oscilaciones",
+    "en": "oscillations",
+    "it": "oscillazioni",
+    "fr": "oscillations",
+    "de": "Schwingungen",
+    "pt": "oscilações"
+  },
+  "wave-propagation": {
+    "es": "propagación de ondas",
+    "en": "wave propagation",
+    "it": "propagazione delle onde",
+    "fr": "propagation des ondes",
+    "de": "Wellenausbreitung",
+    "pt": "propagação de ondas"
+  },
+  "wave-equation": {
+    "es": ["ecuación de ondas", "ecuación de onda"],
+    "en": "wave equation",
+    "it": "equazione delle onde",
+    "fr": "équation des ondes",
+    "de": "Wellengleichung",
+    "pt": "equação de onda"
+  },
+  "acoustics": {
+    "es": "acústica",
+    "en": "acoustics",
+    "it": "acustica",
+    "fr": "acoustique",
+    "de": "Akustik",
+    "pt": "acústica"
+  },
+  "optics": {
+    "es": "óptica",
+    "en": "optics",
+    "it": "ottica",
+    "fr": "optique",
+    "de": "Optik",
+    "pt": "óptica"
+  },
+  "geometric-optics": {
+    "es": "óptica geométrica",
+    "en": ["geometrical optics", "geometric optics"],
+    "it": "ottica geometrica",
+    "fr": "optique géométrique",
+    "de": "geometrische Optik",
+    "pt": "óptica geométrica"
+  },
+  "diffraction": {
+    "es": "difracción",
+    "en": "diffraction",
+    "it": "diffrazione",
+    "fr": "diffraction",
+    "pt": "difração"
+  },
+  "refraction": {
+    "es": "refracción",
+    "en": "refraction",
+    "it": "rifrazione",
+    "fr": "réfraction",
+    "de": "Lichtbrechung",
+    "pt": "refração"
+  },
+  "photonics": {
+    "es": "fotónica",
+    "en": "photonics",
+    "it": "fotonica",
+    "fr": "photonique",
+    "de": "Photonik",
+    "pt": "fotônica"
+  },
+  "electromagnetism": {
+    "es": "electromagnetismo",
+    "en": ["electromagnetism", "electromagnetics"],
+    "it": "elettromagnetismo",
+    "fr": "électromagnétisme",
+    "de": "Elektromagnetismus",
+    "pt": "eletromagnetismo"
+  },
+  "electrostatics": {
+    "es": "electrostática",
+    "en": "electrostatics",
+    "it": "elettrostatica",
+    "fr": "électrostatique",
+    "de": "Elektrostatik",
+    "pt": "eletrostática"
+  },
+  "magnetism": {
+    "es": "magnetismo",
+    "en": "magnetism",
+    "it": "magnetismo",
+    "fr": "magnétisme",
+    "de": "Magnetismus",
+    "pt": "magnetismo"
+  },
+  "electric-field": {
+    "es": ["campo eléctrico", "campos eléctricos"],
+    "en": ["electric field", "electric fields"],
+    "it": "campo elettrico",
+    "fr": "champ électrique",
+    "de": "elektrisches Feld",
+    "pt": "campo elétrico"
+  },
+  "magnetic-field": {
+    "es": ["campo magnético", "campos magnéticos"],
+    "en": ["magnetic field", "magnetic fields"],
+    "it": "campo magnetico",
+    "fr": "champ magnétique",
+    "de": "Magnetfeld",
+    "pt": "campo magnético"
+  },
+  "electromagnetic-fields": {
+    "es": ["campos electromagnéticos", "campo electromagnético"],
+    "en": ["electromagnetic fields", "electromagnetic field"],
+    "it": "campi elettromagnetici",
+    "fr": "champs électromagnétiques",
+    "de": "elektromagnetische Felder",
+    "pt": "campos eletromagnéticos"
+  },
+  "electromagnetic-waves": {
+    "es": "ondas electromagnéticas",
+    "en": "electromagnetic waves",
+    "it": "onde elettromagnetiche",
+    "fr": "ondes électromagnétiques",
+    "de": "elektromagnetische Wellen",
+    "pt": "ondas eletromagnéticas"
+  },
+  "electromagnetic-induction": {
+    "es": "inducción electromagnética",
+    "en": "electromagnetic induction",
+    "it": "induzione elettromagnetica",
+    "fr": "induction électromagnétique",
+    "de": "elektromagnetische Induktion",
+    "pt": "indução eletromagnética"
+  },
+  "thermodynamics": {
+    "es": "termodinámica",
+    "en": "thermodynamics",
+    "it": "termodinamica",
+    "fr": "thermodynamique",
+    "de": "Thermodynamik",
+    "pt": "termodinâmica"
+  },
+  "entropy": {
+    "es": "entropía",
+    "en": "entropy",
+    "it": "entropia",
+    "fr": "entropie",
+    "de": "Entropie",
+    "pt": "entropia"
+  },
+  "enthalpy": {
+    "es": "entalpía",
+    "en": "enthalpy",
+    "it": "entalpia",
+    "fr": "enthalpie",
+    "de": "Enthalpie",
+    "pt": "entalpia"
+  },
+  "heat-transfer": {
+    "es": ["transferencia de calor", "transmisión de calor"],
+    "en": "heat transfer",
+    "it": "trasmissione del calore",
+    "fr": "transfert de chaleur",
+    "de": "Wärmeübertragung",
+    "pt": "transferência de calor"
+  },
+  "thermal-conduction": {
+    "es": "conducción térmica",
+    "en": ["thermal conduction", "heat conduction"],
+    "it": "conduzione termica",
+    "fr": "conduction thermique",
+    "de": "Wärmeleitung",
+    "pt": "condução térmica"
+  },
+  "heat-exchangers": {
+    "es": "intercambiadores de calor",
+    "en": "heat exchangers",
+    "it": "scambiatori di calore",
+    "fr": "échangeurs de chaleur",
+    "de": "Wärmetauscher",
+    "pt": "trocadores de calor"
+  },
+  "fluid-mechanics": {
+    "es": "mecánica de fluidos",
+    "en": "fluid mechanics",
+    "it": "meccanica dei fluidi",
+    "fr": "mécanique des fluides",
+    "de": ["Strömungsmechanik", "Strömungslehre"],
+    "pt": "mecânica dos fluidos"
+  },
+  "fluid-dynamics": {
+    "es": ["dinámica de fluidos", "fluidodinámica"],
+    "en": "fluid dynamics",
+    "it": "fluidodinamica",
+    "fr": "dynamique des fluides",
+    "de": "Fluiddynamik",
+    "pt": "dinâmica dos fluidos"
+  },
+  "aerodynamics": {
+    "es": "aerodinámica",
+    "en": "aerodynamics",
+    "it": "aerodinamica",
+    "fr": "aérodynamique",
+    "de": "Aerodynamik",
+    "pt": "aerodinâmica"
+  },
+  "hydraulics": {
+    "es": "hidráulica",
+    "en": "hydraulics",
+    "it": "idraulica",
+    "fr": "hydraulique",
+    "de": "Hydraulik",
+    "pt": "hidráulica"
+  },
+  "hydrology": {
+    "es": "hidrología",
+    "en": "hydrology",
+    "it": "idrologia",
+    "fr": "hydrologie",
+    "de": "Hydrologie",
+    "pt": "hidrologia"
+  },
+  "viscosity": {
+    "es": "viscosidad",
+    "en": "viscosity",
+    "it": "viscosità",
+    "fr": "viscosité",
+    "de": "Viskosität",
+    "pt": "viscosidade"
+  },
+  "turbulence": {
+    "es": "turbulencia",
+    "en": "turbulence",
+    "it": "turbolenza",
+    "fr": "turbulence",
+    "de": "Turbulenz",
+    "pt": "turbulência"
+  },
+  "signals": {
+    "es": ["señales", "señal"],
+    "en": ["signals", "signal"],
+    "it": ["segnali", "segnale"],
+    "fr": ["signaux", "signal"],
+    "de": ["Signale", "Signal"],
+    "pt": ["sinais", "sinal"]
+  },
+  "signal-processing": {
+    "es": [
+      "procesamiento de señales",
+      "tratamiento de señales",
+      "procesado de señal",
+      "tratamiento de la señal",
+      "procesado de señales",
+      "procesamiento de la señal"
+    ],
+    "en": "signal processing",
+    "it": "elaborazione dei segnali",
+    "fr": "traitement du signal",
+    "de": "Signalverarbeitung",
+    "pt": "processamento de sinais"
+  },
+  "digital-signal-processing": {
+    "es": [
+      "procesamiento digital de señales",
+      "tratamiento digital de señales",
+      "procesado digital de la señal",
+      "tratamiento digital de la señal",
+      "procesado digital de señales",
+      "procesamiento digital de la señal"
+    ],
+    "en": "digital signal processing",
+    "it": "elaborazione numerica dei segnali",
+    "fr": "traitement numérique du signal",
+    "de": "digitale Signalverarbeitung",
+    "pt": "processamento digital de sinais"
+  },
+  "signals-systems": {
+    "es": "señales y sistemas",
+    "en": "signals and systems",
+    "it": "segnali e sistemi",
+    "fr": "signaux et systèmes",
+    "de": "Signale und Systeme",
+    "pt": "sinais e sistemas"
+  },
+  "digital-filters": {
+    "es": "filtros digitales",
+    "en": "digital filters",
+    "it": "filtri digitali",
+    "fr": "filtres numériques",
+    "de": "digitale Filter",
+    "pt": "filtros digitais"
+  },
+  "convolution": {
+    "es": "convolución",
+    "en": "convolution",
+    "it": "convoluzione",
+    "fr": "convolution",
+    "pt": "convolução"
+  },
+  "frequency-response": {
+    "es": "respuesta en frecuencia",
+    "en": "frequency response",
+    "it": "risposta in frequenza",
+    "fr": "réponse en fréquence",
+    "de": "Frequenzgang",
+    "pt": "resposta em frequência"
+  },
+  "spectral-analysis": {
+    "es": "análisis espectral",
+    "en": "spectral analysis",
+    "it": "analisi spettrale",
+    "fr": "analyse spectrale",
+    "de": "Spektralanalyse",
+    "pt": "análise espectral"
+  },
+  "sampling-rate": {
+    "es": "frecuencia de muestreo",
+    "en": ["sampling rate", "sampling frequency"],
+    "it": "frequenza di campionamento",
+    "fr": "fréquence d'échantillonnage",
+    "de": "Abtastfrequenz",
+    "pt": "frequência de amostragem"
+  },
+  "telecommunications": {
+    "es": ["telecomunicaciones", "telecomunicación"],
+    "en": ["telecommunications", "telecommunication"],
+    "it": "telecomunicazioni",
+    "fr": "télécommunications",
+    "de": "Telekommunikation",
+    "pt": "telecomunicações"
+  },
+  "information-theory": {
+    "es": "teoría de la información",
+    "en": "information theory",
+    "it": "teoria dell'informazione",
+    "fr": "théorie de l'information",
+    "de": "Informationstheorie",
+    "pt": "teoria da informação"
+  },
+  "coding-theory": {
+    "es": ["teoría de códigos", "teoría de la codificación"],
+    "en": "coding theory",
+    "it": "teoria dei codici",
+    "fr": "théorie des codes",
+    "de": "Kodierungstheorie",
+    "pt": "teoria dos códigos"
+  },
+  "data-compression": {
+    "es": "compresión de datos",
+    "en": "data compression",
+    "it": "compressione dei dati",
+    "fr": "compression de données",
+    "de": "Datenkompression",
+    "pt": "compressão de dados"
+  },
+  "data-transmission": {
+    "es": "transmisión de datos",
+    "en": "data transmission",
+    "it": "trasmissione dati",
+    "fr": "transmission de données",
+    "de": "Datenübertragung",
+    "pt": "transmissão de dados"
+  },
+  "communication-systems": {
+    "es": ["sistemas de comunicación", "sistemas de comunicaciones"],
+    "en": ["communication systems", "communications systems"],
+    "it": "sistemi di comunicazione",
+    "fr": "systèmes de communication",
+    "de": "Kommunikationssysteme",
+    "pt": "sistemas de comunicação"
+  },
+  "digital-communications": {
+    "es": "comunicaciones digitales",
+    "en": "digital communications",
+    "it": "comunicazioni digitali",
+    "fr": "communications numériques",
+    "de": "digitale Kommunikation",
+    "pt": "comunicações digitais"
+  },
+  "wireless": {
+    "es": "comunicaciones inalámbricas",
+    "en": ["wireless communications", "wireless communication"],
+    "it": "comunicazioni senza fili",
+    "fr": "communications sans fil",
+    "de": "drahtlose Kommunikation",
+    "pt": "comunicações sem fio"
+  },
+  "mobile-communications": {
+    "es": "comunicaciones móviles",
+    "en": "mobile communications",
+    "it": "comunicazioni mobili",
+    "fr": "communications mobiles",
+    "de": "Mobilfunk",
+    "pt": "comunicações móveis"
+  },
+  "satellite-communications": {
+    "es": "comunicaciones por satélite",
+    "en": ["satellite communications", "satellite communication"],
+    "it": "comunicazioni satellitari",
+    "fr": "communications par satellite",
+    "de": "Satellitenkommunikation",
+    "pt": "comunicações por satélite"
+  },
+  "optical-communications": {
+    "es": "comunicaciones ópticas",
+    "en": "optical communications",
+    "it": "comunicazioni ottiche",
+    "fr": "communications optiques",
+    "de": "optische Kommunikation",
+    "pt": "comunicações ópticas"
+  },
+  "optical-fiber": {
+    "es": ["fibra óptica", "fibras ópticas"],
+    "en": ["optical fiber", "optical fibre", "fiber optics", "fibre optics"],
+    "it": "fibra ottica",
+    "fr": "fibre optique",
+    "de": "Glasfaser",
+    "pt": "fibra óptica"
+  },
+  "antennas": {
+    "es": ["antenas", "antena"],
+    "en": ["antennas", "antenna"],
+    "it": "antenne",
+    "fr": "antennes",
+    "de": "Antennen",
+    "pt": "antenas"
+  },
+  "radio-frequency": {
+    "es": "radiofrecuencia",
+    "en": ["radio frequency", "radiofrequency"],
+    "it": "radiofrequenza",
+    "fr": "radiofréquence",
+    "pt": "radiofrequência"
+  },
+  "microwaves": {
+    "es": "microondas",
+    "en": ["microwaves", "microwave engineering"],
+    "it": "microonde",
+    "fr": "micro ondes",
+    "de": "Mikrowellen",
+    "pt": "microondas"
+  },
+  "transmission-lines": {
+    "es": "líneas de transmisión",
+    "en": "transmission lines",
+    "it": "linee di trasmissione",
+    "fr": "lignes de transmission",
+    "de": "Übertragungsleitungen",
+    "pt": "linhas de transmissão"
+  },
+  "waveguides": {
+    "es": "guías de onda",
+    "en": "waveguides",
+    "it": "guide d'onda",
+    "fr": "guides d'ondes",
+    "de": "Wellenleiter",
+    "pt": "guias de onda"
+  },
+  "modulation": {
+    "es": "modulación",
+    "en": "modulation",
+    "it": "modulazione",
+    "fr": "modulation",
+    "de": "Modulation",
+    "pt": "modulação"
+  },
+  "multiplexing": {
+    "es": "multiplexación",
+    "en": "multiplexing",
+    "it": "multiplazione",
+    "fr": "multiplexage",
+    "de": "Multiplexverfahren",
+    "pt": "multiplexação"
+  },
+  "bandwidth": {
+    "es": "ancho de banda",
+    "en": "bandwidth",
+    "it": "larghezza di banda",
+    "fr": "bande passante",
+    "de": "Bandbreite",
+    "pt": "largura de banda"
+  },
+  "computer-networks": {
+    "es": [
+      "redes de computadores",
+      "redes de ordenadores",
+      "redes de computadoras",
+      "redes informáticas"
+    ],
+    "en": ["computer networks", "computer networking"],
+    "it": ["reti di calcolatori", "reti informatiche"],
+    "fr": "réseaux informatiques",
+    "de": ["Rechnernetze", "Computernetzwerke"],
+    "pt": "redes de computadores"
+  },
+  "wireless-networks": {
+    "es": "redes inalámbricas",
+    "en": "wireless networks",
+    "it": "reti wireless",
+    "fr": "réseaux sans fil",
+    "de": "drahtlose Netzwerke",
+    "pt": "redes sem fio"
+  },
+  "network-protocols": {
+    "es": ["protocolos de red", "protocolos de comunicación"],
+    "en": ["network protocols", "communication protocols"],
+    "it": "protocolli di rete",
+    "fr": "protocoles réseau",
+    "de": "Netzwerkprotokolle",
+    "pt": "protocolos de rede"
+  },
+  "routing": {
+    "es": ["enrutamiento", "encaminamiento"],
+    "en": "routing",
+    "it": "instradamento",
+    "fr": "routage",
+    "de": "Routing",
+    "pt": "roteamento"
+  },
+  "packet-switching": {
+    "es": "conmutación de paquetes",
+    "en": "packet switching",
+    "it": "commutazione di pacchetto",
+    "fr": "commutation de paquets",
+    "de": "Paketvermittlung",
+    "pt": "comutação de pacotes"
+  },
+  "congestion-control": {
+    "es": "control de congestión",
+    "en": "congestion control",
+    "it": "controllo della congestione",
+    "fr": "contrôle de congestion",
+    "pt": "controle de congestionamento"
+  },
+  "network-security": {
+    "es": ["seguridad de redes", "seguridad en redes"],
+    "en": "network security",
+    "it": "sicurezza delle reti",
+    "fr": "sécurité des réseaux",
+    "de": "Netzwerksicherheit",
+    "pt": "segurança de redes"
+  },
+  "internet-things": {
+    "es": "internet de las cosas",
+    "en": "internet of things",
+    "it": "internet delle cose",
+    "fr": "internet des objets",
+    "de": "Internet der Dinge",
+    "pt": "internet das coisas"
+  },
+  "electronics": {
+    "es": "electrónica",
+    "en": "electronics",
+    "it": "elettronica",
+    "fr": "électronique",
+    "de": "Elektronik",
+    "pt": "eletrônica"
+  },
+  "analog-electronics": {
+    "es": "electrónica analógica",
+    "en": ["analog electronics", "analogue electronics"],
+    "it": "elettronica analogica",
+    "fr": "électronique analogique",
+    "de": "Analogelektronik",
+    "pt": "eletrônica analógica"
+  },
+  "digital-electronics": {
+    "es": "electrónica digital",
+    "en": "digital electronics",
+    "it": "elettronica digitale",
+    "fr": "électronique numérique",
+    "de": "Digitalelektronik",
+    "pt": "eletrônica digital"
+  },
+  "power-electronics": {
+    "es": "electrónica de potencia",
+    "en": "power electronics",
+    "it": "elettronica di potenza",
+    "fr": "électronique de puissance",
+    "de": "Leistungselektronik",
+    "pt": "eletrônica de potência"
+  },
+  "electric-circuits": {
+    "es": "circuitos eléctricos",
+    "en": ["electric circuits", "electrical circuits"],
+    "it": "circuiti elettrici",
+    "fr": "circuits électriques",
+    "de": "elektrische Schaltungen",
+    "pt": "circuitos elétricos"
+  },
+  "circuit-theory": {
+    "es": "teoría de circuitos",
+    "en": "circuit theory",
+    "it": "teoria dei circuiti",
+    "fr": "théorie des circuits",
+    "de": "Schaltungstheorie",
+    "pt": "teoria de circuitos"
+  },
+  "circuit-analysis": {
+    "es": "análisis de circuitos",
+    "en": "circuit analysis",
+    "it": "analisi dei circuiti",
+    "fr": "analyse des circuits",
+    "de": "Schaltungsanalyse",
+    "pt": "análise de circuitos"
+  },
+  "integrated-circuits": {
+    "es": "circuitos integrados",
+    "en": "integrated circuits",
+    "it": "circuiti integrati",
+    "fr": "circuits intégrés",
+    "de": "integrierte Schaltungen",
+    "pt": "circuitos integrados"
+  },
+  "semiconductors": {
+    "es": "semiconductores",
+    "en": "semiconductors",
+    "it": "semiconduttori",
+    "fr": "semi conducteurs",
+    "de": "Halbleiter",
+    "pt": "semicondutores"
+  },
+  "transistors": {
+    "es": "transistores",
+    "en": "transistors",
+    "it": "transistori",
+    "fr": "transistors",
+    "de": "Transistoren",
+    "pt": "transistores"
+  },
+  "operational-amplifiers": {
+    "es": "amplificadores operacionales",
+    "en": "operational amplifiers",
+    "it": "amplificatori operazionali",
+    "fr": "amplificateurs opérationnels",
+    "de": "Operationsverstärker",
+    "pt": "amplificadores operacionais"
+  },
+  "digital-logic": {
+    "es": "lógica digital",
+    "en": "digital logic",
+    "it": "logica digitale",
+    "fr": "logique numérique",
+    "pt": "lógica digital"
+  },
+  "logic-gates": {
+    "es": "puertas lógicas",
+    "en": "logic gates",
+    "it": "porte logiche",
+    "fr": "portes logiques",
+    "de": "Logikgatter",
+    "pt": "portas lógicas"
+  },
+  "alternating-current": {
+    "es": "corriente alterna",
+    "en": "alternating current",
+    "it": "corrente alternata",
+    "fr": "courant alternatif",
+    "de": "Wechselstrom",
+    "pt": "corrente alternada"
+  },
+  "direct-current": {
+    "es": "corriente continua",
+    "en": "direct current",
+    "it": "corrente continua",
+    "fr": "courant continu",
+    "de": "Gleichstrom",
+    "pt": "corrente contínua"
+  },
+  "mechanical-engineering": {
+    "es": "ingeniería mecánica",
+    "en": "mechanical engineering",
+    "it": "ingegneria meccanica",
+    "fr": "génie mécanique",
+    "de": "Maschinenbau",
+    "pt": "engenharia mecânica"
+  },
+  "electrical-engineering": {
+    "es": ["ingeniería eléctrica", "electrotecnia"],
+    "en": "electrical engineering",
+    "it": ["ingegneria elettrica", "elettrotecnica"],
+    "fr": ["génie électrique", "électrotechnique"],
+    "de": "Elektrotechnik",
+    "pt": ["engenharia elétrica", "eletrotecnia", "eletrotécnica"]
+  },
+  "industrial-engineering": {
+    "es": "ingeniería industrial",
+    "en": "industrial engineering",
+    "it": "ingegneria industriale",
+    "fr": "génie industriel",
+    "pt": "engenharia industrial"
+  },
+  "civil-engineering": {
+    "es": "ingeniería civil",
+    "en": "civil engineering",
+    "it": "ingegneria civile",
+    "fr": "génie civil",
+    "de": "Bauingenieurwesen",
+    "pt": "engenharia civil"
+  },
+  "chemical-engineering": {
+    "es": "ingeniería química",
+    "en": "chemical engineering",
+    "it": "ingegneria chimica",
+    "fr": "génie chimique",
+    "de": "Chemieingenieurwesen",
+    "pt": "engenharia química"
+  },
+  "environmental-engineering": {
+    "es": "ingeniería ambiental",
+    "en": "environmental engineering",
+    "it": "ingegneria ambientale",
+    "fr": "génie de l'environnement",
+    "de": "Umweltingenieurwesen",
+    "pt": "engenharia ambiental"
+  },
+  "biomedical-engineering": {
+    "es": "ingeniería biomédica",
+    "en": "biomedical engineering",
+    "it": "ingegneria biomedica",
+    "fr": "génie biomédical",
+    "de": "Biomedizintechnik",
+    "pt": "engenharia biomédica"
+  },
+  "aerospace-engineering": {
+    "es": "ingeniería aeroespacial",
+    "en": "aerospace engineering",
+    "it": "ingegneria aerospaziale",
+    "fr": "génie aérospatial",
+    "de": "Luft und Raumfahrttechnik",
+    "pt": "engenharia aeroespacial"
+  },
+  "materials-science": {
+    "es": ["ciencia de materiales", "ciencia de los materiales"],
+    "en": "materials science",
+    "it": "scienza dei materiali",
+    "fr": "science des matériaux",
+    "de": "Materialwissenschaft",
+    "pt": "ciência dos materiais"
+  },
+  "strength-materials": {
+    "es": "resistencia de materiales",
+    "en": ["strength of materials", "mechanics of materials"],
+    "it": "resistenza dei materiali",
+    "fr": "résistance des matériaux",
+    "de": "Festigkeitslehre",
+    "pt": "resistência dos materiais"
+  },
+  "solid-mechanics": {
+    "es": "mecánica de sólidos",
+    "en": "solid mechanics",
+    "it": "meccanica dei solidi",
+    "fr": "mécanique des solides",
+    "de": "Festkörpermechanik",
+    "pt": "mecânica dos sólidos"
+  },
+  "continuum-mechanics": {
+    "es": "mecánica de medios continuos",
+    "en": "continuum mechanics",
+    "it": "meccanica dei continui",
+    "fr": "mécanique des milieux continus",
+    "de": "Kontinuumsmechanik",
+    "pt": "mecânica dos meios contínuos"
+  },
+  "finite-elements": {
+    "es": ["elementos finitos", "método de los elementos finitos"],
+    "en": [
+      "finite elements",
+      "finite element method",
+      "finite element analysis",
+      "finite element methods"
+    ],
+    "it": "elementi finiti",
+    "fr": "éléments finis",
+    "de": "finite Elemente",
+    "pt": "elementos finitos"
+  },
+  "fracture-mechanics": {
+    "es": "mecánica de fractura",
+    "en": "fracture mechanics",
+    "it": "meccanica della frattura",
+    "fr": "mécanique de la rupture",
+    "de": "Bruchmechanik",
+    "pt": "mecânica da fratura"
+  },
+  "structural-analysis": {
+    "es": ["análisis estructural", "análisis de estructuras"],
+    "en": "structural analysis",
+    "it": "analisi strutturale",
+    "fr": "analyse des structures",
+    "de": "Baustatik",
+    "pt": "análise estrutural"
+  },
+  "reinforced-concrete": {
+    "es": "hormigón armado",
+    "en": "reinforced concrete",
+    "it": "cemento armato",
+    "fr": "béton armé",
+    "de": "Stahlbeton",
+    "pt": ["concreto armado", "betão armado"]
+  },
+  "steel-structures": {
+    "es": "estructuras de acero",
+    "en": "steel structures",
+    "it": "strutture in acciaio",
+    "fr": "structures en acier",
+    "de": "Stahlbau",
+    "pt": "estruturas de aço"
+  },
+  "soil-mechanics": {
+    "es": "mecánica de suelos",
+    "en": "soil mechanics",
+    "it": "meccanica dei terreni",
+    "fr": "mécanique des sols",
+    "de": "Bodenmechanik",
+    "pt": "mecânica dos solos"
+  },
+  "geotechnics": {
+    "es": "geotecnia",
+    "en": ["geotechnics", "geotechnical engineering"],
+    "it": "geotecnica",
+    "fr": "géotechnique",
+    "de": "Geotechnik",
+    "pt": "geotecnia"
+  },
+  "transport-engineering": {
+    "es": "ingeniería del transporte",
+    "en": ["transport engineering", "transportation engineering"],
+    "it": "ingegneria dei trasporti",
+    "fr": "génie des transports",
+    "de": "Verkehrstechnik",
+    "pt": "engenharia de transportes"
+  },
+  "water-treatment": {
+    "es": ["tratamiento de aguas", "tratamiento del agua"],
+    "en": "water treatment",
+    "it": "trattamento delle acque",
+    "fr": "traitement de l'eau",
+    "de": "Wasseraufbereitung",
+    "pt": "tratamento de água"
+  },
+  "waste-management": {
+    "es": "gestión de residuos",
+    "en": "waste management",
+    "it": "gestione dei rifiuti",
+    "fr": "gestion des déchets",
+    "de": "Abfallwirtschaft",
+    "pt": "gestão de resíduos"
+  },
+  "renewable-energy": {
+    "es": ["energías renovables", "energía renovable"],
+    "en": ["renewable energy", "renewable energies"],
+    "it": "energie rinnovabili",
+    "fr": "énergies renouvelables",
+    "de": "erneuerbare Energien",
+    "pt": "energias renováveis"
+  },
+  "solar-energy": {
+    "es": "energía solar",
+    "en": "solar energy",
+    "it": "energia solare",
+    "fr": "énergie solaire",
+    "de": "Solarenergie",
+    "pt": "energia solar"
+  },
+  "wind-energy": {
+    "es": "energía eólica",
+    "en": ["wind energy", "wind power"],
+    "it": "energia eolica",
+    "fr": "énergie éolienne",
+    "de": "Windenergie",
+    "pt": "energia eólica"
+  },
+  "energy-efficiency": {
+    "es": "eficiencia energética",
+    "en": "energy efficiency",
+    "it": "efficienza energetica",
+    "fr": "efficacité énergétique",
+    "de": "Energieeffizienz",
+    "pt": "eficiência energética"
+  },
+  "power-systems": {
+    "es": "sistemas eléctricos de potencia",
+    "en": [
+      "electric power systems",
+      "electrical power systems",
+      "power systems"
+    ]
+  },
+  "electric-machines": {
+    "es": "máquinas eléctricas",
+    "en": ["electrical machines", "electric machines"],
+    "it": "macchine elettriche",
+    "fr": "machines électriques",
+    "de": "elektrische Maschinen",
+    "pt": "máquinas elétricas"
+  },
+  "electric-motors": {
+    "es": "motores eléctricos",
+    "en": "electric motors",
+    "it": "motori elettrici",
+    "fr": "moteurs électriques",
+    "de": "Elektromotoren",
+    "pt": "motores elétricos"
+  },
+  "power-grids": {
+    "es": "redes eléctricas",
+    "en": ["power grids", "electrical grids"],
+    "it": "reti elettriche",
+    "fr": "réseaux électriques",
+    "de": "Stromnetze",
+    "pt": "redes elétricas"
+  },
+  "control-theory": {
+    "es": ["teoría de control", "teoría del control"],
+    "en": "control theory",
+    "it": "teoria del controllo",
+    "fr": "théorie du contrôle",
+    "de": "Regelungstheorie",
+    "pt": ["teoria de controle", "teoria do controlo", "teoria do controle"]
+  },
+  "automatic-control": {
+    "es": ["control automático", "regulación automática"],
+    "en": "automatic control",
+    "it": "controlli automatici",
+    "de": "Regelungstechnik",
+    "pt": ["controle automático", "controlo automático"],
+    "fr": "automatique"
+  },
+  "control-systems": {
+    "es": "sistemas de control",
+    "en": "control systems",
+    "it": "sistemi di controllo",
+    "fr": "systèmes de commande",
+    "de": "Regelungssysteme",
+    "pt": ["sistemas de controle", "sistemas de controlo"]
+  },
+  "feedback-control": {
+    "es": ["control realimentado", "control por realimentación"],
+    "en": "feedback control"
+  },
+  "transfer-functions": {
+    "es": ["funciones de transferencia", "función de transferencia"],
+    "en": ["transfer functions", "transfer function"],
+    "it": "funzioni di trasferimento",
+    "fr": "fonctions de transfert",
+    "de": "Übertragungsfunktionen",
+    "pt": "funções de transferência"
+  },
+  "state-space": {
+    "es": "espacio de estados",
+    "en": "state space",
+    "it": "spazio degli stati",
+    "fr": "espace d'état",
+    "de": "Zustandsraum",
+    "pt": "espaço de estados"
+  },
+  "industrial-automation": {
+    "es": "automatización industrial",
+    "en": "industrial automation",
+    "it": "automazione industriale",
+    "fr": "automatisation industrielle",
+    "de": "Industrieautomatisierung",
+    "pt": "automação industrial"
+  },
+  "robotics": {
+    "es": "robótica",
+    "en": "robotics",
+    "it": "robotica",
+    "fr": "robotique",
+    "de": "Robotik",
+    "pt": "robótica"
+  },
+  "mechatronics": {
+    "es": "mecatrónica",
+    "en": "mechatronics",
+    "it": "meccatronica",
+    "fr": "mécatronique",
+    "de": "Mechatronik",
+    "pt": "mecatrônica"
+  },
+  "instrumentation": {
+    "es": "instrumentación electrónica",
+    "en": "electronic instrumentation",
+    "it": "strumentazione elettronica",
+    "fr": "instrumentation électronique",
+    "pt": "instrumentação eletrônica"
+  },
+  "metrology": {
+    "es": "metrología",
+    "en": "metrology",
+    "it": "metrologia",
+    "fr": "métrologie",
+    "de": "Metrologie",
+    "pt": "metrologia"
+  },
+  "technical-drawing": {
+    "es": "dibujo técnico",
+    "en": ["technical drawing", "engineering drawing"],
+    "it": "disegno tecnico",
+    "fr": "dessin technique",
+    "de": "technisches Zeichnen",
+    "pt": "desenho técnico"
+  },
+  "computer-aided-design": {
+    "es": ["diseño asistido por ordenador", "diseño asistido por computadora"],
+    "en": "computer aided design",
+    "it": "progettazione assistita dal calcolatore",
+    "fr": "conception assistée par ordinateur",
+    "pt": "projeto assistido por computador"
+  },
+  "manufacturing": {
+    "es": ["procesos de fabricación", "procesos de manufactura"],
+    "en": "manufacturing processes",
+    "it": "processi di fabbricazione",
+    "fr": "procédés de fabrication",
+    "de": "Fertigungsverfahren",
+    "pt": "processos de fabricação"
+  },
+  "additive-manufacturing": {
+    "es": "fabricación aditiva",
+    "en": "additive manufacturing",
+    "it": "produzione additiva",
+    "fr": "fabrication additive",
+    "de": "additive Fertigung",
+    "pt": "manufatura aditiva"
+  },
+  "machine-design": {
+    "es": "diseño de máquinas",
+    "en": "machine design",
+    "it": "progettazione di macchine",
+    "fr": "conception de machines",
+    "pt": "projeto de máquinas"
+  },
+  "mechanical-vibrations": {
+    "es": "vibraciones mecánicas",
+    "en": "mechanical vibrations",
+    "it": "vibrazioni meccaniche",
+    "fr": "vibrations mécaniques",
+    "de": "mechanische Schwingungen",
+    "pt": "vibrações mecânicas"
+  },
+  "internal-combustion": {
+    "es": "motores de combustión interna",
+    "en": "internal combustion engines",
+    "it": "motori a combustione interna",
+    "fr": "moteurs à combustion interne",
+    "de": "Verbrennungsmotoren",
+    "pt": "motores de combustão interna"
+  },
+  "composites": {
+    "es": "materiales compuestos",
+    "en": ["composite materials", "composites"],
+    "it": "materiali compositi",
+    "fr": "matériaux composites",
+    "de": "Verbundwerkstoffe",
+    "pt": "materiais compósitos"
+  },
+  "polymers": {
+    "es": "polímeros",
+    "en": "polymers",
+    "it": "polimeri",
+    "fr": "polymères",
+    "de": "Polymere",
+    "pt": "polímeros"
+  },
+  "metallurgy": {
+    "es": "metalurgia",
+    "en": "metallurgy",
+    "it": "metallurgia",
+    "fr": "métallurgie",
+    "de": "Metallurgie",
+    "pt": "metalurgia"
+  },
+  "corrosion": {
+    "es": "corrosión",
+    "en": "corrosion",
+    "it": "corrosione",
+    "fr": "corrosion",
+    "de": "Korrosion",
+    "pt": "corrosão"
+  },
+  "chemical-kinetics": {
+    "es": "cinética química",
+    "en": "chemical kinetics",
+    "it": "cinetica chimica",
+    "fr": "cinétique chimique",
+    "de": "chemische Kinetik",
+    "pt": "cinética química"
+  },
+  "mass-transfer": {
+    "es": ["transferencia de materia", "transferencia de masa"],
+    "en": "mass transfer",
+    "it": "trasferimento di massa",
+    "fr": "transfert de matière",
+    "de": "Stoffübertragung",
+    "pt": "transferência de massa"
+  },
+  "process-control": {
+    "es": "control de procesos",
+    "en": "process control",
+    "it": "controllo di processo",
+    "fr": "contrôle des procédés",
+    "de": "Prozessregelung",
+    "pt": "controle de processos"
+  },
+  "economics": {
+    "es": "economía",
+    "en": "economics",
+    "it": "economia",
+    "fr": "économie",
+    "de": "Volkswirtschaftslehre",
+    "pt": "economia"
+  },
+  "microeconomics": {
+    "es": "microeconomía",
+    "en": "microeconomics",
+    "it": "microeconomia",
+    "fr": "microéconomie",
+    "de": ["Mikroökonomie", "Mikroökonomik"],
+    "pt": "microeconomia"
+  },
+  "macroeconomics": {
+    "es": "macroeconomía",
+    "en": "macroeconomics",
+    "it": "macroeconomia",
+    "fr": "macroéconomie",
+    "de": ["Makroökonomie", "Makroökonomik"],
+    "pt": "macroeconomia"
+  },
+  "econometrics": {
+    "es": "econometría",
+    "en": "econometrics",
+    "it": "econometria",
+    "fr": "économétrie",
+    "de": "Ökonometrie",
+    "pt": "econometria"
+  },
+  "panel-data": {
+    "es": "datos de panel",
+    "en": "panel data",
+    "it": "dati panel",
+    "fr": "données de panel",
+    "de": "Paneldaten",
+    "pt": "dados em painel"
+  },
+  "instrumental-variables": {
+    "es": "variables instrumentales",
+    "en": "instrumental variables",
+    "it": "variabili strumentali",
+    "fr": "variables instrumentales",
+    "de": "Instrumentvariablen",
+    "pt": "variáveis instrumentais"
+  },
+  "economic-history": {
+    "es": "historia económica",
+    "en": "economic history",
+    "it": "storia economica",
+    "fr": "histoire économique",
+    "de": "Wirtschaftsgeschichte",
+    "pt": "história econômica"
+  },
+  "political-economy": {
+    "es": "economía política",
+    "en": "political economy",
+    "it": "economia politica",
+    "fr": "économie politique",
+    "de": "politische Ökonomie",
+    "pt": "economia política"
+  },
+  "economic-policy": {
+    "es": "política económica",
+    "en": "economic policy",
+    "it": "politica economica",
+    "fr": "politique économique",
+    "de": "Wirtschaftspolitik",
+    "pt": "política econômica"
+  },
+  "economic-growth": {
+    "es": "crecimiento económico",
+    "en": "economic growth",
+    "it": "crescita economica",
+    "fr": "croissance économique",
+    "de": "Wirtschaftswachstum",
+    "pt": "crescimento econômico"
+  },
+  "development-economics": {
+    "es": "economía del desarrollo",
+    "en": "development economics",
+    "it": "economia dello sviluppo",
+    "fr": "économie du développement",
+    "de": "Entwicklungsökonomie",
+    "pt": "economia do desenvolvimento"
+  },
+  "international-economics": {
+    "es": "economía internacional",
+    "en": "international economics",
+    "it": "economia internazionale",
+    "fr": "économie internationale",
+    "de": "Außenwirtschaftslehre",
+    "pt": "economia internacional"
+  },
+  "international-trade": {
+    "es": "comercio internacional",
+    "en": "international trade",
+    "it": "commercio internazionale",
+    "fr": "commerce international",
+    "de": "internationaler Handel",
+    "pt": "comércio internacional"
+  },
+  "labor-economics": {
+    "es": ["economía laboral", "economía del trabajo"],
+    "en": ["labor economics", "labour economics"],
+    "it": "economia del lavoro",
+    "fr": "économie du travail",
+    "de": "Arbeitsökonomik",
+    "pt": "economia do trabalho"
+  },
+  "environmental-economics": {
+    "es": ["economía ambiental", "economía del medio ambiente"],
+    "en": "environmental economics",
+    "it": "economia ambientale",
+    "fr": "économie de l'environnement",
+    "de": "Umweltökonomie",
+    "pt": "economia ambiental"
+  },
+  "public-economics": {
+    "es": "economía pública",
+    "en": "public economics",
+    "it": "economia pubblica",
+    "fr": "économie publique",
+    "pt": "economia pública"
+  },
+  "behavioral-economics": {
+    "es": ["economía del comportamiento", "economía conductual"],
+    "en": ["behavioral economics", "behavioural economics"],
+    "it": "economia comportamentale",
+    "fr": "économie comportementale",
+    "de": "Verhaltensökonomie",
+    "pt": "economia comportamental"
+  },
+  "game-theory": {
+    "es": "teoría de juegos",
+    "en": "game theory",
+    "it": "teoria dei giochi",
+    "fr": "théorie des jeux",
+    "de": "Spieltheorie",
+    "pt": "teoria dos jogos"
+  },
+  "industrial-organization": {
+    "es": "organización industrial",
+    "en": ["industrial organization", "industrial organisation"],
+    "it": "organizzazione industriale",
+    "fr": "organisation industrielle",
+    "de": "Industrieökonomik",
+    "pt": "organização industrial"
+  },
+  "supply-demand": {
+    "es": ["oferta y demanda", "oferta y la demanda", "la oferta y la demanda"],
+    "en": "supply and demand",
+    "it": "domanda e offerta",
+    "fr": "offre et demande",
+    "de": "Angebot und Nachfrage",
+    "pt": "oferta e demanda"
+  },
+  "consumer-theory": {
+    "es": "teoría del consumidor",
+    "en": "consumer theory",
+    "it": "teoria del consumatore",
+    "fr": "théorie du consommateur",
+    "pt": "teoria do consumidor"
+  },
+  "market-equilibrium": {
+    "es": "equilibrio de mercado",
+    "en": "market equilibrium",
+    "it": "equilibrio di mercato",
+    "fr": "équilibre du marché",
+    "de": "Marktgleichgewicht",
+    "pt": "equilíbrio de mercado"
+  },
+  "market-failure": {
+    "es": ["fallos de mercado", "fallos del mercado"],
+    "en": ["market failures", "market failure"],
+    "it": "fallimenti del mercato",
+    "fr": "défaillances du marché",
+    "de": "Marktversagen",
+    "pt": "falhas de mercado"
+  },
+  "inflation": {
+    "es": "inflación",
+    "en": "inflation",
+    "it": "inflazione",
+    "fr": "inflation",
+    "de": "Inflation",
+    "pt": "inflação"
+  },
+  "unemployment": {
+    "es": "desempleo",
+    "en": "unemployment",
+    "it": "disoccupazione",
+    "fr": "chômage",
+    "de": "Arbeitslosigkeit",
+    "pt": "desemprego"
+  },
+  "monetary-policy": {
+    "es": "política monetaria",
+    "en": "monetary policy",
+    "it": "politica monetaria",
+    "fr": "politique monétaire",
+    "de": "Geldpolitik",
+    "pt": "política monetária"
+  },
+  "fiscal-policy": {
+    "es": "política fiscal",
+    "en": "fiscal policy",
+    "it": "politica fiscale",
+    "fr": "politique budgétaire",
+    "de": "Fiskalpolitik",
+    "pt": "política fiscal"
+  },
+  "exchange-rates": {
+    "es": ["tipos de cambio", "tipo de cambio"],
+    "en": ["exchange rates", "exchange rate"],
+    "it": "tassi di cambio",
+    "fr": "taux de change",
+    "de": "Wechselkurse",
+    "pt": "taxas de câmbio"
+  },
+  "interest-rates": {
+    "es": ["tipos de interés", "tasas de interés"],
+    "en": "interest rates",
+    "it": "tassi di interesse",
+    "fr": "taux d'intérêt",
+    "de": "Zinssätze",
+    "pt": "taxas de juros"
+  },
+  "public-finance": {
+    "es": ["hacienda pública", "finanzas públicas"],
+    "en": "public finance",
+    "it": "finanza pubblica",
+    "fr": "finances publiques",
+    "de": "Finanzwissenschaft",
+    "pt": "finanças públicas"
+  },
+  "financial-markets": {
+    "es": "mercados financieros",
+    "en": "financial markets",
+    "it": "mercati finanziari",
+    "fr": "marchés financiers",
+    "de": "Finanzmärkte",
+    "pt": "mercados financeiros"
+  },
+  "corporate-finance": {
+    "es": ["finanzas corporativas", "finanzas empresariales"],
+    "en": "corporate finance",
+    "it": "finanza aziendale",
+    "fr": "finance d'entreprise",
+    "de": "Unternehmensfinanzierung",
+    "pt": "finanças corporativas"
+  },
+  "financial-mathematics": {
+    "es": ["matemática financiera", "matemáticas financieras"],
+    "en": ["financial mathematics", "mathematics of finance"],
+    "it": "matematica finanziaria",
+    "fr": "mathématiques financières",
+    "de": "Finanzmathematik",
+    "pt": "matemática financeira"
+  },
+  "financial-analysis": {
+    "es": "análisis financiero",
+    "en": "financial analysis",
+    "it": "analisi finanziaria",
+    "fr": "analyse financière",
+    "de": "Finanzanalyse",
+    "pt": "análise financeira"
+  },
+  "portfolio-management": {
+    "es": "gestión de carteras",
+    "en": "portfolio management",
+    "it": "gestione di portafoglio",
+    "fr": "gestion de portefeuille",
+    "de": "Portfoliomanagement",
+    "pt": "gestão de carteiras"
+  },
+  "risk-management": {
+    "es": ["gestión de riesgos", "gestión del riesgo"],
+    "en": "risk management",
+    "it": "gestione del rischio",
+    "fr": "gestion des risques",
+    "de": "Risikomanagement",
+    "pt": "gestão de riscos"
+  },
+  "financial-derivatives": {
+    "es": "derivados financieros",
+    "en": "financial derivatives",
+    "it": "derivati finanziari",
+    "fr": "produits dérivés financiers",
+    "de": "Finanzderivate",
+    "pt": "derivativos financeiros"
+  },
+  "accounting": {
+    "es": "contabilidad",
+    "en": ["accounting", "accountancy"],
+    "it": "contabilità",
+    "fr": "comptabilité",
+    "de": ["Rechnungswesen", "Buchhaltung"],
+    "pt": "contabilidade"
+  },
+  "financial-accounting": {
+    "es": "contabilidad financiera",
+    "en": "financial accounting",
+    "it": "contabilità finanziaria",
+    "fr": "comptabilité financière",
+    "de": "Finanzbuchhaltung",
+    "pt": "contabilidade financeira"
+  },
+  "management-accounting": {
+    "es": "contabilidad de gestión",
+    "en": ["management accounting", "managerial accounting"],
+    "it": "contabilità direzionale",
+    "fr": "comptabilité de gestion",
+    "pt": "contabilidade gerencial"
+  },
+  "cost-accounting": {
+    "es": ["contabilidad de costes", "contabilidad de costos"],
+    "en": "cost accounting",
+    "it": "contabilità dei costi",
+    "fr": "comptabilité analytique",
+    "de": "Kostenrechnung",
+    "pt": "contabilidade de custos"
+  },
+  "financial-statements": {
+    "es": ["estados financieros", "cuentas anuales"],
+    "en": "financial statements",
+    "it": "bilancio d'esercizio",
+    "fr": "états financiers",
+    "de": "Jahresabschluss",
+    "pt": "demonstrações financeiras"
+  },
+  "cash-flow": {
+    "es": ["flujo de caja", "flujos de caja", "flujos de efectivo"],
+    "en": ["cash flow", "cash flows"],
+    "it": "flussi di cassa",
+    "fr": "flux de trésorerie",
+    "de": "Cashflow",
+    "pt": "fluxo de caixa"
+  },
+  "auditing": {
+    "es": ["auditoría de cuentas", "auditoría financiera"],
+    "en": ["financial auditing", "financial audit"],
+    "it": "revisione contabile",
+    "fr": "audit financier",
+    "de": "Wirtschaftsprüfung",
+    "pt": "auditoria financeira"
+  },
+  "business-administration": {
+    "es": [
+      "administración de empresas",
+      "dirección de empresas",
+      "administración y dirección de empresas"
+    ],
+    "en": ["business administration", "business management"],
+    "it": "economia aziendale",
+    "fr": "gestion des entreprises",
+    "de": "Betriebswirtschaftslehre",
+    "pt": "administração de empresas"
+  },
+  "strategic-management": {
+    "es": ["dirección estratégica", "gestión estratégica"],
+    "en": "strategic management",
+    "it": "gestione strategica",
+    "fr": "management stratégique",
+    "de": "strategisches Management",
+    "pt": "gestão estratégica"
+  },
+  "business-strategy": {
+    "es": ["estrategia empresarial", "estrategia de empresa"],
+    "en": ["business strategy", "corporate strategy"],
+    "it": "strategia aziendale",
+    "fr": "stratégie d'entreprise",
+    "de": "Unternehmensstrategie",
+    "pt": "estratégia empresarial"
+  },
+  "entrepreneurship": {
+    "es": ["emprendimiento", "iniciativa emprendedora"],
+    "en": "entrepreneurship",
+    "it": "imprenditorialità",
+    "fr": "entrepreneuriat",
+    "de": "Unternehmertum",
+    "pt": "empreendedorismo"
+  },
+  "innovation-management": {
+    "es": "gestión de la innovación",
+    "en": "innovation management",
+    "it": "gestione dell'innovazione",
+    "fr": "gestion de l'innovation",
+    "de": "Innovationsmanagement",
+    "pt": "gestão da inovação"
+  },
+  "project-management": {
+    "es": ["gestión de proyectos", "dirección de proyectos"],
+    "en": "project management",
+    "it": "gestione dei progetti",
+    "fr": "gestion de projet",
+    "de": "Projektmanagement",
+    "pt": "gestão de projetos"
+  },
+  "human-resources": {
+    "es": "recursos humanos",
+    "en": "human resources",
+    "it": "risorse umane",
+    "fr": "ressources humaines",
+    "de": "Personalwesen",
+    "pt": "recursos humanos"
+  },
+  "organizational-behavior": {
+    "es": ["comportamiento organizativo", "comportamiento organizacional"],
+    "en": ["organizational behavior", "organisational behaviour"],
+    "it": "comportamento organizzativo",
+    "fr": "comportement organisationnel",
+    "pt": "comportamento organizacional"
+  },
+  "business-ethics": {
+    "es": ["ética empresarial", "ética de los negocios"],
+    "en": "business ethics",
+    "it": "etica aziendale",
+    "fr": "éthique des affaires",
+    "de": "Wirtschaftsethik",
+    "pt": "ética empresarial"
+  },
+  "corporate-governance": {
+    "es": "gobierno corporativo",
+    "en": "corporate governance",
+    "it": "governo societario",
+    "fr": "gouvernance d'entreprise",
+    "pt": "governança corporativa"
+  },
+  "marketing": {
+    "es": ["mercadotecnia", "marketing"],
+    "en": "marketing"
+  },
+  "market-research": {
+    "es": ["investigación de mercados", "estudios de mercado"],
+    "en": "market research",
+    "it": "ricerche di mercato",
+    "fr": "études de marché",
+    "de": "Marktforschung",
+    "pt": "pesquisa de mercado"
+  },
+  "consumer-behavior": {
+    "es": "comportamiento del consumidor",
+    "en": ["consumer behavior", "consumer behaviour"],
+    "it": "comportamento del consumatore",
+    "fr": "comportement du consommateur",
+    "de": "Konsumentenverhalten",
+    "pt": "comportamento do consumidor"
+  },
+  "digital-marketing": {
+    "es": "marketing digital",
+    "en": "digital marketing",
+    "it": "marketing digitale",
+    "fr": "marketing numérique",
+    "pt": "marketing digital"
+  },
+  "operations-management": {
+    "es": ["dirección de operaciones", "gestión de operaciones"],
+    "en": "operations management",
+    "it": "gestione delle operazioni",
+    "fr": "gestion des opérations",
+    "pt": "gestão de operações"
+  },
+  "supply-chain": {
+    "es": ["cadena de suministro", "cadena de suministros"],
+    "en": "supply chain",
+    "it": "catena di approvvigionamento",
+    "fr": "chaîne logistique",
+    "de": "Lieferkette",
+    "pt": "cadeia de suprimentos"
+  },
+  "logistics": {
+    "es": ["logística empresarial", "gestión logística"],
+    "en": "logistics",
+    "it": "logistica aziendale",
+    "fr": "gestion logistique",
+    "de": "Logistik",
+    "pt": ["logística empresarial", "gestão logística"]
+  },
+  "inventory-management": {
+    "es": ["gestión de inventarios", "gestión de existencias"],
+    "en": ["inventory management", "stock management"],
+    "it": "gestione delle scorte",
+    "fr": "gestion des stocks",
+    "de": "Bestandsmanagement",
+    "pt": "gestão de estoques"
+  },
+  "quality-management": {
+    "es": ["gestión de calidad", "gestión de la calidad"],
+    "en": "quality management",
+    "it": "gestione della qualità",
+    "fr": "gestion de la qualité",
+    "de": "Qualitätsmanagement",
+    "pt": "gestão da qualidade"
+  },
+  "production-planning": {
+    "es": "planificación de la producción",
+    "en": "production planning",
+    "it": "pianificazione della produzione",
+    "fr": "planification de la production",
+    "de": "Produktionsplanung",
+    "pt": "planejamento da produção"
+  },
+  "e-commerce": {
+    "es": "comercio electrónico",
+    "en": ["electronic commerce", "e commerce", "ecommerce"],
+    "it": "commercio elettronico",
+    "fr": "commerce électronique",
+    "de": "elektronischer Handel",
+    "pt": "comércio eletrônico"
+  },
+  "civil-law": {
+    "es": "derecho civil",
+    "en": "civil law",
+    "it": "diritto civile",
+    "fr": "droit civil",
+    "de": "Zivilrecht",
+    "pt": "direito civil"
+  },
+  "criminal-law": {
+    "es": "derecho penal",
+    "en": "criminal law",
+    "it": "diritto penale",
+    "fr": "droit pénal",
+    "de": "Strafrecht",
+    "pt": "direito penal"
+  },
+  "constitutional-law": {
+    "es": "derecho constitucional",
+    "en": "constitutional law",
+    "it": "diritto costituzionale",
+    "fr": "droit constitutionnel",
+    "de": "Verfassungsrecht",
+    "pt": "direito constitucional"
+  },
+  "administrative-law": {
+    "es": "derecho administrativo",
+    "en": "administrative law",
+    "it": "diritto amministrativo",
+    "fr": "droit administratif",
+    "de": "Verwaltungsrecht",
+    "pt": "direito administrativo"
+  },
+  "commercial-law": {
+    "es": ["derecho mercantil", "derecho comercial"],
+    "en": "commercial law",
+    "it": "diritto commerciale",
+    "fr": "droit commercial",
+    "de": "Handelsrecht",
+    "pt": "direito comercial"
+  },
+  "company-law": {
+    "es": ["derecho de sociedades", "derecho societario"],
+    "en": ["company law", "corporate law"],
+    "it": "diritto societario",
+    "fr": "droit des sociétés",
+    "de": "Gesellschaftsrecht",
+    "pt": "direito societário"
+  },
+  "labor-law": {
+    "es": ["derecho laboral", "derecho del trabajo"],
+    "en": ["labour law", "labor law", "employment law"],
+    "it": "diritto del lavoro",
+    "fr": "droit du travail",
+    "de": "Arbeitsrecht",
+    "pt": "direito do trabalho"
+  },
+  "tax-law": {
+    "es": ["derecho tributario", "derecho fiscal"],
+    "en": ["tax law", "taxation law"],
+    "it": "diritto tributario",
+    "fr": "droit fiscal",
+    "de": "Steuerrecht",
+    "pt": "direito tributário"
+  },
+  "international-law": {
+    "es": "derecho internacional",
+    "en": "international law",
+    "it": "diritto internazionale",
+    "fr": "droit international",
+    "de": "internationales Recht",
+    "pt": "direito internacional"
+  },
+  "public-international-law": {
+    "es": "derecho internacional público",
+    "en": "public international law",
+    "it": "diritto internazionale pubblico",
+    "fr": "droit international public",
+    "pt": "direito internacional público",
+    "de": "Völkerrecht"
+  },
+  "private-international-law": {
+    "es": "derecho internacional privado",
+    "en": ["private international law", "conflict of laws"],
+    "it": "diritto internazionale privato",
+    "fr": "droit international privé",
+    "de": "internationales Privatrecht",
+    "pt": "direito internacional privado"
+  },
+  "procedural-law": {
+    "es": "derecho procesal",
+    "en": "procedural law",
+    "it": "diritto processuale",
+    "fr": "droit processuel",
+    "de": "Prozessrecht",
+    "pt": "direito processual"
+  },
+  "civil-procedure": {
+    "es": ["derecho procesal civil", "proceso civil"],
+    "en": "civil procedure",
+    "it": "procedura civile",
+    "fr": "procédure civile",
+    "de": "Zivilprozessrecht",
+    "pt": "processo civil"
+  },
+  "criminal-procedure": {
+    "es": ["derecho procesal penal", "proceso penal"],
+    "en": "criminal procedure",
+    "it": "procedura penale",
+    "fr": "procédure pénale",
+    "de": "Strafprozessrecht",
+    "pt": "processo penal"
+  },
+  "contract-law": {
+    "es": ["derecho contractual", "derecho de contratos"],
+    "en": ["contract law", "law of contracts"],
+    "it": "diritto dei contratti",
+    "fr": "droit des contrats",
+    "de": "Vertragsrecht",
+    "pt": "direito contratual"
+  },
+  "family-law": {
+    "es": "derecho de familia",
+    "en": "family law",
+    "it": "diritto di famiglia",
+    "fr": "droit de la famille",
+    "de": "Familienrecht",
+    "pt": "direito da família"
+  },
+  "environmental-law": {
+    "es": ["derecho ambiental", "derecho del medio ambiente"],
+    "en": "environmental law",
+    "it": "diritto ambientale",
+    "fr": "droit de l'environnement",
+    "de": "Umweltrecht",
+    "pt": "direito ambiental"
+  },
+  "competition-law": {
+    "es": "derecho de la competencia",
+    "en": ["competition law", "antitrust law"],
+    "it": "diritto della concorrenza",
+    "fr": "droit de la concurrence",
+    "de": "Wettbewerbsrecht",
+    "pt": "direito da concorrência"
+  },
+  "intellectual-property": {
+    "es": "propiedad intelectual",
+    "en": "intellectual property",
+    "it": "proprietà intellettuale",
+    "fr": "propriété intellectuelle",
+    "de": "geistiges Eigentum",
+    "pt": "propriedade intelectual"
+  },
+  "copyright": {
+    "es": ["derechos de autor", "derecho de autor"],
+    "en": "copyright",
+    "it": "diritto d'autore",
+    "fr": "droit d'auteur",
+    "de": "Urheberrecht",
+    "pt": "direitos autorais"
+  },
+  "data-protection": {
+    "es": "protección de datos",
+    "en": "data protection",
+    "it": "protezione dei dati",
+    "fr": "protection des données",
+    "de": "Datenschutz",
+    "pt": "proteção de dados"
+  },
+  "human-rights": {
+    "es": "derechos humanos",
+    "en": "human rights",
+    "it": "diritti umani",
+    "fr": ["droits de l'homme", "droits humains"],
+    "de": "Menschenrechte",
+    "pt": "direitos humanos"
+  },
+  "fundamental-rights": {
+    "es": "derechos fundamentales",
+    "en": "fundamental rights",
+    "it": "diritti fondamentali",
+    "fr": "droits fondamentaux",
+    "de": "Grundrechte",
+    "pt": "direitos fundamentais"
+  },
+  "legal-theory": {
+    "es": "teoría del derecho",
+    "en": ["legal theory", "theory of law"],
+    "it": "teoria del diritto",
+    "fr": "théorie du droit",
+    "de": "Rechtstheorie",
+    "pt": "teoria do direito"
+  },
+  "legal-philosophy": {
+    "es": "filosofía del derecho",
+    "en": ["philosophy of law", "legal philosophy"],
+    "it": "filosofia del diritto",
+    "fr": "philosophie du droit",
+    "de": "Rechtsphilosophie",
+    "pt": "filosofia do direito"
+  },
+  "criminology": {
+    "es": "criminología",
+    "en": "criminology",
+    "it": "criminologia",
+    "fr": "criminologie",
+    "de": "Kriminologie",
+    "pt": "criminologia"
+  },
+  "political-science": {
+    "es": ["ciencia política", "ciencias políticas"],
+    "en": ["political science", "political sciences"],
+    "it": ["scienza politica", "scienze politiche"],
+    "fr": ["science politique", "sciences politiques"],
+    "de": "Politikwissenschaft",
+    "pt": "ciência política"
+  },
+  "political-theory": {
+    "es": "teoría política",
+    "en": "political theory",
+    "it": "teoria politica",
+    "fr": "théorie politique",
+    "de": "politische Theorie",
+    "pt": "teoria política"
+  },
+  "comparative-politics": {
+    "es": "política comparada",
+    "en": "comparative politics",
+    "it": "politica comparata",
+    "fr": "politique comparée",
+    "pt": "política comparada"
+  },
+  "international-relations": {
+    "es": "relaciones internacionales",
+    "en": "international relations",
+    "it": "relazioni internazionali",
+    "fr": "relations internationales",
+    "de": "internationale Beziehungen",
+    "pt": "relações internacionais"
+  },
+  "public-policy": {
+    "es": ["políticas públicas", "política pública"],
+    "en": ["public policy", "public policies"],
+    "it": "politiche pubbliche",
+    "fr": "politiques publiques",
+    "pt": "políticas públicas"
+  },
+  "public-administration": {
+    "es": "administración pública",
+    "en": "public administration",
+    "it": "pubblica amministrazione",
+    "fr": "administration publique",
+    "de": "öffentliche Verwaltung",
+    "pt": "administração pública"
+  },
+  "electoral-systems": {
+    "es": "sistemas electorales",
+    "en": "electoral systems",
+    "it": "sistemi elettorali",
+    "fr": "systèmes électoraux",
+    "de": "Wahlsysteme",
+    "pt": "sistemas eleitorais"
+  },
+  "sociology": {
+    "es": "sociología",
+    "en": "sociology",
+    "it": "sociologia",
+    "fr": "sociologie",
+    "de": "Soziologie",
+    "pt": "sociologia"
+  },
+  "social-theory": {
+    "es": "teoría social",
+    "en": "social theory",
+    "it": "teoria sociale",
+    "fr": "théorie sociale",
+    "de": "Sozialtheorie",
+    "pt": "teoria social"
+  },
+  "social-networks": {
+    "es": "redes sociales",
+    "en": ["social networks", "social networking"],
+    "it": "reti sociali",
+    "fr": "réseaux sociaux",
+    "de": "soziale Netzwerke",
+    "pt": "redes sociais"
+  },
+  "social-inequality": {
+    "es": ["desigualdad social", "desigualdades sociales"],
+    "en": ["social inequality", "social inequalities"],
+    "it": "disuguaglianza sociale",
+    "fr": "inégalités sociales",
+    "de": "soziale Ungleichheit",
+    "pt": "desigualdade social"
+  },
+  "social-movements": {
+    "es": "movimientos sociales",
+    "en": "social movements",
+    "it": "movimenti sociali",
+    "fr": "mouvements sociaux",
+    "de": "soziale Bewegungen",
+    "pt": "movimentos sociais"
+  },
+  "social-work": {
+    "es": "trabajo social",
+    "en": "social work",
+    "it": "servizio sociale",
+    "fr": "travail social",
+    "de": "soziale Arbeit",
+    "pt": "serviço social"
+  },
+  "anthropology": {
+    "es": "antropología",
+    "en": "anthropology",
+    "it": "antropologia",
+    "fr": "anthropologie",
+    "de": "Anthropologie",
+    "pt": "antropologia"
+  },
+  "ethnography": {
+    "es": "etnografía",
+    "en": "ethnography",
+    "it": "etnografia",
+    "fr": "ethnographie",
+    "de": "Ethnografie",
+    "pt": "etnografia"
+  },
+  "demography": {
+    "es": "demografía",
+    "en": "demography",
+    "it": "demografia",
+    "fr": "démographie",
+    "de": "Demografie",
+    "pt": "demografia"
+  },
+  "geography": {
+    "es": "geografía",
+    "en": "geography",
+    "it": "geografia",
+    "fr": "géographie",
+    "de": "Geographie",
+    "pt": "geografia"
+  },
+  "urban-planning": {
+    "es": ["urbanismo", "planificación urbana"],
+    "en": ["urban planning", "town planning"],
+    "it": "urbanistica",
+    "fr": "urbanisme",
+    "de": "Stadtplanung",
+    "pt": "planejamento urbano"
+  },
+  "psychology": {
+    "es": "psicología",
+    "en": "psychology",
+    "it": "psicologia",
+    "fr": "psychologie",
+    "de": "Psychologie",
+    "pt": "psicologia"
+  },
+  "social-psychology": {
+    "es": "psicología social",
+    "en": "social psychology",
+    "it": "psicologia sociale",
+    "fr": "psychologie sociale",
+    "de": "Sozialpsychologie",
+    "pt": "psicologia social"
+  },
+  "cognitive-psychology": {
+    "es": "psicología cognitiva",
+    "en": "cognitive psychology",
+    "it": "psicologia cognitiva",
+    "fr": "psychologie cognitive",
+    "de": "kognitive Psychologie",
+    "pt": "psicologia cognitiva"
+  },
+  "developmental-psychology": {
+    "es": ["psicología del desarrollo", "psicología evolutiva"],
+    "en": "developmental psychology",
+    "it": "psicologia dello sviluppo",
+    "fr": "psychologie du développement",
+    "de": "Entwicklungspsychologie",
+    "pt": "psicologia do desenvolvimento"
+  },
+  "psychometrics": {
+    "es": "psicometría",
+    "en": "psychometrics",
+    "it": "psicometria",
+    "fr": "psychométrie",
+    "de": "Psychometrie",
+    "pt": "psicometria"
+  },
+  "linguistics": {
+    "es": "lingüística",
+    "en": "linguistics",
+    "it": "linguistica",
+    "fr": "linguistique",
+    "de": "Linguistik",
+    "pt": "linguística"
+  },
+  "journalism": {
+    "es": "periodismo",
+    "en": "journalism",
+    "it": "giornalismo",
+    "fr": "journalisme",
+    "de": "Journalismus",
+    "pt": "jornalismo"
+  },
+  "mass-media": {
+    "es": ["medios de comunicación de masas", "medios de comunicación masiva"],
+    "en": "mass media",
+    "it": "mezzi di comunicazione di massa",
+    "fr": "médias de masse",
+    "de": "Massenmedien",
+    "pt": "meios de comunicação de massa"
+  },
+  "public-opinion": {
+    "es": "opinión pública",
+    "en": "public opinion",
+    "it": "opinione pubblica",
+    "fr": "opinion publique",
+    "de": "öffentliche Meinung",
+    "pt": "opinião pública"
+  },
+  "qualitative-research": {
+    "es": "investigación cualitativa",
+    "en": "qualitative research",
+    "it": "ricerca qualitativa",
+    "fr": "recherche qualitative",
+    "de": "qualitative Forschung",
+    "pt": "pesquisa qualitativa"
+  },
+  "quantitative-research": {
+    "es": "investigación cuantitativa",
+    "en": "quantitative research",
+    "it": "ricerca quantitativa",
+    "fr": "recherche quantitative",
+    "de": "quantitative Forschung",
+    "pt": "pesquisa quantitativa"
+  }
+}
