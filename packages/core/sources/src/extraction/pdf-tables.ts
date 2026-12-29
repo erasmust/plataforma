@@ -157,15 +157,18 @@ export function tableCellItems(
   const grouped = new Map<PdfCell, StructuredTextItem[]>();
   for (const item of items) {
     if (!item.str.trim() || item.y > top || item.y < bottom) continue;
-    const cell = leaves.find(
-      (c) =>
-        item.x >= c.left - EDGE &&
-        item.x + item.width <= c.right + EDGE &&
-        item.y >= c.bottom - EDGE &&
-        item.y <= c.top + EDGE,
-    );
+    const holds = (c: PdfCell, margin: number) =>
+      item.x >= c.left - EDGE &&
+      item.x + item.width <= c.right + EDGE &&
+      item.y >= c.bottom - margin &&
+      item.y <= c.top + margin;
+    // Near a border two rows accept it: the one that really holds it wins.
+    const cell =
+      leaves.find((c) => holds(c, 0)) ?? leaves.find((c) => holds(c, EDGE));
     if (!cell) return null;
-    grouped.set(cell, [...(grouped.get(cell) ?? []), item]);
+    const group = grouped.get(cell);
+    if (group) group.push(item);
+    else grouped.set(cell, [item]);
   }
   // The tops of one row can differ slightly. No cell is that short. An empty
   // cell says nothing about the row of the others.
