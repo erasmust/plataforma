@@ -580,6 +580,12 @@ export type ConnectorExtractionProfile = {
     /** A row that mentions tutoring and names nobody. */
     unnamedRow: RegExp;
   };
+  /**
+   * The part of the guide whose drawn tables are read cell by cell, between two
+   * headings. The new order is kept only if the clean text has the same words
+   * as the visual rows and no other field, quote or warning changes.
+   */
+  pdfCellTables?: { from: RegExp; to: RegExp };
   /** Two complete margin items at the left edge, before unrelated body text. */
   pdfSignaturePair?: { issuer: RegExp; stamp: RegExp };
   /** 1-based PDF page numbers to skip entirely as declared PII directories. */
