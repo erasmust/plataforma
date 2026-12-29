@@ -239,7 +239,9 @@ async function askDeadlines(page: Page) {
   await field(page).fill("que plazos tengo");
   await page.keyboard.press("Enter");
   await expect(
-    page.getByRole("listitem").filter({ hasText: /^Learning Agreement/ }),
+    column(page)
+      .getByRole("listitem")
+      .filter({ hasText: /^Learning Agreement/ }),
   ).toBeVisible();
   expect(await kept(page)).toContain("que plazos tengo");
 }
