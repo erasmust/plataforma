@@ -4,7 +4,7 @@ import {
   buildSyntheticPdf,
   type SyntheticPdfInput,
 } from "../extraction/test-pdf.ts";
-import { urjcExtractionProfile } from "./urjc.ts";
+import { urjcExtractionProfile, urjcPdfNormalizer } from "./urjc.ts";
 
 type Box = [number, number, number, number];
 type Item = { text: string; x: number; y: number };
@@ -131,20 +131,92 @@ describe("URJC syllabus tables", () => {
     expect(topics(result.fields.contents)).toEqual(byRow);
   });
 
-  it("keeps the visual order when a row may name a person", async () => {
-    const items = cells.map((item) =>
-      item.text === "Tema 2. Círculos"
-        ? { ...item, text: "Profesora: Alba Ficticia" }
-        : item,
-    );
+  const table = (left: string[], right: string[]): Item[] => [
+    ...left.map((text, row) => ({ text, x: 48, y: 693 - row * 14 })),
+    ...right.map((text, row) => ({ text, x: 210, y: 693 - row * 14 })),
+    ...cells.slice(3),
+  ];
+  // Each of these changed the clean text or another field when read by cell.
+  it.each<[string, Item[], RegExp | null]>([
+    [
+      "a named role",
+      table(["Profesora: Alba Ficticia"], ["Trazado"]),
+      /Alba|Ficticia\b/,
+    ],
+    [
+      "a phone split between columns",
+      table(["Teléfono: 91 488", "Notas"], ["00 12", "x"]),
+      /91 488|00 12/,
+    ],
+    [
+      "an email split between columns",
+      table(
+        ["alba.ficticia@example", "Notas del tema"],
+        [".org", "Otro texto"],
+      ),
+      /alba\.ficticia/,
+    ],
+    [
+      "a name after a title in another cell",
+      [
+        { text: "Zulema Quirogax", x: 48, y: 693 },
+        { text: "Seminario a cargo de la Dra.", x: 210, y: 700 },
+        { text: "Trazado", x: 210, y: 686 },
+        ...cells.slice(3),
+      ],
+      /Zulema|Quirogax/,
+    ],
+    [
+      "a numbered cell like a later heading",
+      table(["Bloque 5"], ["V.- Vectores"]),
+      null,
+    ],
+    [
+      "a cell like a declaration",
+      table(["Tema 1"], ["Periodo: Semanas 1 a 3"]),
+      null,
+    ],
+    [
+      "text across the edge of a cell",
+      [
+        ...cells.slice(0, 3),
+        { text: "Tema 2", x: 48, y: 621 },
+        { text: "Bases", x: 210, y: 618.5 },
+      ],
+      null,
+    ],
+  ])("changes nothing with %s", async (_, items, personal) => {
     const page = [...before, ...items, ...after];
-    const { pdfCellTables: _, ...visual } = urjcExtractionProfile;
+    const { pdfCellTables: _tables, ...visual } = urjcExtractionProfile;
     const [now, previous] = await Promise.all([
       extract([page], [boxes]),
       extract([page], [boxes], visual),
     ]);
-    expect(now.fields.contents).toBe(previous.fields.contents);
-    expect(JSON.stringify(now)).not.toMatch(/Alba|Ficticia\b/);
+    expect(now).toEqual(previous);
+    if (personal) expect(JSON.stringify(now)).not.toMatch(personal);
+  });
+
+  it("puts the topic first when the tops of a row differ slightly", async () => {
+    const uneven = boxes.map(
+      ([x, y, width, height]): Box =>
+        x === 40 ? [x, y, width, height - 3] : [x, y, width, height],
+    );
+    const result = await extract([[...before, ...cells, ...after]], [uneven]);
+    expect(topics(result.fields.contents)).toEqual(byCell);
+  });
+
+  it("keeps the same fingerprint with and without borders", async () => {
+    const pages = [cover, identification, [...before, ...cells, ...after]];
+    const [drawn, plain] = await Promise.all(
+      [{ pages, boxes: [[], [], boxes] }, { pages }].map((pdf) =>
+        urjcPdfNormalizer.normalize({
+          bytes: buildSyntheticPdf(pdf),
+          contentType: "application/pdf",
+        }),
+      ),
+    );
+    expect(drawn).toBeTruthy();
+    expect(drawn).toBe(plain);
   });
 
   it("does not touch a table outside the syllabus", async () => {
