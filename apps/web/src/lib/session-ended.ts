@@ -79,6 +79,11 @@ export function isSessionEnded(): boolean {
   return interruption !== null;
 }
 
+/** Whether an answer, or another tab, has said that nobody is signed in. */
+export function isSignedOut(): boolean {
+  return interruption?.reason === "ended";
+}
+
 /** Aborted when the session that is open now ends. */
 export function untilInterrupted(): AbortSignal {
   return pending.signal;
