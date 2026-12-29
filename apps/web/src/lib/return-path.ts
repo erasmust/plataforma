@@ -38,6 +38,7 @@ const PAGES: readonly (readonly [path: string, parameters?: Parameters])[] = [
   ["/estudiante/plazos"],
   ["/estudiante/propuestas", { analysisId: ID }],
   ["/estudiante/propuestas/:id"],
+  ["/estudiante/propuestas/versiones/:id"],
   ["/cuenta/seguridad", { motivo: /^equipo$/ }],
   ["/catalogo"],
   ["/equipo"],
