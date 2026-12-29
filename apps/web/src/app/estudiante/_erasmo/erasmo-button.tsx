@@ -19,6 +19,7 @@ export function ErasmoBarButton() {
       aria-label={t("name")}
       title={t("open")}
       aria-haspopup="dialog"
+      data-erasmo-opener=""
       onClick={showErasmo}
       className={cn(
         "flex size-11 items-center justify-center rounded-md hover:bg-stone",
@@ -44,6 +45,7 @@ export function ErasmoFloat() {
       type="button"
       aria-label={t("open")}
       aria-expanded={open}
+      data-erasmo-opener=""
       tabIndex={open ? -1 : undefined}
       onClick={() => (open ? hideErasmo() : showErasmo())}
       className={cn(

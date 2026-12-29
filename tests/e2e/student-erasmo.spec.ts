@@ -112,6 +112,8 @@ test("answers beside the page, with its quotes, and survives a change of page", 
   await page.keyboard.press("Escape");
   await expect(column(page)).toHaveCount(0);
   await expect(opener(page)).toHaveAttribute("aria-expanded", "false");
+  // Also after the reload, which forgot what had opened it.
+  await expect(opener(page)).toBeFocused();
 });
 
 test("the search passes a question on, and stays a search for the rest", async ({

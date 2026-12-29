@@ -286,7 +286,13 @@ export function showErasmo(): void {
 export function hideErasmo(silent = false): void {
   if (!state.open) return;
   set({ open: false });
-  if (!silent && opener?.isConnected) opener.focus();
+  // It has no opener when the page was loaded with it already open.
+  const back = opener?.isConnected
+    ? opener
+    : [...document.querySelectorAll<HTMLElement>("[data-erasmo-opener]")].find(
+        (el) => el.getClientRects().length > 0,
+      );
+  if (!silent) back?.focus();
   opener = null;
 }
 
