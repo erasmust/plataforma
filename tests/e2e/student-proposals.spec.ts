@@ -837,6 +837,106 @@ test("a stored source date that is not a date does not break the proposal (M6-25
   ).toBeVisible();
 });
 
+test("the state says what is missing and saving is at hand on a phone, with the same facts in the PDF", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const { save, first } = await openVersionableDraft(page);
+  const url = `${PROPOSALS_PATH}/${first.draftId}`;
+  const api = `/api/estudiante/propuestas/borradores/${first.draftId}`;
+  const { draft } = await (await page.request.get(api)).json();
+  // One match by hand: 6 of the 30 credits chosen, and nobody has compared it.
+  const kept = draft.blocks.at(-1);
+  const written = await page.request.put(api, {
+    data: {
+      title: draft.title,
+      academicYear: draft.academicYear,
+      period: draft.period,
+      doubts: [],
+      expectedRevision: draft.revision,
+      blocks: [
+        { ...kept, id: "a-mano", analysisId: null, citations: [], ruleIds: [] },
+      ],
+    },
+  });
+  expect(written.ok()).toBe(true);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  const summary = page.getByRole("region", { name: /Balance de la propuesta/ });
+  const says = "Queda por resolver: 1 equivalencia sin evaluar.";
+  await expect(
+    summary.getByRole("heading", { name: "Con dudas abiertas" }),
+  ).toBeVisible();
+  await expect(summary).toContainText(says);
+  await expect(summary).toContainText(
+    "Has unido 6 de los 30 ECTS que elegiste.",
+  );
+  // Without a rule with a source, the load is neither short nor too much.
+  await expect(
+    page.getByRole("region", { name: "Comprobaciones" }),
+  ).toContainText("Carga mínima: no consta una norma con fuente");
+  await expect(page.getByRole("main")).not.toContainText(/Casi lista/);
+
+  /** Nothing is drawn over the middle of the button. */
+  const uncovered = () =>
+    save.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      const top = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      return button.contains(top);
+    });
+  // In the first screen, above the bar of the bottom.
+  await expect(save).toBeEnabled();
+  expect(await uncovered()).toBe(true);
+  // The keyboard gets to it before the document.
+  await summary.getByRole("link", { name: "Ver lo que queda fuera" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(save).toBeFocused();
+  await checkAxe(page);
+
+  // With the letter of the browser twice as big nothing leaves the page.
+  await page.addStyleTag({ content: "html { font-size: 200% }" });
+  await save.scrollIntoViewIfNeeded();
+  expect(await uncovered()).toBe(true);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+
+  await page.reload();
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(summary).toContainText("Guardada la versión 2.");
+  const {
+    versions: [last],
+  } = await (await page.request.get(VERSIONS_API)).json();
+  const pdf = await page.request.post(`${VERSIONS_API}/${last.id}/exportar`);
+  const text = readText(await pdf.body());
+  expect(text).toContain(`Estado al guardarla: Con dudas abiertas. ${says}`);
+  expect(text).toContain("Créditos: 6 ECTS en destino por 6 ECTS en origen.");
+  expect(text).toContain("Titulación: no consta en esta versión.");
+  expect(text).not.toMatch(/@example\.test/);
+  // And the brief and the tables of the agreement.
+  await page.getByText("Tablas A y B para el acuerdo").click();
+  await expect(
+    page.getByText(`Estado: Con dudas abiertas. ${says}`),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("table", { name: /^Tabla A/ })
+      .getByRole("row")
+      .last(),
+  ).toHaveText(/Total\s*6 ECTS/);
+  await page.goto(`${PROPOSALS_PATH}/versiones/${last.id}`);
+  await expect(
+    page.getByRole("article", { name: "Resumen para coordinación" }),
+  ).toContainText(`Con dudas abiertas. ${says}`);
+});
+
 test("a visitor is redirected to sign in on /estudiante/propuestas and gets 401 on the API", async ({
   page,
   request,
@@ -962,13 +1062,20 @@ test("student creates, edits, saves with conflict handling, versions, exports an
 
   await page.getByRole("button", { name: "Guardar borrador" }).click();
   await expect(page.getByText("Borrador guardado. Revisión 2.")).toBeVisible();
-  // «Comprobaciones» (block 3) follow the saved draft: one block, no course
-  // twice, and the open doubt just added.
+  // The state follows the saved draft: its only match has not been evaluated,
+  // and that is as open as the doubt just added.
+  const summary = page.getByRole("region", { name: /Balance de la propuesta/ });
+  await expect(
+    summary.getByRole("heading", { name: "Con dudas abiertas" }),
+  ).toBeVisible();
+  await expect(summary).toContainText(
+    "Queda por resolver: 1 equivalencia sin evaluar y 1 duda apuntada.",
+  );
+  // «Comprobaciones» (block 3): one block, no course twice.
   const checksPanel = page.getByRole("region", { name: "Comprobaciones" });
   await expect(checksPanel).toContainText(
     "Sin doble conteo: ninguna asignatura de origen aparece en dos equivalencias.",
   );
-  await expect(checksPanel).toContainText("Dudas abiertas: 1 por resolver.");
   await expect(checksPanel).toContainText("Créditos por equivalencia:");
   await expect(page.getByTestId("draft-revision")).toHaveText("Revisión 2");
   await checkAxe(page);
