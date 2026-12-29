@@ -1,9 +1,13 @@
 import type { RuleRecord } from "@ea/institutions";
 import { describe, expect, it } from "vitest";
-import { analysisEvaluationDigest } from "./analysis-evaluation.ts";
+import {
+  analysisEvaluationDigest,
+  CANDIDATE_ORDER_VERSION,
+} from "./analysis-evaluation.ts";
 import {
   type AnalysisCreditConversion,
   DEFAULT_ANALYSIS_TOP_K,
+  DEFAULT_SIMILARITY_MODEL_VERSION,
 } from "./analysis-types.ts";
 
 type EvaluationInput = Parameters<typeof analysisEvaluationDigest>[0];
@@ -50,6 +54,16 @@ const conversion: AnalysisCreditConversion = {
 };
 
 describe("analysisEvaluationDigest", () => {
+  it("does not match results ranked before the academic glossary", () => {
+    // Digest of the same input on the version without a candidate order.
+    expect(analysisEvaluationDigest(input)).not.toBe(
+      "54cc2c96135c8daa22ce84472ae3ed7a6a5b1b90f9815836568b1e0d60459693",
+    );
+    // The stored vectors keep their own version.
+    expect(DEFAULT_SIMILARITY_MODEL_VERSION).toBe("base-lexical-v1");
+    expect(CANDIDATE_ORDER_VERSION).toBeGreaterThan(1);
+  });
+
   it.each([
     ["case and whitespace variants", [" INGLÉS "]],
     ["an additional language with no matching edition", ["Italiano", "Inglés"]],
