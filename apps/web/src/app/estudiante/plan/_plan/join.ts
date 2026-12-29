@@ -1,4 +1,8 @@
-import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
+import type {
+  ProposalBlock,
+  ProposalBlockItem,
+  ProposalDoubt,
+} from "@ea/mobility";
 
 /** What the browser also needs of the plan: no server module here. */
 
@@ -106,6 +110,103 @@ export function joinByHand(
     blocks: blocks.flatMap((b) =>
       b.id === first.id ? [merged] : gone.has(b.id) ? [] : [b],
     ),
+  };
+}
+
+/** A match of the draft that becomes others, or a new one, by its courses. */
+export type BlockChange = {
+  /** Null for a new match. */
+  blockId: string | null;
+  /** Keys of the courses of each match there will be; none if it goes. */
+  into: { origin: string[]; destination: string[] }[];
+  /** A new match that an analysis offers: the server gives its status. */
+  evaluated: {
+    analysisId: string;
+    blockId: string;
+    /** What that analysis leaves open, which goes to the draft with it. */
+    doubts: ProposalDoubt[];
+  } | null;
+};
+
+/**
+ * The blocks after a combination or a split. Like joining by hand, what
+ * changes stops being a block of the analysis. Null when the draft no longer
+ * has what the change was thought for.
+ */
+export function changeBlocks(
+  blocks: readonly ProposalBlock[],
+  changes: readonly BlockChange[],
+  items: Record<"origin" | "destination", readonly ProposalBlockItem[]>,
+  newId: () => string,
+): {
+  blocks: ProposalBlock[];
+  /** Where the doubts of each changed block go: to one block, or to none. */
+  moved: Map<string, string | null>;
+} | null {
+  const moved = new Map<string, string | null>();
+  const made = changes.map(({ blockId, into, evaluated }) => {
+    const from = blocks.find((b) => b.id === blockId);
+    if (blockId !== null && !from) return null;
+    const take = (
+      own: readonly ProposalBlockItem[],
+      brought: readonly ProposalBlockItem[],
+      keys: readonly string[],
+    ) =>
+      keys.map((key) => [...own, ...brought].find((i) => itemKey(i) === key));
+    const parts = into.map(({ origin, destination }) => ({
+      originItems: take(from?.originItems ?? [], items.origin, origin),
+      destinationItems: take(
+        from?.destinationItems ?? [],
+        items.destination,
+        destination,
+      ),
+    }));
+    const whole = (
+      part: (typeof parts)[number],
+    ): part is Pick<ProposalBlock, "originItems" | "destinationItems"> =>
+      [part.originItems, part.destinationItems].every(
+        (list) => list.length > 0 && list.every((i) => i !== undefined),
+      );
+    if (!parts.every(whole)) return null;
+    const sources = (list: readonly ProposalBlockItem[]) =>
+      new Set(list.map((i) => i.sourceUrl));
+    // Still literal quotes of a guide, but only of those of this part. One
+    // that names none of them stays with the first.
+    const quotes = (part: ProposalBlockItem[], at: number) => {
+      const here = sources(part);
+      const before = sources([
+        ...(from?.originItems ?? []),
+        ...(from?.destinationItems ?? []),
+      ]);
+      return (from?.citations ?? []).filter(
+        ({ sourceUrl }) =>
+          here.has(sourceUrl) || (at === 0 && !before.has(sourceUrl)),
+      );
+    };
+    const next = parts.map(
+      (part, at): ProposalBlock => ({
+        ...part,
+        id: evaluated?.blockId ?? newId(),
+        status: "sin_evaluar",
+        analysisId: evaluated?.analysisId ?? null,
+        ruleIds: [],
+        citations: quotes([...part.originItems, ...part.destinationItems], at),
+        notes: at === 0 ? (from?.notes ?? null) : null,
+      }),
+    );
+    if (from)
+      moved.set(from.id, next.length === 1 ? (next[0]?.id ?? null) : null);
+    return { blockId, next };
+  });
+  if (made.some((m) => m === null)) return null;
+  const of = (id: string | null) =>
+    made.flatMap((m) => (m && m.blockId === id ? m.next : []));
+  return {
+    moved,
+    blocks: [
+      ...blocks.flatMap((b) => (moved.has(b.id) ? of(b.id) : [b])),
+      ...of(null),
+    ],
   };
 }
 
