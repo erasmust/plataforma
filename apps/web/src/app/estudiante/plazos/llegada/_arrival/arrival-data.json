@@ -112,126 +112,6 @@
       "checkedAt": "2026-12-29",
       "reviewBy": "2027-06-30"
     },
-    "fit-2026": {
-      "url": "https://www.fit.vut.cz/applicants/short-term/calendar/2026/.en",
-      "publisher": "Facultad de Informática de la VUT (FIT)",
-      "title": "Calendario de intercambio 2026/27",
-      "scope": "Solo la Facultad de Informática (FIT)",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-15"
-    },
-    "fit-2027": {
-      "url": "https://www.fit.vut.cz/applicants/short-term/calendar/2027/.en",
-      "publisher": "Facultad de Informática de la VUT (FIT)",
-      "title": "Calendario de intercambio 2027/28",
-      "scope": "Solo la Facultad de Informática (FIT)",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-08-15"
-    },
-    "vut-welcome": {
-      "url": "https://www.vut.cz/en/students/welcome-week",
-      "publisher": "Universidad Técnica de Brno (VUT)",
-      "title": "Semana de bienvenida",
-      "scope": "Toda la VUT, verano de 2026/27",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-02-10"
-    },
-    "vut-dorm-request": {
-      "url": "https://www.kam.vutbr.cz/english/default.aspx?p=SocratesKonN",
-      "publisher": "Residencias de la VUT (KaM)",
-      "title": "Solicitud de alojamiento",
-      "scope": "Estudiantes de intercambio de la VUT, curso 2026/27",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-15"
-    },
-    "vut-dorm-price": {
-      "url": "https://www.kam.vutbr.cz/english/default.aspx?p=PPV",
-      "publisher": "Residencias de la VUT (KaM)",
-      "title": "Residencia Pod Palackého vrchem",
-      "scope": "Estudiantes de intercambio de la VUT",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-15"
-    },
-    "esn-vut-arrival": {
-      "url": "https://esnvutbrno.cz/arrival",
-      "publisher": "ESN VUT Brno",
-      "title": "Llegada a Brno",
-      "scope": "Residencias de la VUT",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-30"
-    },
-    "esn-vut-police": {
-      "url": "https://esnvutbrno.cz/foreign-police",
-      "publisher": "ESN VUT Brno",
-      "title": "Policía de extranjería",
-      "scope": "Estudiantes de intercambio en Brno",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-30"
-    },
-    "esn-vut": {
-      "url": "https://esnvutbrno.cz/info-incomings",
-      "publisher": "ESN VUT Brno",
-      "title": "Información para quien llega",
-      "scope": "Brno",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-30"
-    },
-    "gov-cz": {
-      "url": "https://portal.gov.cz/en/sluzby-vs/registration-of-residence-by-an-eu-citizen-or-a-family-member-of-an-eu-citizen-after-arrival-in-the-czech-republic-S7764",
-      "publisher": "Portal del Gobierno checo",
-      "title": "Registro de residencia de ciudadanos de la UE",
-      "scope": "Chequia",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-30"
-    },
-    "itk-calendar": {
-      "url": "https://itk.ppke.hu/en/academic-calendar",
-      "publisher": "Pázmány ITK",
-      "title": "Calendario académico 2026/27",
-      "scope": "Solo la Facultad de Tecnología de la Información (ITK)",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-30"
-    },
-    "itk-orientation": {
-      "url": "https://itk.ppke.hu/en/orientation",
-      "publisher": "Pázmány ITK",
-      "title": "Semana de orientación",
-      "scope": "ITK. La página habla del curso 2025/26",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-30"
-    },
-    "itk-housing": {
-      "url": "https://itk.ppke.hu/en/housing",
-      "publisher": "Pázmány ITK",
-      "title": "Alojamiento",
-      "scope": "Estudiantes internacionales de la ITK",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-15"
-    },
-    "itk-visa": {
-      "url": "https://itk.ppke.hu/en/applying-for-visa",
-      "publisher": "Pázmány ITK",
-      "title": "Visado y registro",
-      "scope": "Estudiantes internacionales de la ITK",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-30"
-    },
-    "itk-insurance": {
-      "url": "https://itk.ppke.hu/en/insurance-for-exchange",
-      "publisher": "Pázmány ITK",
-      "title": "Seguro para intercambio",
-      "scope": "Intercambio en la ITK",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-30"
-    },
-    "enter-hungary": {
-      "url": "https://enterhungary.gov.hu/eh/tajekoztato/en/EGTENG1",
-      "publisher": "Enter Hungary, extranjería húngara",
-      "title": "Certificado de registro para ciudadanos del EEE",
-      "scope": "Hungría",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-06-30"
-    },
     "ha-fees": {
       "url": "https://housinganywhere.com/pricing/tenants",
       "publisher": "HousingAnywhere",
@@ -279,6 +159,86 @@
       "scope": "Alquileres anunciados en internet",
       "checkedAt": "2026-12-29",
       "reviewBy": "2027-12-31"
+    },
+    "agh-calendar": {
+      "url": "https://www.agh.edu.pl/en/students/academic-year-schedule",
+      "publisher": "Universidad AGH de Cracovia",
+      "title": "Calendario académico 2026/27",
+      "scope": "Toda la AGH, estudios a tiempo completo",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-before": {
+      "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+      "publisher": "Universidad AGH de Cracovia",
+      "title": "Antes de la movilidad",
+      "scope": "Estudiantes de intercambio",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-useful": {
+      "url": "https://www.international.agh.edu.pl/en/useful-information",
+      "publisher": "Universidad AGH de Cracovia",
+      "title": "Información útil",
+      "scope": "Estudiantes internacionales de la AGH",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-schedule": {
+      "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+      "publisher": "Residencias de la AGH",
+      "title": "Calendario de solicitudes de intercambio",
+      "scope": "Estudiantes de intercambio sin nacionalidad polaca, curso 2026/27",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-rules": {
+      "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+      "publisher": "Residencias de la AGH",
+      "title": "Normas de entrada",
+      "scope": "Estudiantes de la AGH, curso 2026/27",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-faq": {
+      "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+      "publisher": "Residencias de la AGH",
+      "title": "Preguntas frecuentes",
+      "scope": "Quien pide plaza en una residencia de la AGH",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-home": {
+      "url": "https://akademik.agh.edu.pl/en/",
+      "publisher": "Residencias de la AGH",
+      "title": "Portada del sistema de plazas",
+      "scope": "Residentes del campus de la AGH",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-price": {
+      "url": "https://www.miasteczko.agh.edu.pl/strefa-mieszkanca/cennik.html",
+      "publisher": "Residencias de la AGH",
+      "title": "Precios",
+      "scope": "Estudiantes de la AGH, desde el 1 de enero de 2027",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-09-30"
+    },
+    "gov-pl-registration": {
+      "url": "https://www.gov.pl/web/mswia-en/registration-of-residence",
+      "publisher": "Ministerio del Interior de Polonia",
+      "title": "Registro de residencia",
+      "scope": "Ciudadanos de la UE, el EEE y Suiza en Polonia",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "gov-pl-pesel": {
+      "url": "https://www.gov.pl/web/gov/uzyskaj-numer-pesel-dla-cudzoziemcow",
+      "publisher": "Gobierno de Polonia",
+      "title": "Número PESEL para extranjeros",
+      "scope": "Extranjeros que viven en Polonia",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
     }
   },
   "common": {
@@ -462,72 +422,59 @@
       ],
       "missing": []
     },
-    "CZ": {
+    "PL": {
       "formalities": [
         {
           "topic": "registration",
           "audience": "eu",
+          "stay": "Más de tres meses",
+          "due": {
+            "months": 3
+          },
+          "text": "Registra tu residencia en persona ante el gobernador de la provincia. El último día es el siguiente a cumplir tres meses en Polonia.",
+          "quote": "no later than the next day after the end of the 3-month period following the date of entry into the territory of the Republic of Poland.",
+          "source": "gov-pl-registration"
+        },
+        {
+          "topic": "idNumber",
+          "audience": "any",
           "stay": "Más de 30 días",
-          "due": {
-            "days": 30
-          },
-          "text": "Comunica tu domicilio a la policía de extranjería en los 30 días siguientes a tu entrada.",
-          "quote": "As a citizen of the European Union, you are required to report your place of residence in the country to the Foreign Police Service within 30 days of your entry into the country, if you presume that you will be staying in the Czech Republic for more than 30 days.",
-          "source": "gov-cz"
-        },
-        {
-          "topic": "registration",
-          "audience": "eu",
-          "stay": "Si vives en una residencia",
-          "text": "No tienes que hacerlo si tu alojamiento ya lo ha comunicado por ti. Pregúntalo al llegar.",
-          "quote": "The obligation to report your place of residence to the Foreign Police Service does not apply to you, if the provider of your accommodation such as a hotel, a hostel or another lodging facility fulfilled this obligation on your behalf.",
-          "source": "gov-cz"
-        },
-        {
-          "topic": "registration",
-          "audience": "nonEu",
-          "stay": "Con visado y en piso privado",
-          "text": "El plazo es mucho más corto: tres días laborables desde que llegas.",
-          "quote": "within 3 working days after your arrival",
-          "source": "esn-vut-police"
-        }
-      ],
-      "health": [],
-      "missing": [
-        "Si necesitas un número fiscal o de identidad checo.",
-        "Qué visado y qué seguro te piden si no tienes nacionalidad de la UE."
-      ]
-    },
-    "HU": {
-      "formalities": [
-        {
-          "topic": "registration",
-          "audience": "eu",
-          "stay": "Más de 90 días",
-          "due": {
-            "days": 93
-          },
-          "text": "Comunica tu domicilio en Enter Hungary, como tarde, el día 93 desde que entras. Es el trámite del certificado de registro.",
-          "quote": "EEA nationals shall notify their residence electronically via Enter Hungary at the latest on the 93rd day from the date of entry, and shall simultaneously disclose their personal data.",
-          "source": "enter-hungary"
+          "text": "Si registras tu domicilio para más de 30 días, te dan el número PESEL sin pedirlo.",
+          "quote": "Dostaniesz numer PESEL z urzędu – jeśli zameldujesz się w Polsce na pobyt powyżej 30 dni.",
+          "source": "gov-pl-pesel"
         },
         {
           "topic": "visa",
           "audience": "nonEu",
           "stay": "Antes de viajar",
-          "text": "En la mayoría de los casos necesitas un visado y, después, un permiso de residencia.",
-          "quote": "in most cases you must obtain a visa to travel to Hungary and then a residence permit to be allowed to stay in the country.",
-          "source": "itk-visa"
+          "text": "Mira qué visado te piden en la web de la embajada o el consulado de Polonia que te toque.",
+          "quote": "Check details regarding visa requirements on the website of the Polish diplomatic mission in your country.",
+          "source": "agh-useful"
+        },
+        {
+          "topic": "registration",
+          "audience": "nonEu",
+          "stay": "Si vives en una residencia de la AGH",
+          "text": "Para registrar tu domicilio en la residencia te pedirán el visado o la tarjeta de residencia.",
+          "quote": "Persons who are not citizens of the European Union are required to present a visa or residence card when submitting their documents.",
+          "source": "agh-dorm-home"
         }
       ],
       "health": [
         {
-          "text": "Para el intercambio, la ITK acepta la Tarjeta Sanitaria Europea y recomienda añadir un seguro.",
-          "quote": "For students from EU/EEA states, a valid European Health Insurance Card (EHIC) is acceptable. However, we recommend obtaining additional insurance before the start of the mobility",
-          "source": "itk-insurance"
+          "text": "Para que te atiendan, ve a un médico que trabaje con el NFZ, la sanidad pública polaca, y enseña la tarjeta.",
+          "quote": "go to a doctor who has signed an agreement with the NFZ and show the European Health Insurance Card (EHIC), which you must take with you to Poland.",
+          "source": "agh-useful"
+        },
+        {
+          "text": "La AGH avisa de que, sin nacionalidad de la UE o la EFTA, la atención médica se paga. Un seguro puede cubrirla.",
+          "quote": "You have to pay for medical care.",
+          "source": "agh-useful"
         }
       ],
-      "missing": ["Si necesitas un número fiscal o de identidad húngaro."]
+      "missing": [
+        "En cuántos días tienes que registrar tu domicilio en Polonia."
+      ]
     }
   },
   "destinations": [
@@ -643,6 +590,7 @@
         ],
         "windows": [
           {
+            "kind": "apply",
             "period": "S1",
             "open": {
               "day": "04-01",
@@ -657,6 +605,7 @@
             "source": "uib-housing"
           },
           {
+            "kind": "apply",
             "period": "S2",
             "open": {
               "day": "10-01",
@@ -737,7 +686,6 @@
             }
           }
         ],
-        "relative": [],
         "commitments": [
           {
             "text": "Tienes que aceptar la habitación aunque la UiB no haya resuelto todavía tu admisión. Si no, pierdes la solicitud.",
@@ -767,7 +715,6 @@
             "source": "sammen-moving-in"
           }
         ],
-        "weekendClosed": null,
         "missing": []
       },
       "portals": [
@@ -822,12 +769,12 @@
       ]
     },
     {
-      "id": "brno-vut",
-      "city": "Brno",
-      "country": "CZ",
+      "id": "krakow-agh",
+      "city": "Cracovia",
+      "country": "PL",
       "match": {
-        "erasmusCodes": ["CZ BRNO01"],
-        "hosts": ["vut.cz", "vutbr.cz"]
+        "erasmusCodes": ["PL KRAKOW02"],
+        "hosts": ["agh.edu.pl"]
       },
       "semesters": [
         {
@@ -835,28 +782,35 @@
           "period": "S1",
           "milestones": [
             {
+              "kind": "officialStart",
+              "from": "2026-10-01",
+              "text": "Empieza el semestre de invierno.",
+              "quote": "Winter semester 1 October to 28 February",
+              "source": "agh-calendar"
+            },
+            {
               "kind": "welcome",
-              "from": "2026-09-07",
-              "to": "2026-09-11",
               "attendance": "unknown",
-              "text": "Semana de bienvenida, organizada por el rectorado.",
-              "quote": "7 September 2026 - 11 September 2026 Welcome Week (organized by the BUT Rector´s Office)",
-              "source": "fit-2026"
+              "from": null,
+              "text": "ESN organiza una semana de orientación. AGH no publica qué días.",
+              "quote": "For exchange students ESN organizes an Orientation Week.",
+              "source": "agh-before"
             },
             {
               "kind": "lectures",
-              "from": "2026-09-14",
-              "to": "2026-12-11",
-              "text": "Trece semanas de clase.",
-              "quote": "14 September 2026 - 11 December 2026 13 weeks of lectures - Winter Semester",
-              "source": "fit-2026"
+              "to": "2027-01-28",
+              "from": "2026-10-01",
+              "text": "Clases.",
+              "quote": "1 October to 28 January – winter semester classes",
+              "source": "agh-calendar"
             },
             {
-              "kind": "officialEnd",
-              "from": "2027-02-05",
-              "text": "Terminan los exámenes ordinarios.",
-              "quote": "4 January 2027 - 5 February 2027 Regular exams - Winter Semester",
-              "source": "fit-2026"
+              "kind": "exams",
+              "to": "2027-02-12",
+              "from": "2027-01-29",
+              "text": "Exámenes ordinarios.",
+              "quote": "29 January to 12 February – winter examination session",
+              "source": "agh-calendar"
             }
           ]
         },
@@ -865,162 +819,153 @@
           "period": "S2",
           "milestones": [
             {
+              "kind": "officialStart",
+              "from": "2027-03-01",
+              "text": "Empieza el semestre de verano.",
+              "quote": "Summer semester 1 March to 30 September",
+              "source": "agh-calendar"
+            },
+            {
               "kind": "welcome",
-              "from": "2027-02-01",
-              "to": "2027-02-07",
               "attendance": "unknown",
-              "text": "Semana de bienvenida. Hay que apuntarse desde el 11 de enero a las 18:00.",
-              "quote": "Welcome Week for incoming international students in upcoming summer semester 2026/2027 will take place from 1st till 7th February 2027.",
-              "source": "vut-welcome"
+              "from": null,
+              "text": "ESN organiza una semana de orientación. AGH no publica qué días.",
+              "quote": "For exchange students ESN organizes an Orientation Week.",
+              "source": "agh-before"
             },
             {
               "kind": "lectures",
-              "from": "2027-02-08",
-              "to": "2027-05-07",
-              "text": "Trece semanas de clase.",
-              "quote": "8 February 2027 - 7 May 2027 13 weeks of lectures - Summer Semester",
-              "source": "fit-2026"
+              "to": "2027-06-22",
+              "from": "2027-03-01",
+              "text": "Clases, con descanso de primavera del 25 al 30 de marzo.",
+              "quote": "1 March to 22 June – summer semester classes",
+              "source": "agh-calendar"
             },
             {
-              "kind": "officialEnd",
-              "from": "2027-06-11",
-              "text": "Terminan los exámenes ordinarios.",
-              "quote": "10 May 2027 - 11 June 2027 Regular exams - Summer Semester, 5 weeks",
-              "source": "fit-2026"
-            }
-          ]
-        },
-        {
-          "academicYear": "2027-28",
-          "period": "S1",
-          "milestones": [
-            {
-              "kind": "welcome",
-              "from": "2027-09-13",
-              "to": "2027-09-17",
-              "attendance": "unknown",
-              "text": "Semana de bienvenida, organizada por el rectorado.",
-              "quote": "13 September 2027 - 17 September 2027 Welcome Week (organized by the BUT Rector´s Office)",
-              "source": "fit-2027"
-            },
-            {
-              "kind": "lectures",
-              "from": "2027-09-20",
-              "to": "2027-12-17",
-              "text": "Trece semanas de clase.",
-              "quote": "20 September 2027 - 17 December 2027 13 weeks of lectures - Winter Semester",
-              "source": "fit-2027"
-            },
-            {
-              "kind": "officialEnd",
-              "from": "2028-02-04",
-              "text": "Terminan los exámenes ordinarios.",
-              "quote": "3 January 2028 - 4 February 2028 Regular exams - Winter Semester",
-              "source": "fit-2027"
-            }
-          ]
-        },
-        {
-          "academicYear": "2027-28",
-          "period": "S2",
-          "milestones": [
-            {
-              "kind": "welcome",
-              "from": "2028-01-31",
-              "to": "2028-02-04",
-              "attendance": "unknown",
-              "text": "Semana de bienvenida, organizada por el rectorado.",
-              "quote": "31 January 2028 - 4 February 2028 Welcome Week (organized by the BUT Rector´s Office)",
-              "source": "fit-2027"
-            },
-            {
-              "kind": "lectures",
-              "from": "2028-02-07",
-              "to": "2028-05-05",
-              "text": "Trece semanas de clase.",
-              "quote": "7 February 2028 - 5 May 2028 13 weeks of lectures - Summer Semester",
-              "source": "fit-2027"
-            },
-            {
-              "kind": "officialEnd",
-              "from": "2028-06-10",
-              "text": "Terminan los exámenes ordinarios.",
-              "quote": "9 May 2028 - 10 June 2028 Regular exams - Summer Semester, 5 weeks",
-              "source": "fit-2027"
+              "kind": "exams",
+              "to": "2027-07-06",
+              "from": "2027-06-23",
+              "text": "Exámenes ordinarios.",
+              "quote": "23 June to 6 July – summer examination session",
+              "source": "agh-calendar"
             }
           ]
         }
       ],
       "missing": [
-        "Si la semana de bienvenida es obligatoria.",
-        "Las fechas de otras facultades de la VUT: las que ves son de la FIT."
+        "Los días de la semana de orientación. Si cae antes de las clases, tendrás que llegar antes."
       ],
       "housing": {
-        "name": "Residencias de la VUT",
-        "url": "https://www.kam.vutbr.cz/english/default.aspx?p=SocratesKonN",
+        "name": "Campus de residencias de la AGH",
+        "url": "https://akademik.agh.edu.pl/en/",
         "about": [
           {
-            "text": "Admiten estudiantes Erasmus+.",
-            "quote": "We provide accommodation for students with reciprocal agreement: ERASMUS+",
-            "source": "vut-dorm-price"
+            "text": "Puedes pedir plaza cuando tu universidad te haya nominado.",
+            "quote": "In case you are nominated at the AGH University as an exchange student, you can apply for a place at the AGH University Student Campus.",
+            "source": "agh-before"
           },
           {
-            "text": "Una cama en habitación doble cuesta 164 CZK por persona y día.",
-            "quote": "one bed in a double room 164 CZK incl. VAT/day/person",
-            "source": "vut-dorm-price"
+            "text": "Desde enero de 2027, una plaza en las residencias más básicas cuesta 580 PLN al mes.",
+            "quote": "Podstawowy DS3, DS14 580,00 zł",
+            "source": "agh-dorm-price"
           },
           {
-            "text": "Pagas desde la fecha de llegada que pongas en la solicitud, no desde que entras.",
-            "quote": "You have to pay for your accommodation from the date of arrival given on your request.",
-            "source": "vut-dorm-request"
+            "text": "No hay habitaciones individuales.",
+            "quote": "Miasteczko Studenckie AGH nie dysponuje pokojami jednoosobowymi.",
+            "source": "agh-dorm-price"
+          },
+          {
+            "text": "Con el curso empezado se puede pedir una plaza libre, si queda alguna.",
+            "quote": "Yes, by submitting free sale applications.",
+            "source": "agh-dorm-faq"
           }
         ],
-        "windows": [],
-        "contracts": [],
+        "windows": [
+          {
+            "kind": "apply",
+            "academicYear": "2026-27",
+            "period": "S1",
+            "open": {
+              "day": "05-31",
+              "year": 0
+            },
+            "close": {
+              "day": "09-16",
+              "year": 0
+            },
+            "text": "Solicitud de residencia para intercambio, curso 2026/27.",
+            "quote": "16 September (Wednesday) until 15:00 (CEST) Final deadline for submitting electronic applications in the system.",
+            "source": "agh-dorm-schedule"
+          },
+          {
+            "kind": "confirm",
+            "academicYear": "2026-27",
+            "period": "S1",
+            "open": {
+              "day": "08-15",
+              "year": 0
+            },
+            "close": {
+              "day": "09-09",
+              "year": 0
+            },
+            "text": "Después de que te den la plaza tienes que declarar en el sistema que irás. Si no, la pierdes.",
+            "quote": "15 August - 9 September until 12:00 (CEST) Deadline for submitting the accommodation declaration in the system under penalty of losing the place.",
+            "source": "agh-dorm-schedule"
+          }
+        ],
+        "contracts": [
+          {
+            "academicYear": "2026-27",
+            "period": "S1",
+            "start": {
+              "day": "09-24",
+              "year": 0
+            },
+            "text": "En 2026 se pudo entrar en la residencia desde el 24 de septiembre.",
+            "quote": "24.09 (Thursday) – 8:00 AM – 4:00 PM",
+            "source": "agh-dorm-rules"
+          }
+        ],
         "cancellation": [],
-        "relative": [
-          {
-            "daysBefore": 14,
-            "kind": "pay",
-            "text": "Los 450 EUR deben haber llegado a la VUT. Si no, anulan la reserva.",
-            "quote": "In the case your payment of total 450 EUR will not be credited to the account of BUT 14 days before the mentioned date of arrival given on your request, your booking will be automatically cancelled.",
-            "source": "vut-dorm-request"
-          },
-          {
-            "daysBefore": 7,
-            "kind": "penalty",
-            "text": "Si anulas desde este día, la penalización llega a 5000 CZK.",
-            "quote": "If you cancel your booking one week and less before your confirmed date of arrival, we will charge you a penalty for accommodation not taken up to the amount of 5,000 CZK.",
-            "source": "vut-dorm-request"
-          }
-        ],
         "commitments": [
           {
-            "text": "Si no apareces en los siete días siguientes a tu fecha de llegada, pierdes la plaza y te cobran una penalización.",
-            "quote": "Your booking will be cancelled automatically by Brno University of Technology if you do not arrive within 7 days following your confirmed date of arrival at the halls of residence.",
-            "source": "vut-dorm-request"
+            "text": "La AGH no confirma tu residencia hasta que tu acuerdo de estudios esté firmado y tengas la carta de admisión. No des la plaza por segura antes.",
+            "quote": "we will accept your application if your LA is signed and we have sent you the Letter of Acceptance.",
+            "source": "agh-before"
+          },
+          {
+            "text": "Si entras más tarde de la fecha límite, pagas igualmente desde ese día.",
+            "quote": "Please note that the accommodation fee will still be charged starting from the accommodation deadline date.",
+            "source": "agh-dorm-faq"
           }
         ],
         "arrival": [
           {
-            "text": "La llave se entrega en la recepción de la residencia.",
-            "quote": "You’ll be given a key to your room and bed sheet at the reception of the dorms.",
-            "source": "esn-vut-arrival"
+            "text": "Avisa en el sistema del día y la hora a los que llegas.",
+            "quote": "The checking-in procedure will be possible after prior notification in the central dorm placement system the day and predicted time of checking-in.",
+            "source": "agh-dorm-rules"
+          },
+          {
+            "text": "Las llaves se dan de día. En 2026, el sábado no hubo entradas y el domingo fue de 12:00 a 19:00.",
+            "quote": "26.09 (Saturday) – break in checking-in procedure",
+            "source": "agh-dorm-rules"
+          },
+          {
+            "text": "Lleva el pasaporte o el DNI y una foto de 3,5 × 4,5 cm.",
+            "quote": "students will be requested to produce a student ID card (does not apply to first-year students), ID or passport and a photo (3.5 x 4.5 cm) for issuing Dormitory Resident’s ID.",
+            "source": "agh-dorm-rules"
           }
         ],
-        "weekendClosed": {
-          "text": "La oficina de alojamiento cierra el fin de semana.",
-          "quote": "the office it's not open during the weekend",
-          "source": "esn-vut-arrival"
-        },
         "missing": [
-          "El plazo para pedir residencia: el formulario no lo dice y en diciembre de 2026 solo ofrecía el curso 2026/27."
+          "Qué pagas si dejas la residencia a mitad de semestre.",
+          "El plazo de residencia para quien llega en febrero."
         ]
       },
       "portals": [
         {
           "name": "HousingAnywhere",
-          "url": "https://housinganywhere.com/s/Brno--Czech-Republic",
+          "url": "https://housinganywhere.com/s/Krakow--Poland",
           "datesQuery": "startDate={start}&endDate={end}",
           "filters": ["city", "dates"],
           "cost": {
@@ -1039,162 +984,19 @@
       "community": [
         {
           "kind": "esn",
-          "name": "ESN VUT Brno",
-          "url": "https://esnvutbrno.cz/",
-          "text": "Voluntarios internacionales de la propia VUT.",
-          "quote": "ESN VUT Brno is a group of international volunteers and your future friends.",
-          "source": "esn-vut"
+          "name": "ESN AGH",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "text": "La AGH remite a ESN para tener un mentor los primeros días, incluida la recogida en el aeropuerto. La web propia de la sección no abría cuando la miramos, así que enlazamos la página de la universidad.",
+          "quote": "If necessary, ESN will find a mentor/tutor who will help you during your stay in Poland, especially in the first days",
+          "source": "agh-before"
         },
         {
           "kind": "welcome",
-          "name": "Semana de bienvenida de la VUT",
-          "url": "https://www.vut.cz/en/students/welcome-week",
-          "text": "La prepara la universidad con ESN.",
-          "quote": "In cooperation with ESN VUT Brno, Department of Internationalization prepares the Welcome Week.",
-          "source": "vut-welcome"
-        }
-      ]
-    },
-    {
-      "id": "budapest-pazmany",
-      "city": "Budapest",
-      "country": "HU",
-      "match": {
-        "erasmusCodes": ["HU BUDAPES12"],
-        "hosts": ["ppke.hu"]
-      },
-      "semesters": [
-        {
-          "academicYear": "2026-27",
-          "period": "S1",
-          "milestones": [
-            {
-              "kind": "enrolment",
-              "from": "2026-08-24",
-              "to": "2026-09-03",
-              "text": "Matrícula de estudiantes internacionales nuevos.",
-              "quote": "Enrolment period for new international students 24 August to 3 September 2026",
-              "source": "itk-calendar"
-            },
-            {
-              "kind": "welcome",
-              "from": "2026-09-02",
-              "to": "2026-09-05",
-              "attendance": "mandatory",
-              "text": "Semana de orientación. La facultad dice que es obligatoria.",
-              "quote": "Orientation week for new international students 2-5 September 2026",
-              "source": "itk-calendar",
-              "attendanceFact": {
-                "text": "La página que lo dice habla del curso 2025/26.",
-                "quote": "The Orientation Week is a compulsory part of the semester.",
-                "source": "itk-orientation"
-              }
-            },
-            {
-              "kind": "lectures",
-              "from": "2026-09-07",
-              "to": "2026-12-11",
-              "text": "Clases.",
-              "quote": "Classes 7 September to 11 December 2026",
-              "source": "itk-calendar"
-            },
-            {
-              "kind": "officialEnd",
-              "from": "2027-01-30",
-              "text": "Termina el periodo de exámenes.",
-              "quote": "Exam period 14 December 2026 to 30 January 2027",
-              "source": "itk-calendar"
-            }
-          ]
-        },
-        {
-          "academicYear": "2026-27",
-          "period": "S2",
-          "milestones": [
-            {
-              "kind": "enrolment",
-              "from": "2027-01-27",
-              "to": "2027-02-03",
-              "text": "Registro del semestre en Neptun.",
-              "quote": "Semester registration period (in Neptun) 27 January, 9 am to 3 February 2027, 4 pm",
-              "source": "itk-calendar"
-            },
-            {
-              "kind": "lectures",
-              "from": "2027-02-08",
-              "to": "2027-05-14",
-              "text": "Clases.",
-              "quote": "Classes 8 February to 14 May 2027",
-              "source": "itk-calendar"
-            },
-            {
-              "kind": "officialEnd",
-              "from": "2027-06-25",
-              "text": "Termina el periodo de exámenes.",
-              "quote": "Exam period 18 May to 25 June 2027",
-              "source": "itk-calendar"
-            }
-          ]
-        }
-      ],
-      "missing": [
-        "La semana de orientación de primavera de 2027: el calendario no la trae y la facultad dice que es obligatoria.",
-        "Las fechas de otras facultades de Pázmány: las que ves son de la ITK."
-      ],
-      "housing": {
-        "name": "Residencias de Pázmány",
-        "url": "https://itk.ppke.hu/en/housing",
-        "about": [
-          {
-            "text": "La lista de quién puede pedir plaza no nombra a los Erasmus+ de la UE. Pregunta a la oficina internacional antes de contar con ella.",
-            "quote": "Eligible international students: holders of SH, SCYP, Diaspora, Erasmus K171 and Erasmus Mundus scholarships + self-funded full-degree students",
-            "source": "itk-housing"
-          },
-          {
-            "text": "No hay plaza para todo el mundo.",
-            "quote": "our dormitory places are limited, we are unable to provide housing for every applicant.",
-            "source": "itk-housing"
-          }
-        ],
-        "windows": [],
-        "contracts": [],
-        "cancellation": [],
-        "relative": [],
-        "commitments": [],
-        "arrival": [],
-        "weekendClosed": null,
-        "missing": [
-          "El plazo exacto: la facultad solo dice que suele abrir en mayo para el curso siguiente.",
-          "Qué pierdes si reservas y luego anulas."
-        ]
-      },
-      "portals": [
-        {
-          "name": "HousingAnywhere",
-          "url": "https://housinganywhere.com/s/Budapest--Hungary",
-          "datesQuery": "startDate={start}&endDate={end}",
-          "filters": ["city", "dates"],
-          "cost": {
-            "text": "Cobra una vez entre el 25 % y el 40 % del alquiler, con un mínimo de 175 €.",
-            "quote": "HousingAnywhere charges a one-time Tenant Protection fee of approximately 25%-40% of the rent (minimum of €175).",
-            "source": "ha-fees"
-          },
-          "note": {
-            "text": "Aunque anules con 31 días o más, esa comisión no se devuelve.",
-            "quote": "The Tenant Protection fee is non-refundable.",
-            "source": "ha-cancel"
-          }
-        }
-      ],
-      "privateRental": [],
-      "community": [
-        {
-          "kind": "welcome",
-          "name": "Semana de orientación de la ITK",
-          "url": "https://itk.ppke.hu/en/orientation",
-          "text": "Incluye sesiones, matrícula y actividades con mentores.",
-          "quote": "Our mentors will help you with the arrangement of practicalities",
-          "source": "itk-orientation"
+          "name": "Departamento de Estudiantes Internacionales",
+          "url": "https://www.international.agh.edu.pl/en/exchange/during-mobility",
+          "text": "Firma tu certificado de llegada. Tienes que pasar por allí.",
+          "quote": "A visit to the Department for International Students is obligatory.",
+          "source": "agh-before"
         }
       ]
     }

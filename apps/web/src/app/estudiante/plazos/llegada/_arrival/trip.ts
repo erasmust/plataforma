@@ -28,10 +28,6 @@ export function addMonths(day: string, months: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function isWeekend(day: string): boolean {
-  return [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
-}
-
 export function isDay(value: string): boolean {
   const time = Date.parse(`${value}T00:00:00Z`);
   return (
@@ -60,26 +56,21 @@ export function nightsWithoutHousing({ day, time, housing }: Trip): string[] {
 }
 
 export type TripWarning =
-  "housingAfterActivity" | "arrivalAfterActivity" | "lateKeys" | "weekendKeys";
+  "housingAfterActivity" | "arrivalAfterActivity" | "lateKeys";
 
 /** What to look at besides the nights; never says that a plan is fine. */
 export function tripWarnings(
   { day, time, housing }: Trip,
-  {
-    activity,
-    weekendClosed,
-  }: { activity: string | null; weekendClosed: boolean },
+  activity: string | null,
 ): TripWarning[] {
   if (!isDay(day)) return [];
   const warnings: TripWarning[] = [];
   if (activity && day > activity) warnings.push("arrivalAfterActivity");
   if (!isDay(housing)) return warnings;
   if (activity && housing > activity) warnings.push("housingAfterActivity");
-  // The day the key is collected: on arrival, or when the contract starts.
-  const keys = day > housing ? day : housing;
-  if (keys === day && time && (time >= LATE || time < DAWN))
+  // The key is collected on arrival only if the room is already yours.
+  if (day >= housing && time && (time >= LATE || time < DAWN))
     warnings.push("lateKeys");
-  if (weekendClosed && isWeekend(keys)) warnings.push("weekendKeys");
   return warnings;
 }
 

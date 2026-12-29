@@ -32,8 +32,7 @@ const place = (id: string): Destination => {
   return found;
 };
 const bergen = place("bergen-uib");
-const brno = place("brno-vut");
-const budapest = place("budapest-pazmany");
+const krakow = place("krakow-agh");
 const copy = () => structuredClone(arrivalData) as ArrivalData;
 
 const windowOf = (
@@ -46,7 +45,6 @@ const windowOf = (
   arrivalWindow({
     choice: chooseSemester(destination, year, period),
     data,
-    destination,
     contractStart:
       housingDates(data, destination, year, period, today).contract?.from ??
       null,
@@ -87,7 +85,7 @@ describe("M6-35 · arrival data", () => {
 
   it("takes a new destination as data only", () => {
     const data = copy();
-    const other = structuredClone(brno);
+    const other = structuredClone(krakow);
     other.id = "graz-tu";
     other.match = { erasmusCodes: ["A GRAZ02"], hosts: ["tugraz.at"] };
     data.destinations.push(other);
@@ -120,9 +118,11 @@ describe("M6-35 · destination and semester", () => {
     const find = (erasmusCode: string | null, website: string | null) =>
       matchDestination(arrivalData, { erasmusCode, website })?.id ?? null;
     expect(find("N BERGEN01", null)).toBe("bergen-uib");
-    expect(find(null, "https://www.fit.vut.cz/")).toBe("brno-vut");
+    expect(find(null, "https://www.international.agh.edu.pl/")).toBe(
+      "krakow-agh",
+    );
     // Another faculty of the same domain with its own code is not this one.
-    expect(find("HU BUDAPES99", "https://ppke.hu")).toBeNull();
+    expect(find("PL KRAKOW01", "https://agh.edu.pl")).toBeNull();
     expect(find(null, "https://notuib.no")).toBeNull();
     expect(find(null, "not an address")).toBeNull();
   });
@@ -133,7 +133,7 @@ describe("M6-35 · destination and semester", () => {
       semester: { academicYear: "2026-27" },
     });
     expect(windowOf(bergen, "2027-28", "S1")).toEqual({ state: "unknown" });
-    expect(chooseSemester(brno, "2027-28", "S1").state).toBe("published");
+    expect(chooseSemester(krakow, "2026-27", "S2").state).toBe("published");
     expect(chooseSemester(bergen, "2025-26", "S1")).toEqual({ state: "none" });
   });
 });
@@ -161,13 +161,38 @@ describe("M6-35 · the start of the semester is not the first obligation", () =>
     expect(firstMandatory).toBeNull();
   });
 
-  it("only calls mandatory what the faculty calls mandatory", () => {
-    expect(dates(budapest, "2026-27", "S1").firstMandatory).toMatchObject({
-      from: "2026-09-02",
-      attendanceFact: { source: "itk-orientation" },
+  it("only calls mandatory what a source calls mandatory", () => {
+    const { officialStart, firstActivity, firstMandatory } = dates(
+      krakow,
+      "2026-27",
+      "S2",
+    );
+    expect(officialStart?.from).toBe("2027-03-01");
+    expect(firstActivity).toMatchObject({ kind: "lectures" });
+    expect(firstMandatory).toBeNull();
+
+    // The same semester, once a source says that its orientation is an obligation.
+    const base = chooseSemester(krakow, "2026-27", "S2");
+    if (base.state !== "published") throw new Error("no semester");
+    const semester = structuredClone(base.semester);
+    const welcome = semester.milestones.find((m) => m.kind === "welcome");
+    if (!welcome) throw new Error("no welcome");
+    Object.assign(welcome, {
+      from: "2027-02-22",
+      attendance: "mandatory",
+      attendanceFact: {
+        text: "Es obligatoria.",
+        quote: "is compulsory",
+        source: "agh-before",
+      },
     });
-    expect(dates(brno, "2027-28", "S1").firstMandatory).toBeNull();
-    expect(dates(brno, "2027-28", "S1").officialStart).toBeNull();
+    const after = keyDates(arrivalData, semester, TODAY);
+    expect(after.officialStart?.from).toBe("2027-03-01");
+    expect(after.firstMandatory?.from).toBe("2027-02-22");
+    // Its proof expires like any other.
+    expect(
+      keyDates(arrivalData, semester, "2027-07-01").firstMandatory,
+    ).toBeNull();
   });
 });
 
@@ -178,30 +203,29 @@ describe("M6-35 · arrival window", () => {
       earliest: "2027-01-01",
       latest: "2027-01-05",
       activity: "2027-01-06",
-      beforeWeekend: false,
+      undatedWelcome: false,
     });
   });
 
-  it("arrives before the weekend when the housing office closes on it", () => {
-    // 13 September 2027 is a Monday.
-    expect(windowOf(brno, "2027-28", "S1")).toEqual({
+  it("warns of a welcome without days, which may come before the lectures", () => {
+    expect(windowOf(krakow, "2026-27", "S2")).toEqual({
       state: "window",
       earliest: null,
-      latest: "2027-09-10",
-      activity: "2027-09-13",
-      beforeWeekend: true,
+      latest: "2027-02-28",
+      activity: "2027-03-01",
+      undatedWelcome: true,
     });
   });
 
   it("gives no window from expired sources", () => {
     const data = copy();
-    const source = data.sources["fit-2027"];
+    const source = data.sources["agh-calendar"];
     if (!source) throw new Error("no source");
     source.reviewBy = "2026-12-30";
-    expect(windowOf(brno, "2027-28", "S1", "2026-12-30", data).state).toBe(
+    expect(windowOf(krakow, "2026-27", "S2", "2026-12-30", data).state).toBe(
       "window",
     );
-    expect(windowOf(brno, "2027-28", "S1", "2026-12-31", data)).toEqual({
+    expect(windowOf(krakow, "2026-27", "S2", "2026-12-31", data)).toEqual({
       state: "unknown",
     });
   });
@@ -226,7 +250,6 @@ describe("M6-35 · arrival window", () => {
           semester: { ...base, milestones: [monday] },
         },
         data: arrivalData,
-        destination: bergen,
         contractStart: "2027-02-09",
         today: TODAY,
       }),
@@ -250,9 +273,7 @@ describe("M6-35 · nights without a room", () => {
       "2027-02-07",
       "2027-02-08",
     ]);
-    expect(
-      tripWarnings(trip, { activity: "2027-02-08", weekendClosed: true }),
-    ).toEqual(["housingAfterActivity"]);
+    expect(tripWarnings(trip, "2027-02-08")).toEqual(["housingAfterActivity"]);
   });
 
   it("counts the running night when landing before dawn", () => {
@@ -264,9 +285,10 @@ describe("M6-35 · nights without a room", () => {
   it("has no gap once the room is yours, but looks at when keys are given", () => {
     const late = { day: "2027-02-13", time: "23:30", housing: "2027-02-07" };
     expect(nightsWithoutHousing(late)).toEqual([]);
-    expect(
-      tripWarnings(late, { activity: "2027-02-08", weekendClosed: true }),
-    ).toEqual(["arrivalAfterActivity", "lateKeys", "weekendKeys"]);
+    expect(tripWarnings(late, "2027-02-08")).toEqual([
+      "arrivalAfterActivity",
+      "lateKeys",
+    ]);
   });
 
   it("needs both days", () => {
@@ -285,7 +307,7 @@ describe("M6-35 · nights without a room", () => {
 describe("M6-35 · what booking today would mean", () => {
   const today = (day: string, period: "S1" | "S2" = "S1") => {
     const dates = housingDates(arrivalData, bergen, "2027-28", period, day);
-    return bookingToday(arrivalData, bergen, dates, day);
+    return bookingToday(dates);
   };
 
   it("follows the cited deadlines of the residence", () => {
@@ -306,37 +328,40 @@ describe("M6-35 · what booking today would mean", () => {
 
   it("warns that there is no way back after the last day to cancel", () => {
     const dates = housingDates(arrivalData, bergen, "2026-27", "S2", TODAY);
-    expect(dates.window?.state).toBe("closed");
-    expect(bookingToday(arrivalData, bergen, dates, TODAY)).toMatchObject({
+    expect(dates.apply?.state).toBe("closed");
+    expect(bookingToday(dates)).toMatchObject({
       kind: "bound",
       since: "2026-11-30",
     });
   });
 
-  it("counts back from the arrival where the source does", () => {
-    const of = (d: Destination) =>
-      bookingToday(
-        arrivalData,
-        d,
-        housingDates(arrivalData, d, "2027-28", "S1", TODAY),
-        TODAY,
-      );
-    expect(of(brno)).toMatchObject({
-      kind: "relative",
-      terms: [{ daysBefore: 14 }, { daysBefore: 7 }],
+  it("never moves the dates of one course to another", () => {
+    const of = (year: string) =>
+      housingDates(arrivalData, krakow, year, "S1", "2026-06-01");
+    expect(of("2026-27")).toMatchObject({
+      apply: { from: "2026-05-31", to: "2026-09-16", state: "open" },
+      confirm: { to: "2026-09-09" },
+      contract: { from: "2026-09-24" },
+      reference: null,
     });
-    expect(of(budapest)).toEqual({ kind: "unknown" });
+    expect(of("2027-28")).toMatchObject({
+      apply: null,
+      confirm: null,
+      contract: null,
+      reference: { academicYear: "2026-27", to: "2026-09-16" },
+    });
+    expect(bookingToday(of("2027-28"))).toEqual({ kind: "unknown" });
   });
 });
 
 describe("M6-35 · portals and formalities", () => {
   it("only sends dates to a portal that filters by them", () => {
     const stay = { start: "2027-09-10", end: "2028-02-04" };
-    const [ha] = brno.portals;
+    const [ha] = krakow.portals;
     const [finn] = bergen.portals;
     if (!ha || !finn) throw new Error("no portals");
     expect(portalHref(ha, stay)).toBe(
-      "https://housinganywhere.com/s/Brno--Czech-Republic?startDate=2027-09-10&endDate=2028-02-04",
+      "https://housinganywhere.com/s/Krakow--Poland?startDate=2027-09-10&endDate=2028-02-04",
     );
     expect(portalHref(ha, null)).toBe(ha.url);
     expect(portalHref(finn, stay)).toBe(finn.url);

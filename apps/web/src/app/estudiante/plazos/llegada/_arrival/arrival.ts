@@ -9,11 +9,10 @@ import {
   type HousingWindow,
   type Milestone,
   type Portal,
-  type RelativeTerm,
   type Semester,
   type YearlyDay,
 } from "./arrival-data";
-import { addDays, isWeekend } from "./trip";
+import { addDays } from "./trip";
 
 /** The destination of the data that an institution of the register is. */
 export function matchDestination(
@@ -103,16 +102,24 @@ export function yearlyDate(academicYear: string, value: YearlyDay): string {
   return `${Number(academicYear.slice(0, 4)) + value.year}-${value.day}`;
 }
 
+type DatedWindow = HousingWindow & {
+  from: string;
+  to: string;
+  state: "before" | "open" | "closed";
+};
+
 export type HousingDates = {
-  window:
-    | (HousingWindow & {
-        from: string;
-        to: string;
-        state: "before" | "open" | "closed";
-      })
-    | null;
-  contract: (HousingContract & { from: string; to: string }) | null;
+  apply: DatedWindow | null;
+  confirm: DatedWindow | null;
+  contract: (HousingContract & { from: string }) | null;
   cancellation: (HousingCancellation & { date: string; past: boolean }) | null;
+  /** How it was the last course with dates, when this one has none yet. */
+  reference: {
+    academicYear: string;
+    from: string;
+    to: string;
+    fact: Fact;
+  } | null;
 };
 
 export function housingDates(
@@ -123,36 +130,44 @@ export function housingDates(
   today: string,
 ): HousingDates {
   const { housing } = destination;
-  const window = housing.windows.find(
-    (w) => w.period === period && isCurrent(data, w, today),
-  );
+  const on = (value: YearlyDay) => yearlyDate(academicYear, value);
+  const here = (term: { period: ArrivalPeriod; academicYear?: string }) =>
+    term.period === period &&
+    (!term.academicYear || term.academicYear === academicYear);
+  const windowOf = (kind: HousingWindow["kind"]): DatedWindow | null => {
+    const w = housing.windows.find(
+      (x) => x.kind === kind && here(x) && isCurrent(data, x, today),
+    );
+    if (!w) return null;
+    const from = on(w.open);
+    const to = on(w.close);
+    const state = today < from ? "before" : today > to ? "closed" : "open";
+    return { ...w, from, to, state };
+  };
   const contract = housing.contracts.find(
-    (c) => c.period === period && isCurrent(data, c, today),
+    (c) => here(c) && isCurrent(data, c, today),
   );
   const cancellation = housing.cancellation.find(
     (c) =>
-      c.period === period &&
+      here(c) &&
       isCurrent(data, c.before, today) &&
       isCurrent(data, c.after, today),
   );
-  const on = (value: YearlyDay) => yearlyDate(academicYear, value);
+  const apply = windowOf("apply");
+  const last = housing.windows
+    .flatMap((w) =>
+      w.kind === "apply" &&
+      w.period === period &&
+      w.academicYear &&
+      w.academicYear < academicYear
+        ? [{ ...w, academicYear: w.academicYear }]
+        : [],
+    )
+    .sort((a, b) => b.academicYear.localeCompare(a.academicYear))[0];
   return {
-    window: window
-      ? {
-          ...window,
-          from: on(window.open),
-          to: on(window.close),
-          state:
-            today < on(window.open)
-              ? "before"
-              : today > on(window.close)
-                ? "closed"
-                : "open",
-        }
-      : null,
-    contract: contract
-      ? { ...contract, from: on(contract.start), to: on(contract.end) }
-      : null,
+    apply,
+    confirm: windowOf("confirm"),
+    contract: contract ? { ...contract, from: on(contract.start) } : null,
     cancellation: cancellation
       ? {
           ...cancellation,
@@ -160,6 +175,15 @@ export function housingDates(
           past: today > on(cancellation.by),
         }
       : null,
+    reference:
+      !apply && last
+        ? {
+            academicYear: last.academicYear,
+            from: yearlyDate(last.academicYear, last.open),
+            to: yearlyDate(last.academicYear, last.close),
+            fact: last,
+          }
+        : null,
   };
 }
 
@@ -173,8 +197,8 @@ export type ArrivalWindow =
       earliest: string | null;
       latest: string;
       activity: string;
-      /** `latest` was brought forward because the housing office is closed. */
-      beforeWeekend: boolean;
+      /** There is a welcome without days: it may come before `activity`. */
+      undatedWelcome: boolean;
     }
   /** The room starts when the first activity has already begun, or that day. */
   | { state: "gap"; housing: string; latest: string; activity: string };
@@ -182,13 +206,11 @@ export type ArrivalWindow =
 export function arrivalWindow({
   choice,
   data,
-  destination,
   contractStart,
   today,
 }: {
   choice: SemesterChoice;
   data: ArrivalData;
-  destination: Destination;
   contractStart: string | null;
   today: string;
 }): ArrivalWindow {
@@ -196,20 +218,17 @@ export function arrivalWindow({
   const activity = keyDates(data, choice.semester, today).firstActivity?.from;
   if (!activity) return { state: "unknown" };
   if (activity <= today) return { state: "past", activity };
-  const eve = addDays(activity, -1);
-  if (contractStart && contractStart > eve)
-    return { state: "gap", housing: contractStart, latest: eve, activity };
-  const closed = destination.housing.weekendClosed;
-  let latest = eve;
-  if (closed && isCurrent(data, closed, today))
-    while (isWeekend(latest)) latest = addDays(latest, -1);
-  if (contractStart && latest < contractStart) latest = eve;
+  const latest = addDays(activity, -1);
+  if (contractStart && contractStart > latest)
+    return { state: "gap", housing: contractStart, latest, activity };
   return {
     state: "window",
     earliest: contractStart,
     latest,
     activity,
-    beforeWeekend: latest !== eve,
+    undatedWelcome: choice.semester.milestones.some(
+      (m) => m.kind === "welcome" && !m.from,
+    ),
   };
 }
 
@@ -218,31 +237,16 @@ export type BookingToday =
   | { kind: "notYet"; opens: string }
   | { kind: "conditional"; until: string; before: Fact; after: Fact }
   | { kind: "bound"; since: string; after: Fact }
-  | { kind: "relative"; terms: RelativeTerm[] }
   | { kind: "unknown" };
 
-export function bookingToday(
-  data: ArrivalData,
-  destination: Destination,
-  dates: HousingDates,
-  today: string,
-): BookingToday {
-  if (dates.window?.state === "before")
-    return { kind: "notYet", opens: dates.window.from };
+export function bookingToday(dates: HousingDates): BookingToday {
+  if (dates.apply?.state === "before")
+    return { kind: "notYet", opens: dates.apply.from };
   const c = dates.cancellation;
-  if (c)
-    return c.past
-      ? { kind: "bound", since: c.date, after: c.after }
-      : {
-          kind: "conditional",
-          until: c.date,
-          before: c.before,
-          after: c.after,
-        };
-  const terms = destination.housing.relative
-    .filter((t) => isCurrent(data, t, today))
-    .sort((a, b) => b.daysBefore - a.daysBefore);
-  return terms.length ? { kind: "relative", terms } : { kind: "unknown" };
+  if (!c) return { kind: "unknown" };
+  return c.past
+    ? { kind: "bound", since: c.date, after: c.after }
+    : { kind: "conditional", until: c.date, before: c.before, after: c.after };
 }
 
 /** Address of a portal, with the stay only where the portal understands it. */

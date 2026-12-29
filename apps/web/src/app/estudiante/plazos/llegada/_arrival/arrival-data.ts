@@ -21,7 +21,12 @@ export type Source = {
 export type Fact = { text: string; quote: string; source: string };
 
 export type MilestoneKind =
-  "officialStart" | "welcome" | "enrolment" | "lectures" | "officialEnd";
+  | "officialStart"
+  | "welcome"
+  | "enrolment"
+  | "lectures"
+  | "exams"
+  | "officialEnd";
 
 export type Milestone = Fact & {
   kind: MilestoneKind;
@@ -43,25 +48,24 @@ export type Semester = {
 /** A day the source repeats every year. `year`: 0 the first of the course, 1 the second. */
 export type YearlyDay = { day: string; year: 0 | 1 };
 
-export type HousingWindow = Fact & {
-  period: ArrivalPeriod;
-  open: YearlyDay;
-  close: YearlyDay;
-};
-export type HousingContract = Fact & {
-  period: ArrivalPeriod;
-  start: YearlyDay;
-  end: YearlyDay;
-};
-export type HousingCancellation = {
-  period: ArrivalPeriod;
+/** A period of the residence, of every course or only of the one it names. */
+type HousingTerm = { period: ArrivalPeriod; academicYear?: string };
+
+export type HousingWindow = Fact &
+  HousingTerm & {
+    /** Asking for a room, or saying afterwards that you will take it. */
+    kind: "apply" | "confirm";
+    open: YearlyDay;
+    close: YearlyDay;
+  };
+export type HousingContract = Fact &
+  HousingTerm & {
+    start: YearlyDay;
+  };
+export type HousingCancellation = HousingTerm & {
   by: YearlyDay;
   before: Fact;
   after: Fact;
-};
-export type RelativeTerm = Fact & {
-  daysBefore: number;
-  kind: "pay" | "penalty";
 };
 
 export type Housing = {
@@ -71,10 +75,8 @@ export type Housing = {
   windows: HousingWindow[];
   contracts: HousingContract[];
   cancellation: HousingCancellation[];
-  relative: RelativeTerm[];
   commitments: Fact[];
   arrival: Fact[];
-  weekendClosed: Fact | null;
   missing: string[];
 };
 
@@ -188,6 +190,13 @@ export function arrivalDataProblems(input: unknown): string[] {
   };
   const period = (value: unknown, where: string) =>
     oneOf(`${where}.period`, value, ["S1", "S2"]);
+  const course = (value: unknown, where: string) => {
+    if (!/^\d{4}-\d{2}$/.test(String(value))) fail(where, "not a course");
+  };
+  const term = (value: HousingTerm, where: string) => {
+    period(value.period, where);
+    if (value.academicYear !== undefined) course(value.academicYear, where);
+  };
   const country = (value: string, where: string) => {
     if (!/^[A-Z]{2}$/.test(value)) fail(where, "not a country code");
   };
@@ -246,7 +255,7 @@ export function arrivalDataProblems(input: unknown): string[] {
     const seen = new Set<string>();
     list(`${where}.semesters`, d.semesters, (s, at) => {
       period(s.period, at);
-      if (!/^\d{4}-\d{2}$/.test(s.academicYear)) fail(at, "not a course");
+      course(s.academicYear, at);
       const key = `${s.academicYear} ${s.period}`;
       if (seen.has(key)) fail(at, "repeated semester");
       seen.add(key);
@@ -258,6 +267,7 @@ export function arrivalDataProblems(input: unknown): string[] {
           "welcome",
           "enrolment",
           "lectures",
+          "exams",
           "officialEnd",
         ]);
         if (m.from !== null && !realDay(m.from)) fail(on, "not a day");
@@ -284,31 +294,24 @@ export function arrivalDataProblems(input: unknown): string[] {
     list(`${housing}.about`, h?.about, fact);
     list(`${housing}.windows`, h?.windows, (w, at) => {
       fact(w, at);
-      period(w.period, at);
+      term(w, at);
+      oneOf(`${at}.kind`, w.kind, ["apply", "confirm"]);
       yearly(w.open, `${at}.open`);
       yearly(w.close, `${at}.close`);
     });
     list(`${housing}.contracts`, h?.contracts, (c, at) => {
       fact(c, at);
-      period(c.period, at);
+      term(c, at);
       yearly(c.start, `${at}.start`);
-      yearly(c.end, `${at}.end`);
     });
     list(`${housing}.cancellation`, h?.cancellation, (c, at) => {
-      period(c.period, at);
+      term(c, at);
       yearly(c.by, `${at}.by`);
       fact(c.before, `${at}.before`);
       fact(c.after, `${at}.after`);
     });
-    list(`${housing}.relative`, h?.relative, (r, at) => {
-      fact(r, at);
-      oneOf(`${at}.kind`, r.kind, ["pay", "penalty"]);
-      if (!Number.isInteger(r.daysBefore) || r.daysBefore < 0)
-        fail(at, "wrong number of days");
-    });
     list(`${housing}.commitments`, h?.commitments, fact);
     list(`${housing}.arrival`, h?.arrival, fact);
-    if (h?.weekendClosed) fact(h.weekendClosed, `${housing}.weekendClosed`);
     list(`${housing}.missing`, h?.missing, (m, at) => text(at, m));
     list(`${where}.portals`, d.portals, (p, at) => {
       text(`${at}.name`, p.name);
