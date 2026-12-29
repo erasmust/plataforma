@@ -1,0 +1,282 @@
+import { createTranslator } from "next-intl";
+import { describe, expect, it } from "vitest";
+import messages from "../../../../messages/es.json";
+import {
+  courseFit,
+  type FitEdition,
+  type FitStudent,
+  type GuideFact,
+} from "./fit";
+import { clashes, fitText } from "./fit-text";
+
+const guide = (over: Partial<FitEdition> = {}): FitEdition => ({
+  extractionId: "x",
+  periodNormalized: "S1",
+  periodRaw: null,
+  languages: ["English"],
+  sourceUrl: "https://guia.example/x",
+  ...over,
+});
+const student = (over: Partial<FitStudent> = {}): FitStudent => ({
+  period: "S1",
+  languages: ["Inglés"],
+  ...over,
+});
+const fact = (
+  field: GuideFact["field"],
+  text: string,
+  over: Partial<GuideFact> = {},
+): GuideFact => ({
+  id: `${field}-${text}`,
+  extractionId: "x",
+  field,
+  section: null,
+  text,
+  ...over,
+});
+const t = createTranslator({
+  locale: "es",
+  messages,
+  namespace: "StudentFit",
+});
+const said = (...args: Parameters<typeof courseFit>) =>
+  fitText(courseFit(...args), t);
+
+describe("semester of a guide against the stay", () => {
+  it.each([
+    ["S1", "S1", "encaja", "Se da en el primer semestre"],
+    [
+      "S2",
+      "S1",
+      "choca",
+      "Se da en el segundo semestre y tú vas en el primero",
+    ],
+    ["S1", "S2", "choca", "Se da en el primer semestre y tú vas en el segundo"],
+    [
+      "S2",
+      "anual",
+      "encaja",
+      "Se da en el segundo semestre, dentro de tu curso",
+    ],
+    ["anual", "anual", "encaja", "Dura todo el curso"],
+    [
+      "anual",
+      "S1",
+      "choca",
+      "Dura todo el curso y tú vas solo en el primer semestre",
+    ],
+    ["desconocido", "S1", "no_consta", "No consta en qué semestre se da"],
+    [
+      "S2",
+      "desconocido",
+      "no_consta",
+      "Se da en el segundo semestre; no nos has dicho cuándo vas",
+    ],
+    [
+      "anual",
+      "desconocido",
+      "no_consta",
+      "Dura todo el curso; no nos has dicho cuándo vas",
+    ],
+  ] as const)("%s in a stay of %s: %s", (taught, stay, state, text) => {
+    const args = [
+      guide({ periodNormalized: taught }),
+      [],
+      student({ period: stay }),
+    ] as const;
+    expect(courseFit(...args).period.state).toBe(state);
+    expect(said(...args)[0]).toBe(text);
+  });
+
+  it.each([
+    "Autumn, Spring",
+    "Høst og vår",
+    "Autumn and spring",
+    "Winter or summer semester",
+    "First and second semester",
+    "Semesters 1 and 2",
+    "Primer y segundo cuatrimestre",
+    "Ambos semestres",
+  ])("asks to confirm when the guide only names both: %s", (periodRaw) => {
+    const edition = guide({ periodNormalized: "desconocido", periodRaw });
+    expect(courseFit(edition, [], student()).period).toMatchObject({
+      state: "no_consta",
+      kind: "dos",
+    });
+    // Whatever it means, a whole year holds it.
+    expect(
+      courseFit(edition, [], student({ period: "anual" })).period.state,
+    ).toBe("encaja");
+  });
+
+  it.each(["Every semester", "Cada semestre", "Jedes Semester"])(
+    "fits any stay when it is taught in each one: %s",
+    (periodRaw) => {
+      const edition = guide({ periodNormalized: "desconocido", periodRaw });
+      for (const period of ["S1", "S2", "anual"] as const)
+        expect(courseFit(edition, [], student({ period })).period.state).toBe(
+          "encaja",
+        );
+    },
+  );
+
+  it.each([
+    "Trimestre de invierno",
+    "Every semester if enough students enrol",
+    "Not every semester",
+    "Spring",
+  ])("never decides on words it does not understand: %s", (periodRaw) => {
+    const edition = guide({ periodNormalized: "desconocido", periodRaw });
+    expect(courseFit(edition, [], student()).period).toMatchObject({
+      state: "no_consta",
+      kind: "sin_situar",
+    });
+  });
+});
+
+describe("language of a guide against the profile", () => {
+  it.each([
+    [["English"], ["Inglés B2"], "encaja", "En inglés"],
+    [
+      ["Norwegian"],
+      ["Inglés"],
+      "choca",
+      "En noruego, que no está en tu perfil",
+    ],
+    [
+      ["Norwegian", "English"],
+      ["Inglés"],
+      "encaja",
+      "En noruego, inglés: hablas al menos uno",
+    ],
+    [[], ["Inglés"], "no_consta", "No consta el idioma"],
+    [
+      ["Norwegian"],
+      [],
+      "no_consta",
+      "En noruego; no nos has dicho qué idiomas hablas",
+    ],
+    [
+      ["English if requested"],
+      ["Francés"],
+      "no_consta",
+      "En English if requested; no podemos compararlo con tu perfil",
+    ],
+  ] as const)("%s for %s: %s", (languages, own, state, text) => {
+    const args = [
+      guide({ languages: [...languages] }),
+      [],
+      student({ languages: [...own] }),
+    ] as const;
+    expect(courseFit(...args).language.state).toBe(state);
+    expect(said(...args)[1]).toBe(text);
+  });
+});
+
+describe("a rule of the university is not a fact", () => {
+  it("says the fact, but no longer as a clash, when a rule admits it", () => {
+    const edition = guide({ periodNormalized: "anual" });
+    const fit = courseFit(edition, [], student(), { period: true });
+    expect(fit.period).toMatchObject({ state: "encaja", kind: "admitido" });
+    expect(fitText(fit, t)[0]).toBe(
+      "Dura todo el curso y tú vas solo en el primer semestre, pero una norma de tu universidad lo admite",
+    );
+    expect(clashes(fit)).toEqual([]);
+  });
+
+  it("has nothing to compare without a profile and still says the fact", () => {
+    const fit = courseFit(guide(), [], null);
+    expect([fit.state, ...fitText(fit, t)]).toEqual([
+      "no_consta",
+      "Se da en el primer semestre",
+      "En inglés",
+    ]);
+  });
+});
+
+describe("previous knowledge", () => {
+  const requirement = (section: string | null, text: string) =>
+    courseFit(guide(), [fact("section", text, { section })], student())
+      .requirements;
+
+  it.each([
+    ["Prerequisites", "Calculus 1.", "obligatorio"],
+    ["Required Previous Knowledge", "Operating systems.", "obligatorio"],
+    ["Recommended previous knowledge:", "Basic Python.", "recomendado"],
+    ["1.8. Requisitos previos", "Haber cursado Cálculo.", "obligatorio"],
+    ["Prerequisites", "None", "ninguno"],
+    ["Requisitos previos", "No hay.", "ninguno"],
+    ["Prerequisites", "Calculus is recommended.", "sin_precisar"],
+  ])("%s · %s: %s", (section, text, kind) => {
+    expect(requirement(section, text)).toEqual([{ kind, quote: text }]);
+  });
+
+  it.each([
+    [null, "Prerequisites: calculus"],
+    ["Learning outcomes", "Prerequisites are explained in class."],
+    ["Prerequisites for the degree of Master", "A bachelor."],
+    ["Credits and prerequisites", "6 ECTS"],
+  ])("says nothing under a heading that is not one: %s", (section, text) => {
+    expect(requirement(section, text)).toEqual([]);
+  });
+
+  it("cuts a long quote and marks the cut", () => {
+    const [long] = requirement(
+      "Prerequisites",
+      "Calculus and algebra. ".repeat(40),
+    );
+    expect(long?.quote.length).toBeLessThan(300);
+    expect(long?.quote).toMatch(/^Calculus and algebra\. .* \[…\]$/);
+  });
+
+  it("does not change whether the course fits (D49)", () => {
+    const facts = [
+      fact("section", "Operating systems.", {
+        section: "Required previous knowledge",
+      }),
+    ];
+    const fit = courseFit(guide(), facts, student());
+    expect(fit.state).toBe("encaja");
+    expect(clashes(fit)).toEqual([]);
+    expect(fitText(fit, t)[2]).toBe("Pide conocimientos previos");
+  });
+});
+
+describe("the quotes of the guide", () => {
+  it("takes each one from the guide of the course and the reviewed fragment", () => {
+    const facts = [
+      fact("period", "Spring", { id: "p1" }),
+      fact("period", "Autumn", { id: "p2" }),
+      fact("languages", "Norwegian", { extractionId: "other" }),
+      fact("languages", "English"),
+    ];
+    const fit = courseFit(
+      guide({ fieldFragmentRefs: { period: ["p2"] } }),
+      facts,
+      student(),
+    );
+    expect(fit.period.quote).toBe("Autumn");
+    expect(fit.language.quote).toBe("English");
+    expect(fit.href).toBe("https://guia.example/x");
+  });
+
+  it("has none when the guide does not say it", () => {
+    const fit = courseFit(
+      guide({ periodNormalized: "desconocido", languages: [] }),
+      [],
+      student(),
+    );
+    expect([fit.period.quote, fit.language.quote]).toEqual([null, null]);
+    expect(fit.state).toBe("no_consta");
+  });
+});
+
+it("one clash weighs more than what fits or is unknown", () => {
+  const fit = courseFit(
+    guide({ periodNormalized: "S2", languages: [] }),
+    [],
+    student(),
+  );
+  expect(fit.state).toBe("choca");
+  expect(clashes(fit)).toEqual(["period"]);
+});
