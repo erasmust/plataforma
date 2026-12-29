@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import glossary from "./academic-glossary.json" with { type: "json" };
 import type { AnalysisEditionInput } from "./analysis-types.ts";
 import {
   computeCosineSimilarity,
@@ -744,14 +745,21 @@ describe("candidate ranking — safety invariants", () => {
     "utf8",
   );
 
-  it("makes no network calls and imports nothing at runtime", () => {
+  it("makes no network calls and imports only static data at runtime", () => {
     expect(source).not.toMatch(/\bfetch\s*\(/);
     expect(source).not.toMatch(/XMLHttpRequest|WebSocket|node:http|node:net/);
     expect(source).not.toMatch(/Math\.random|Date\.now|new Date\(/);
-    const imports = source.match(/^import .*$/gm) ?? [];
-    for (const line of imports) {
-      expect(line.startsWith("import type ")).toBe(true);
-    }
+    // The full list is closed, including the JSON import attribute. Reject
+    // executable dependencies, dynamic imports and re-exports as well.
+    expect(
+      source.match(/^\s*import\b[^;]+;/gm)?.map((line) => line.trim()),
+    ).toEqual([
+      'import glossary from "./academic-glossary.json" with { type: "json" };',
+      'import type { AnalysisEditionInput } from "./analysis-types.ts";',
+    ]);
+    expect(source).not.toMatch(
+      /\b(?:import|require)\s*\(|export[^;]*\sfrom\s+["']/,
+    );
   });
 
   it("returns only edition identifiers and scores (no personal data)", () => {
@@ -782,4 +790,298 @@ describe("candidate ranking — safety invariants", () => {
     );
     expect(serialised).not.toMatch(/aprobad|convalidad|reconocid/i);
   });
+});
+
+describe("academic concepts across languages", () => {
+  const cases = [
+    [
+      "Análisis de algoritmos",
+      "Coste de ordenar secuencias con empates.",
+      "Algorithms",
+      "We count comparisons on shuffled cards.",
+    ],
+    [
+      "Aprendizaje automático",
+      "Ajustar árboles de decisión con muestras de flores.",
+      "Machine Learning",
+      "Decision trees predict petal colour.",
+    ],
+    [
+      "Bases de datos",
+      "Diseñar consultas sobre préstamos.",
+      "Databases",
+      "Build a library schema and join tables.",
+    ],
+    [
+      "Álgebra lineal",
+      "Autovalores de matrices triangulares.",
+      "Linear Algebra",
+      "Find eigenvalues from diagonal entries.",
+    ],
+    [
+      "Intervalos de confianza",
+      "Estimar el tamaño de una colonia.",
+      "Confidence Intervals",
+      "Bound an unknown population mean.",
+    ],
+    [
+      "Transferencia de calor",
+      "Medir la pérdida de energía en paredes.",
+      "Heat Transfer",
+      "A cooling plate warms the air.",
+    ],
+    [
+      "Señales",
+      "Calcular la respuesta en frecuencia de un sensor.",
+      "Signals",
+      "Plot frequency response curves for a microphone.",
+    ],
+    [
+      "Resistencia de materiales",
+      "Estudiar deformaciones en vigas.",
+      "Strength of Materials",
+      "Load a steel beam until it bends.",
+    ],
+    [
+      "Teoría de juegos",
+      "Estrategias para una subasta.",
+      "Game Theory",
+      "Bidders choose between sealed offers.",
+    ],
+    [
+      "Contabilidad de costes",
+      "Repartir gastos de fábrica.",
+      "Cost Accounting",
+      "Allocate overheads to workshops.",
+    ],
+    [
+      "Derecho del trabajo",
+      "Examinar despidos colectivos.",
+      "Labour Law",
+      "Assess protection against unfair dismissal.",
+    ],
+    [
+      "Trabajo social",
+      "Intervención en barrios urbanos.",
+      "Social Work",
+      "Design support for rural households.",
+    ],
+  ] as const;
+
+  it.each(cases)(
+    "puts %s first ahead of verbose decoys",
+    (title, contents, match, body) => {
+      const source = origin({ editionId: "o", code: "O", title, contents });
+      const destinations = [
+        edition({
+          editionId: "a",
+          code: "A",
+          title: "Workshop",
+          contents: (
+            "Objetivos y evaluación. The course gives an introduction. " +
+            contents +
+            " Escritura y lectura crítica de informes. "
+          ).repeat(12),
+        }),
+        edition({
+          editionId: "b",
+          code: "B",
+          title: "Survey",
+          contents: (
+            match +
+            " and a tour of astronomy, electronics, marketing and criminal law. "
+          ).repeat(20),
+        }),
+        edition({ editionId: "c", code: "C", title: match, contents: body }),
+      ];
+      const rank = (destinationEditions: AnalysisEditionInput[]) =>
+        rankCandidateEditions({
+          originEditions: [source],
+          destinationEditions,
+        });
+      const ranking = rank(destinations);
+      expectValidRanking(ranking);
+      expect(ranking[0]?.editionId).toBe("c");
+      expect(rank(destinations.reverse())).toEqual(ranking);
+    },
+  );
+});
+
+describe("glossary scoring invariants", () => {
+  function guide(title: string, contents = "", learningOutcomes = "") {
+    return edition({
+      editionId: title,
+      code: title,
+      title,
+      contents,
+      learningOutcomes,
+    });
+  }
+
+  it("keeps a short subject title ahead of a survey citing the syllabus", () => {
+    const source = guide(
+      "Análisis de algoritmos",
+      "Árboles de decisión y estructuras de datos. Estudiamos el coste de procedimientos para clasificar y ordenar listas. Programación dinámica y algoritmos de ordenación.",
+    );
+    const ranking = rankCandidateEditions({
+      originEditions: [source],
+      destinationEditions: [
+        guide(
+          "Seminar",
+          "A tour of algorithms, data structures, dynamic programming and sorting algorithms.",
+        ),
+        guide(
+          "Social Work",
+          "Política económica y datos sobre el coste de ordenar listas de inscritos. ".repeat(
+            20,
+          ),
+        ),
+        guide("Algorithms", "Comparison based sorting"),
+      ],
+    });
+    expect(ranking[0]?.editionId).toBe("Algorithms");
+  });
+
+  it.each([
+    ["APRENDIZAJE AUTOMÁTICO", "Machine-learning"],
+    ["bases de datos", "Basi di dati"],
+    ["SEÑALES", "Signaux"],
+    ["derecho del trabajo", "Arbeitsrecht"],
+    ["transferencia de calor", "Transferência de calor"],
+    ["sistemas operativos", "Systèmes d’exploitation"],
+    ["ley de los grandes números", "Gesetz der großen Zahlen"],
+  ])("matches %s to %s symmetrically", (es, translation) => {
+    const score = computeMultilingualLexicalSimilarity(es, translation);
+    expectUnitScore(score);
+    expect(score).toBeGreaterThan(0.6);
+    expect(computeMultilingualLexicalSimilarity(translation, es)).toBe(score);
+  });
+
+  it.each([
+    "Objetivos de la asignatura. Contenidos, resultados de aprendizaje y evaluación.",
+    "The course gives an introduction. Learning outcomes and assessment.",
+    "Il corso fornisce un’introduzione. Obiettivi e valutazione.",
+    "Le cours donne une introduction. Objectifs et évaluation.",
+    "Der Kurs gibt eine Einführung. Lernziele und Bewertung.",
+    "O curso oferece uma introdução. Objetivos e avaliação.",
+    "",
+    "   ",
+    "?!",
+  ])("does not score boilerplate or empty input: %s", (text) => {
+    expect(computeMultilingualLexicalSimilarity(text, text)).toBe(0);
+    expect(
+      computeMultilingualLexicalSimilarity(
+        `${text} Bases de datos`,
+        "Databases",
+      ),
+    ).toBe(computeMultilingualLexicalSimilarity("Bases de datos", "Databases"));
+  });
+
+  it("never joins separated terms or translates ambiguous fragments", () => {
+    const corpus = createCandidateRankingCorpus([
+      guide(
+        "red banco pie cola hilo ley derecho media actual sensible exit gift pan law net gas art",
+      ),
+      guide("subalgoritmos automatic learning", "machine", "learning"),
+      guide("machine. Learning", "bases con datos", "base de; datos"),
+      guide("regresión logística"),
+    ]);
+    expect([...corpus.conceptDocumentFrequency.keys()]).toEqual([
+      "logistic-regression",
+    ]);
+    expect(
+      computeMultilingualLexicalSimilarity(
+        "redes de computadores",
+        "computer networks",
+      ),
+    ).toBeGreaterThan(
+      computeMultilingualLexicalSimilarity(
+        "redes de computadores",
+        "social networks",
+      ),
+    );
+  });
+
+  it("counts a concept once per edition across aliases and favors the rarer subject", () => {
+    const source = guide("Señales y derecho del trabajo");
+    const common = guide("Signals");
+    const rare = guide("Labour law");
+    const catalogue = [
+      common,
+      rare,
+      guide("Signaux", "Señales, signals", "Signale"),
+      guide("Sinais"),
+      guide("Segnali"),
+    ];
+    const corpus = createCandidateRankingCorpus(catalogue);
+    expect(corpus.conceptDocumentFrequency.get("signals")).toBe(4);
+    expect(corpus.conceptDocumentFrequency.get("labor-law")).toBe(1);
+    const score = (
+      origin: AnalysisEditionInput,
+      destination: AnalysisEditionInput,
+    ) => computePairHybridScore({ origin, destination, corpus }).lexicalScore;
+    expect(score(source, rare)).toBeGreaterThan(score(source, common));
+    expect(score(source, rare)).toBe(score(rare, source));
+    expect(
+      rankCandidateEditions({
+        originEditions: [source],
+        destinationEditions: catalogue,
+      })[0]?.lexicalScore,
+    ).toBe(score(source, rare));
+  });
+
+  it("weights titles above incidental mentions in either body field and discounts padding", () => {
+    const source = guide("Señales");
+    const score = (destination: AnalysisEditionInput) =>
+      computePairHybridScore({ origin: source, destination }).lexicalScore;
+    expect(score(guide("Signals"))).toBeGreaterThan(
+      score(guide("", "Signals")),
+    );
+    expect(score(guide("", "Signals"))).toBe(score(guide("", "", "Signals")));
+    expect(score(guide("", "Signals"))).toBeGreaterThan(
+      score(guide("", `Signals ${"orchard ".repeat(500)}`)),
+    );
+  });
+
+  it("ranks 40 by 200 synthetic guides within five seconds", () => {
+    const subjects = Object.values(glossary);
+    const batch = (
+      size: number,
+      language: "es" | "en",
+      title: string,
+      body: string,
+    ) =>
+      Array.from({ length: size }, (_, i) => {
+        // Vary the vocabulary as well as the text length for each guide.
+        const topics = Array.from({ length: 60 }, (_, j) => {
+          const forms =
+            subjects[(i * 13 + j * 7) % subjects.length]?.[language];
+          return Array.isArray(forms) ? forms[0] : forms;
+        });
+        return guide(`${title} ${i}`, `${body} `.repeat(12), topics.join(". "));
+      });
+    const originEditions = batch(
+      40,
+      "es",
+      "Aprendizaje automático",
+      "Árboles de decisión y regresión lineal. Clasificamos series temporales con redes neuronales y validación cruzada.",
+    );
+    const destinationEditions = batch(
+      200,
+      "en",
+      "Machine learning",
+      "Feature selection, decision trees, random forests and linear regression. Compare time series with convolutional neural networks and cross validation.",
+    );
+    const start = performance.now();
+    const ranked = rankCandidateEditionsWithPairScores({
+      originEditions,
+      destinationEditions,
+    });
+    const elapsed = performance.now() - start;
+    expect(ranked).toHaveLength(200);
+    expect(
+      ranked.every((row) => row.pairScoresByOriginEditionId.size === 40),
+    ).toBe(true);
+    expect(elapsed).toBeLessThan(5000);
+  }, 10000);
 });
