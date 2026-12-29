@@ -537,6 +537,11 @@ describe("scrubPiiText (I1-06)", () => {
         "[nota]",
         "(Lunes)",
         "(despacho 3)",
+        "[a]",
+        "[horario_de_tutorias]",
+        "(device 3)",
+        "(mask)",
+        "[:]",
         "[1]",
       ])
         expect(
@@ -557,6 +562,7 @@ describe("scrubPiiText (I1-06)", () => {
     "Compara df.a @ df.at[0] con df.a @ df.lt(0).",
     "Usa self.q @ self.k.mT[0] y model.weight @ x.to(device).",
     "Usa model.weight @ input.to(device).",
+    'Usa model.weight @ input.to("mps") y x.w @ y.to("cuda:0").',
     "Usa model.weight @ inputs.to(torch.float32) y x.w @ batch.to('cuda').",
     "Python 3.2 at python.org, e.g. at uni.edu.",
     "Consulta la documentación at python.org.",

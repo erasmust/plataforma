@@ -77,16 +77,14 @@ const SPELLED_EMAIL_PATTERN = new RegExp(
 // («model.weight @ x.reshape»). After «arroba», a usual dot is enough.
 const EMAIL_ANY_ENDING = "[a-z]{2,63}(?![a-z0-9-])";
 // Between spaces, any country or a usual ending, whatever is stuck to it:
-// «.no[1]», «.at(tutoría)». It is code only when a method that reads as a
-// country gets an argument of code: «x.to(device)», «input.to(device)». One
-// letter or a zero is an index after a short name and a note after a longer
-// one: «df.at[i]», «ejemplo.at[a]». What is in doubt is taken as an address.
-// «x.mT» is a transpose, by its capital.
-const CODE_METHOD = String.raw`(?<=\.(?:to|lt|le|gt|ge|eq|ne|at|mm|mv|id|is|in|int))`;
-const CODE_ARGUMENT = String.raw`["']?(?:device|cuda|cpu|dtype|other|target|mask|tensor)\b|(?:self|torch|np|tf|jnp)\.|[a-z]+_[a-z]|:`;
-const CODE_INDEX = String.raw`(?:[a-z]|-?0(?:\.\d+)?)[ \t]*[)\],:]|[)\]]`;
-const CODE_CALL = String.raw`${CODE_METHOD}(?:(?=[(\[](?:${CODE_ARGUMENT}))|(?<![a-z0-9-]{5}\.[a-z]{2,3})(?=[(\[](?:${CODE_INDEX})))`;
-const EMAIL_LOOSE_ENDING = String.raw`\.(?!(?-i:mT))(?:[a-z]{2}|gov|int|mil|biz|name|mobi)(?![a-z0-9-])(?!${CODE_CALL})`;
+// «.no[1]», «.at(tutoría)», «.at[a]». The exceptions are a closed list, so
+// that no note can pass for code: a method that reads as a country with a
+// whole argument naming a device or a type, «input.to(device)», or with a zero
+// after a name of one or two letters, «df.at[0]». Anything else is taken as an
+// address. «x.mT» is a transpose, by its capital.
+const CODE_TARGET = String.raw`(?<=\.to)\(["']?(?:device|cpu|mps|(?:cuda|xpu)(?::\d+)?|(?:torch|np|jnp|tf)\.[a-z]+\d*)["']?[),]`;
+const CODE_ZERO = String.raw`(?<=(?<![a-z0-9-])[a-z]{1,2}\.(?:lt|le|gt|ge|eq|ne|at))[(\[]0[)\]]`;
+const EMAIL_LOOSE_ENDING = String.raw`\.(?!(?-i:mT))(?:[a-z]{2}|gov|int|mil|biz|name|mobi)(?![a-z0-9-])(?!${CODE_TARGET}|${CODE_ZERO})`;
 const LOOSE_EMAIL_PATTERN = new RegExp(
   String.raw`${EMAIL_START}(?:${EMAIL_DOTTED_NAME}(?:(?:@|[ \t\u00a0]{0,3}(?:[[({<][ \t\u00a0]{0,2}(?:at|arroba|@)[ \t\u00a0]{0,2}[\])}>]|[-_/](?:at|arroba)[-_/])[ \t\u00a0]{0,3}|[ \t\u00a0]{1,3}(?:arroba|at)[ \t\u00a0]{1,3}${EMAIL_PROSE})${EMAIL_LABELS}${EMAIL_DOT}${EMAIL_ANY_ENDING}|[ \t\u00a0]{0,3}@[ \t\u00a0]{0,3}${EMAIL_LABELS}(?:${EMAIL_WRITTEN_DOT}${EMAIL_ANY_ENDING}|${EMAIL_LOOSE_ENDING}))|[a-z0-9._%+-]{1,64}[ \t\u00a0]{1,3}arroba[ \t\u00a0]{1,3}${EMAIL_PROSE}${EMAIL_LABELS}(?:\.|${EMAIL_BRACKET_DOT})${EMAIL_ANY_ENDING})`,
   "gi",
