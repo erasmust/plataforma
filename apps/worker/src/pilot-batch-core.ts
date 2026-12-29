@@ -645,7 +645,8 @@ export function isRetryableFetchFailure(
   return (
     (attempt?.outcome === "failed" || attempt?.outcome === "retryable_error") &&
     attempt.errorCode !== "INVALID_GUIDE_PDF" &&
-    attempt.errorCode !== "GUIDE_TEXT_INDETERMINATE"
+    attempt.errorCode !== "GUIDE_TEXT_INDETERMINATE" &&
+    attempt.errorCode !== "GUIDE_TEXT_MISSING"
   );
 }
 
@@ -1693,6 +1694,42 @@ export async function inspectBatchGuides(input: {
   };
 }
 
+/** Guides already read whose last visit is older than `before`. */
+export type GuideRecheck = { before: Date; maxPerRun: number };
+
+/**
+ * Asks again for the guides that have gone longest without a visit. It only
+ * uses what new guides leave of the run. The fetcher keeps the known capture if
+ * the text is the same. Otherwise it stores another one, which waits for review.
+ */
+async function enqueueStaleGuides(
+  stale: { index: number; sourceId: string; visitedAt: string }[],
+  results: (ManifestGuideRef & EnqueueGuideOutcome)[],
+  limit: number,
+  options: { signal?: AbortSignal; jobPriority?: number },
+): Promise<void> {
+  const oldest = stale
+    .sort((a, b) => a.visitedAt.localeCompare(b.visitedAt))
+    .slice(0, Math.max(0, limit));
+  for (const { index, sourceId } of oldest) {
+    if (options.signal?.aborted) return;
+    const row = results[index];
+    if (!row) continue;
+    const queued = await enqueue(
+      sourceFetchJob,
+      { sourceId },
+      { priority: options.jobPriority },
+    );
+    results[index] = {
+      ...row,
+      action: "enqueue_fetch",
+      outcome: queued.enqueued ? "enqueued" : "duplicate",
+      refreshed: true,
+      fetchJobId: queued.enqueued ? queued.jobId : null,
+    };
+  }
+}
+
 export async function enqueueBatchGuides(input: {
   spec: PilotBatchConnectorSpec;
   guides: ManifestGuideRef[];
@@ -1704,6 +1741,7 @@ export async function enqueueBatchGuides(input: {
     allowPrivateAddresses: boolean;
     recoverAttemptId?: string;
     maxNewFetchesPerRun?: number;
+    recheck?: GuideRecheck;
     signal?: AbortSignal;
     jobPriority?: number;
   };
@@ -1731,6 +1769,8 @@ export async function enqueueBatchGuides(input: {
   >();
   const results: (ManifestGuideRef & EnqueueGuideOutcome)[] = [];
   let newFetchBudgetUsed = 0;
+  const { recheck } = input.options;
+  const stale: { index: number; sourceId: string; visitedAt: string }[] = [];
 
   for (const guide of input.guides) {
     if (input.options.signal?.aborted) break;
@@ -1827,6 +1867,18 @@ export async function enqueueBatchGuides(input: {
       action === "already_captured_and_extracted" ||
       action === "already_attempted"
     ) {
+      const visitedAt = state.lastAttempt?.attemptedAt;
+      if (
+        recheck &&
+        state.capture &&
+        visitedAt &&
+        new Date(visitedAt) < recheck.before
+      )
+        stale.push({
+          index: results.length,
+          sourceId: sourceRow.id,
+          visitedAt,
+        });
       results.push({
         ...guide,
         sourceId: sourceRow.id,
@@ -1950,6 +2002,17 @@ export async function enqueueBatchGuides(input: {
     });
   }
 
+  if (recheck)
+    await enqueueStaleGuides(
+      stale,
+      results,
+      Math.min(
+        recheck.maxPerRun,
+        (input.options.maxNewFetchesPerRun ?? Number.POSITIVE_INFINITY) -
+          newFetchBudgetUsed,
+      ),
+      input.options,
+    );
   return results;
 }
 
