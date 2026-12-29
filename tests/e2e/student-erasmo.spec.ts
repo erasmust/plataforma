@@ -358,6 +358,15 @@ test("has its button on every page, over none of its controls", async ({
 }) => {
   test.slow();
   await demoStudent(page);
+  // One analysis and one proposal, whatever their identifiers.
+  const details: string[] = [];
+  for (const section of ["/analisis", "/propuestas"]) {
+    await page.goto(`/estudiante${section}`);
+    const link = page.locator(`main a[href^="/estudiante${section}/"]`).first();
+    const href = await link.getAttribute("href");
+    details.push((href ?? "").replace("/estudiante", "").replace(/[?#].*/, ""));
+  }
+  expect(details.every((path) => path.length > 12)).toBe(true);
   for (const width of [1024, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     for (const path of [
@@ -374,6 +383,7 @@ test("has its button on every page, over none of its controls", async ({
       "/plazos",
       "/fuentes",
       "/contexto",
+      ...details,
     ]) {
       await page.goto(`/estudiante${path}`);
       await expect(opener(page)).toBeInViewport({ ratio: 1 });
