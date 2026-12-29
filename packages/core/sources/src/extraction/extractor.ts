@@ -1719,8 +1719,13 @@ export async function extractDocument(
     pdfCellTables: undefined,
   });
   if (!visual.fields.contents) return visual;
-  const byCell = await extractInOrder(input, profile);
-  return onlyReordersContents(visual, byCell) ? byCell : visual;
+  try {
+    const byCell = await extractInOrder(input, profile);
+    return onlyReordersContents(visual, byCell) ? byCell : visual;
+  } catch {
+    // The second reading is optional. The first one is already valid.
+    return visual;
+  }
 }
 
 /**
