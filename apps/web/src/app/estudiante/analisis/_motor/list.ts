@@ -76,9 +76,9 @@ function statusOf(a: Analysis, selection: SavedSelection | null): ListStatus {
     completed: "completado",
   };
   const status = byStatus[a.status];
-  if (status !== "completado") return status;
+  if (status !== "completado" && status !== "a_revisar") return status;
   if (selection && isOutdated(a, selection)) return "anterior";
-  return a.isPartial ? "parcial" : status;
+  return status === "completado" && a.isPartial ? "parcial" : status;
 }
 
 /** The latest analysis of each destination (newest, then highest id). */
