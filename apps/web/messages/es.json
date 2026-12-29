@@ -1529,8 +1529,8 @@
   },
   "StudentMotorChanges": {
     "bandTitle": "Algo ha cambiado desde el análisis",
-    "bandOwn": "Has guardado cambios en tus asignaturas o en tu perfil después de este análisis.",
-    "bandOwnBody": "Lo que ves aquí es de antes del cambio y no se puede añadir a la propuesta. Pulsa «Volver a analizar» para verlo con tus datos de hoy.",
+    "bandOwn": "Has guardado tus asignaturas o tu perfil después de este análisis.",
+    "bandOwnBody": "Lo que ves aquí es de antes y no se puede añadir a la propuesta. Pulsa «Volver a analizar» para verlo con tus datos de hoy.",
     "bandGuide": "{side, select, origen {La guía de {course}, de tu universidad, cambió el {date}.} other {La guía de {course}, de {institution}, cambió el {date}.}}",
     "bandGuideUnknown": "Una guía que usó el análisis cambió el {date}.",
     "bandRule": "Una norma de tu centro cambió el {date}.",
