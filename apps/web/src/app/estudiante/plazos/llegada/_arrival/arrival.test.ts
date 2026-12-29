@@ -9,7 +9,6 @@ import {
   keyDates,
   matchDestination,
   nextDay,
-  portalHref,
   sourcesToReread,
 } from "./arrival";
 import {
@@ -25,11 +24,16 @@ import {
   deskHours,
   dueDay,
   isDay,
+  keysBefore,
   nightsWithoutHousing,
   tripWarnings,
+  withoutKeys,
 } from "./trip";
 
 const TODAY = "2026-12-29";
+/** The desk as the page gives it: with the last day its hours hold. */
+const known = (destination: Destination, until: string) =>
+  destination.housing.desk ? { ...destination.housing.desk, until } : null;
 const place = (id: string): Destination => {
   const found = arrivalData.destinations.find((d) => d.id === id);
   if (!found) throw new Error(id);
@@ -297,7 +301,7 @@ describe("M6-35 · nights without a room", () => {
   });
 
   it("takes the hours of the key desk from the source, holidays included", () => {
-    const desk = bergen.housing.desk ?? null;
+    const desk = known(bergen, "2027-01-31");
     const keys = (day: string, time: string, from = desk) =>
       tripWarnings({ day, time, housing: "2026-12-20" }, null, (on) =>
         deskHours(from, on),
@@ -316,6 +320,16 @@ describe("M6-35 · nights without a room", () => {
       { kind: "keysOutside" },
     ]);
     expect(keys("2026-12-25", "12:00")).toEqual([{ kind: "keysClosed" }]);
+    // A closed desk matters before the hour is known.
+    expect(
+      tripWarnings(
+        { day: "2026-12-25", time: null, housing: "2026-12-20" },
+        null,
+        (on) => deskHours(desk, on),
+      ),
+    ).toEqual([{ kind: "keysClosed" }]);
+    // The hours were read for this winter: they say nothing of August.
+    expect(keys("2027-08-02", "12:00")).toEqual([{ kind: "keysUnknown" }]);
     // No source, no hour of our own.
     expect(keys("2027-01-01", "12:00", null)).toEqual([
       { kind: "keysUnknown" },
@@ -326,6 +340,32 @@ describe("M6-35 · nights without a room", () => {
     expect(nightsWithoutHousing({ ...trip, housing: "" })).toEqual([]);
     expect(nightsWithoutHousing({ ...trip, day: "2027-02-31" })).toEqual([]);
     expect(isDay("2027-02-31")).toBe(false);
+  });
+
+  it("does not call solved a night whose keys nobody hands over", () => {
+    const at = (day: string, time: string | null) =>
+      withoutKeys(
+        tripWarnings({ day, time, housing: "2026-12-20" }, null, (on) =>
+          deskHours(known(bergen, "2027-01-31"), on),
+        ),
+      );
+    expect(at("2026-12-25", null)).toBe(true);
+    expect(at("2027-01-01", "19:45")).toBe(true);
+    expect(at("2027-01-01", "12:00")).toBe(false);
+  });
+
+  it("looks for the last day with keys when the eve falls on a Sunday", () => {
+    // 28 February 2027 is a Sunday; the desk of the AGH opens on working days.
+    const desk = known(krakow, "2027-06-30");
+    expect(deskHours(desk, "2027-02-28")).toBe("closed");
+    expect(keysBefore(desk, "2027-02-28", null)).toEqual({ day: "2027-02-26" });
+    expect(keysBefore(desk, "2027-02-28", "2027-02-27")).toEqual({ day: null });
+    expect(keysBefore(desk, "2027-02-26", null)).toBeNull();
+    expect(keysBefore(null, "2027-02-28", null)).toBeNull();
+    // In September each day has its own hours, and Saturday 26 has none.
+    expect(deskHours(desk, "2026-09-26")).toBe("closed");
+    expect(deskHours(desk, "2026-09-27")).toMatchObject({ open: "12:00" });
+    expect(deskHours(desk, "2026-09-10")).toBeNull();
   });
 
   it("dates each formality from the arrival", () => {
@@ -362,6 +402,15 @@ describe("M6-35 · what booking today would mean", () => {
         expired: true,
       });
     expect(today("2027-06-25")).toMatchObject({ kind: "bound" });
+  });
+
+  it("does not give a whole course the end of the autumn contract", () => {
+    const after = (wholeCourse: boolean) =>
+      housingDates(arrivalData, bergen, "2027-28", "S1", TODAY, wholeCourse)
+        .cancellation?.after.text;
+    expect(after(false)).toContain("31 de diciembre");
+    expect(after(true)).toContain("al menos cinco meses");
+    expect(after(true)).not.toContain("diciembre");
   });
 
   it("asks who is not admitted to cancel in time too", () => {
@@ -476,21 +525,9 @@ describe("M6-35 · portals and formalities", () => {
       const { yours, longer, shorter } = formalityGroups(norway, planned);
       return [yours, longer, shorter].map((g) => g.map((f) => f.semesters));
     };
-    expect(stays(1)).toEqual([[1, undefined, undefined], [2, 3], []]);
-    expect(stays(2)).toEqual([[2, undefined, undefined], [3], [1]]);
-    expect(stays(null)).toEqual([[1, 2, undefined, 3, undefined], [], []]);
-  });
-
-  it("only sends dates to a portal that filters by them", () => {
-    const stay = { start: "2027-09-10", end: "2028-02-04" };
-    const [ha] = krakow.portals;
-    const [finn] = bergen.portals;
-    if (!ha || !finn) throw new Error("no portals");
-    expect(portalHref(ha, stay)).toBe(
-      "https://housinganywhere.com/s/Krakow--Poland?startDate=2027-09-10&endDate=2028-02-04",
-    );
-    expect(portalHref(ha, null)).toBe(ha.url);
-    expect(portalHref(finn, stay)).toBe(finn.url);
+    expect(stays(1)).toEqual([[1, undefined, undefined], [2, 2, 3], []]);
+    expect(stays(2)).toEqual([[2, 2, undefined, undefined], [3], [1]]);
+    expect(stays(null)).toEqual([[1, 2, 2, undefined, 3, undefined], [], []]);
   });
 
   it("covers both nationality cases of every country, or says what is missing", () => {
@@ -502,7 +539,7 @@ describe("M6-35 · portals and formalities", () => {
     const stays = arrivalData.countries.NO?.formalities
       .filter((f) => f.audience === "eu" && f.topic === "registration")
       .map((f) => f.semesters);
-    expect(stays).toEqual([1, 2, undefined]);
+    expect(stays).toEqual([1, 2, 2, undefined]);
   });
 });
 

@@ -29,6 +29,7 @@ export type Fact = {
 export type MilestoneKind =
   | "officialStart"
   | "welcome"
+  | "facultyMeeting"
   | "enrolment"
   | "lectures"
   | "exams"
@@ -74,16 +75,27 @@ export type HousingCancellation = HousingTerm & {
   before: Fact;
   steps: Fact[];
   after: Fact;
+  /** For a whole course, when its contract is not the one of the term. */
+  afterWholeYear?: Fact;
 };
 
-/** Where the keys are handed over: `days` go from 1, Monday, to 7. */
-export type KeyDesk = Fact & {
+/**
+ * When keys are handed over, as a source that `arrival` also quotes gives it:
+ * `days` go from 1, Monday, to 7. A day without hours has no known hand-over.
+ */
+export type KeyDesk = {
+  source: string;
+  /** First day of the weekly hours; before it, only the days of `except`. */
+  since?: string;
   hours: { days: number[]; open: string; close: string }[];
   except: ({ from: string; to: string } & (
     | { open: string; close: string }
     | { closed: true }
   ))[];
 };
+
+/** With a period, only for who arrives then. */
+type PeriodFact = Fact & { period?: ArrivalPeriod };
 
 export type Housing = {
   name: string;
@@ -92,9 +104,8 @@ export type Housing = {
   windows: HousingWindow[];
   contracts: HousingContract[];
   cancellation: HousingCancellation[];
-  commitments: Fact[];
-  /** With a period, only for who arrives then. */
-  arrival: (Fact & { period?: ArrivalPeriod })[];
+  commitments: PeriodFact[];
+  arrival: PeriodFact[];
   desk?: KeyDesk;
   missing: string[];
 };
@@ -102,11 +113,10 @@ export type Housing = {
 export type Portal = {
   name: string;
   url: string;
-  datesQuery?: string;
-  filters: ("city" | "dates")[];
+  /** The university that lists it: we do not choose portals. */
+  listed: Fact;
   /** Null: what it charges could not be checked. */
   cost: Fact | null;
-  note: Fact | null;
 };
 
 export type Channel = Fact & {
@@ -140,8 +150,9 @@ export type Destination = {
   semesters: Semester[];
   missing: string[];
   housing: Housing;
+  /** What the university calls obligatory without giving it a day. */
+  mandatory?: Fact;
   portals: Portal[];
-  privateRental: Fact[];
   community: Channel[];
 };
 
@@ -297,6 +308,7 @@ export function arrivalDataProblems(input: unknown): string[] {
         oneOf(`${on}.kind`, m.kind, [
           "officialStart",
           "welcome",
+          "facultyMeeting",
           "enrolment",
           "lectures",
           "exams",
@@ -342,15 +354,20 @@ export function arrivalDataProblems(input: unknown): string[] {
       if (!c.steps?.length) fail(at, "cancellation without its steps");
       list(`${at}.steps`, c.steps, fact);
       fact(c.after, `${at}.after`);
+      if (c.afterWholeYear) fact(c.afterWholeYear, `${at}.afterWholeYear`);
     });
-    list(`${housing}.commitments`, h?.commitments, fact);
-    list(`${housing}.arrival`, h?.arrival, (f, at) => {
+    const ofPeriod = (f: PeriodFact, at: string) => {
       fact(f, at);
       if (f.period) period(f.period, at);
-    });
+    };
+    list(`${housing}.commitments`, h?.commitments, ofPeriod);
+    list(`${housing}.arrival`, h?.arrival, ofPeriod);
     if (h?.desk) {
       const at = `${housing}.desk`;
-      fact(h.desk, at);
+      if (!h.arrival?.some((f) => f.source === h.desk?.source))
+        fail(at, "hours that no fact quotes");
+      if (h.desk.since !== undefined && !realDay(h.desk.since))
+        fail(at, "not a day");
       const span = (v: { open: string; close: string }, on: string) => {
         if (!TIME.test(v.open) || !TIME.test(v.close) || v.close <= v.open)
           fail(on, "not opening hours");
@@ -370,16 +387,10 @@ export function arrivalDataProblems(input: unknown): string[] {
     list(`${where}.portals`, d.portals, (p, at) => {
       text(`${at}.name`, p.name);
       https(`${at}.url`, p.url);
-      list(`${at}.filters`, p.filters, (f, on) => {
-        oneOf(on, f, ["city", "dates"]);
-      });
-      const dated = /\{start\}.*\{end\}/.test(p.datesQuery ?? "");
-      if (p.filters?.includes("dates") !== dated)
-        fail(at, "date filter without its address");
+      fact(p.listed, `${at}.listed`);
       if (p.cost) fact(p.cost, `${at}.cost`);
-      if (p.note) fact(p.note, `${at}.note`);
     });
-    list(`${where}.privateRental`, d.privateRental, fact);
+    if (d.mandatory) fact(d.mandatory, `${where}.mandatory`);
     list(`${where}.community`, d.community, (c, at) => {
       fact(c, at);
       text(`${at}.name`, c.name);

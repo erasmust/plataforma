@@ -5,7 +5,7 @@ import { publicSourceLink } from "../../../../equipo/source-link";
 import { link } from "../../event-detail";
 import { daysBetween } from "../../timeline";
 import { fullDay, weekday } from "../../wording";
-import { formalityGroups, isCurrent, portalHref } from "./arrival";
+import { formalityGroups, isCurrent } from "./arrival";
 import {
   arrivalData,
   type Fact,
@@ -175,7 +175,16 @@ function WindowAnswer({ a }: { a: KnownArrival }) {
           w.earliest
             ? t("whyBetween", { from: dated(w.earliest), activity })
             : t(w.housingExpired ? "whyByExpired" : "whyBy", { activity })
-        }${w.undatedWelcome ? ` ${t("undatedWelcome")}` : ""} ${t("keysFirst")}`,
+        }${w.undatedWelcome ? ` ${t("undatedWelcome")}` : ""} ${
+          !a.keys
+            ? t("keysFirst")
+            : a.keys.day
+              ? t("keysEarlier", {
+                  latest: dated(w.latest),
+                  day: dated(a.keys.day),
+                })
+              : t("keysNone", { latest: dated(w.latest) })
+        }`,
       );
     }
   }
@@ -283,19 +292,26 @@ export function DatesSection({ a }: { a: KnownArrival }) {
       key: "firstMandatory",
       facts: firstMandatory?.attendanceFact
         ? [firstMandatory, firstMandatory.attendanceFact]
-        : [],
+        : destination.mandatory
+          ? [destination.mandatory]
+          : [],
       children: (
         <DateRow
           label={t("firstMandatory")}
-          {...(firstMandatory ? { day: dayOf(firstMandatory) } : {})}
+          {...(firstMandatory
+            ? { day: dayOf(firstMandatory) }
+            : destination.mandatory
+              ? { day: t("noDay") }
+              : {})}
         >
           {firstMandatory
             ? `${firstMandatory.text} ${firstMandatory.attendanceFact?.text ?? ""}`
-            : t(
+            : (destination.mandatory?.text ??
+              t(
                 firstActivity?.attendance === "optional"
                   ? "noMandatoryOptional"
                   : "noMandatory",
-              )}
+              ))}
         </DateRow>
       ),
     },
@@ -323,7 +339,11 @@ export function DatesSection({ a }: { a: KnownArrival }) {
                   ? t("datesMandatory", {
                       date: dayAndMonth(firstMandatory.from),
                     })
-                  : t("datesNoMandatory"),
+                  : t(
+                      destination.mandatory
+                        ? "datesMandatoryUndated"
+                        : "datesNoMandatory",
+                    ),
               ].join(" ")
       }
     >
@@ -370,6 +390,11 @@ function Decisions({ a }: { a: LoadedArrival }) {
     </ul>
   );
 }
+
+const ofPeriod = <T extends { period?: string }>(
+  facts: readonly T[],
+  period: string,
+) => facts.filter((f) => !f.period || f.period === period);
 
 /** What booking today would mean, then what the residence binds one to. */
 function useBookingRows(a: KnownArrival): SourcedRow[] {
@@ -437,7 +462,7 @@ function useBookingRows(a: KnownArrival): SourcedRow[] {
   const later = b.kind === "notYet" ? cancellation : null;
   return [
     ...rows,
-    ...commitments.map(plain),
+    ...ofPeriod(commitments, a.period).map(plain),
     ...(later
       ? [
           row(
@@ -481,61 +506,28 @@ function Advice({ children }: { children: ReactNode }) {
   );
 }
 
-function PortalRow({
-  portal,
-  stay,
-}: {
-  portal: Portal;
-  stay: { start: string; end: string } | null;
-}) {
+function PortalRow({ portal }: { portal: Portal }) {
   const t = useTranslations("StudentArrival");
-  const byDates = portal.filters.includes("dates");
   return (
     <>
-      <p className="flex flex-wrap gap-x-2">
-        <strong className="font-semibold">{portal.name}</strong>
-        <span className="text-muted-foreground">
-          {t(byDates ? (stay ? "cityDates" : "cityNoDates") : "city")}
-        </span>
-      </p>
+      <p className="font-semibold">{portal.name}</p>
       <p className="text-pretty">
-        {portal.cost?.text ?? t("costUnknown")} {portal.note?.text}
+        {portal.listed.text} {portal.cost?.text ?? t("costUnknown")}
       </p>
-      <Outside href={portalHref(portal, stay)}>
+      <Outside href={portal.url}>
         {t("goPortal", { name: portal.name })}
       </Outside>
     </>
   );
 }
 
-/** The stay ends with the exams; without them, with the semester. */
-const stayEnd = (milestones: readonly Milestone[]) => {
-  const exams = milestones.find((m) => m.kind === "exams");
-  return (
-    exams?.to ?? milestones.find((m) => m.kind === "officialEnd")?.from ?? null
-  );
-};
-
 export function HousingSection({ a }: { a: KnownArrival }) {
   const t = useTranslations("StudentArrival");
   const { destination, today } = a;
   const { housing: h } = destination;
   const { apply, cancellation, confirm, contract, reference } = a.housing;
-  // A whole course ends with its second semester, if it is published.
-  const last = a.wholeYear
-    ? a.later
-    : a.choice.state === "published"
-      ? a.choice.semester
-      : null;
-  const end = last ? stayEnd(last.milestones) : null;
-  const start =
-    a.window.state === "window" ? (a.window.earliest ?? a.window.latest) : null;
-  const stay = start && end ? { start, end } : null;
   const year = course(a.academicYear);
-  const keys = [
-    ...h.arrival.filter((f) => !f.period || f.period === a.period),
-    ...(h.desk ? [h.desk] : []),
-  ];
+  const keys = ofPeriod(h.arrival, a.period);
   const applying: SourcedRow = {
     key: "apply",
     facts: apply ? [apply] : reference ? [reference.fact] : [],
@@ -644,16 +636,10 @@ export function HousingSection({ a }: { a: KnownArrival }) {
             today={today}
             rows={destination.portals.map((p) => ({
               key: p.name,
-              facts: [p.cost, p.note].filter((f) => f !== null),
-              children: <PortalRow portal={p} stay={stay} />,
+              facts: p.cost ? [p.listed, p.cost] : [p.listed],
+              children: <PortalRow portal={p} />,
             }))}
           />
-        </div>
-      ) : null}
-      {destination.privateRental.length ? (
-        <div>
-          <h3 className="mb-2 text-base font-semibold">{t("privateRental")}</h3>
-          <FactList facts={destination.privateRental} today={today} />
         </div>
       ) : null}
       <Fraud today={today} />

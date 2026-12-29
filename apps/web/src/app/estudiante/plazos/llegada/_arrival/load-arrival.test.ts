@@ -150,6 +150,13 @@ describe("M6-35 · arrival reads", () => {
       "bergen-uib-2026-27-S2-officialEnd",
       "2027-06-20",
     ]);
+    // The welcome of January is for who arrives then.
+    expect(days.map(([id]) => id)).not.toContain(
+      "bergen-uib-2026-27-S2-welcome",
+    );
+    expect(a.booking).toMatchObject({
+      after: { text: expect.stringContaining("al menos cinco meses") },
+    });
     planned("S1");
     expect(await known()).toMatchObject({ later: null, next: null });
   });
@@ -188,6 +195,13 @@ describe("M6-35 · arrival reads", () => {
         period,
       ).toEqual(cases === 2 ? [true, true] : [false, false]);
     }
+  });
+
+  it("keeps the welcome and the faculty meeting of who arrives in January", async () => {
+    planned("S2");
+    const days = calendarEvents(copy, await known()).map((e) => e.id);
+    expect(days).toContain("bergen-uib-2026-27-S2-welcome");
+    expect(days).toContain("bergen-uib-2026-27-S2-facultyMeeting");
   });
 
   it("does not contradict itself when its sources expire", async () => {

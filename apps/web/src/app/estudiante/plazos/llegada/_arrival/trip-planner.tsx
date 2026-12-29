@@ -5,14 +5,15 @@ import { useId, useState } from "react";
 import { Button } from "../../../../../components/ui/button";
 import { Input } from "../../../../../components/ui/input";
 import { fullDay, weekday } from "../../wording";
-import type { KeyDesk } from "./arrival-data";
 import { type CalendarEvent, calendarFile } from "./calendar-file";
 import {
   deskHours,
   dueDay,
   isDay,
+  type KnownDesk,
   nightsWithoutHousing,
   tripWarnings,
+  withoutKeys,
 } from "./trip";
 
 /** A cited deadline that has no day until there is an arrival. */
@@ -43,7 +44,7 @@ export function TripPlanner({
   activity: string | null;
   housingStart: string | null;
   /** Where the keys are given, only while its source holds. */
-  desk: KeyDesk | null;
+  desk: KnownDesk | null;
   events: CalendarEvent[];
   deadlines: TripDeadline[];
 }) {
@@ -168,6 +169,10 @@ export function TripPlanner({
               </p>
             ) : null}
           </div>
+        ) : withoutKeys(warnings) ? (
+          <p className="rounded-md border border-status-conditional-border bg-status-conditional-bg px-3.5 py-3 text-base font-semibold text-status-conditional">
+            {t("noKeys")}
+          </p>
         ) : (
           <p className="rounded-md bg-accent-soft px-3.5 py-3 text-base font-semibold">
             {t("none")}

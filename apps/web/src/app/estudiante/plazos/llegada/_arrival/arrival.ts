@@ -10,7 +10,6 @@ import {
   type HousingContract,
   type HousingWindow,
   type Milestone,
-  type Portal,
   type Semester,
   type YearlyDay,
 } from "./arrival-data";
@@ -138,6 +137,8 @@ export function housingDates(
   academicYear: string,
   period: ArrivalPeriod,
   today: string,
+  /** Unless the stay is known to be one semester, do not promise its end. */
+  wholeCourse = false,
 ): HousingDates {
   const { housing } = destination;
   const on = (value: YearlyDay) => yearlyDate(academicYear, value);
@@ -155,7 +156,11 @@ export function housingDates(
     return { ...w, from, to, state, expired: expired(w) };
   };
   const contract = housing.contracts.find(here);
-  const cancellation = housing.cancellation.find(here);
+  const terms = housing.cancellation.find(here);
+  const cancellation = terms && {
+    ...terms,
+    after: (wholeCourse && terms.afterWholeYear) || terms.after,
+  };
   const apply = windowOf("apply");
   const last = housing.windows
     .flatMap((w) =>
@@ -349,16 +354,4 @@ export function formalityGroups(country: Country, planned: 1 | 2 | null) {
             : "shorter"
     ].push(f);
   return groups;
-}
-
-/** Address of a portal, with the stay only where the portal understands it. */
-export function portalHref(
-  portal: Portal,
-  stay: { start: string; end: string } | null,
-): string {
-  if (!portal.datesQuery || !stay || stay.end <= stay.start) return portal.url;
-  const query = portal.datesQuery
-    .replace("{start}", stay.start)
-    .replace("{end}", stay.end);
-  return `${portal.url}${portal.url.includes("?") ? "&" : "?"}${query}`;
 }

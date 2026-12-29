@@ -17,12 +17,19 @@ import {
   bookingToday,
   chooseSemester,
   housingDates,
-  isCurrent,
   keyDates,
   matchDestination,
   nextDay,
 } from "./arrival";
-import { type ArrivalPeriod, arrivalData } from "./arrival-data";
+import {
+  type ArrivalPeriod,
+  arrivalData,
+  type MilestoneKind,
+} from "./arrival-data";
+import { keysBefore } from "./trip";
+
+/** Held for who has just arrived, not for who is already there. */
+const NEWCOMERS: readonly MilestoneKind[] = ["welcome", "facultyMeeting"];
 
 /** An academic decision that is still open, from what the student has here. */
 export type OpenDecision =
@@ -135,26 +142,43 @@ export async function loadArrival(
     academicYear,
     period,
     today,
+    period === "S1" && base.stay !== 1,
   );
   // A whole course goes on: its second semester counts, if it is published.
   const following = base.wholeYear
     ? chooseSemester(destination, academicYear, "S2")
     : null;
-  const later = following?.state === "published" ? following.semester : null;
-  const { desk } = destination.housing;
+  const later =
+    following?.state === "published"
+      ? {
+          ...following.semester,
+          milestones: following.semester.milestones.filter(
+            (m) => !NEWCOMERS.includes(m.kind),
+          ),
+        }
+      : null;
+  const window = arrivalWindow({
+    choice,
+    data: arrivalData,
+    contract: housing.contract,
+    today,
+  });
+  const hours = destination.housing.desk;
+  const until = hours && arrivalData.sources[hours.source]?.reviewBy;
+  const desk = hours && until && today <= until ? { ...hours, until } : null;
   return {
     ...base,
     destination,
     choice,
     later,
-    desk: desk && isCurrent(arrivalData, desk, today) ? desk : null,
+    desk,
+    /** The last day to arrive has no keys: which one before it does. */
+    keys:
+      window.state === "window"
+        ? keysBefore(desk, window.latest, window.earliest)
+        : null,
     dates: choice.state === "none" ? null : keyDates(choice.semester),
-    window: arrivalWindow({
-      choice,
-      data: arrivalData,
-      contract: housing.contract,
-      today,
-    }),
+    window,
     housing,
     booking: bookingToday(housing),
     next: nextDay({

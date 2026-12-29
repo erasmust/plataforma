@@ -55,16 +55,42 @@ export function nightsWithoutHousing({ day, time, housing }: Trip): string[] {
   return nights;
 }
 
-/** When keys are given that day, as published; null where nobody says it. */
+/** With the last day its hours hold: they say nothing of an arrival later on. */
+export type KnownDesk = KeyDesk & { until: string };
+
+/**
+ * When keys are given that day, as published; "closed" when that day is left
+ * out of the published hours, and null when they do not reach it.
+ */
 export function deskHours(
-  desk: KeyDesk | null,
+  desk: KnownDesk | null,
   day: string,
 ): { open: string; close: string } | "closed" | null {
-  if (!desk) return null;
+  if (!desk || day > desk.until) return null;
   const special = desk.except.find((e) => e.from <= day && day <= e.to);
   if (special) return "closed" in special ? "closed" : special;
+  if (desk.since && day < desk.since) return null;
   const weekday = new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
   return desk.hours.find((h) => h.days.includes(weekday)) ?? "closed";
+}
+
+/**
+ * Arriving on `latest` may be too late for the keys: then, the last day before
+ * it when they are given, if there is one. Null when there is nothing to say.
+ */
+export function keysBefore(
+  desk: KnownDesk | null,
+  latest: string,
+  earliest: string | null,
+): { day: string | null } | null {
+  if (deskHours(desk, latest) !== "closed") return null;
+  const first = earliest ?? addDays(latest, -7);
+  for (let day = addDays(latest, -1); day >= first; day = addDays(day, -1)) {
+    const hours = deskHours(desk, day);
+    if (hours === null) break;
+    if (hours !== "closed") return { day };
+  }
+  return { day: null };
 }
 
 type Opening = { open: string; close: string };
@@ -89,25 +115,28 @@ export function tripWarnings(
   if (activity && housing > activity)
     warnings.push({ kind: "housingAfterActivity" });
   // The key is collected on arrival only if the room is already yours.
-  if (day >= housing && time) {
-    const hours = hoursOn(day);
+  if (day < housing) return warnings;
+  const hours = hoursOn(day);
+  if (hours === "closed") warnings.push({ kind: "keysClosed" });
+  else if (time)
     warnings.push(
-      hours === null
-        ? { kind: "keysUnknown" }
-        : hours === "closed"
-          ? { kind: "keysClosed" }
-          : {
-              kind:
-                time < hours.open || time >= hours.close
-                  ? "keysOutside"
-                  : "keysHours",
-              open: hours.open,
-              close: hours.close,
-            },
+      hours
+        ? {
+            kind:
+              time < hours.open || time >= hours.close
+                ? "keysOutside"
+                : "keysHours",
+            open: hours.open,
+            close: hours.close,
+          }
+        : { kind: "keysUnknown" },
     );
-  }
   return warnings;
 }
+
+/** The room is theirs that night, but nobody may be there to open it. */
+export const withoutKeys = (warnings: readonly TripWarning[]) =>
+  warnings.some((w) => w.kind === "keysClosed" || w.kind === "keysOutside");
 
 export const dueDay = (
   arrival: string,
