@@ -526,7 +526,12 @@ test.describe("study plan (M6-25)", () => {
       "Era «Recomendada» en un análisis que ya no está al día.",
     );
     await expectNoAxeViolations(page);
-    await page.getByRole("button", { name: "Copiar la tabla" }).click();
+    await page
+      .getByRole("button", {
+        name: "Copiar la tabla",
+        exact: true,
+      })
+      .click();
     await expect(page.getByText("Copiada.")).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain("Desactualizada");
@@ -623,11 +628,43 @@ test.describe("study plan (M6-25)", () => {
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await page.getByRole("button", { name: "Copiar la tabla" }).click();
+    await page
+      .getByRole("button", {
+        name: "Copiar la tabla",
+        exact: true,
+      })
+      .click();
     await expect(page.getByText("Copiada.")).toBeVisible();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toMatch(/^NO OFICIAL/);
     expect(copied).toContain("Sistemi Operativi");
+
+    // The same in the order of the learning agreement (M6-31).
+    await page.getByText("Tablas A y B para el acuerdo").click();
+    const tableA = page.getByRole("table", {
+      name: "Tabla A · Lo que cursaría en Bolonia (demostración)",
+    });
+    const tableB = page.getByRole("table", { name: /^Tabla B · Asignaturas/ });
+    await expect(tableA).toContainText("Sistemi Operativi");
+    await expect(tableB).toContainText("Sistemas Operativos");
+    await expect(
+      page.getByRole("heading", { name: /^Faltan? (por )?cerrar/ }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expectNoAxeViolations(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("button", { name: "Copiar la tabla A" }).click();
+    await expect(page.getByText("Copiada.")).toHaveCount(2);
+    const agreement = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      const read = async (type: string) =>
+        (await item?.getType(type))?.text() ?? "";
+      return [await read("text/plain"), await read("text/html")];
+    });
+    expect(agreement[0]).toMatch(/^NO OFICIAL/);
+    expect(agreement[0]).toMatch(/\tSistemi Operativi\t/);
+    expect(agreement[1]).toContain("<td>Sistemi Operativi</td>");
 
     // What is still out leads to that course in the plan.
     await expect(

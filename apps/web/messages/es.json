@@ -2415,6 +2415,22 @@
     "sin_asignaturasAction": "Elegir asignaturas",
     "courseTaken": "Ya está en otra unión: se juntarán y quedarán sin evaluar."
   },
+  "StudentAgreementTables": {
+    "label": "Tablas A y B para el acuerdo",
+    "note": "En el orden del formulario del acuerdo de aprendizaje, para copiarlas",
+    "decides": "Borrador para preparar el acuerdo. La universidad decide.",
+    "titleA": "Tabla A · Lo que cursaría en {institution}",
+    "titleB": "Tabla B · Asignaturas de {institution}",
+    "code": "Código",
+    "course": "Asignatura",
+    "semester": "Semestre",
+    "credits": "Créditos",
+    "period": "{value, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {No consta}}",
+    "copy": "Copiar la tabla {table}",
+    "outdated": "Desactualizada",
+    "openTitle": "{count, plural, one {Falta cerrar una equivalencia} other {Faltan por cerrar # equivalencias}}",
+    "openRow": "{origin} por {destination}: {status}."
+  },
   "StudentProposalPaper": {
     "label": "Tu propuesta",
     "aside": "Estado de la propuesta",
