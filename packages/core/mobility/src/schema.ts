@@ -130,6 +130,9 @@ export const savedOffer = mobility.table(
     academicYear: text("academic_year").notNull(),
     period: text("period", { enum: ["S1", "S2"] }).notNull(),
     revision: text("revision").notNull(),
+    // Both null for historical selections. Partial readers know only the base.
+    deadlineBaseRevision: text("deadline_base_revision"),
+    deadlineAssignmentsV1: text("deadline_assignments_v1"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -153,6 +156,13 @@ export const savedOffer = mobility.table(
     check("saved_offer_site", sql`${t.siteType} IN ('campus','centre')`),
     check("saved_offer_period", sql`${t.period} IN ('S1','S2')`),
     check("saved_offer_revision", sql`${t.revision} ~ '^[0-9a-f]{64}$'`),
+    check(
+      "saved_offer_deadline_evidence",
+      sql`CASE WHEN ${t.deadlineAssignmentsV1} IS NULL
+      THEN ${t.deadlineBaseRevision} IS NULL OR ${t.deadlineBaseRevision} = ${t.revision}
+      ELSE ${t.deadlineBaseRevision} IS NOT NULL AND ${t.deadlineBaseRevision} ~ '^[0-9a-f]{64}$'
+        AND ${t.deadlineAssignmentsV1} ~ '^[0-9a-f]{64}$' END`,
+    ),
     check(
       "saved_offer_year",
       sql`CASE WHEN ${t.academicYear} ~ '^[1-9][0-9]{3}-[0-9]{2}$'
