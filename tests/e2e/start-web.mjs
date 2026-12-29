@@ -6,6 +6,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const webDir = join(import.meta.dirname, "..", "..", "apps", "web");
 const next = createRequire(join(webDir, "package.json")).resolve(
@@ -25,11 +26,16 @@ if (process.env.E2E_SKIP_BUILD !== "1") {
   if (build.status !== 0) process.exit(build.status ?? 1);
 }
 
-const server = spawn(process.execPath, [next, "start", "--port", port], {
-  cwd: webDir,
-  stdio: "inherit",
-  env: { ...webEnv, NODE_ENV: "test" },
-});
+const clock = pathToFileURL(join(import.meta.dirname, "request-clock.mjs"));
+const server = spawn(
+  process.execPath,
+  ["--import", clock.href, next, "start", "--port", port],
+  {
+    cwd: webDir,
+    stdio: "inherit",
+    env: { ...webEnv, NODE_ENV: "test" },
+  },
+);
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => server.kill(signal));
 }
