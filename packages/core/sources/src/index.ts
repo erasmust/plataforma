@@ -258,6 +258,7 @@ export {
 export { parsePdfDocument } from "./extraction/pdf-parser.ts";
 export {
   emptyPiiBreakdown,
+  hasEmail,
   type SanitizedDocumentResult,
   type ScrubTextResult,
   sanitizeDocumentPii,

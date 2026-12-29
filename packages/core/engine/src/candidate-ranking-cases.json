@@ -857,5 +857,87 @@
         ["Literatura portuguesa", "Poesia, teatro e romance."]
       ]
     }
-  }
+  },
+  "inPassing": [
+    [
+      "Fonética y Fonología",
+      "Vocales, consonantes, entonación, acento. Uso de bases de datos de corpus orales.",
+      "Phonetics and Phonology",
+      "Vowels, consonants, intonation, stress. Transcription.",
+      "Evidence-Based Nursing",
+      "Clinical questions, critical reading of articles, search in databases."
+    ],
+    [
+      "Fisiología Vegetal",
+      "Fotosíntesis, transpiración, hormonas vegetales. Tratamiento de datos con estadística.",
+      "Plant Physiology",
+      "Photosynthesis, transpiration, plant hormones, water relations.",
+      "Sport Coaching",
+      "Training plans, motivation, team work. Match statistics."
+    ],
+    [
+      "Enfermería Comunitaria",
+      "Promoción de la salud, vacunación, atención domiciliaria. Nociones de demografía.",
+      "Community Nursing",
+      "Health promotion, vaccination, home care, primary care.",
+      "Medieval Archives",
+      "Parish registers, palaeography, notarial documents, demography."
+    ],
+    [
+      "Didáctica de la Lengua",
+      "Lectura, escritura, oralidad en primaria. Gestión de proyectos en el aula.",
+      "Teaching Language in Primary School",
+      "Reading, writing, oral skills in primary education.",
+      "Event Production",
+      "Venues, suppliers, safety, project management."
+    ],
+    [
+      "Botánica",
+      "Plantas, hongos, algas, clasificación. Elaboración de un herbario y su geografía.",
+      "Botany",
+      "Plants, fungi, algae, classification, herbarium.",
+      "Wine Tourism",
+      "Regions, wineries, tasting, geography."
+    ],
+    [
+      "Historia Medieval",
+      "Feudalismo, monacato, ciudades, cruzadas. Economía.",
+      "Medieval History",
+      "Feudalism, monasticism, towns, crusades.",
+      "Fashion Industry",
+      "Brands, trends, retail, economics."
+    ],
+    [
+      "Farmacología",
+      "Fármacos, dosis, receptores, toxicidad. Cinética y estadística.",
+      "Pharmacology",
+      "Drugs, dose, receptors, toxicity.",
+      "Tourism Fieldwork",
+      "Surveys to visitors, interviews, reports, statistics."
+    ],
+    [
+      "Traducción Literaria",
+      "Estilo, ritmo, traducción de poesía y novela. Derechos de autor.",
+      "Literary Translation",
+      "Style, rhythm, translating poetry and novels.",
+      "Photography Studio",
+      "Lighting, portrait, printing, copyright."
+    ],
+    [
+      "Anatomía Humana",
+      "Huesos, músculos, articulaciones, sistema nervioso. Prácticas con realidad virtual.",
+      "Human Anatomy",
+      "Bones, muscles, joints, nervous system.",
+      "Museum Exhibitions",
+      "Curating, visitors, lighting, virtual reality."
+    ],
+    [
+      "Teatro Contemporáneo",
+      "Dramaturgia, puesta en escena, Brecht, Beckett. Contexto de la sociología.",
+      "Contemporary Theatre",
+      "Playwriting, staging, Brecht, Beckett.",
+      "Dental Hygiene",
+      "Prevention, brushing, patient education, sociology."
+    ]
+  ]
 }

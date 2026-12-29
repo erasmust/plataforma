@@ -102,9 +102,9 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     // FU-07 (AGH) must remain completely unchanged.
     expect(aghExtractionProfile.profileId).toBe(AGH_CONNECTOR_ID);
-    expect(aghExtractionProfile.version).toBe("1.4.2");
-    expect(AGH_NORMALIZER_VERSION).toBe("agh-sylabus-html-norm@1.3.1");
-    expect(aghConnector.normalizer.version).toBe("agh-sylabus-html-norm@1.3.1");
+    expect(aghExtractionProfile.version).toBe("1.4.3");
+    expect(AGH_NORMALIZER_VERSION).toBe("agh-sylabus-html-norm@1.3.2");
+    expect(aghConnector.normalizer.version).toBe("agh-sylabus-html-norm@1.3.2");
     expect(aghExtractionProfile.pii?.inlineLinePatterns).toBeUndefined();
     expect(
       aghExtractionProfile.pii?.htmlStructuredInlineFields,
@@ -134,7 +134,7 @@ describe("FU-10 · Lodz academic responsibility staff labels", () => {
 
     const aghExtraction = await extractDocument(aghGuide, aghExtractionProfile);
     expect(aghExtraction.extractorVersion).toBe(
-      "rules@1.0.0+agh-sylabus-html@1.4.2",
+      "rules@1.0.0+agh-sylabus-html@1.4.3",
     );
     expect(aghExtraction.fields.contents).toContain(
       "Memory models, scheduling and synchronization.",
