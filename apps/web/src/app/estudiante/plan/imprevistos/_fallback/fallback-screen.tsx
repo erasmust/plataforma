@@ -23,9 +23,9 @@ import {
   safeSourceHref,
   TEXT_ACTION,
 } from "../../../propuestas/proposal-ui";
-import { planHref } from "../../_plan/join";
+import { PLAN_COURSE_ID, planHref } from "../../_plan/join";
 import type { NoteMatch } from "./change-notes";
-import { balanceValues, minimumNote, minimumVerdict } from "./copy";
+import { balanceValues, minimumNote, minimumVerdict, noneKey } from "./copy";
 import { sharedWith } from "./fallback";
 import { FALLBACK_DETAIL_ID, FALLBACK_REDO_ID, fallbackHref } from "./href";
 import type { LoadedFallback } from "./load-fallback";
@@ -91,6 +91,7 @@ export async function FallbackScreen({ loaded }: { loaded: LoadedFallback }) {
                     system: resilience.credits.system,
                     kept: resilience.kept,
                     cases: resilience.cases,
+                    pending: resilience.pending,
                     unknown: resilience.unknown,
                   })}`
                 : null}
@@ -181,6 +182,19 @@ async function Detail({
     alternatives.slice(SHOWN),
   ];
   const shared = level === "compartido" ? sharedWith(view, fallback) : [];
+  // «Tu semestre» lists every guide of the destination, the free ones first.
+  const freeGuides = (text: ReactNode) => (
+    <Link
+      href={`${planHref(destination.id, fallback.uncovered[0]?.key)}#${PLAN_COURSE_ID}`}
+      className={LINK}
+    >
+      {text}
+    </Link>
+  );
+  const unrelated = t.rich("unrelated", {
+    count: fallback.unrelated,
+    link: freeGuides,
+  });
   const list = (items: FallbackAlternative[]) => (
     <ul className="flex flex-col divide-y">
       {items.map((a) => (
@@ -243,12 +257,11 @@ async function Detail({
           <div className="mt-1 flex flex-col items-start gap-3">
             <div>
               <p className="text-pretty text-muted-foreground">
-                {level === "no_se_puede_comprobar"
-                  ? t("noGuides", { destination: destination.name })
-                  : t("none", {
-                      destination: destination.name,
-                      looked: fallback.looked,
-                    })}
+                {t.rich(noneKey(fallback.unread), {
+                  destination: destination.name,
+                  looked: fallback.looked,
+                  link: freeGuides,
+                })}
               </p>
               {level !== "no_se_puede_comprobar" && fallback.looked > 0 ? (
                 <details className="text-sm text-muted-foreground">
@@ -258,9 +271,7 @@ async function Detail({
                     {t("noneWhy")}
                   </summary>
                   {fallback.unrelated > 0 ? (
-                    <p className="text-pretty">
-                      {t("unrelated", { count: fallback.unrelated })}
-                    </p>
+                    <p className="text-pretty">{unrelated}</p>
                   ) : null}
                   {fallback.looked > fallback.unrelated ? (
                     <p className="text-pretty">
@@ -280,7 +291,7 @@ async function Detail({
         <Discarded items={fallback.discarded} loaded={loaded} />
         {alternatives.length > 0 && fallback.unrelated > 0 ? (
           <p className="mt-2 text-xs text-pretty text-muted-foreground">
-            {t("unrelated", { count: fallback.unrelated })}
+            {unrelated}
           </p>
         ) : null}
       </section>

@@ -2425,7 +2425,7 @@
     "back": "Volver a tu semestre",
     "facts": "Tu semestre en {destination}. {period, select, S1 {Primer semestre} S2 {Segundo semestre} anual {Curso completo} other {Periodo sin indicar}}{year, select, no {} other { de {year}}}.",
     "own": "{own, plural, =0 {Ninguna de tus {total} asignaturas de destino tiene un posible repuesto propio.} one {# de {total} asignaturas de destino tiene un posible repuesto propio.} other {# de {total} asignaturas de destino tienen un posible repuesto propio.}}",
-    "resilience": "Si se cae una sola, podrías conservar {credits} {system} de destino en {kept} de {cases, plural, one {# caso} other {# casos}}{unknown, plural, =0 {} one {, y # no se puede comprobar} other {, y # no se pueden comprobar}}.",
+    "resilience": "Si se cae una sola, podrías conservar {credits} {system} de destino en {kept} de {cases, plural, one {# caso} other {# casos}}{pending, plural, =0 {} other {{unknown, plural, =0 {, y} other {,}} # con algo por resolver}}{unknown, plural, =0 {} one {{pending, plural, =0 {,} other {}} y # no se puede comprobar} other {{pending, plural, =0 {,} other {}} y # no se pueden comprobar}}.",
     "repeated": "{count, plural, one {{courses} está en dos uniones: sus créditos contarían dos veces.} other {{courses} están en dos uniones: sus créditos contarían dos veces.}} Quita una en tu semestre para poder comprobarlo.",
     "listLabel": "Asignaturas de destino de tu semestre",
     "listNote": "Elige una para ver qué pasa si la cancelan o si tu coordinación no la acepta. Un repuesto es una asignatura libre con temas en común: falta que tu universidad la vea.",
@@ -2454,8 +2454,9 @@
     "moreAlternatives": "{count, plural, one {Ver otra más} other {Ver otras #}}",
     "notChecked": "No hemos comprobado plazas, requisitos previos, horarios ni exámenes. Pregúntalo en {destination} antes de cambiar nada.",
     "noGuides": "No se puede comprobar. No tenemos guías suficientes de {destination} para buscar un repuesto.",
+    "notRecognised": "No hemos sabido encontrar repuesto: solo reconocemos algunas materias. <link>Mira tú las guías libres</link>.",
     "none": "{looked, plural, =0 {No quedan guías libres de {destination} que mirar.} one {No hemos encontrado repuesto en la única guía libre de {destination}.} other {No hemos encontrado repuesto entre las # guías libres de {destination}.}}",
-    "unrelated": "En {count, plural, one {# guía libre} other {# guías libres}} no hemos encontrado temas en común. Puede que alguna esté en un idioma que no sabemos comparar.",
+    "unrelated": "En {count, plural, one {# guía libre} other {# guías libres}} no hemos encontrado temas en común. Solo reconocemos algunas materias. <link>Mira tú las guías libres</link>.",
     "otherDestination": "Buscar en otro destino",
     "reserved": "Es la que proponemos para esta asignatura.",
     "evaluated": "{status, select, recomendada {El análisis la recomienda.} other {El análisis la ve posible, con algo por aclarar.}}",
@@ -2532,6 +2533,7 @@
     "noneOut": "{count, plural, one {Otra se da en otro periodo, en un idioma que no está en tu perfil o no la admite una norma.} other {Otras # se dan en otro periodo, en un idioma que no está en tu perfil o no las admite una norma.}}",
     "doubt_idioma_fuera": "{courses} {count, plural, one {se da} other {se dan}} en un idioma que no está en tu perfil.",
     "doubt_sin_comun": "No vemos nada en común con {courses}.",
+    "doubt_origen_sin_materia": "No reconocemos la materia de {courses}: {count, plural, one {compárala} other {compáralas}} tú con esta.",
     "doubt_origen_sin_guia": "No tenemos la guía de {courses} para compararla."
   },
   "StudentAgreementTables": {
