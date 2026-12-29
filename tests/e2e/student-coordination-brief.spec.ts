@@ -208,7 +208,18 @@ test("the student takes one sheet to coordination and copies the questions alrea
   await expect(sheet.getByRole("heading", { level: 2 }).first()).toHaveText(
     /^Para decidir/,
   );
-  await expect(sheet).toContainText("créditos, de 6 ECTS a 4 ECTS");
+  await expect(
+    sheet.getByRole("heading", { level: 3, name: "Equivalencia 1" }),
+  ).toBeVisible();
+  // Read the same day, the two guides are told apart by their role.
+  await expect(
+    sheet.getByRole("link", { name: /^La otra guía publicada de ese curso/ }),
+  ).toBeVisible();
+  // The quote of the destination alone does not hold the match.
+  await expect(sheet).toContainText(
+    "No hay una cita de la guía de Sistemas Operativos que la sostenga.",
+  );
+  await expect(sheet).not.toContainText("Con cita y sin dudas abiertas");
   await expect(sheet).toContainText(
     "La guía de Reti di Calcolatori no indica el idioma.",
   );
@@ -224,7 +235,7 @@ test("the student takes one sheet to coordination and copies the questions alrea
   );
   const home = questions.getByRole("article", { name: /Coordinación/ });
   await expect(home.locator("[data-message-body]")).toContainText(
-    /^Hola:\s+1\. ¿Qué créditos cuentan para Estadística II \(18492\) en 2026\/27: 6 ECTS, como en la guía de 2026\/27 \(leída el .+\), o 4 ECTS, como en la de 2026\/27/,
+    /^Hola:\s+1\. ¿Qué créditos cuentan para Estadística II \(18492\) en 2026\/27: 6 ECTS, como en la guía que usa mi propuesta, o 4 ECTS, como en la otra guía publicada de ese curso\?/,
   );
   const office = questions.getByRole("article", {
     name: /Oficina internacional/,
@@ -253,6 +264,7 @@ test("the student takes one sheet to coordination and copies the questions alrea
   await target.focus();
   await target.selectOption("nadie");
   await expect(office).toHaveCount(0);
+  await expect(target).toBeFocused();
   await target.selectOption("oficina");
   await expect(office).toHaveCount(1);
 
