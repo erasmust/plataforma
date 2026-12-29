@@ -211,6 +211,7 @@ describe("URJC syllabus tables", () => {
       [{ pages, boxes: [[], [], boxes] }, { pages }].map((pdf) =>
         urjcPdfNormalizer.normalize({
           bytes: buildSyntheticPdf(pdf),
+          url: "https://example.test/guide.pdf",
           contentType: "application/pdf",
         }),
       ),
