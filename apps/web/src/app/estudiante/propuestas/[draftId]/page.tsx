@@ -32,6 +32,7 @@ import { latestByDestination } from "../../analisis/_motor/list";
 import { loadPlan, planHref } from "../../plan/_plan/load-plan";
 import { outdatedBlocks } from "../../plan/_plan/plan";
 import { RememberDestination } from "../../shell/remember-destination";
+import { AgreementTables } from "../_frame/agreement-tables";
 import { draftChecks } from "../_frame/checks";
 import { EditDisclosure } from "../_frame/edit-disclosure";
 import { proposalFrame, versionsOfDraft } from "../_frame/frame";
@@ -261,6 +262,12 @@ async function Proposal({
               erasmusCode={destination?.erasmusCode ?? null}
               doubts={draft.doubts.filter((d) => !d.resolved)}
               planHref={planHref(draft.destinationInstitutionId)}
+            />
+            <AgreementTables
+              paper={paper}
+              academicYear={draft.academicYear}
+              origin={origin?.name ?? ""}
+              destination={destination?.name ?? ""}
             />
             <EditDisclosure
               key={draft.id}
