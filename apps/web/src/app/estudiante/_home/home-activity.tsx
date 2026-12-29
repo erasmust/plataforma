@@ -30,11 +30,11 @@ export async function HomeActivity({ home }: { home: StudentHome }) {
             <li key={item.key} className="border-t">
               <Link
                 href={item.href}
-                className="group flex w-full items-center gap-[13px] rounded-sm py-[11px] leading-[1.35] focus-visible:outline-2 focus-visible:outline-ring"
+                className="group flex w-full items-center gap-[13px] rounded-sm py-[11px] leading-[1.35] @max-[600px]/home:min-h-11 @max-[600px]/home:py-1.5 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span
                   aria-hidden="true"
-                  className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-tint text-accent-text"
+                  className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-tint text-accent-text @max-[600px]/home:hidden"
                 >
                   <Icon name={ICON[item.kind]} size={17} />
                 </span>
@@ -45,7 +45,7 @@ export async function HomeActivity({ home }: { home: StudentHome }) {
                       version: item.kind === "version" ? item.version : 0,
                     })}
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-muted-foreground @max-[600px]/home:sr-only">
                     {t(`${item.kind}Body`, { destination: item.destination })}
                   </span>
                 </span>

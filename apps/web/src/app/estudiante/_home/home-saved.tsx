@@ -42,7 +42,7 @@ async function Card({ card }: { card: DestinationCard }) {
       aria-current={card.current ? "true" : undefined}
       className={`block overflow-hidden transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-[0_8px_24px_rgb(14_24_30/.1)] aria-[current=true]:border-accent-text data-[pending-on]:border-accent-text ${CARD} ${FOCUS}`}
     >
-      <span className="block h-[132px] @max-[1130px]/home:h-28">
+      <span className="block h-[132px] @max-[1130px]/home:h-28 @max-[600px]/home:h-16">
         <DestinationArt name={card.name} />
       </span>
       <span className="flex flex-col gap-2 px-4 pt-3 pb-3.5 @max-[600px]/home:px-3">

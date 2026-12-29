@@ -118,7 +118,7 @@ export async function HomeDeadlines({
         {t("title")}
       </h2>
       {deadlines.length > 0 ? (
-        <ol className="mt-3.5 flex flex-col gap-3.5">
+        <ol className="mt-3.5 flex flex-col gap-3.5 max-sm:mt-2.5">
           {deadlines.map((d) => (
             <Deadline key={d.key} d={d} />
           ))}

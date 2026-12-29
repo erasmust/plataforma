@@ -35,7 +35,8 @@ export function HomeMonth({
   const step =
     "flex size-11 items-center justify-center rounded-sm text-muted-foreground hover:bg-soft hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-35 md:pointer-fine:size-[30px]";
   return (
-    <section aria-labelledby="mes">
+    // On phones the list of dates below says the same in less room.
+    <section aria-labelledby="mes" className="@max-[600px]/home:hidden">
       <div className="mb-2.5 flex items-center justify-between">
         <h2
           id="mes"

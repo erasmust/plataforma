@@ -16,6 +16,7 @@ import { HomeEvidence } from "./_home/home-evidence";
 import { HomeHero } from "./_home/home-hero";
 import { HomeInteractions } from "./_home/home-interactions";
 import { HomeMonth } from "./_home/home-month";
+import { HomeNews } from "./_home/home-news";
 import { HomeOnboarding } from "./_home/home-onboarding";
 import { HomePreferences } from "./_home/home-preferences";
 import { HomeNotice, HomeProposal } from "./_home/home-proposal";
@@ -48,9 +49,10 @@ function single(value: string | string[] | undefined): string | null {
  * Student home (M6-04, composition of M6-24). `?destino=` and `?asignatura=`
  * only choose among the student's own destinations and courses (getStudentHome
  * ignores the rest). The search and the preferences go first, then the main
- * piece with the result, the semester beside what is waiting, the saved
- * destinations and the latest activity. The evidence of a course opens over
- * the page. The month, the dates and the proposal go in the side column. A
+ * piece with the result and the one next step, the semester beside what is
+ * waiting, the saved destinations and the latest activity. The evidence of a
+ * course opens over the page. The month, the dates and the proposal go in the
+ * side column; on phones, the dates and the proposal follow the main piece. A
  * student without courses or destinations gets HomeOnboarding instead, and one
  * without a profile, the welcome (M6-26). The data streams in behind a
  * skeleton; client feedback lives in HomeInteractions.
@@ -83,6 +85,8 @@ async function HomeContent({
         destinationId: asked,
         courseId: single(query.asignatura),
         remembered: await rememberedDestination(actor.userId),
+        // The menu and Erasmo only know the saved ones.
+        unsaved: true,
       },
       now,
     ),
@@ -91,6 +95,7 @@ async function HomeContent({
   // Deleted in another tab after the page checked it.
   if (home.state === "sin_contexto")
     return <FirstVisit accountId={actor.userId} />;
+  const focusSaved = !home.destinations.some((d) => d.notSaved);
   const onboarding =
     home.state === "sin_asignaturas" || home.state === "sin_destinos";
   const coursesParam = single(query.asignaturas);
@@ -112,8 +117,8 @@ async function HomeContent({
           coursesCleared={coursesCleared}
         />
       ) : (
-        <div className="grid min-h-screen @min-[820px]/home:grid-rows-[auto_1fr] @min-[820px]/home:grid-cols-[minmax(0,1fr)_276px] @min-[1000px]/home:grid-cols-[minmax(0,1fr)_316px] beside-erasmo:grid-cols-1 beside-erasmo:grid-rows-none">
-          <div className="mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 pt-4 pb-5 sm:px-5 sm:pt-[22px] @min-[1000px]/home:px-7">
+        <div className="grid min-h-screen @min-[820px]/home:grid-rows-[auto_auto_1fr] @min-[820px]/home:grid-cols-[minmax(0,1fr)_276px] @min-[1000px]/home:grid-cols-[minmax(0,1fr)_316px] beside-erasmo:grid-cols-1 beside-erasmo:grid-rows-none">
+          <div className="mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 pt-4 max-sm:gap-4 sm:px-5 sm:pt-[22px] @min-[1000px]/home:px-7">
             {coursesSaved ? (
               <Alert role="status">
                 <AlertTitle>{tOnboarding("coursesSavedHeading")}</AlertTitle>
@@ -123,9 +128,19 @@ async function HomeContent({
               </Alert>
             ) : null}
             <CommandBar />
-            <ErasmoChips items={homeSuggestions(home)} />
+            {/* Erasmo would answer about another destination. */}
+            {focusSaved ? <ErasmoChips items={homeSuggestions(home)} /> : null}
             <HomePreferences home={home} />
+            <HomeNews home={home} />
             <HomeHero home={home} />
+          </div>
+          {/* On phones the dates and the proposal go right after the main piece. */}
+          <div className="grid content-start gap-[30px] border-y bg-surface px-4 pt-[26px] pb-8 max-sm:mt-4 max-sm:gap-4 max-sm:py-4 @min-[600px]/home:@max-[820px]/home:mt-5 @min-[820px]/home:row-span-3 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-y-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] beside-erasmo:row-span-1 beside-erasmo:grid-cols-2 beside-erasmo:mt-5 beside-erasmo:border-y beside-erasmo:border-l-0 lg:pb-10">
+            <HomeMonth today={home.asOf} marks={deadlineMarks(home)} />
+            <HomeDeadlines home={home} />
+            <HomeProposal home={home} />
+          </div>
+          <div className="mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 pt-5 pb-5 max-sm:gap-4 max-sm:pt-4 max-sm:pb-0 sm:px-5 @min-[1000px]/home:px-7">
             <div className="grid gap-5 @min-[1130px]/home:grid-cols-[minmax(0,1.32fr)_minmax(0,1fr)]">
               <HomeSemester home={home} now={now} />
               <HomeTodo home={home} />
@@ -133,11 +148,6 @@ async function HomeContent({
             <HomeSaved home={home} />
             <HomeActivity home={home} />
             <HomeEvidence home={home} now={now} />
-          </div>
-          <div className="grid content-start gap-[30px] border-t bg-surface px-4 pt-[26px] pb-8 @min-[820px]/home:row-span-2 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-t-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] beside-erasmo:row-span-1 beside-erasmo:grid-cols-2 beside-erasmo:border-t beside-erasmo:border-l-0 lg:pb-10">
-            <HomeMonth today={home.asOf} marks={deadlineMarks(home)} />
-            <HomeDeadlines home={home} />
-            <HomeProposal home={home} />
           </div>
           <div className="mx-auto w-full max-w-[1240px] px-4 pt-4 pb-28 sm:px-5 lg:pb-24 @min-[1000px]/home:px-7">
             <HomeNotice />
