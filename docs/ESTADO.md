@@ -42,7 +42,7 @@
 
 **Banco de evaluación ([#27](https://github.com/erasmust/plataforma/issues/27)).** Juan [recuperó el borrador del 03/12](https://github.com/erasmust/plataforma/issues/27#issuecomment-7889895128). Acordar la carpeta privada de solo lectura y cruzar en privado el índice del 03/12 con el del 12/12 según la [receta de cotejo](ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar). Revisar a ciegas los primeros 24 pares y reservar casos nuevos para un contraste independiente. Tras congelar el banco, ejecutar la evaluación de #35 y distinguir las pruebas simuladas de la medición del proveedor que se acuerde en Q-03. En el cotejo de los bloques, comprobar que el total de cada lado solo cuenta una vez cada asignatura de catálogo.
 
-**Lectura de guías (I1-17, #235, D48).** Los dos pilotos se leyeron el 29/12 en una base local. Repetir la extracción en `pruebas` con FU-01 `1.11.0` y FU-02 `1.6.0` y contrastarla en la cola. Después, reconstruir por columnas las tablas del temario y recoger requisitos previos, evaluación y bibliografía.
+**Lectura de guías (I1-17, #235, D48).** Los dos pilotos se leyeron el 29/12 en una base local. Repetir la extracción en `pruebas` con FU-01 `1.12.0` y FU-02 `1.6.0` y contrastarla en la cola. Las tablas del temario de la URJC se leen por celdas.
 
 **Pilotos de origen (#19).** Antes de decidir, cotejar los créditos y el periodo del listado con los de la extracción. Si el informe omite un valor por su formato, comprobarlo en el manifiesto privado. Al encolar con UAM o URJC, guardar el resumen y el manifiesto en archivos distintos y usar el JSON para la verificación sin conexión (#501). Si el listado UAM contiene filas contradictorias para el mismo código, contrastarlas en origen antes de repetir el descubrimiento. Comprobar por separado las guías con una extracción posterior a la decisión de su captura. En FU-01 1.11.0, cotejar la identificación y las citas con el original antes de decidir sobre las guías con el rótulo «Código Ético». Verificar los manifiestos con el curso y plan correspondientes antes de contrastar las guías en la cola de revisión con segundo factor. La cohorte y la vigencia del plan requieren comprobación aparte.
 
@@ -171,6 +171,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 29/12/2026 · I1-17. FU-01 `1.12.0` lee por celdas las tablas del temario. En el piloto cambian 11 de 40 guías y el resto queda igual.
 - 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
 - 29/12/2026 · I1-17. Las guías de la URJC con la plantilla de 2026/27 vuelven a leerse: antes, una fila de tutorías podía dejar vacía la guía entera. En la UAM, un título pegado por el docente ya no corta el temario.
 - 29/12/2026 · M6-30. Erasmo responde a las preguntas del estudiante con sus datos y las citas, sin IA, desde un botón presente en todas sus pantallas, salvo la bienvenida. Falta probarlo con estudiantes.
@@ -180,4 +181,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · S-07. La baja no deja nada escrito mientras se tramita y la pantalla dice qué se conserva. Los registros de errores guardan solo la clase y el código. Un borrador ocupa como máximo 1,5 MiB.
 - 28/12/2026 · M6-20. En Destinos, deshacer repone la nota, el puesto y la oferta confirmados por el servidor, los finalistas no comparten puesto y «Sin docencia en inglés» solo aparece si se entienden todas las guías.
 - 28/12/2026 · M6-26. Quien entra sin perfil elige titulación, cuándo y asignaturas en tres pasos, con un billete que resume lo elegido. Un alta tardía ya no sobrescribe un perfil creado en otra pestaña.
-- 28/12/2026 · M6-18. Si la sesión termina, la página se oculta y conserva lo escrito hasta volver a entrar con la misma cuenta. Una página abierta con una cuenta no puede guardar en otra.
