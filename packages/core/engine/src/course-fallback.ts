@@ -22,7 +22,6 @@ import type {
 } from "./analysis-types.ts";
 import {
   type AcademicEvidence,
-  type AcademicMention,
   academicEvidenceOf,
   titleWordsOf,
 } from "./candidate-ranking.ts";
@@ -109,6 +108,8 @@ export type FallbackDoubt =
   | { code: "idioma_fuera"; courses: string[] }
   /** Origin courses that the new ones do not seem to talk about. */
   | { code: "sin_comun"; courses: string[] }
+  /** Origin courses that they name, or take for a part, and are not about. */
+  | { code: "comun_en_parte"; courses: string[] }
   | { code: "origen_sin_guia"; courses: string[] }
   /** Their guides are there, but name no subject that we know. */
   | { code: "origen_sin_materia"; courses: string[] }
@@ -458,10 +459,13 @@ function readOf(edition: AnalysisEditionInput): Read {
   const words = titleWordsOf(edition.title).filter((w) => !LEVEL_WORDS.has(w));
   const own = words.filter((w) => !FORMAL_WORDS.has(w));
   const names = own.length > 1 || own.some((w) => !BROAD_WORDS.has(w));
+  const subjects = academicEvidenceOf(edition);
+  // «Machine learning» and «machine elements» are left with the same word.
+  const known = [...subjects].flatMap(([id, m]) => (m.title > 0 ? [id] : []));
   return {
-    subjects: academicEvidenceOf(edition),
+    subjects,
     title: edition.title,
-    named: names ? words.join(" ") : null,
+    named: names ? [...words, ...known].join(" ") : null,
   };
 }
 
@@ -470,15 +474,27 @@ const ENOUGH = 3;
 
 type SharedSubject = { word: SharedWord; weight: number; in: number };
 
+/** Both guides are about it, and not only name it. */
+const HALF = 0.5;
+
+type Common = {
+  /** Nothing when it is too little to be worth showing. */
+  found: SharedSubject[];
+  /** How much of both guides is about the same, from 0 to 1. */
+  part: number;
+};
+
 /**
- * The subjects that two guides have in common, or nothing when it is too
- * little. The same title is one, also when the glossary does not have it. Of
- * those of the glossary, one in both titles is enough, unless it is a single
- * word beside other subjects: «física» and «educación física». In one title
- * and the other syllabus it needs one more, and in both syllabi there must be
- * three. A subject of many syllabi of the destination says nothing. Everyday
- * words never count, however many there are. It decides what is worth
- * showing, not what matches: nobody has evaluated it.
+ * The subjects that two guides have in common. The same title is one, also
+ * when the glossary does not have it. Of those of the glossary, one in both
+ * titles is enough, unless it is a single word beside others that we do not
+ * know: «física» and «educación física». Then both syllabi have to name it
+ * too. In one title and the other syllabus it needs one more, and in both
+ * syllabi there must be three. A subject of many syllabi of the destination
+ * says nothing. Everyday words never count, however many there are.
+ *
+ * Naming a subject is not being about it: `part` compares title with title
+ * and syllabus with syllabus. Nobody has evaluated either of them.
  */
 function shared(
   candidate: Read,
@@ -486,22 +502,28 @@ function shared(
   side: SharedWord["with"],
   guidesWith: ReadonlyMap<string, number>,
   common: number,
-): SharedSubject[] {
+): Common {
   const found: SharedSubject[] = [];
-  const alone = (m: AcademicMention) =>
-    m.besides.every((word) => LEVEL_WORDS.has(word));
+  let title = 0;
+  let syllabus = 0;
   for (const [id, own] of candidate.subjects) {
     const theirs = other.subjects.get(id);
     if (!theirs) continue;
-    const titles = Number(own.inTitle) + Number(theirs.inTitle);
+    const titles = Number(own.title > 0) + Number(theirs.title > 0);
     const count = guidesWith.get(id) ?? 0;
     if (titles < 2 && count > common) continue;
-    const same =
-      titles === 2 &&
-      (!(own.oneWord || theirs.oneWord) || (alone(own) && alone(theirs)));
-    const weight = same
-      ? ENOUGH
-      : Math.min(2, 1 + titles) - Number(titles < 2 && DISCIPLINES.has(id));
+    title += Math.min(own.title, theirs.title);
+    syllabus += Math.min(own.syllabus, theirs.syllabus);
+    const clear =
+      !(own.oneWord || theirs.oneWord) ||
+      !(own.qualified || theirs.qualified) ||
+      (own.syllabus > 0 && theirs.syllabus > 0);
+    const weight =
+      titles === 2
+        ? clear
+          ? ENOUGH
+          : 2
+        : 1 + titles - Number(DISCIPLINES.has(id));
     if (weight > 0)
       found.push({
         word: { word: own.text, other: theirs.text, with: side },
@@ -510,17 +532,16 @@ function shared(
       });
   }
   // Whole titles, unless a name of both already says it.
-  if (
-    candidate.named !== null &&
-    candidate.named === other.named &&
-    !found.some((f) => f.weight === ENOUGH)
-  )
+  const named = candidate.named !== null && candidate.named === other.named;
+  if (named && !found.some((f) => f.weight === ENOUGH))
     found.push({
       word: { word: candidate.title, other: other.title, with: side },
       weight: ENOUGH,
       in: 0,
     });
-  return found.reduce((n, f) => n + f.weight, 0) < ENOUGH ? [] : found;
+  return found.reduce((n, f) => n + f.weight, 0) < ENOUGH
+    ? { found: [], part: 0 }
+    : { found, part: named ? 1 : Math.max(title, syllabus) };
 }
 
 const verdictOf = (
@@ -570,8 +591,12 @@ type Origins = {
 type Related = {
   words: SharedWord[];
   weight: number;
-  /** Origin courses of the match that it seems to talk about. */
+  /** Origin courses of the match that it is about. */
   origins: ReadonlySet<string>;
+  /** Those that it names at all. */
+  partly: ReadonlySet<string>;
+  /** It is about the same as the course that falls. */
+  alike: boolean;
 };
 
 type Ranked = Related & { candidate: BaseLayerCandidate };
@@ -718,10 +743,15 @@ function alternativeOf(
   const noGuide = unseen.filter((c) => !hasGuide(c));
   // Not knowing what it is about is not having nothing in common.
   const unknown = unseen.filter((c) => unread.has(c.key));
-  const apart = unseen.filter((c) => hasGuide(c) && !unread.has(c.key));
+  // Then what is known is how close they are to the course that falls.
+  const alike = added.some((a) => a.alike);
+  const known = unseen.filter((c) => hasGuide(c) && !unread.has(c.key));
+  const partly = known.filter((c) => added.some((a) => a.partly.has(c.key)));
+  const apart = known.filter((c) => !partly.includes(c));
   const strength: FallbackStrength =
     left.length > 0 ||
-    apart.length > 0 ||
+    known.length > 0 ||
+    (unseen.length > 0 && !alike) ||
     rule === "no_cumple" ||
     (rule !== "cumple" && enough === false)
       ? "parcial"
@@ -747,6 +777,11 @@ function alternativeOf(
     doubts.push({ code: "analisis", ...doubt });
   if (apart.length > 0)
     doubts.push({ code: "sin_comun", courses: apart.map((c) => c.title) });
+  if (partly.length > 0)
+    doubts.push({
+      code: "comun_en_parte",
+      courses: partly.map((c) => c.title),
+    });
   if (noGuide.length > 0)
     doubts.push({
       code: "origen_sin_guia",
@@ -885,6 +920,11 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
     other: AnalysisEditionInput,
     side: SharedWord["with"],
   ) => shared(read(e), read(other), side, guidesWith, common);
+  // One that covers several origin courses has less room for each.
+  const isAbout = (c: Common | undefined, among: readonly unknown[]) =>
+    c !== undefined && c.found.length > 0 && c.part * among.length >= HALF;
+  const keysOf = (list: readonly AnalysisEditionInput[]) =>
+    list.map((e) => e.courseId);
   const related: Known["related"] = new Map();
   const originsOf: Known["origins"] = new Map();
   const recognised = (e: AnalysisEditionInput) => read(e).subjects.size > 0;
@@ -894,21 +934,24 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
     const found = new Map<string, Related>();
     for (const e of input.destinationEditions) {
       const withOrigin = origins.map((o) => between(e, o, "origen"));
+      const withLost = lost && between(e, lost, "destino");
       // Each guide by itself: a bit of one and a bit of another are not a
       // subject. The origin goes first: it is what has to be covered.
       const all = [
-        ...withOrigin.flat(),
-        ...(lost ? between(e, lost, "destino") : []),
+        ...withOrigin.flatMap((c) => c.found),
+        ...(withLost?.found ?? []),
       ];
       if (all.length > 0)
         found.set(e.editionId, {
           words: wordsToShow(all),
           weight: all.reduce((n, f) => n + f.weight, 0),
           origins: new Set(
-            origins.flatMap((o, i) =>
-              withOrigin[i]?.length ? [o.courseId] : [],
-            ),
+            keysOf(origins.filter((_, i) => isAbout(withOrigin[i], origins))),
           ),
+          partly: new Set(
+            keysOf(origins.filter((_, i) => withOrigin[i]?.found.length)),
+          ),
+          alike: isAbout(withLost, [lost]),
         });
     }
     related.set(course.key, found);
@@ -918,10 +961,10 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
           .filter(
             (o) =>
               lost &&
-              between(lost, o, "origen").length === 0 &&
+              !isAbout(between(lost, o, "origen"), origins) &&
               remaining.some((c) => {
                 const stays = destination.get(c.key);
-                return stays && between(stays, o, "origen").length > 0;
+                return stays && isAbout(between(stays, o, "origen"), origins);
               }),
           )
           .map((o) => o.courseId),
@@ -1052,7 +1095,13 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
     }
     const entry: Ranked = {
       candidate,
-      ...(related ?? { words: [], weight: 0, origins: new Set() }),
+      ...(related ?? {
+        words: [],
+        weight: 0,
+        origins: new Set(),
+        partly: new Set(),
+        alike: false,
+      }),
     };
     usable.set(edition.courseId, entry);
     if (related) free.push(entry);

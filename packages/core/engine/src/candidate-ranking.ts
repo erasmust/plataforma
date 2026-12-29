@@ -496,11 +496,14 @@ function analyzeEdition(
 export type AcademicMention = {
   /** As it is written in the guide. */
   text: string;
-  inTitle: boolean;
   /** One word names many things: «física» is also in «educación física». */
   oneWord: boolean;
-  /** Words of the title, normalized, that this subject leaves out. */
-  besides: readonly string[];
+  /** Parts of the words of the title and of the phrases of the syllabus that
+   * are about it, from 0 to 1. */
+  title: number;
+  syllabus: number;
+  /** The title has words that no subject of the glossary explains. */
+  qualified: boolean;
 };
 
 /** Subjects of the glossary by their id, the same in every language. */
@@ -521,11 +524,15 @@ export const titleWordsOf = (title: string): string[] =>
   );
 
 function readEvidence(edition: EvidenceText): AcademicEvidence {
-  const found = new Map<string, AcademicMention>();
-  const titleWords = wordsOf(edition.title);
-  const read = (field: string, inTitle: boolean) => {
-    let before = 0;
-    for (const phrase of field.normalize("NFC").split(PHRASE_LIMITS)) {
+  const found = new Map<
+    string,
+    { text: string; oneWord: boolean; title: number; syllabus: number }
+  >();
+  /** Counts the words of a title or the phrases of a syllabus. */
+  const read = (text: string, field: "title" | "syllabus") => {
+    let total = 0;
+    let unexplained = 0;
+    for (const phrase of text.normalize("NFC").split(PHRASE_LIMITS)) {
       const tokens = [...phrase.matchAll(/[\p{L}\p{N}\p{M}]+/gu)].flatMap(
         ({ 0: text, index }) =>
           (/^[a-z0-9]+$/i.test(text)
@@ -533,42 +540,51 @@ function readEvidence(edition: EvidenceText): AcademicEvidence {
             : wordsOf(text)
           ).map((word) => ({ word, from: index, to: index + text.length })),
       );
-      const spans = conceptSpans(tokens.map((t) => t.word));
-      for (const { id, start, end } of spans) {
-        // The title is read first. Inside a longer name it is another
-        // subject: «programming» of «linear programming».
-        if (
-          found.has(id) ||
-          spans.some(
+      const all = conceptSpans(tokens.map((t) => t.word));
+      // Inside a longer name it is another subject: «programming» of «linear
+      // programming».
+      const spans = all.filter(
+        ({ start, end }) =>
+          !all.some(
             (s) =>
               s.start <= start && s.end >= end && s.end - s.start > end - start,
-          )
-        )
-          continue;
-        found.set(id, {
-          text: phrase
-            .slice(tokens[start]?.from, tokens[end]?.to)
-            .replace(/\s+/g, " "),
-          inTitle,
-          oneWord: start === end,
-          besides: inTitle
-            ? titleWords.filter(
-                (word, i) =>
-                  (i < before + start || i > before + end) &&
-                  word.length >= MIN_TOKEN_LENGTH &&
-                  !/\d|^[ivx]+$/.test(word) &&
-                  !STOPWORDS.has(word),
-              )
-            : [],
-        });
+          ),
+      );
+      for (const { id, start, end } of spans)
+        if (!found.has(id))
+          found.set(id, {
+            text: phrase
+              .slice(tokens[start]?.from, tokens[end]?.to)
+              .replace(/\s+/g, " "),
+            oneWord: start === end,
+            title: 0,
+            syllabus: 0,
+          });
+      const words = tokens.flatMap(({ word }, i) =>
+        isContentWord(word)
+          ? [spans.filter((s) => s.start <= i && s.end >= i).map((s) => s.id)]
+          : [],
+      );
+      const parts =
+        field === "title" ? words : words.length ? [words.flat()] : [];
+      for (const ids of parts) {
+        total++;
+        if (ids.length === 0) unexplained++;
+        for (const id of new Set(ids)) {
+          const mention = found.get(id);
+          if (mention) mention[field]++;
+        }
       }
-      before += tokens.length;
     }
+    for (const mention of found.values()) mention[field] /= total || 1;
+    return unexplained;
   };
-  read(edition.title, true);
-  read(edition.contents ?? "", false);
-  read(edition.learningOutcomes ?? "", false);
-  return found;
+  const qualified = read(edition.title, "title") > 0;
+  read(
+    `${edition.contents ?? ""}. ${edition.learningOutcomes ?? ""}`,
+    "syllabus",
+  );
+  return new Map([...found].map(([id, m]) => [id, { ...m, qualified }]));
 }
 
 /** Room for two large catalogues; the oldest guides go first. */

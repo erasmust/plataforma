@@ -159,7 +159,13 @@ const guide = (
  * The course that falls has nothing to compare with, so that only the origin
  * guide, in the other language, can find a replacement. Also the partial ones.
  */
-function replacements(
+const replacements = (...of: Parameters<typeof falls>) =>
+  falls(...of)?.alternatives.map((a) => ({
+    key: a.courses.map((c) => c.courseId).join("+"),
+    words: a.words,
+  }));
+
+function falls(
   origin: Text,
   destination: Record<string, Text>,
   lost: Text = ["Xylography", "Woodcuts."],
@@ -196,10 +202,7 @@ function replacements(
     studentLanguages: [],
     speaks: () => true,
   }).courses;
-  return fallback?.alternatives.map((a) => ({
-    key: a.courses.map((c) => c.courseId).join("+"),
-    words: a.words,
-  }));
+  return fallback;
 }
 
 const catalogue = (language: "es" | "en"): Record<string, Text> => ({
@@ -283,6 +286,7 @@ describe("two titles with a word in common", () => {
     ["Bases de datos", "Bases neurobiológicas de la conducta"],
     ["Contabilidad", "Contaminación atmosférica"],
     ["Lógica", "Logistics"],
+    ["Machine learning", "Machine elements"],
   ])("«%s» and «%s» are not the same subject", (a, b) => {
     expect(replacements([a, ""], { x: [b, ""] })).toEqual([]);
     expect(replacements([b, ""], { x: [a, ""] })).toEqual([]);
@@ -296,6 +300,148 @@ describe("two titles with a word in common", () => {
   ])("«%s» and «%s» are", (a, b) => {
     expect(replacements([a, ""], { x: [b, ""] })).toHaveLength(1);
     expect(replacements([b, ""], { x: [a, ""] })).toHaveLength(1);
+  });
+});
+
+describe("how much of a guide is about the subject", () => {
+  /** Eleven sentences of a general course, which name nothing we know. */
+  const GENERAL = FILLING.slice(0, 11).join(". ");
+  const PASSING: [name: string, origin: Text, general: Text][] = [
+    [
+      "databases",
+      [
+        "Bases de datos",
+        "Modelo relacional, almacenamiento de datos, redes de ordenadores.",
+      ],
+      [
+        "Independent Studies",
+        `${GENERAL}. We touch on databases, data storage and computer networks.`,
+      ],
+    ],
+    [
+      "economics",
+      [
+        "Microeconomía",
+        "Oferta y demanda, teoría del consumidor, desempleo, inflación.",
+      ],
+      [
+        "Life in the Modern City",
+        `${GENERAL}. Some microeconomics. Inflation and unemployment.`,
+      ],
+    ],
+    [
+      "physics",
+      ["Termodinámica", "Entropía, entalpía, transferencia de calor."],
+      [
+        "Great Inventions",
+        `The steam engine and thermodynamics. ${GENERAL}. Entropy. Heat transfer.`,
+      ],
+    ],
+    [
+      "humanities",
+      ["Sociología", "Etnografía, demografía, antropología."],
+      [
+        "Reading the Newspaper",
+        `${GENERAL}. Sociology, demography and anthropology in the press.`,
+      ],
+    ],
+  ];
+
+  it.each(PASSING)(
+    "a general course that names %s in passing is not a replacement",
+    (_, origin, general) => {
+      const f = falls(origin, { general });
+      expect(f?.alternatives[0]).toMatchObject({
+        strength: "parcial",
+        doubts: expect.arrayContaining([
+          { code: "comun_en_parte", courses: [origin[0]] },
+        ]),
+      });
+      expect(f).toMatchObject({ level: "parcial", reserve: null });
+    },
+  );
+
+  it.each(PASSING)(
+    "nor when only the course that falls has a guide with %s",
+    (_, lost, general) => {
+      const f = falls(["Zzz", ""], { general }, lost);
+      expect(f).toMatchObject({ level: "parcial", reserve: null });
+    },
+  );
+
+  it("two subjects that mention each other are not the same", () => {
+    const f = falls(
+      ["Bases de datos", "Modelo relacional, SQL, redes de ordenadores."],
+      {
+        x: ["Computer Networks", "Routing, switching, congestion, databases."],
+      },
+    );
+    expect(f?.level).not.toBe("propio");
+    expect(f?.reserve).toBeNull();
+  });
+
+  it.each<[string, Text, Text]>([
+    [
+      "the health sector",
+      ["Microeconomía", "Fundamentos de microeconomía."],
+      [
+        "Introduction to Microeconomics in the Health Sector",
+        "Hospitals, patients, microeconomics of care.",
+      ],
+    ],
+    [
+      "living organisms",
+      ["Termodinámica", "Leyes de la termodinámica."],
+      [
+        "Thermodynamics of Living Organisms",
+        "Cells, membranes, thermodynamics of growth.",
+      ],
+    ],
+    [
+      "tourism",
+      ["Marketing", "Plan de marketing, precios."],
+      ["Tourism Destination Marketing", "Places, visitors, marketing online."],
+    ],
+    // The other words of the title are a subject too: no syllabus is needed.
+    [
+      "another subject",
+      ["Sociología", ""],
+      ["Computer Networks and Sociology", ""],
+    ],
+  ])("the same subject applied to %s is shown, for a part", (_, a, b) => {
+    for (const [origin, x] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const f = falls(origin, { x });
+      expect(f?.alternatives).toHaveLength(1);
+      expect(f?.alternatives[0]?.strength).toBe("parcial");
+      expect(f?.reserve).toBeNull();
+    }
+  });
+
+  it.each([
+    ["Aprendizaje automático", "Applied Machine Learning for Factories"],
+    ["Ingeniería del software", "Mobile Software Engineering in Practice"],
+    ["Redes de ordenadores: diseño e integración", "Computer Networks"],
+    ["Estadística II", "Principles of Statistics"],
+  ])("«%s» and «%s» are about the same", (a, b) => {
+    for (const [origin, x] of [
+      [a, b],
+      [b, a],
+    ] as const)
+      expect(falls([origin, ""], { x: [x, ""] })).toMatchObject({
+        level: "propio",
+        alternatives: [{ strength: "completa" }],
+      });
+  });
+
+  it("without titles, the syllabus decides", () => {
+    const f = falls(
+      ["Unidad primera", "Entropía, entalpía, transferencia de calor."],
+      { x: ["Unidad cuarta", "Entropy, enthalpy, heat transfer, engines."] },
+    );
+    expect(f?.alternatives[0]?.strength).toBe("completa");
   });
 });
 
