@@ -1,3 +1,4 @@
+import type { ProposalState } from "@ea/mobility";
 import { getTranslations } from "next-intl/server";
 import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
@@ -5,7 +6,7 @@ import { agreementTables, copiedTable } from "./agreement";
 import { CopyTable } from "./copy-table";
 import type { ProposalBalance } from "./frame";
 import type { Paper, PaperCourse } from "./paper";
-import { type ProposalState, stateText } from "./state";
+import { stateText } from "./state";
 
 /** Tables A and B of the learning agreement, to copy into its form (M6-31). */
 export async function AgreementTables({

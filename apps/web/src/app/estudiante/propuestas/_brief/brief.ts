@@ -1,11 +1,13 @@
-import type {
-  ProposalBlock,
-  ProposalBlockItem,
-  ProposalSnapshot,
+import {
+  type ProposalBlock,
+  type ProposalBlockItem,
+  type ProposalSnapshot,
+  proposalState,
+  proposalTotal,
+  repeatedOrigins,
 } from "@ea/mobility";
 import type { DraftCheck, FailedRule, RuleCheckType } from "../_frame/checks";
 import { knownDate } from "../_frame/paper";
-import { proposalState, proposalTotal, repeatedOrigins } from "../_frame/state";
 import { safeSourceHref } from "../proposal-ui";
 import { type EditionChange, guideHref } from "./edition-change";
 import {

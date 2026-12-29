@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { proposalFacts, type SnapshotContext } from "./proposal-pdf-facts.ts";
+import type { SnapshotContext } from "./proposal-pdf-facts.ts";
 import { renderReadableProposalPdf } from "./proposal-pdf-readable.ts";
 import { readText } from "./proposal-pdf-reader-fixture.ts";
 import { readableProposal } from "./proposal-pdf-text.ts";
 import { makeSnapshot } from "./proposal-snapshot-fixture.ts";
+import { proposalTotal } from "./proposal-state.ts";
 import type { ProposalSnapshot } from "./proposal-types.ts";
 import { containsForbiddenAcademicStatusTerm } from "./validation.ts";
 
@@ -130,10 +131,9 @@ describe("what the PDF says of the whole proposal", () => {
       id: "b2",
       originItems: [{ ...item, courseId: "x" }],
     };
-    expect(proposalFacts(version({ blocks: [block, again] }))).toMatchObject({
-      origin: { value: "9.8", system: "ECTS" },
-      destination: { value: "6", system: "ECTS" },
-    });
+    expect(proposalTotal([block, again].flatMap((b) => b.originItems))).toEqual(
+      { value: "9.8", system: "ECTS" },
+    );
     expect(await pdfText(version({ blocks: [block, again] }))).toContain(
       "Créditos: 6 ECTS en destino por 9,8 ECTS en origen.",
     );

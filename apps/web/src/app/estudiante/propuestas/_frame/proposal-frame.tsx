@@ -1,3 +1,4 @@
+import type { ProposalState } from "@ea/mobility";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { formatCredits } from "../../_home/hero";
@@ -6,7 +7,7 @@ import { TEXT_ACTION } from "../proposal-ui";
 import type { DraftCheck } from "./checks";
 import type { ProposalFrame } from "./frame";
 import { SaveVersionButton } from "./save-version-button";
-import { type ProposalState, stateText } from "./state";
+import { stateText } from "./state";
 
 /**
  * Frame of «Mis propuestas» (M6-21): one pill per destination, and where the

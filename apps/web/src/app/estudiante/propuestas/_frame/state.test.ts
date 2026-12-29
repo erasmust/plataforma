@@ -1,10 +1,14 @@
-import type { ProposalBlock } from "@ea/mobility";
-import { containsForbiddenAcademicStatusTerm } from "@ea/mobility";
+import {
+  containsForbiddenAcademicStatusTerm,
+  type ProposalBlock,
+  proposalState,
+  proposalTotal,
+} from "@ea/mobility";
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import messages from "../../../../../messages/es.json";
 import { item, match } from "../_brief/fixture";
-import { proposalState, proposalTotal, stateText } from "./state";
+import { stateText } from "./state";
 
 const t = createTranslator({
   locale: "es",

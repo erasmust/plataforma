@@ -1,8 +1,4 @@
-import {
-  proposalFacts,
-  snapshotContext,
-  stateText,
-} from "./proposal-pdf-facts.ts";
+import { snapshotContext, stateText } from "./proposal-pdf-facts.ts";
 import { COUNTRY_NAMES, LANGUAGE_NAMES } from "./proposal-pdf-names.ts";
 import {
   markFor,
@@ -10,6 +6,7 @@ import {
   shownText,
   shownUrl,
 } from "./proposal-pdf-shown.ts";
+import { proposalState, proposalTotal } from "./proposal-state.ts";
 import type {
   MobilityPeriod,
   ProposalBlockItem,
@@ -285,7 +282,8 @@ export function readableProposal(
   // fit all the same. The degree and the courses left out do spend.
   const say = (text: string, options: Omit<PdfParagraph, "text">) =>
     paragraphs.push({ text, ...options });
-  const facts = proposalFacts(snapshot);
+  const total = (side: "originItems" | "destinationItems") =>
+    amount(proposalTotal(snapshot.blocks.flatMap((b) => b[side])));
   const { degree, outside } = snapshotContext(snapshot);
   // The credit systems are the ones that section 1 writes with `code`.
   const amount = (value: { value: string; system: string } | null) =>
@@ -295,12 +293,12 @@ export function readableProposal(
   const MISSING = "no consta en esta versión";
   const fact = { size: 9.5, spaceAfter: 2 };
   say(`Titulación: ${degree === null ? MISSING : plain(degree)}.`, fact);
-  if (facts.matches > 0)
+  if (snapshot.blocks.length > 0)
     say(
-      `Créditos: ${amount(facts.destination)} en destino por ${amount(facts.origin)} en origen.`,
+      `Créditos: ${total("destinationItems")} en destino por ${total("originItems")} en origen.`,
       fact,
     );
-  say(`Estado al guardarla: ${stateText(facts)}`, fact);
+  say(`Estado al guardarla: ${stateText(proposalState(snapshot))}`, fact);
   say(
     `Asignaturas elegidas que quedan fuera: ${
       outside === null

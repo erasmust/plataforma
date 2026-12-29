@@ -16,6 +16,7 @@ import {
   listProposalDrafts,
   listProposalVersions,
   PROPOSAL_RECOMMENDATION_NOTICE,
+  proposalState,
 } from "@ea/mobility";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -44,7 +45,6 @@ import { ProposalOutside } from "../_frame/proposal-outside";
 import { ProposalPaper } from "../_frame/proposal-paper";
 import { ProposalSkeleton } from "../_frame/proposal-skeleton";
 import { ProposalVersions } from "../_frame/proposal-versions";
-import { proposalState } from "../_frame/state";
 import { versionChanges, versionList } from "../_frame/versions";
 import { attributedBlocks, blocksToday } from "../honest-status";
 import { ProposalDraftEditor } from "../proposal-draft-editor";

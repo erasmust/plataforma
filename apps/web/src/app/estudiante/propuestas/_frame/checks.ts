@@ -10,9 +10,8 @@ import {
   type RuleRecord,
   type RuleVerdict,
 } from "@ea/institutions";
-import type { ProposalBlock } from "@ea/mobility";
+import { coursesOnce, type ProposalBlock, repeatedOrigins } from "@ea/mobility";
 import { isVisibleIdentifier } from "../../placement";
-import { coursesOnce, repeatedOrigins } from "./state";
 
 /**
  * «Comprobaciones» of «Mis propuestas» (M6-11, block 3; decision 5 of the

@@ -1,4 +1,4 @@
-import type { MobilityPeriod } from "@ea/mobility";
+import type { CreditTotal, MobilityPeriod } from "@ea/mobility";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { formatAcademicYear, formatCredits } from "../../_home/hero";
@@ -6,7 +6,6 @@ import { joinCourses, StatusDot } from "../../analisis/_motor/motor-header";
 import { CopyTable } from "./copy-table";
 import type { ProposalFrame } from "./frame";
 import type { Paper, PaperCourse } from "./paper";
-import type { CreditTotal } from "./state";
 
 const day = new Intl.DateTimeFormat("es-ES", {
   timeZone: "Europe/Madrid",

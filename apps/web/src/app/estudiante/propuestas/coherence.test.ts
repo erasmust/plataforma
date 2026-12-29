@@ -1,4 +1,10 @@
-import type { ProposalBlock, ProposalSnapshot } from "@ea/mobility";
+import {
+  type CreditTotal,
+  type ProposalBlock,
+  type ProposalSnapshot,
+  proposalState,
+  proposalTotal,
+} from "@ea/mobility";
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { renderReadableProposalPdf } from "../../../../../../packages/core/mobility/src/proposal-pdf-readable.ts";
@@ -11,12 +17,7 @@ import { item, match, realChecks, version } from "./_brief/fixture";
 import { agreementTables } from "./_frame/agreement";
 import { proposalFrame } from "./_frame/frame";
 import { proposalPaper } from "./_frame/paper";
-import {
-  type CreditTotal,
-  proposalState,
-  proposalTotal,
-  stateText,
-} from "./_frame/state";
+import { stateText } from "./_frame/state";
 
 /**
  * One saved version gives the same totals, open doubts and state on the page,

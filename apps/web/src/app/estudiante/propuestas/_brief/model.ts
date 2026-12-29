@@ -1,6 +1,9 @@
-import type { ProposalBlockItem, ProposalSnapshot } from "@ea/mobility";
+import type {
+  ProposalBlockItem,
+  ProposalSnapshot,
+  ProposalState,
+} from "@ea/mobility";
 import type { RuleCheckType, Verdict } from "../_frame/checks";
-import type { ProposalState } from "../_frame/state";
 import type { Amount, EditionChange } from "./edition-change";
 
 /**

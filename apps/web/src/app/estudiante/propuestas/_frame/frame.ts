@@ -1,7 +1,10 @@
-import type { ProposalBlock } from "@ea/mobility";
+import {
+  type CreditTotal,
+  type ProposalBlock,
+  proposalTotal,
+} from "@ea/mobility";
 import { formatAcademicYear } from "../../_home/hero";
 import { type PdfVersion, proposalPdfFilename } from "../pdf-filename";
-import { type CreditTotal, proposalTotal } from "./state";
 
 /**
  * Frame of «Mis propuestas» (M6-11, block 1; ficha sections 2 and 3, canvas
