@@ -117,6 +117,7 @@ export function JoinByHand({
           })}
         </p>
         <ul className="flex flex-col">
+          {/* The draft stores the course alone: it refuses anything else. */}
           {found.slice(0, SHOWN).map(({ item: course, fit }) => (
             <li key={itemKey(course)} className="py-1">
               <button
