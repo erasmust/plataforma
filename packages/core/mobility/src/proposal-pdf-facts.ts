@@ -1,63 +1,10 @@
-import type { CreditTotal, ProposalState } from "./proposal-state.ts";
-import type { ProposalBlockItem, ProposalSnapshot } from "./proposal-types.ts";
+import type { ProposalState } from "./proposal-state.ts";
 
 /**
  * What a saved version says of the whole proposal, in the words of its PDF.
  * The page and the brief take theirs from the messages of the web; the test
  * `propuestas/coherence.test.ts` of the web holds both together.
  */
-
-export type OutsideCourse = Pick<ProposalBlockItem, "code" | "title"> & {
-  /** Null when its guide does not give them. */
-  credits: CreditTotal | null;
-};
-
-/**
- * What only the profile of the student knew when the version was saved. Null
- * when the version does not keep it: it is never filled in with today's data.
- */
-export type SnapshotContext = {
-  degree: string | null;
-  /** Chosen home courses that are in no equivalence. */
-  outside: OutsideCourse[] | null;
-};
-
-const EXACT = /^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/;
-
-const record = (value: unknown): Record<string, unknown> | null =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
-const words = (value: unknown): string | null =>
-  typeof value === "string" && value.trim() ? value : null;
-
-function outsideCourse(value: unknown): OutsideCourse | null {
-  const course = record(value);
-  const title = words(course?.title);
-  const code = words(course?.code);
-  if (!course || !title || !code) return null;
-  const amount = words(course.creditsValue);
-  const system = words(course.creditsSystem);
-  return {
-    title,
-    code,
-    credits:
-      amount && EXACT.test(amount) && system ? { value: amount, system } : null,
-  };
-}
-
-/** Only these two facts are read: anything else that is there stays there. */
-export function snapshotContext(snapshot: ProposalSnapshot): SnapshotContext {
-  const context = record((snapshot as { context?: unknown }).context);
-  const outside = Array.isArray(context?.outside)
-    ? context.outside.map(outsideCourse)
-    : [null];
-  return {
-    degree: words(context?.degree),
-    // One that cannot be read leaves the list incomplete, so it is unknown.
-    outside: outside.every((course) => course !== null) ? outside : null,
-  };
-}
 
 const count = (n: number, one: string, many: string) =>
   n === 0 ? [] : [n === 1 ? `1 ${one}` : `${n} ${many}`];

@@ -124,14 +124,36 @@ export type ProposalSnapshotFragment = {
 };
 
 /**
+ * What only the profile of the student knew when the version was saved, since
+ * `schemaVersion` 4. Nothing here says who the student is.
+ */
+export type ProposalSnapshotContext = {
+  /** Name of the degree; null when the profile was not of this university. */
+  degree: string | null;
+  /**
+   * Chosen home courses that are in no equivalence, with the credits of their
+   * guide if there is one. Null when it could not be known.
+   */
+  outside:
+    | {
+        code: string;
+        title: string;
+        creditsValue: string | null;
+        creditsSystem: string | null;
+      }[]
+    | null;
+};
+
+/**
  * Self-contained immutable snapshot saved in `mobility.proposal_version`.
  * Must render and export identically even if institutions, course editions,
  * rules, or drafts later change.
  */
 export type ProposalSnapshot = {
   // It decides how the PDF is written, even on a first download: 1 keeps the
-  // original producer, 1 and 2 the original layout, 3 is the readable one.
-  schemaVersion: 1 | 2 | 3;
+  // original producer, 1 and 2 the original layout, 3 is the readable one
+  // and 4 also says the state, the degree and what is left out.
+  schemaVersion: 1 | 2 | 3 | 4;
   unofficialMark: typeof PROPOSAL_UNOFFICIAL_MARK;
   notice: typeof PROPOSAL_RECOMMENDATION_NOTICE;
   savedAt: string;
@@ -146,4 +168,6 @@ export type ProposalSnapshot = {
   analyses: ProposalSnapshotAnalysisRef[];
   fragments: ProposalSnapshotFragment[];
   doubts: ProposalDoubt[];
+  /** Since `schemaVersion` 4. */
+  context?: ProposalSnapshotContext;
 };

@@ -172,7 +172,7 @@ export async function exportProposalVersion(
   let pdfBytes: Uint8Array;
   try {
     const render =
-      version.snapshot.schemaVersion === 3
+      version.snapshot.schemaVersion >= 3
         ? renderReadableProposalPdf
         : renderProposalPdf;
     pdfBytes = await render(version.snapshot, version.versionNumber);

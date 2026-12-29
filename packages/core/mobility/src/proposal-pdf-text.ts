@@ -1,4 +1,4 @@
-import { snapshotContext, stateText } from "./proposal-pdf-facts.ts";
+import { stateText } from "./proposal-pdf-facts.ts";
 import { COUNTRY_NAMES, LANGUAGE_NAMES } from "./proposal-pdf-names.ts";
 import {
   markFor,
@@ -278,40 +278,34 @@ export function readableProposal(
     { size: 9.5, spaceAfter: 6 },
   );
 
-  // Without spending: a version saved when the PDF did not say this has to
-  // fit all the same. The degree and the courses left out do spend.
-  const say = (text: string, options: Omit<PdfParagraph, "text">) =>
-    paragraphs.push({ text, ...options });
-  const total = (side: "originItems" | "destinationItems") =>
-    amount(proposalTotal(snapshot.blocks.flatMap((b) => b[side])));
-  const { degree, outside } = snapshotContext(snapshot);
-  // The credit systems are the ones that section 1 writes with `code`.
-  const amount = (value: { value: string; system: string } | null) =>
-    value
-      ? `${creditsText(value.value)} ${shownText(value.system, mark, { exact: true }).text}`
-      : "una suma que no se puede comprobar";
-  const MISSING = "no consta en esta versión";
-  const fact = { size: 9.5, spaceAfter: 2 };
-  say(`Titulación: ${degree === null ? MISSING : plain(degree)}.`, fact);
-  if (snapshot.blocks.length > 0)
-    say(
-      `Créditos: ${total("destinationItems")} en destino por ${total("originItems")} en origen.`,
-      fact,
+  // Not in the earlier ones: a saved version always gives the same PDF.
+  const saysWhereItStands = snapshot.schemaVersion >= 4;
+  if (saysWhereItStands) {
+    const MISSING = "no consta en esta versión";
+    const { degree = null, outside = null } = snapshot.context ?? {};
+    const fact = { size: 9.5, spaceAfter: 2 };
+    const total = (side: "originItems" | "destinationItems") => {
+      const sum = proposalTotal(snapshot.blocks.flatMap((b) => b[side]));
+      return sum
+        ? `${creditsText(sum.value)} ${code(sum.system)}`
+        : "una suma que no se puede comprobar";
+    };
+    write(`Titulación: ${degree === null ? MISSING : plain(degree)}.`, fact);
+    if (snapshot.blocks.length > 0)
+      write(
+        `Créditos: ${total("destinationItems")} en destino por ${total("originItems")} en origen.`,
+        fact,
+      );
+    write(`Estado al guardarla: ${stateText(proposalState(snapshot))}`, fact);
+    const left = outside?.map(
+      (c) =>
+        `${plain(c.title)} (${code(c.code)}), ${c.creditsValue && c.creditsSystem ? `${creditsText(code(c.creditsValue))} ${code(c.creditsSystem)}` : "créditos sin confirmar"}`,
     );
-  say(`Estado al guardarla: ${stateText(proposalState(snapshot))}`, fact);
-  say(
-    `Asignaturas elegidas que quedan fuera: ${
-      outside === null
-        ? MISSING
-        : outside
-            .map(
-              (c) =>
-                `${plain(c.title)} (${code(c.code)}), ${c.credits ? `${creditsText(c.credits.value)} ${code(c.credits.system)}` : "créditos sin confirmar"}`,
-            )
-            .join("; ") || "ninguna"
-    }.`,
-    { ...fact, spaceAfter: 8 },
-  );
+    write(
+      `Asignaturas elegidas que quedan fuera: ${left ? left.join("; ") || "ninguna" : MISSING}.`,
+      { ...fact, spaceAfter: 8 },
+    );
+  }
 
   const institutions = [
     ["Institución de origen", snapshot.originInstitution],
@@ -489,8 +483,8 @@ export function readableProposal(
 
   heading("4. Dudas");
   snapshot.blocks.forEach((block, index) => {
-    if (block.status !== "recomendada")
-      say(
+    if (saysWhereItStands && block.status !== "recomendada")
+      write(
         `- [Abierta] Equivalencia ${index + 1}: ${block.status === "sin_evaluar" ? "está sin evaluar" : "es condicional"}.`,
         { size: 9.5, indent: 8, spaceBefore: 2 },
       );

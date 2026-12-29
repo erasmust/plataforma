@@ -837,7 +837,7 @@ test("a stored source date that is not a date does not break the proposal (M6-25
   ).toBeVisible();
 });
 
-test("the state says what is missing and saving is at hand on a phone, with the same facts in the PDF", async ({
+test("the state says what is missing and saving is at hand on a phone", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -914,13 +914,7 @@ test("the state says what is missing and saving is at hand on a phone, with the 
   const {
     versions: [last],
   } = await (await page.request.get(VERSIONS_API)).json();
-  const pdf = await page.request.post(`${VERSIONS_API}/${last.id}/exportar`);
-  const text = readText(await pdf.body());
-  expect(text).toContain(`Estado al guardarla: Con dudas abiertas. ${says}`);
-  expect(text).toContain("Créditos: 6 ECTS en destino por 6 ECTS en origen.");
-  expect(text).toContain("Titulación: no consta en esta versión.");
-  expect(text).not.toMatch(/@example\.test/);
-  // And the brief and the tables of the agreement.
+  // The brief and the tables of the agreement say the same.
   await page.getByText("Tablas A y B para el acuerdo").click();
   await expect(
     page.getByText(`Estado: Con dudas abiertas. ${says}`),

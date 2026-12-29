@@ -79,7 +79,7 @@ export function version(
     ...b.destinationItems.map((i) => [i, "destino"] as const),
   ]);
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     unofficialMark: "NO OFICIAL",
     notice: "Esto es una recomendación. Decide tu universidad.",
     savedAt: "2026-12-20T10:00:00.000Z",

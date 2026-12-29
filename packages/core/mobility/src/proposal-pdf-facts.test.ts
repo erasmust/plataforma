@@ -1,11 +1,13 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { SnapshotContext } from "./proposal-pdf-facts.ts";
 import { renderReadableProposalPdf } from "./proposal-pdf-readable.ts";
 import { readText } from "./proposal-pdf-reader-fixture.ts";
-import { readableProposal } from "./proposal-pdf-text.ts";
 import { makeSnapshot } from "./proposal-snapshot-fixture.ts";
 import { proposalTotal } from "./proposal-state.ts";
-import type { ProposalSnapshot } from "./proposal-types.ts";
+import type {
+  ProposalSnapshot,
+  ProposalSnapshotContext,
+} from "./proposal-types.ts";
 import { containsForbiddenAcademicStatusTerm } from "./validation.ts";
 
 const [block] = makeSnapshot().blocks;
@@ -14,10 +16,10 @@ if (!block || !item) throw new Error("Expected sample data");
 
 const version = (
   more: Partial<ProposalSnapshot> = {},
-  context?: Partial<Record<keyof SnapshotContext, unknown>>,
+  context: ProposalSnapshotContext = { degree: null, outside: null },
 ): ProposalSnapshot => ({
-  ...makeSnapshot({ schemaVersion: 3, doubts: [], ...more }),
-  ...(context ? { context } : {}),
+  ...makeSnapshot({ schemaVersion: 4, doubts: [], ...more }),
+  context,
 });
 const pdfText = async (snapshot: ProposalSnapshot) =>
   readText(await renderReadableProposalPdf(snapshot, 1));
@@ -64,10 +66,11 @@ describe("what the PDF says of the whole proposal", () => {
     expect(await pdfText(version({}, { degree: "G", outside: [] }))).toContain(
       "Asignaturas elegidas que quedan fuera: ninguna.",
     );
-    for (const outside of [null, "Redes I", [{ title: 3 }]])
-      expect(await pdfText(version({}, { degree: 7, outside }))).toMatch(
-        /Titulación: no consta en esta versión\. .*quedan fuera: no consta en esta versión\./,
-      );
+    expect(
+      await pdfText(version({}, { degree: "G", outside: null })),
+    ).toContain(
+      "Titulación: G. Créditos: 6 ECTS en destino por 5,45 ECTS en origen.",
+    );
   });
 
   it("writes what the version keeps as text, whatever it has inside", async () => {
@@ -158,38 +161,20 @@ describe("what the PDF says of the whole proposal", () => {
 });
 
 describe("versions saved before the PDF said this", () => {
-  it("still fit when they were at the limit", async () => {
-    const quote = "x".repeat(2000);
-    const sized = (last: number) =>
-      version({
-        blocks: [
-          {
-            ...block,
-            status: "sin_evaluar",
-            citations: Array.from({ length: 120 }, (_, i) => ({
-              ...(block.citations[0] as (typeof block.citations)[number]),
-              quote: i === 0 ? "x".repeat(last) : quote,
-            })),
-          },
-        ],
-      });
-    const work = (snapshot: ProposalSnapshot) => {
-      try {
-        return readableProposal(snapshot, 1).paragraphs;
-      } catch {
-        return null;
-      }
-    };
-    // It opens the fonts, which the text needs to know what it can show.
-    await pdfText(version());
-    // The longest first quote that the text of section 1 onwards admits.
-    let [low, high] = [1, 60_000];
-    while (high - low > 1) {
-      const middle = Math.floor((low + high) / 2);
-      if (work(sized(middle))) low = middle;
-      else high = middle;
-    }
-    // Measured with the text of the PDF before it said the state.
-    expect(low).toBe(25_014);
+  // Taken from the code before `schemaVersion` 4. They change with `pdfkit` or
+  // `fontkit`, never with the text: a saved version always gives the same PDF.
+  it("give the same bytes, downloaded or not", async () => {
+    const saved = makeSnapshot({ schemaVersion: 3 });
+    const print = async (snapshot: ProposalSnapshot) =>
+      createHash("sha256")
+        .update(await renderReadableProposalPdf(snapshot, 1))
+        .digest("hex");
+    expect(await print(saved)).toBe(
+      "4b234fc49336a619efdbe8165afcaa2666fd2cab94b4a95173ecc6eee71594aa",
+    );
+    const open = { ...block, status: "sin_evaluar" as const };
+    expect(await print({ ...saved, doubts: [], blocks: [open] })).toBe(
+      "3490ee80771ab8af5650a24976b71f331d26f6d7b5d83cc3b8c5fd37ceb848d0",
+    );
   });
 });
