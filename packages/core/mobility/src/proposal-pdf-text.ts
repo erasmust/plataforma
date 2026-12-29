@@ -1,3 +1,8 @@
+import {
+  proposalFacts,
+  snapshotContext,
+  stateText,
+} from "./proposal-pdf-facts.ts";
 import { COUNTRY_NAMES, LANGUAGE_NAMES } from "./proposal-pdf-names.ts";
 import {
   markFor,
@@ -276,6 +281,40 @@ export function readableProposal(
     { size: 9.5, spaceAfter: 6 },
   );
 
+  // Without spending: a version saved when the PDF did not say this has to
+  // fit all the same. The degree and the courses left out do spend.
+  const say = (text: string, options: Omit<PdfParagraph, "text">) =>
+    paragraphs.push({ text, ...options });
+  const facts = proposalFacts(snapshot);
+  const { degree, outside } = snapshotContext(snapshot);
+  // The credit systems are the ones that section 1 writes with `code`.
+  const amount = (value: { value: string; system: string } | null) =>
+    value
+      ? `${creditsText(value.value)} ${shownText(value.system, mark, { exact: true }).text}`
+      : "una suma que no se puede comprobar";
+  const MISSING = "no consta en esta versión";
+  const fact = { size: 9.5, spaceAfter: 2 };
+  say(`Titulación: ${degree === null ? MISSING : plain(degree)}.`, fact);
+  if (facts.matches > 0)
+    say(
+      `Créditos: ${amount(facts.destination)} en destino por ${amount(facts.origin)} en origen.`,
+      fact,
+    );
+  say(`Estado al guardarla: ${stateText(facts)}`, fact);
+  say(
+    `Asignaturas elegidas que quedan fuera: ${
+      outside === null
+        ? MISSING
+        : outside
+            .map(
+              (c) =>
+                `${plain(c.title)} (${code(c.code)}), ${c.credits ? `${creditsText(c.credits.value)} ${code(c.credits.system)}` : "créditos sin confirmar"}`,
+            )
+            .join("; ") || "ninguna"
+    }.`,
+    { ...fact, spaceAfter: 8 },
+  );
+
   const institutions = [
     ["Institución de origen", snapshot.originInstitution],
     ["Institución de destino", snapshot.destinationInstitution],
@@ -451,6 +490,13 @@ export function readableProposal(
     write("Esta versión no tiene guías enlazadas.", { size: 9, indent: 8 });
 
   heading("4. Dudas");
+  snapshot.blocks.forEach((block, index) => {
+    if (block.status !== "recomendada")
+      say(
+        `- [Abierta] Equivalencia ${index + 1}: ${block.status === "sin_evaluar" ? "está sin evaluar" : "es condicional"}.`,
+        { size: 9.5, indent: 8, spaceBefore: 2 },
+      );
+  });
   if (snapshot.doubts.length === 0)
     write("Esta versión no tiene dudas apuntadas.", { size: 9.5, indent: 8 });
   for (const doubt of snapshot.doubts) {
