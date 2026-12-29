@@ -171,7 +171,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 29/12/2026 · I1-17. Las guías ya leídas se vuelven a comprobar cada 30 días, 5 por universidad y noche. Si el texto cambia, entra otra captura en la cola de revisión (D51).
+- 29/12/2026 · I1-17. Las guías ya leídas se vuelven a comprobar cada 30 días, 5 por plan y ejecución. Si el texto cambia, entra otra captura en la cola de revisión (D51).
 - 29/12/2026 · M6-31. La propuesta ofrece las tablas A y B del acuerdo de aprendizaje para copiarlas, con lo que falta por cerrar.
 - 29/12/2026 · I1-17. FU-01 `1.12.0` lee por celdas las tablas del temario. Solo acepta el nuevo orden si las palabras, el resto de los datos y los avisos no cambian. En el piloto ordena 7 de las 11 guías con tabla. Las otras 4 se leen como antes.
 - 29/12/2026 · I1-21. Entra en el plan recoger requisitos previos y evaluación en las guías de destino, con cita y solo como información (D49).
