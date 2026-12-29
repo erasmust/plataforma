@@ -35,7 +35,7 @@ export async function BalanceStrip({ balance }: { balance: LoadedBalance }) {
       <h2 id="cuadre" className="sr-only">
         {t("title")}
       </h2>
-      <div className="min-w-0 flex-[1_1_320px]">
+      <div className="min-w-0 @min-[620px]/plan:flex-[1_1_320px]">
         {totals ? (
           <p className="flex flex-wrap items-center gap-x-3">
             <span className="text-pretty">
@@ -202,9 +202,7 @@ async function Proposal({
           done={{ kind: "changed", courses: t("applied", figures) }}
         >
           {t("apply")}
-          <span className="sr-only">
-            {t("applyName", { change: sentence })}
-          </span>
+          <span className="sr-only">{sentence}</span>
         </ChangeButton>
       </div>
     </li>

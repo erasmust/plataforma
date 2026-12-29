@@ -350,6 +350,30 @@ describe("combinations that bring the totals closer", () => {
     expect(found.indexOf(own as BalanceProposal)).toBeGreaterThan(0);
   });
 
+  it("never takes out a lot of the student's to win a little", () => {
+    const pairs = { o1: "graphs", o2: "networks", o3: "ethics" } as const;
+    const input = semester(
+      Object.fromEntries(
+        Object.entries(pairs).map(([key, about]) => [key, { about: [about] }]),
+      ),
+      {
+        d1: { credits: "5", about: ["graphs"] },
+        d2: { credits: "5", about: ["networks"] },
+        d3: { credits: "5", about: ["ethics"] },
+      },
+      [
+        [
+          ["o1", "o2"],
+          ["d1", "d2"],
+        ],
+        [["o3"], ["d3"]],
+      ],
+    );
+    // 18 for 15: without the first match, 6 for 5 would be admitted.
+    for (const p of propose(input))
+      expect(Number(p.balance.origin.amount)).toBeGreaterThanOrEqual(12);
+  });
+
   it("keeps what each course had in common when one leaves", () => {
     const found = propose(
       semester(

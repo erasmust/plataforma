@@ -311,8 +311,8 @@ function belowMinimum(
 type Combination = { steps: readonly Step[]; left: bigint };
 
 /**
- * Every combination of one to three steps that comes closer, and without a
- * step to spare. Those inside what the rule admits and, only if there is
+ * Every combination of one to three steps that comes closer, without a step
+ * to spare nor taking out more of the student's than twice what is missing. Those inside what the rule admits and, only if there is
  * none, the closest of each size.
  */
 function combinationsOf(
@@ -320,6 +320,8 @@ function combinationsOf(
   { start, maximum }: { start: bigint; maximum: bigint },
 ): Combination[] {
   const inside: Combination[] = [];
+  // Leaving out half a semester to win three credits is not balancing it.
+  const most = 2n * absolute(start);
   const outside = new Map<number, { best: bigint; list: Combination[] }>();
   /** `parts`: what any smaller choice of the same steps would leave. */
   const consider = (
@@ -330,6 +332,7 @@ function combinationsOf(
     const difference = absolute(left);
     if (
       difference >= absolute(start) ||
+      steps.reduce((n, s) => (s.own < 0n ? n - s.own : n), 0n) > most ||
       parts.some((part) => absolute(part) <= difference)
     )
       return;
