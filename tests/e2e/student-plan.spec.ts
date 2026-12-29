@@ -536,6 +536,16 @@ test.describe("study plan (M6-25)", () => {
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(copied).toContain("Desactualizada");
     expect(copied).not.toMatch(/Recomendada(?!»)/);
+    // What is not closed also goes with the tables of the agreement.
+    await page.getByText("Tablas A y B para el acuerdo").click();
+    await expect(
+      page.getByRole("heading", { name: /^Faltan? (por )?cerrar/ }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Copiar la tabla B" }).click();
+    await expect(page.getByText("Copiada.")).toHaveCount(2);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+      /: Desactualizada\.$/,
+    );
     // The editor and a new version say the same as the table.
     await page.getByText("Editar la propuesta", { exact: true }).click();
     const cards = page
@@ -649,7 +659,7 @@ test.describe("study plan (M6-25)", () => {
     await expect(tableB).toContainText("Sistemas Operativos");
     await expect(
       page.getByRole("heading", { name: /^Faltan? (por )?cerrar/ }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expectNoAxeViolations(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await expectNoAxeViolations(page);
