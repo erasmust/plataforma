@@ -2428,7 +2428,7 @@
     "repeated": "{count, plural, one {{courses} está en dos uniones: sus créditos contarían dos veces.} other {{courses} están en dos uniones: sus créditos contarían dos veces.}} Quita una en tu semestre para poder comprobarlo.",
     "listLabel": "Asignaturas de destino de tu semestre",
     "listNote": "Elige una para ver qué pasa si la cancelan o si tu coordinación no la acepta. Un repuesto es una asignatura libre con temas en común: falta que tu universidad la vea.",
-    "level": "{value, select, propio {Con posible repuesto} compartido {Su repuesto ya está guardado para otra} parcial {Solo hay repuesto para una parte} ninguno {Sin repuesto} other {No se puede comprobar}}",
+    "level": "{value, select, propio {Con posible repuesto} por_comprobar {Por comprobar} compartido {Su repuesto ya está guardado para otra} parcial {Solo hay repuesto para una parte} ninguno {Sin repuesto} other {No se puede comprobar}}",
     "ifFalls": "Si se cae {course}",
     "uncovered": "Se queda sin cubrir",
     "uncoveredNone": "Ninguna de tus asignaturas dependía de ella.",

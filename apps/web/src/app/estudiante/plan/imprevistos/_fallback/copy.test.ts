@@ -2,7 +2,13 @@ import type { Balance, MinimumLoad } from "@ea/engine";
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import es from "../../../../../../messages/es.json";
-import { balanceValues, minimumNote, minimumVerdict, noneKey } from "./copy";
+import {
+  balanceValues,
+  listLevel,
+  minimumNote,
+  minimumVerdict,
+  noneKey,
+} from "./copy";
 
 /** The sentences as they are read, with fictional figures. */
 const t = createTranslator({
@@ -132,6 +138,22 @@ describe("without a replacement", () => {
     expect(text).toBe(
       "En 2 guías libres no hemos encontrado temas en común. Solo reconocemos algunas materias. [Mira tú las guías libres].",
     );
+  });
+});
+
+describe("the state of each course in the list", () => {
+  const state = (
+    level: "propio" | "parcial",
+    strength: "completa" | "por_comprobar" | null,
+  ) =>
+    t("level", {
+      value: listLevel({ level, reserve: strength && { strength } }),
+    });
+
+  it("only a whole replacement is one that it has", () => {
+    expect(state("propio", "completa")).toBe("Con posible repuesto");
+    expect(state("propio", "por_comprobar")).toBe("Por comprobar");
+    expect(state("parcial", null)).toBe("Solo hay repuesto para una parte");
   });
 });
 

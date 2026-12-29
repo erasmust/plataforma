@@ -1,4 +1,9 @@
-import type { Balance, CourseFallback, MinimumLoad } from "@ea/engine";
+import type {
+  Balance,
+  CourseFallback,
+  FallbackAlternative,
+  MinimumLoad,
+} from "@ea/engine";
 import { formatCredits } from "../../../_home/hero";
 
 /** What the sentences of «StudentFallback» are given. No sentence is here. */
@@ -75,3 +80,15 @@ export const noneKey = (unread: CourseFallback["unread"]) =>
     : unread === "sin_materia"
       ? "notRecognised"
       : "none";
+
+/** What the list says of a course: a reserve with a gap is still a question. */
+export const listLevel = ({
+  level,
+  reserve,
+}: {
+  level: CourseFallback["level"];
+  reserve: Pick<FallbackAlternative, "strength"> | null;
+}) =>
+  level === "propio" && reserve?.strength !== "completa"
+    ? "por_comprobar"
+    : level;
