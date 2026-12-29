@@ -10,7 +10,7 @@ import {
 } from "@ea/sources";
 import { and, asc, eq, inArray, type SQLWrapper, sql } from "drizzle-orm";
 import { z } from "zod";
-import { sameGuideProvenance } from "./guide-provenance.ts";
+import { sameGuidePage, sameGuideProvenance } from "./guide-provenance.ts";
 import { validatePublicationPlans } from "./publication-plans.ts";
 import { currentEdition, type EditionRecord } from "./queries.ts";
 import {
@@ -318,7 +318,9 @@ export async function publishEditionFromReview(
   const { current, reuse } = await resolvePublication(values, validated, tx);
   if (reuse) {
     // The capture becomes terminal even if all links already exist or no plan
-    // was selected. Its evidence must still match the edition it confirms.
+    // was selected. Its evidence must still match the edition it confirms: the
+    // same document, or a later reading of the same page whose academic
+    // content has not changed.
     const evidence = await listGuideEditionEvidence(
       [reuse.extractionId, values.extractionId],
       tx,
@@ -332,7 +334,10 @@ export async function publishEditionFromReview(
     if (
       !previous?.reviewed ||
       !candidate?.reviewed ||
-      !sameGuideProvenance(previous, candidate)
+      !(
+        sameGuideProvenance(previous, candidate) ||
+        sameGuidePage(previous, candidate)
+      )
     ) {
       throw new CatalogError("edition_provenance_conflict");
     }

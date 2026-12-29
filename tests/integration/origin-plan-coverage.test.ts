@@ -146,11 +146,14 @@ async function captureGuide(
     skipExtraction?: boolean;
     contents?: string;
     editorialNote?: string;
+    /** Reads again the page of a guide that is already registered. */
+    again?: { sourceId: string; guideUrl: string };
   } = {},
 ) {
   const year = options.year ?? academicYear;
-  const guideUrl =
-    options.connector === urjcConnectorId
+  const guideUrl = options.again
+    ? options.again.guideUrl
+    : options.connector === urjcConnectorId
       ? buildUrjcGuideUrl({
           academicYear: year,
           planCode: plan,
@@ -166,12 +169,16 @@ async function captureGuide(
             ...(options.editorialNote ? { idiomaPais: "es.ES" } : {}),
           },
         });
-  const source = await registerSource({
-    institutionId,
-    url: guideUrl,
-    kind: "html",
-    connector: options.connector ?? connectorId,
-  });
+  const sourceId =
+    options.again?.sourceId ??
+    (
+      await registerSource({
+        institutionId,
+        url: guideUrl,
+        kind: "html",
+        connector: options.connector ?? connectorId,
+      })
+    ).id;
   const bytes = Buffer.from(
     `<h1>Guía ficticia ${code}</h1><p>Code: ${options.extractedCode ?? code}</p>` +
       `<p>Credits: 6 ECTS</p><p id="contents">${options.contents ?? "Temario académico ficticio"}</p>` +
@@ -179,7 +186,7 @@ async function captureGuide(
   );
   const files = getFileStore();
   const { captureId } = await recordSyntheticCapture({
-    sourceId: source.id,
+    sourceId,
     bytes,
     contentType: "text/html",
     files,
@@ -188,7 +195,7 @@ async function captureGuide(
   const extractionId = options.skipExtraction
     ? null
     : (await extractCapture({ captureId, profile, files })).extraction.id;
-  return { code, guideUrl, captureId, extractionId };
+  return { code, guideUrl, sourceId, captureId, extractionId };
 }
 
 async function publish(
@@ -212,6 +219,56 @@ async function publish(
 afterAll(async () => {
   await closeDb();
   await closeSql();
+});
+
+it("keeps a published guide when a later reading only changes other sections", async () => {
+  const institutionId = await saveInstitution(
+    "Institución ficticia con guía corregida",
+  );
+  const centreId = await save("centre", { institutionId, name: centreName });
+  const plan = await createPlan(
+    await createDegree(institutionId, centreId, "Grado ficticio corregido"),
+    "AGAIN",
+    "LATER",
+  );
+  const first = await captureGuide(institutionId, "AGAIN", "LATER");
+  const { edition } = await publish(first, plan);
+  const report = async () => {
+    const { rows } = await reportOriginPlanCoverage({
+      connectorId,
+      institutionId,
+      studyPlanId: plan,
+      academicYear,
+      planCode: "AGAIN",
+      expectedCount: 1,
+      guides: [{ code: first.code, guideUrl: first.guideUrl }],
+      incidents: [],
+    });
+    return rows[0];
+  };
+
+  const second = await captureGuide(institutionId, "AGAIN", "LATER", {
+    again: first,
+    editorialNote: "Evaluación ficticia: examen 40 %.",
+  });
+  expect(await report()).toMatchObject({
+    captureId: second.captureId,
+    inReviewQueue: true,
+    publicationMatchesGuide: true,
+    issues: [],
+  });
+
+  expect(await publish(second, plan)).toMatchObject({
+    changed: false,
+    edition: { id: edition.id },
+  });
+  expect(await report()).toMatchObject({
+    inReviewQueue: false,
+    reviewDecision: "published",
+    publishedEditionId: edition.id,
+    publicationMatchesGuide: true,
+    issues: [],
+  });
 });
 
 it("rolls back plan links for different provenance and reuses an equivalent guide", async () => {
