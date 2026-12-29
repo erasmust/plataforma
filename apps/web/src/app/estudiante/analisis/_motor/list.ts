@@ -34,6 +34,9 @@ export type AnalysisListRow = {
   figure: { recommended: string; total: string; system: string } | null;
   /** The Motor of the latest analysis; null when there is none yet. */
   href: string | null;
+  analysisId: string | null;
+  /** Whether asking for it, or again, is what the row is waiting for. */
+  request: boolean;
 };
 
 type Analysis = Pick<
@@ -51,6 +54,14 @@ type Analysis = Pick<
     originCreditsTotal: string;
   }[];
 };
+
+/** Nothing yet, or a result that no longer stands. */
+const ASKS: ReadonlySet<ListStatus> = new Set([
+  "sin_analisis",
+  "a_revisar",
+  "anterior",
+  "fallido",
+]);
 
 export type AnalysisListInput = {
   /** Destinations in study, in the student's order. */
@@ -140,15 +151,8 @@ export function analysisList(input: AnalysisListInput): AnalysisListRow[] {
           : null;
       })(),
       href: a ? `/estudiante/analisis/${a.id}` : null,
+      analysisId: a?.id ?? null,
+      request: ASKS.has(status),
     };
   });
-}
-
-/** The destination the form offers first: one without an analysis, if any. */
-export function suggestedDestination(
-  options: readonly { id: string }[],
-  analyses: readonly { destinationInstitutionId: string }[],
-): string | undefined {
-  const analyzed = new Set(analyses.map((a) => a.destinationInstitutionId));
-  return options.find((option) => !analyzed.has(option.id))?.id;
 }

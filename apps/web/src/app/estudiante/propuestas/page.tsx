@@ -1,12 +1,10 @@
 import { listEditionSnapshotsByIds } from "@ea/catalog";
 import { getDestinationAnalysis } from "@ea/engine";
 import type { Actor } from "@ea/identity";
-import {
-  listInstitutionsByIds,
-  listPublicInstitutions,
-} from "@ea/institutions";
+import { listInstitutionsByIds } from "@ea/institutions";
 import {
   getStudentContext,
+  listDestinationInterests,
   listProposalDrafts,
   listProposalVersions,
 } from "@ea/mobility";
@@ -17,6 +15,7 @@ import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { requireAccess } from "../../../lib/access";
 import { HomeNotice } from "../_home/home-proposal";
+import { loadDestinationChoices } from "../load-destination-choices";
 import {
   latestDraftId,
   versionsOfDraft,
@@ -90,7 +89,7 @@ export default async function StudentProposalsPage({
     contextResult,
     draftsResult,
     versionsResult,
-    publicInstitutions,
+    interestsResult,
     t,
     ta,
     format,
@@ -98,7 +97,7 @@ export default async function StudentProposalsPage({
     getStudentContext(actor),
     listProposalDrafts(actor),
     listProposalVersions(actor),
-    listPublicInstitutions(),
+    listDestinationInterests(actor),
     getTranslations("StudentProposals"),
     getTranslations("StudentAnalysis"),
     getFormatter(),
@@ -124,10 +123,6 @@ export default async function StudentProposalsPage({
     institutions.map((entry) => [entry.id, entry.name]),
   );
 
-  const destinationOptions = publicInstitutions
-    .filter((inst) => !context || inst.id !== context.institutionId)
-    .map((inst) => ({ id: inst.id, name: inst.name }));
-
   const existingDraftIdByDestination: Record<string, string> = {};
   for (const draft of drafts) {
     existingDraftIdByDestination[draft.destinationInstitutionId] = draft.id;
@@ -137,6 +132,15 @@ export default async function StudentProposalsPage({
     analysisId && context
       ? await loadSeed(actor, analysisId, context.institutionId)
       : null;
+  // An analysis they already have can always become a proposal.
+  const choices = await loadDestinationChoices({
+    context,
+    saved: interestsResult.ok
+      ? interestsResult.interests.map((i) => i.destinationInstitutionId)
+      : [],
+    keep: seedRecord?.destinationInstitutionId,
+  });
+  const destinationOptions = choices.groups.flatMap((g) => g.options);
   const seedDestinationName = seedRecord
     ? destinationOptions.find(
         (option) => option.id === seedRecord.destinationInstitutionId,
@@ -218,7 +222,7 @@ export default async function StudentProposalsPage({
               ) : null}
               {destinationOptions.length > 0 ? (
                 <ProposalCreateForm
-                  destinations={destinationOptions}
+                  choices={choices}
                   existingDraftIdByDestination={existingDraftIdByDestination}
                   defaultAcademicYear={context.academicYear}
                   defaultPeriod={context.period}

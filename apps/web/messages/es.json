@@ -1421,7 +1421,10 @@
     "errorReference": "No se ha encontrado la universidad de destino seleccionada.",
     "errorGeneric": "No hemos podido iniciar el análisis. Inténtalo de nuevo.",
     "progressTitle": "Analizando destino…",
-    "progressBody": "Esta pantalla se actualiza sola al terminar.",
+    "progressBody": "Puedes cerrar esta página: el análisis sigue y el resultado aparece en «Tus análisis». Si te quedas, se actualiza sola.",
+    "progressLong": "Está tardando. Puedes cerrar esta página: el análisis sigue y, si no llega a completarse, aquí podrás volver a pedirlo.",
+    "progressTrouble": "No podemos comprobar cómo va: falla la conexión. El análisis no se pierde; lo volvemos a intentar cada pocos segundos.",
+    "progressAgo": "Pedido {ago}.",
     "progressRefresh": "Comprobar estado",
     "progressStill": "Sigue en curso.",
     "progressRefreshing": "Comprobando…",
@@ -1444,6 +1447,7 @@
     "rules": "{count, plural, =0 {Sin normas de tu centro con fuente} one {# norma de tu centro} other {# normas de tu centro}}",
     "code": "Código de la universidad: {code}",
     "reanalyze": "Volver a analizar",
+    "reanalyzeNamed": "Volver a analizar {destination}",
     "reanalyzing": "Pidiendo el análisis…",
     "reanalyzeSame": "Nada de lo que usa el análisis ha cambiado: sigue al día.",
     "reanalyzeError": "No se pudo pedir el análisis. Inténtalo de nuevo.",
@@ -1555,6 +1559,17 @@
     "proposalRules": "Normas del conjunto",
     "generalDoubts": "Dudas generales"
   },
+  "StudentDestinationChoice": {
+    "group": "{key, select, saved {Tus destinos guardados} offered {Con oferta publicada para tu titulación} other {Otras universidades}}",
+    "noCountry": "{name} (no consta su país)",
+    "leftOut": "No salen las universidades de {country}: aquí preparas una estancia en otro país.",
+    "originUnknown": "No consta el país de tu universidad, así que puede haber alguna de tu mismo país."
+  },
+  "StudentLost": {
+    "title": "{of, select, analysis {Este análisis no está en tu cuenta} other {Esta propuesta no está en tu cuenta}}",
+    "body": "{of, select, analysis {Puede que el enlace esté incompleto, que ya no exista o que sea de otra cuenta. Los tuyos están en «Tus análisis».} other {Puede que el enlace esté incompleto, que ya no exista o que sea de otra cuenta. Las tuyas están en «Mis propuestas».}}",
+    "action": "{of, select, analysis {Ver tus análisis} other {Ver tus propuestas}}"
+  },
   "StudentMotorList": {
     "title": "Tus análisis",
     "lede": "El último resultado de cada destino que estudias, con sus citas y sus dudas.",
@@ -1563,6 +1578,7 @@
     "empty": "Todavía no estudias ningún destino ni has pedido ningún análisis.",
     "notInStudy": "Fuera de tus destinos",
     "status": "{value, select, completado {Completado} a_revisar {A revisar} anterior {Vuelve a analizar} parcial {Sin lectura automática: sin evaluar} analizando {Analizando…} fallido {No se pudo analizar} other {Sin analizar}}",
+    "allAsked": "Ya has pedido el análisis de todas las universidades que puedes elegir. Las tienes arriba, con su estado.",
     "requestHeading": "Analizar otro destino",
     "figure": "{recommended} de {total} {system}",
     "figureLabel": "recomendados"

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  type AnalysisListInput,
-  analysisList,
-  suggestedDestination,
-} from "./list";
+import { type AnalysisListInput, analysisList } from "./list";
 
 const at = (iso: string) => new Date(iso);
 
@@ -84,6 +80,8 @@ describe("analysisList (M6-09, block 5)", () => {
       completedAt: "2026-12-08T10:05:00.000Z",
       figure: { recommended: "18", total: "30", system: "ECTS" },
       href: "/estudiante/analisis/a-bo",
+      analysisId: "a-bo",
+      request: false,
     });
     // Under review it still has its result; an empty code is no code.
     expect(br).toMatchObject({ code: null, figure: { recommended: "18" } });
@@ -150,12 +148,25 @@ describe("analysisList (M6-09, block 5)", () => {
     ).toHaveLength(1);
   });
 
-  it("first offers a destination that has no analysis yet", () => {
-    const options = [{ id: "bo" }, { id: "br" }];
-    const done = (id: string) => ({ destinationInstitutionId: id });
-    expect(suggestedDestination(options, [done("bo")])).toBe("br");
-    expect(
-      suggestedDestination(options, [done("bo"), done("br")]),
-    ).toBeUndefined();
+  it("asks again only for what does not stand, never while it is on its way", () => {
+    const rows = analysisList(
+      input({
+        interests: ["bo", "br", "lo", "wr"],
+        analyses: [
+          ...input().analyses,
+          analysis("a-wr", "wr", { status: "queued", completedAt: null }),
+        ],
+      }),
+    );
+    expect(rows.map((r) => [r.destinationId, r.request, r.analysisId])).toEqual(
+      [
+        ["bo", false, "a-bo"],
+        ["br", true, "a-br"],
+        ["lo", true, null],
+        ["wr", false, "a-wr"],
+        ["tu", true, "a-tu"],
+        ["pz", false, "a-pz"],
+      ],
+    );
   });
 });

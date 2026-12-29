@@ -24,7 +24,7 @@ export function ReanalyzeButton({
 }: {
   destinationId: string;
   currentId: string | null;
-  /** Name of the destination, for «Analizar {destino}». */
+  /** Name of the destination, for «Analizar {destino}», or to say it. */
   destination?: string;
   /** The main action of its page: a filled button. */
   main?: boolean;
@@ -92,9 +92,13 @@ export function ReanalyzeButton({
         disabled={state === "pending"}
         aria-busy={state === "pending"}
         aria-label={
-          short && state !== "pending"
-            ? t("analyze", { destination: destination ?? "" })
-            : undefined
+          state === "pending"
+            ? undefined
+            : currentId !== null && destination
+              ? t("reanalyzeNamed", { destination })
+              : short
+                ? t("analyze", { destination: destination ?? "" })
+                : undefined
         }
         className={`h-auto min-h-11 whitespace-normal md:pointer-fine:min-h-9 ${main ? "" : "bg-surface"}`}
       >
