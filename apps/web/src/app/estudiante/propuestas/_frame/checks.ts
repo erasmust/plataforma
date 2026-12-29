@@ -8,6 +8,7 @@ import {
   evaluateRules,
   type RuleEvaluationInput,
   type RuleRecord,
+  type RuleVerdict,
 } from "@ea/institutions";
 import type { ProposalBlock, ProposalDoubt } from "@ea/mobility";
 import { isVisibleIdentifier } from "../../placement";
@@ -44,6 +45,14 @@ type SelectionCheck = {
     }
 );
 
+/** One rule that a block does not meet, or that cannot be checked in it. */
+export type FailedRule = {
+  /** Position of the destination course; null when it is of the whole block. */
+  course: number | null;
+  verdict: Exclude<Verdict, "cumple">;
+  source: { quote: string; url: string } | null;
+};
+
 export type DraftCheck =
   | SelectionCheck
   | { kind: "doble_conteo"; verdict: Verdict; repeated: string[] }
@@ -54,7 +63,7 @@ export type DraftCheck =
       /** No rule of the centre with a source applies. */
       noRule: boolean;
       /** Blocks (from 1) whose verdict is not «cumple». */
-      blocks: { number: number; verdict: Verdict }[];
+      blocks: { number: number; verdict: Verdict; failed: FailedRule[] }[];
       checked: number;
       sources: { quote: string; url: string }[];
     }
@@ -217,7 +226,10 @@ function worst(verdicts: readonly Verdict[]): Verdict {
 
 function ruleCheck(
   type: RuleCheckType,
-  perBlock: { number: number; verdicts: ReturnType<typeof evaluateRules> }[],
+  perBlock: {
+    number: number;
+    verdicts: (RuleVerdict & { course?: number })[];
+  }[],
 ): DraftCheck {
   const all = perBlock.flatMap((b) => b.verdicts);
   const sourced = all.filter((v) => v.ruleId !== null);
@@ -229,6 +241,20 @@ function ruleCheck(
     .map((b) => ({
       number: b.number,
       verdict: worst(b.verdicts.map((v) => v.verdict)),
+      failed: b.verdicts.flatMap((v): FailedRule[] =>
+        v.verdict === "cumple"
+          ? []
+          : [
+              {
+                course: v.course ?? null,
+                verdict: v.verdict,
+                source:
+                  v.sourceUrl && v.sourceQuote
+                    ? { quote: v.sourceQuote, url: v.sourceUrl }
+                    : null,
+              },
+            ],
+      ),
     }))
     .filter((b) => b.verdict !== "cumple");
   return {
@@ -291,7 +317,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
         "period",
         numbered.map(({ b, number }) => ({
           number,
-          verdicts: b.destinationItems.flatMap((item) =>
+          verdicts: b.destinationItems.flatMap((item, course) =>
             evaluateRules(
               input.rules,
               {
@@ -299,7 +325,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
                 periods: { mobility: input.period, teaching: item.period },
               },
               ["period"],
-            ),
+            ).map((v) => ({ ...v, course })),
           ),
         })),
       ),
@@ -307,7 +333,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
         "language",
         numbered.map(({ b, number }) => ({
           number,
-          verdicts: b.destinationItems.flatMap((item) =>
+          verdicts: b.destinationItems.flatMap((item, course) =>
             evaluateRules(
               input.rules,
               {
@@ -320,7 +346,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
                 },
               },
               ["language"],
-            ),
+            ).map((v) => ({ ...v, course })),
           ),
         })),
       ),

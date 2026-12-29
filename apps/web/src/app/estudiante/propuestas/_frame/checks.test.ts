@@ -304,7 +304,22 @@ describe("draftChecks (M6-11, block 3)", () => {
       type: "block_credits",
       verdict: "no_cumple",
       noRule: false,
-      blocks: [{ number: 2, verdict: "no_cumple" }],
+      blocks: [
+        {
+          number: 2,
+          verdict: "no_cumple",
+          failed: [
+            {
+              course: null,
+              verdict: "no_cumple",
+              source: {
+                quote: "Cita de r-credits",
+                url: "https://norma.example/r-credits",
+              },
+            },
+          ],
+        },
+      ],
       checked: 2,
       sources: [
         { quote: "Cita de r-credits", url: "https://norma.example/r-credits" },
