@@ -7,11 +7,17 @@ import { formatCredits } from "../../_home/hero";
 import { joinCourses, StatusDot } from "../../analisis/_motor/motor-header";
 import { ReanalyzeButton } from "../../analisis/_motor/reanalyze-button";
 import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
-import { safeSourceHref } from "../../propuestas/proposal-ui";
+import { safeSourceHref, TEXT_ACTION } from "../../propuestas/proposal-ui";
+import { fallbackHref } from "../imprevistos/_fallback/href";
 import { itemKey, PLAN_COURSE_ID } from "./join";
 import { JoinByHand } from "./join-by-hand";
 import type { LoadedPlan } from "./load-plan";
-import type { LooseReason, PlanCourse, PlanOrigin } from "./plan";
+import type {
+  LooseReason,
+  PlanCourse,
+  PlanDestination,
+  PlanOrigin,
+} from "./plan";
 import { JoinButton, RemoveButton } from "./plan-actions";
 
 const QUOTES = 6;
@@ -73,6 +79,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
           block={block}
           course={course}
           courses={view.destinations.filter((d) => d.blockId === block.id)}
+          destinationId={destination.id}
           doubts={(plan.draft?.doubts ?? []).filter(
             (d) => d.blockId === block.id && !d.resolved,
           )}
@@ -206,13 +213,15 @@ async function Joined({
   block,
   course,
   courses,
+  destinationId,
   doubts,
   guides,
   outdated,
 }: {
   block: ProposalBlock;
   course: PlanOrigin;
-  courses: PlanCourse[];
+  courses: PlanDestination[];
+  destinationId: string;
   doubts: { id: string; text: string }[];
   guides: string | null;
   outdated: {
@@ -258,6 +267,14 @@ async function Joined({
           <li key={c.key} className="flex flex-col py-2.5">
             <span className="font-semibold wrap-break-word">{c.title}</span>
             <CourseFacts course={c} />
+            {c.ambiguous ? null : (
+              <Link
+                href={fallbackHref(destinationId, c.key)}
+                className={`${TEXT_ACTION} self-start`}
+              >
+                {t("fallbackCourse", { course: c.title })}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

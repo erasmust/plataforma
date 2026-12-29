@@ -1,0 +1,760 @@
+import {
+  type CourseFallback,
+  type FallbackAlternative,
+  type FallbackDiscard,
+  type FallbackDoubt,
+  type MinimumLoad,
+  semesterResilience,
+} from "@ea/engine";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
+import { Button } from "../../../../../components/ui/button";
+import { formatShortDate } from "../../../_home/dates";
+import { formatAcademicYear, formatCredits } from "../../../_home/hero";
+import { VERDICT_TEXT, VerdictIcon } from "../../../_home/status-icon";
+import { joinCourses } from "../../../analisis/_motor/motor-header";
+import {
+  SUMMARY,
+  safeSourceHref,
+  TEXT_ACTION,
+} from "../../../propuestas/proposal-ui";
+import { planHref } from "../../_plan/join";
+import type { NoteMatch } from "./change-notes";
+import { sharedWith } from "./fallback";
+import { FALLBACK_DETAIL_ID, FALLBACK_REDO_ID, fallbackHref } from "./href";
+import type { LoadedFallback } from "./load-fallback";
+
+const SHOWN = 4;
+const LINK =
+  "rounded-sm underline underline-offset-4 hover:text-accent-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+const H3 =
+  "font-display text-[18px] leading-[1.3] font-semibold tracking-[-0.02em] text-foreground";
+
+type Credits = { amount: string; system: string } | null;
+
+/** Each level with its own shape: it never depends on the colour alone. */
+const LEVEL_ICON = {
+  propio: "cumple",
+  compartido: "no_se_puede_comprobar",
+  parcial: "no_se_puede_comprobar",
+  ninguno: "no_cumple",
+  no_se_puede_comprobar: "no_se_puede_comprobar",
+} as const;
+
+/** «¿Y si se cae una asignatura?»: read only, every state in the address. */
+export async function FallbackScreen({ loaded }: { loaded: LoadedFallback }) {
+  const t = await getTranslations("StudentFallback");
+  const { view, destination, draft } = loaded;
+  const own = view.courses.filter((c) => c.level === "propio").length;
+  const resilience = semesterResilience(view);
+  return (
+    <div className="@container/page">
+      <div className="min-h-[calc(100dvh-52px)] bg-surface @min-[980px]/page:grid @min-[980px]/page:grid-cols-[372px_minmax(0,1fr)] lg:min-h-dvh">
+        <div className="flex min-w-0 flex-col px-4 pt-5 pb-6 sm:px-7 lg:pt-7">
+          <Link href={planHref(destination.id)} className={TEXT_ACTION}>
+            {t("back")}
+          </Link>
+          <h1 className="mt-1 font-display text-[24px] leading-[1.22] font-semibold tracking-[-0.03em] text-balance text-foreground md:text-[28px]">
+            {t("title")}
+          </h1>
+          <p className="mt-1 text-pretty text-muted-foreground">
+            {t("facts", {
+              destination: destination.name,
+              period: draft.period,
+              year: draft.academicYear
+                ? formatAcademicYear(draft.academicYear)
+                : "no",
+            })}
+          </p>
+          {view.courses.length > 0 ? (
+            <p className="mt-4 text-pretty">
+              {t("own", { own, total: view.courses.length })}
+              {resilience
+                ? ` ${t("resilience", {
+                    credits: formatCredits(resilience.credits.amount),
+                    system: resilience.credits.system,
+                    kept: resilience.kept,
+                    cases: resilience.cases,
+                    unknown: resilience.unknown,
+                  })}`
+                : null}
+            </p>
+          ) : null}
+          {view.repeated.length > 0 ? (
+            <p className="mt-3 text-sm text-pretty text-muted-foreground">
+              {t("repeated", {
+                courses: joinCourses(view.repeated.map((c) => c.title)),
+                count: view.repeated.length,
+              })}
+            </p>
+          ) : null}
+          <nav aria-label={t("listLabel")} className="mt-4">
+            <ul className="flex flex-col divide-y border-y">
+              {view.courses.map((c) => (
+                <CourseRow
+                  key={c.course.key}
+                  fallback={c}
+                  href={fallbackHref(destination.id, c.course.key)}
+                  current={c === view.selected}
+                />
+              ))}
+            </ul>
+          </nav>
+          <p className="mt-3 text-xs text-pretty text-muted-foreground">
+            {t("listNote")}
+          </p>
+        </div>
+        {view.selected ? (
+          <Detail loaded={loaded} fallback={view.selected} />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+async function CourseRow({
+  fallback,
+  href,
+  current,
+}: {
+  fallback: CourseFallback;
+  href: string;
+  current: boolean;
+}) {
+  const t = await getTranslations("StudentFallback");
+  const { course, level, reserve } = fallback;
+  const verdict = LEVEL_ICON[level];
+  return (
+    <li>
+      <Link
+        href={href}
+        aria-current={current ? "true" : undefined}
+        className={`-mx-2 flex flex-col gap-0.5 rounded-md px-2 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${current ? "bg-soft" : "hover:bg-soft"}`}
+      >
+        <span className="font-semibold wrap-break-word text-foreground">
+          {course.title}
+        </span>
+        <span
+          className={`flex items-center gap-1.5 text-sm ${VERDICT_TEXT[verdict]}`}
+        >
+          <VerdictIcon verdict={verdict} />
+          {t("level", { value: level })}
+        </span>
+        {reserve ? (
+          <span className="text-sm text-pretty wrap-break-word text-muted-foreground">
+            {joinCourses(reserve.courses.map((c) => c.title))}
+          </span>
+        ) : null}
+      </Link>
+    </li>
+  );
+}
+
+async function Detail({
+  loaded,
+  fallback,
+}: {
+  loaded: LoadedFallback;
+  fallback: CourseFallback;
+}) {
+  const t = await getTranslations("StudentFallback");
+  const { destination, view } = loaded;
+  const { course, alternatives, level } = fallback;
+  const [shown, more] = [
+    alternatives.slice(0, SHOWN),
+    alternatives.slice(SHOWN),
+  ];
+  const shared = level === "compartido" ? sharedWith(view, fallback) : [];
+  const list = (items: FallbackAlternative[]) => (
+    <ul className="flex flex-col divide-y">
+      {items.map((a) => (
+        <Alternative
+          key={a.id}
+          alternative={a}
+          loaded={loaded}
+          fallback={fallback}
+        />
+      ))}
+    </ul>
+  );
+  return (
+    <section
+      id={FALLBACK_DETAIL_ID}
+      aria-labelledby="si-cae-titulo"
+      className="flex min-w-0 scroll-mt-16 flex-col gap-8 border-t bg-background px-4 pt-6 pb-28 sm:px-7 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l @min-[980px]/page:px-9 @min-[980px]/page:pt-7 @min-[980px]/page:pb-24"
+    >
+      <div className="flex max-w-[72ch] flex-col">
+        <h2
+          id="si-cae-titulo"
+          className="font-display text-[22px] leading-[1.22] font-semibold tracking-[-0.025em] text-balance wrap-break-word text-foreground"
+        >
+          {t("ifFalls", { course: course.title })}
+        </h2>
+        <Losses loaded={loaded} fallback={fallback} />
+      </div>
+      <section aria-labelledby="sustituir" className="max-w-[72ch]">
+        <h3 id="sustituir" className={H3}>
+          {t("replaceTitle")}
+        </h3>
+        {alternatives.length > 0 ? (
+          <>
+            <p className="mt-1 text-sm text-pretty text-muted-foreground">
+              {level === "compartido"
+                ? t("replaceShared", {
+                    courses: joinCourses(shared),
+                    count: shared.length,
+                  })
+                : level === "parcial"
+                  ? t("replacePartial")
+                  : t("replaceNote")}
+            </p>
+            <div className="mt-2 border-t">{list(shown)}</div>
+            {more.length > 0 ? (
+              <details className="border-t">
+                <summary
+                  className={`${SUMMARY} text-sm underline underline-offset-4`}
+                >
+                  {t("moreAlternatives", { count: more.length })}
+                </summary>
+                {list(more)}
+              </details>
+            ) : null}
+            <p className="mt-2 border-t pt-3 text-sm text-pretty text-muted-foreground">
+              {t("notChecked", { destination: destination.name })}
+            </p>
+          </>
+        ) : (
+          <div className="mt-1 flex flex-col items-start gap-3">
+            <p className="text-pretty text-muted-foreground">
+              {level === "no_se_puede_comprobar"
+                ? t("noGuides", { destination: destination.name })
+                : t("none", {
+                    destination: destination.name,
+                    looked: fallback.looked,
+                    unrelated: fallback.unrelated,
+                  })}
+            </p>
+            <Button asChild variant="outline">
+              <Link href="/estudiante/comparar">{t("otherDestination")}</Link>
+            </Button>
+          </div>
+        )}
+        <Discarded items={fallback.discarded} loaded={loaded} />
+        {alternatives.length > 0 && fallback.unrelated > 0 ? (
+          <p className="mt-2 text-xs text-pretty text-muted-foreground">
+            {t("unrelated", { count: fallback.unrelated })}
+          </p>
+        ) : null}
+      </section>
+      <Redo loaded={loaded} fallback={fallback} />
+      <p className="max-w-[72ch] text-xs text-pretty text-muted-foreground">
+        {t("disclaimer")}
+      </p>
+    </section>
+  );
+}
+
+async function Losses({
+  loaded,
+  fallback,
+}: {
+  loaded: LoadedFallback;
+  fallback: CourseFallback;
+}) {
+  const t = await getTranslations("StudentFallback");
+  const { uncovered, remaining, gap, destinationCredits, originCredits } =
+    fallback;
+  const change = ({ before, after }: { before: Credits; after: Credits }) =>
+    before && after
+      ? t("creditsChange", {
+          before: formatCredits(before.amount),
+          after: formatCredits(after.amount),
+          system: after.system,
+        })
+      : t("creditsUnknown");
+  const rows: [string, ReactNode][] = [
+    [
+      t("uncovered"),
+      <span key="u">
+        {uncovered.length > 0
+          ? joinCourses(uncovered.map((c) => c.title))
+          : t("uncoveredNone")}
+        {remaining.length > 0 ? (
+          <span className="block text-sm text-muted-foreground">
+            {t("half", {
+              courses: joinCourses(remaining.map((c) => c.title)),
+              count: remaining.length,
+            })}
+          </span>
+        ) : null}
+        {gap && gap.amount !== "0" && remaining.length > 0 ? (
+          <span className="block text-sm text-muted-foreground">
+            {t("gap", {
+              credits: formatCredits(gap.amount),
+              system: gap.system,
+            })}
+          </span>
+        ) : null}
+      </span>,
+    ],
+    [t("destinationCredits"), change(destinationCredits)],
+    [t("originCredits"), change(originCredits)],
+    [
+      t("minimum"),
+      <Minimum key="m" loads={fallback.minimum.after} loaded={loaded} />,
+    ],
+    [t("untouched"), t("untouchedCount", { count: fallback.untouched.length })],
+  ];
+  return (
+    <dl className="mt-3 flex flex-col divide-y border-y">
+      {rows.map(([label, value]) => (
+        <div
+          key={label}
+          className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[190px_minmax(0,1fr)]"
+        >
+          <dt className="text-sm text-muted-foreground">{label}</dt>
+          <dd className="min-w-0 text-pretty wrap-break-word">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+async function Minimum({
+  loads,
+  loaded,
+}: {
+  loads: readonly MinimumLoad[];
+  loaded: LoadedFallback;
+}) {
+  const t = await getTranslations("StudentFallback");
+  if (loads.length === 0)
+    return <>{t("minimumNoRule", { university: loaded.originName })}</>;
+  return loads.map((load) => {
+    const missing = load.destination.missing ?? load.origin.missing;
+    const split = load.destination.verdict !== load.origin.verdict;
+    return (
+      <span key={load.ruleId} className="block">
+        <span
+          className={`flex items-center gap-1.5 ${VERDICT_TEXT[load.verdict]}`}
+        >
+          <VerdictIcon verdict={load.verdict} />
+          {t("minimumVerdict", { verdict: load.verdict })}
+        </span>
+        <span className="block text-sm text-muted-foreground">
+          {split
+            ? t("minimumSplit", {
+                minimum: load.minimum
+                  ? formatCredits(load.minimum.amount)
+                  : "no",
+                system: load.minimum?.system ?? "",
+                side:
+                  load.destination.verdict === "cumple" ? "destino" : "origen",
+              })
+            : load.minimum
+              ? t("minimumFigure", {
+                  minimum: formatCredits(load.minimum.amount),
+                  system: load.minimum.system,
+                  missing: missing ? formatCredits(missing.amount) : "no",
+                })
+              : t("minimumNoFigure")}
+        </span>
+        <Quote text={load.sourceQuote} url={load.sourceUrl} />
+      </span>
+    );
+  });
+}
+
+/** Literal words of a source, folded: the sentence above says what matters. */
+async function Quote({
+  text,
+  url,
+  readOn,
+}: {
+  text: string;
+  url: string | null;
+  readOn?: string;
+}) {
+  const t = await getTranslations("StudentFallback");
+  const href = safeSourceHref(url);
+  return (
+    <details className="text-sm">
+      <summary
+        className={`${SUMMARY} inline-flex text-muted-foreground underline underline-offset-4`}
+      >
+        {t("quote")}
+      </summary>
+      <q className="block text-pretty wrap-break-word text-ink-quote">{text}</q>
+      {href ? (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={TEXT_ACTION}
+        >
+          {readOn
+            ? t("sourceRead", { date: formatShortDate(readOn) })
+            : t("source")}
+          <span className="sr-only"> {t("newTab")}</span>
+        </a>
+      ) : null}
+    </details>
+  );
+}
+
+async function Alternative({
+  alternative,
+  loaded,
+  fallback,
+}: {
+  alternative: FallbackAlternative;
+  loaded: LoadedFallback;
+  fallback: CourseFallback;
+}) {
+  const t = await getTranslations("StudentFallback");
+  const { courses, evaluated, semester, words, doubts } = alternative;
+  const chosen = alternative === loaded.view.chosen;
+  const title = joinCourses(courses.map((c) => c.title));
+  const kept = alternative.keepsSemesterCredits;
+  const load = alternative.minimum.find((m) => m.verdict !== "cumple");
+  return (
+    <li className="flex flex-col gap-1 py-4">
+      <h4 className="font-sans text-base font-semibold wrap-break-word text-foreground">
+        {title}
+      </h4>
+      <p className="text-sm text-muted-foreground">
+        {[
+          fallback.reserve === alternative ? t("reserved") : null,
+          evaluated
+            ? t("evaluated", { status: evaluated.status })
+            : t("notEvaluated"),
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      </p>
+      <ul className="text-sm text-muted-foreground">
+        {courses.map((c) => (
+          <li key={c.editionId}>
+            {courses.length > 1 ? `${c.title}: ` : null}
+            {[
+              `${formatCredits(c.creditsValue)} ${c.creditsSystem}`,
+              c.languages.length > 0
+                ? c.languages.join(", ").toLocaleLowerCase("es")
+                : t("languageUnknown"),
+              t("period", { value: c.periodNormalized }),
+            ].join(", ")}
+            {safeSourceHref(c.sourceUrl) ? (
+              <>
+                {". "}
+                <a
+                  href={safeSourceHref(c.sourceUrl) ?? undefined}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={LINK}
+                >
+                  {t("seeGuide")}
+                  <span className="sr-only">
+                    {" "}
+                    {t("ofCourse", { course: c.title })} {t("newTab")}
+                  </span>
+                </a>
+              </>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <p className="text-pretty">
+        {semester.destination
+          ? t("semesterAfter", {
+              credits: formatCredits(semester.destination.amount),
+              system: semester.destination.system,
+              kept: kept === null ? "no" : String(kept),
+            })
+          : t("semesterUnknown")}
+        {load ? ` ${t("alternativeMinimum", { verdict: load.verdict })}` : null}
+      </p>
+      {words.length > 0 ? (
+        <p className="text-sm text-pretty text-muted-foreground">
+          {t("words", {
+            words: words.map((w) => `«${w.word}»`).join(", "),
+            with: words.every((w) => w.with === "destino")
+              ? "destino"
+              : words.every((w) => w.with === "origen")
+                ? "origen"
+                : "ambas",
+          })}
+        </p>
+      ) : null}
+      <Doubts doubts={doubts} />
+      {chosen ? (
+        <p className="text-sm text-muted-foreground">{t("chosen")}</p>
+      ) : (
+        <Link
+          href={fallbackHref(
+            loaded.destination.id,
+            fallback.course.key,
+            alternative.id,
+          )}
+          className={`${TEXT_ACTION} self-start`}
+        >
+          {t("choose")}
+          <span className="sr-only"> {t("withCourse", { course: title })}</span>
+        </Link>
+      )}
+    </li>
+  );
+}
+
+/** «Sin evaluar» is already said above the doubts. */
+type OpenDoubt = Exclude<FallbackDoubt, { code: "sin_evaluar" }>;
+
+async function Doubts({ doubts }: { doubts: readonly FallbackDoubt[] }) {
+  const t = await getTranslations("StudentFallback");
+  const open = doubts.filter((d): d is OpenDoubt => d.code !== "sin_evaluar");
+  if (open.length === 0) return null;
+  const text = (d: OpenDoubt): ReactNode => {
+    switch (d.code) {
+      case "analisis":
+        return d.message;
+      case "norma":
+        return (
+          <>
+            {t("doubt_norma", {
+              type: d.verdict.type,
+              verdict: d.verdict.verdict,
+            })}
+            {d.verdict.sourceQuote ? (
+              <Quote
+                text={d.verdict.sourceQuote}
+                url={d.verdict.sourceUrl ?? null}
+              />
+            ) : null}
+          </>
+        );
+      case "faltan_creditos":
+      case "semestre_con_menos":
+        return t(`doubt_${d.code}`, {
+          credits: formatCredits(d.missing.amount),
+          system: d.missing.system,
+        });
+      case "guia_otro_curso":
+        return t("doubt_guia_otro_curso", {
+          courses: joinCourses(d.courses),
+          years: joinCourses(d.years.map(formatAcademicYear)),
+        });
+      case "tu_periodo_desconocido":
+      case "creditos_sin_comparar":
+        return t(`doubt_${d.code}`);
+      default:
+        return t(`doubt_${d.code}`, {
+          courses: joinCourses(d.courses),
+          count: d.courses.length,
+        });
+    }
+  };
+  return (
+    <div className="text-sm">
+      <p className="text-muted-foreground">{t("doubts")}</p>
+      <ul className="list-disc pl-5">
+        {open.map((d, i) => (
+          <li
+            // biome-ignore lint/suspicious/noArrayIndexKey: doubts have no id and keep their order
+            key={`${d.code}:${i}`}
+            className="text-pretty wrap-break-word"
+          >
+            {text(d)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+async function Discarded({
+  items,
+  loaded,
+}: {
+  items: readonly FallbackDiscard[];
+  loaded: LoadedFallback;
+}) {
+  const t = await getTranslations("StudentFallback");
+  if (items.length === 0) return null;
+  const usedWith = (key: string) =>
+    joinCourses(
+      loaded.view.courses
+        .find((c) => c.course.key === key)
+        ?.uncovered.map((c) => c.title) ?? [],
+    );
+  return (
+    <details className="mt-2 text-sm">
+      <summary
+        className={`${SUMMARY} inline-flex underline underline-offset-4`}
+      >
+        {t("discarded", { count: items.length })}
+      </summary>
+      <ul className="flex flex-col divide-y border-t">
+        {items.map((d) => {
+          const [rule] = d.reason === "norma" ? d.verdicts : [];
+          return (
+            <li key={d.course.editionId} className="py-2.5 wrap-break-word">
+              <span className="font-semibold">{d.course.title}.</span>{" "}
+              <span className="text-muted-foreground">
+                {t("discardedReason", {
+                  reason: d.reason,
+                  courses:
+                    d.reason === "en_otra_union"
+                      ? usedWith(d.course.courseId)
+                      : "",
+                  languages: d.course.languages
+                    .join(", ")
+                    .toLocaleLowerCase("es"),
+                  period: d.course.periodNormalized,
+                })}
+              </span>
+              {rule?.sourceQuote ? (
+                <Quote text={rule.sourceQuote} url={rule.sourceUrl ?? null} />
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
+}
+
+async function Redo({
+  loaded,
+  fallback,
+}: {
+  loaded: LoadedFallback;
+  fallback: CourseFallback;
+}) {
+  const t = await getTranslations("StudentFallback");
+  const { view, destination, draft, versions, notes } = loaded;
+  const { chosen } = view;
+  const tables = (["destination", "origin"] as const).map((side) => {
+    const change = chosen?.changes[side] ?? {
+      out: side === "destination" ? [fallback.course] : fallback.uncovered,
+      in: [],
+    };
+    return { side, ...change };
+  });
+  const [origin] = fallback.uncovered;
+  const of = (topic: NoteMatch["topic"]) =>
+    notes.filter((n) => n.topic === topic);
+  // Without a date of the student's own year nothing is given as theirs.
+  const dated = notes.some((n) => n.window && n.applies === "si");
+  return (
+    <section
+      id={FALLBACK_REDO_ID}
+      aria-labelledby="rehacer-titulo"
+      className="max-w-[72ch] scroll-mt-16"
+    >
+      <h3 id="rehacer-titulo" className={H3}>
+        {t("redoTitle")}
+      </h3>
+      <p className="mt-1 text-sm text-pretty text-muted-foreground">
+        {chosen
+          ? t("redoWith", {
+              course: joinCourses(chosen.courses.map((c) => c.title)),
+            })
+          : t("redoWithout")}
+      </p>
+      <ol className="mt-2 flex flex-col divide-y border-y">
+        <Step title={t("stepDraft")}>
+          <p>{t("stepDraftBody")}</p>
+          <Link
+            href={planHref(destination.id, origin?.key)}
+            className={TEXT_ACTION}
+          >
+            {t("stepDraftAction")}
+          </Link>
+        </Step>
+        <Step title={t("stepProposal")}>
+          <p>{t("stepProposalBody", { versions })}</p>
+          <Link
+            href={`/estudiante/propuestas/${draft.id}`}
+            className={TEXT_ACTION}
+          >
+            {t("stepProposalAction")}
+          </Link>
+        </Step>
+        <Step title={t("stepAgreement")}>
+          <dl className="flex flex-col gap-1.5">
+            {tables.map(({ side, out, in: added }) => (
+              <div key={side}>
+                <dt className="font-semibold text-foreground">
+                  {t(`table_${side}`)}
+                </dt>
+                <dd className="text-pretty wrap-break-word">
+                  {out.length + added.length === 0
+                    ? t("tableSame")
+                    : t("tableChange", {
+                        out: joinCourses(out.map((c) => c.title)) || "no",
+                        added: joinCourses(added.map((c) => c.title)) || "no",
+                      })}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Notes notes={of("acuerdo")} />
+        </Step>
+        <Step title={t("stepEnrolment")}>
+          {of("matricula").length > 0 ? (
+            <Notes notes={of("matricula")} />
+          ) : (
+            <p>{t("enrolmentUnknown", { university: loaded.originName })}</p>
+          )}
+        </Step>
+        <Step title={t("stepDates")}>
+          {dated ? null : (
+            <p>
+              {t("datesUnknown", {
+                university: loaded.originName,
+                year: draft.academicYear
+                  ? formatAcademicYear(draft.academicYear)
+                  : "no",
+              })}
+            </p>
+          )}
+          <Notes notes={of("plazo")} />
+        </Step>
+      </ol>
+    </section>
+  );
+}
+
+function Step({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <li className="flex flex-col items-start gap-1 py-3.5 text-sm text-pretty text-muted-foreground">
+      <h4 className="font-sans text-base font-semibold text-foreground">
+        {title}
+      </h4>
+      {children}
+    </li>
+  );
+}
+
+async function Notes({ notes }: { notes: readonly NoteMatch[] }) {
+  const t = await getTranslations("StudentFallback");
+  return notes.map((n) => (
+    <div key={n.id} className="flex flex-col items-start">
+      <p>
+        {n.window !== undefined
+          ? t("window", {
+              applies: n.applies,
+              state: n.state ?? "abierto",
+              from: formatShortDate(n.window.from),
+              until: formatShortDate(n.window.until),
+              year:
+                "academicYear" in n.scope && n.scope.academicYear
+                  ? formatAcademicYear(n.scope.academicYear)
+                  : "",
+            })
+          : t(`note_${n.id}`)}
+      </p>
+      <Quote text={n.quote} url={n.sourceUrl} readOn={n.readOn} />
+    </div>
+  ));
+}

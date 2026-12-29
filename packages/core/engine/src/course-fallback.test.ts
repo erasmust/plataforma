@@ -785,6 +785,10 @@ describe("what an analysis already evaluated", () => {
       code: "deja_origen",
       courses: ["Unidad o2"],
     });
+    // Both tables of the agreement would change.
+    expect(keys(y?.changes.origin.out ?? [])).toEqual(["o2"]);
+    expect(keys(y?.changes.destination.out ?? [])).toEqual(["d1"]);
+    expect(keys(y?.changes.destination.in ?? [])).toEqual(["y"]);
   });
 
   it("is not offered if it would break another match", () => {
@@ -817,6 +821,13 @@ describe("what an analysis already evaluated", () => {
       evaluated: { blockId: "a1" },
       semester: { destination: ects("6") },
       doubts: [{ code: "suelta_destino", courses: ["Unidad d2"] }],
+      changes: {
+        origin: { out: [], in: [] },
+        destination: {
+          out: [{ key: "d1" }, { key: "d2" }],
+          in: [{ key: "x" }],
+        },
+      },
     });
   });
 });

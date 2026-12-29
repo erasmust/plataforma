@@ -115,6 +115,11 @@ export type FallbackAlternative = {
   evaluated: { blockId: string; status: EvaluatedBlock["status"] } | null;
   strength: FallbackStrength;
   words: SharedWord[];
+  /** What leaves and enters each table of the agreement. */
+  changes: Record<
+    "origin" | "destination",
+    { out: SemesterCourse[]; in: SemesterCourse[] }
+  >;
   /** Credits of the match once replaced. */
   block: {
     origin: AnalysisCreditAmount | null;
@@ -601,6 +606,13 @@ function alternativeOf(
     evaluated: evaluated && { blockId: evaluated.id, status: evaluated.status },
     strength,
     words: words.slice(0, MAX_WORDS),
+    changes: {
+      origin: { out: left, in: extra },
+      destination: {
+        out: [loss.course, ...released],
+        in: courses.map((c) => toItem(c.edition)),
+      },
+    },
     block: { origin: originCredits, destination: destinationCredits },
     semester,
     keepsSemesterCredits: lost && isZero(lost),
