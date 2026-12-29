@@ -479,14 +479,13 @@ describe("analysis-base-layer · joint allocation rehearsal (I2-05, #29)", () =>
     writeFileSync(".tmp/joint-allocation-report.txt", `${lines.join("\n")}\n`);
   });
 
-  it("tracks the two sums of #338 for the case of #331 with concept matching", () => {
-    // The shared graph algorithms title now strengthens B-GRAPH → D-GRAPH.
-    // The earlier joint total was 1.140576. Neither assignment changes.
+  it("reproduces the two sums of #338 for the case of #331", () => {
+    // Fernán measured 0,699921 (current) and 1,140576 (the swapped pairs).
     const row = rowOf(sharedCompetition, 3);
     expect(row.current.pairs).toBe("A-ALG→D-GRAPH B-GRAPH→D-SORT");
     expect(row.current.total).toBeCloseTo(0.699921, 6);
     expect(row.joint.pairs).toBe("A-ALG→D-SORT B-GRAPH→D-GRAPH");
-    expect(row.joint.total).toBeCloseTo(1.218003, 6);
+    expect(row.joint.total).toBeCloseTo(1.140576, 6);
   });
 
   it("never gives the joint allocation a lower total than the current one", () => {

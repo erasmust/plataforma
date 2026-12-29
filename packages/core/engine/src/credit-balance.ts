@@ -11,9 +11,11 @@ import {
   type Balance,
   type BalanceRule,
   balanceOf,
+  type Common,
   type EvaluatedBlock,
   type FallbackDoubt,
   guideDoubts,
+  isAbout,
   type Load,
   languagesOf,
   type MinimumLoad,
@@ -171,6 +173,8 @@ type Node = {
   chosen: boolean;
   /** Weight of what it has in common, by the id of the other side. */
   shares: Map<string, number>;
+  /** The whole of it: naming a subject is not being about it. */
+  common: Map<string, Common>;
 };
 
 type Step = {
@@ -191,6 +195,8 @@ type Step = {
   /** Own courses it brings, chosen and not. */
   covers: number;
   unasked: number;
+  /** Courses it brings that are about none of those they are joined to. */
+  partly: number;
   open: number;
   /** Courses of the match beyond one for one. */
   size: number;
@@ -202,6 +208,7 @@ const byKey = (a: SemesterCourse, b: SemesterCourse) => byText(a.key, b.key);
 const byStep = (a: Step, b: Step) =>
   a.drops - b.drops ||
   a.unasked - b.unasked ||
+  a.partly - b.partly ||
   b.covers - a.covers ||
   a.open - b.open ||
   a.size - b.size ||
@@ -255,6 +262,7 @@ export function balanceProposals(
           difference > maximum ? difference : 0n,
           sum((s) => s.drops),
           sum((s) => s.unasked),
+          sum((s) => s.partly),
           steps.length,
           -sum((s) => s.covers),
           sum((s) => s.open),
@@ -276,7 +284,13 @@ export function balanceProposals(
             id,
             changes,
             balance,
-            doubts: doubtsOf(input, changes, minimumLoad(input, load), before),
+            doubts: doubtsOf(
+              input,
+              changes,
+              minimumLoad(input, load),
+              before,
+              read,
+            ),
           },
         ]
       : [];
@@ -429,6 +443,7 @@ function nodesOf(input: CreditBalanceInput, read: SubjectReader) {
     open,
     chosen: side === "destination" || chosen.has(course.key),
     shares: new Map(),
+    common: new Map(),
   });
   const joined = new Map(
     SIDES.flatMap((side) =>
@@ -466,18 +481,27 @@ function nodesOf(input: CreditBalanceInput, read: SubjectReader) {
   for (const o of all) {
     const guide = own.get(o.course.key);
     if (o.side !== "origin" || !guide) continue;
-    for (const { guide: theirs, found } of read.withAll(guide, "origen")) {
+    for (const { guide: theirs, common } of read.withAll(guide, "origen")) {
       const d = byId.get(`destination:${theirs.courseId}`);
       if (!d) continue;
-      o.shares.set(d.id, weightOf(found));
-      d.shares.set(o.id, weightOf(found));
+      for (const [one, other] of [
+        [o, d],
+        [d, o],
+      ] as const) {
+        one.shares.set(other.id, weightOf(common.found));
+        one.common.set(other.id, common);
+      }
     }
   }
-  const inBlock = (b: BalanceBlock) => {
-    const of = (side: BalanceSide) =>
-      b[side].flatMap((c) => joined.get(`${side}:${c.key}`) ?? []);
-    return { origin: of("origin"), destination: of("destination") };
-  };
+  const sides = new Map(
+    blocks.map((b) => {
+      const of = (side: BalanceSide) =>
+        b[side].flatMap((c) => joined.get(`${side}:${c.key}`) ?? []);
+      return [b, { origin: of("origin"), destination: of("destination") }];
+    }),
+  );
+  const inBlock = (b: BalanceBlock | null) =>
+    (b && sides.get(b)) ?? { origin: [], destination: [] };
   return { free, inBlock };
 }
 
@@ -507,6 +531,13 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
         .map((n) => n.id)
         .sort(byText)
         .join(",");
+    const inside = inBlock(block);
+    const after = [...inside.origin, ...inside.destination, ...brought].filter(
+      (n) => !out.includes(n),
+    );
+    const among = Math.max(...SIDES.map((side) => at(after, side).length));
+    const isKnown = (n: Node) =>
+      after.some((o) => isAbout(n.common.get(o.id), among));
     steps.push({
       id: `${kind} ${block?.id ?? "nueva"} ${name(brought)} ${name(out)}`,
       kind,
@@ -520,6 +551,7 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
       drops: count(ownOut, (n) => Number(n.chosen)),
       covers: ownIn.length - unasked,
       unasked,
+      partly: evaluated ? 0 : count(brought, (n) => Number(!isKnown(n))),
       open: evaluated
         ? evaluated.doubts.length
         : count(brought, (n) => n.open) +
@@ -718,7 +750,7 @@ function changesOf(
         return mine &&
           theirs &&
           (added.origin.includes(o) || added.destination.includes(d))
-          ? read.between(theirs, mine, "origen")
+          ? read.between(theirs, mine, "origen").found
           : [];
       }),
     );
@@ -754,6 +786,32 @@ function loadAfter(
   return { origin: side("origin"), destination: side("destination") };
 }
 
+/** Own courses that what a change joins names, and is not about. */
+function partlyIn(
+  { in: added, after }: BalanceChange,
+  input: CreditBalanceInput,
+  read: SubjectReader,
+): SemesterCourse[] {
+  const own = new Map(input.originEditions.map((e) => [e.courseId, e]));
+  const away = new Map(input.destinationEditions.map((e) => [e.courseId, e]));
+  const among = Math.max(after.origin.length, after.destination.length);
+  const commonOf = (o: SemesterCourse, d: SemesterCourse) => {
+    const [mine, theirs] = [own.get(o.key), away.get(d.key)];
+    return mine && theirs ? read.between(theirs, mine, "origen") : undefined;
+  };
+  const about = (o: SemesterCourse, d: SemesterCourse) =>
+    isAbout(commonOf(o, d), among);
+  const loose = added.destination.filter(
+    (d) => !after.origin.some((o) => about(o, d)),
+  );
+  return after.origin.filter(
+    (o) =>
+      (added.origin.includes(o) &&
+        !after.destination.some((d) => about(o, d))) ||
+      loose.some((d) => commonOf(o, d)?.found.length),
+  );
+}
+
 const titlesOf = (items: readonly SemesterCourse[]) => [
   ...new Set(items.map((c) => c.title)),
 ];
@@ -763,10 +821,16 @@ function doubtsOf(
   changes: readonly BalanceChange[],
   minimum: readonly MinimumLoad[],
   before: MinimumLoad[],
+  read: SubjectReader,
 ): BalanceDoubt[] {
   const doubts: BalanceDoubt[] = [];
   const named = (
-    code: "sale_tuya" | "no_elegida" | "pierde_evaluacion" | "anual",
+    code:
+      | "sale_tuya"
+      | "no_elegida"
+      | "pierde_evaluacion"
+      | "anual"
+      | "comun_en_parte",
     items: readonly SemesterCourse[],
   ) => {
     if (items.length > 0) doubts.push({ code, courses: titlesOf(items) });
@@ -786,6 +850,10 @@ function doubtsOf(
     )
   )
     doubts.push({ code: "sin_evaluar" });
+  named(
+    "comun_en_parte",
+    changes.flatMap((c) => (c.evaluated ? [] : partlyIn(c, input, read))),
+  );
   named(
     "pierde_evaluacion",
     input.blocks
@@ -861,7 +929,9 @@ export function splitBlock(
   const away = new Map(input.destinationEditions.map((e) => [e.courseId, e]));
   const weight = (o: SemesterCourse, d: SemesterCourse) => {
     const [mine, theirs] = [own.get(o.key), away.get(d.key)];
-    return mine && theirs ? weightOf(read.between(theirs, mine, "origen")) : 0;
+    return mine && theirs
+      ? weightOf(read.between(theirs, mine, "origen").found)
+      : 0;
   };
   const alone = [
     ...origin.filter((o) => destination.every((d) => weight(o, d) === 0)),

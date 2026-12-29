@@ -350,6 +350,28 @@ describe("combinations that bring the totals closer", () => {
     expect(found.indexOf(own as BalanceProposal)).toBeGreaterThan(0);
   });
 
+  it("a course that only names the subject goes after, and says so", () => {
+    const input = semester(
+      { o1: { about: ["graphs"] }, o2: { credits: "9", about: ["ethics"] } },
+      {
+        d1: { credits: "9", about: ["graphs"] },
+        d2: {
+          about: ["ethics", "networks", "kernels", "vision", "inference"],
+        },
+        d3: { about: ["ethics"] },
+      },
+      [[["o1"], ["d1"]]],
+    );
+    const [first, second] = propose(input);
+    expect(names(first)).toEqual(["unir o2:d3"]);
+    expect(codes(first)).not.toContain("comun_en_parte");
+    expect(names(second)).toEqual(["unir o2:d2"]);
+    expect(second?.doubts).toContainEqual({
+      code: "comun_en_parte",
+      courses: ["Unidad o2"],
+    });
+  });
+
   it("never takes out a lot of the student's to win a little", () => {
     const pairs = { o1: "graphs", o2: "networks", o3: "ethics" } as const;
     const input = semester(
@@ -645,7 +667,7 @@ describe("generated semesters", { timeout: 20_000 }, () => {
         );
         const talk = (o: string, d: string) => {
           const [x, y] = [away.get(d), own.get(o)];
-          return !!x && !!y && read.between(x, y, "origen").length > 0;
+          return !!x && !!y && read.between(x, y, "origen").found.length > 0;
         };
         for (const b of after) {
           for (const o of b.origin)
@@ -728,7 +750,7 @@ describe("generated semesters", { timeout: 20_000 }, () => {
               const e = input.destinationEditions.find(
                 (x) => x.courseId === d.key,
               );
-              return e && read.between(e, o, "origen").length > 0;
+              return e && read.between(e, o, "origen").found.length > 0;
             }),
           ),
       );
@@ -787,11 +809,11 @@ it("reading a catalogue by subject finds the same as pair by pair", () => {
       expect(
         read
           .withAll(own, "origen")
-          .map(({ guide: g, found }) => [g.courseId, found.length])
+          .map(({ guide: g, common }) => [g.courseId, common.found.length])
           .toSorted(),
       ).toEqual(
         input.destinationEditions
-          .map((e) => [e.courseId, read.between(e, own, "origen").length])
+          .map((e) => [e.courseId, read.between(e, own, "origen").found.length])
           .filter(([, n]) => n !== 0)
           .toSorted(),
       );
@@ -917,9 +939,9 @@ describe("the smallest matches", () => {
               input.destinationEditions.find((e) => e.courseId === d.key),
               input.originEditions.find((e) => e.courseId === o.key),
             ];
-            expect(x && y && read.between(x, y, "origen").length > 0).toBe(
-              true,
-            );
+            expect(
+              x && y && read.between(x, y, "origen").found.length > 0,
+            ).toBe(true);
           }
       }
     }

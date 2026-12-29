@@ -382,7 +382,7 @@
     "it": "file system",
     "fr": "systèmes de fichiers",
     "de": "Dateisysteme",
-    "pt": "sistemas de arquivos"
+    "pt": ["sistemas de arquivos", "sistemas de ficheiros"]
   },
   "distributed-systems": {
     "es": "sistemas distribuidos",
@@ -447,7 +447,7 @@
     "it": "sistemi embedded",
     "fr": "systèmes embarqués",
     "de": "eingebettete Systeme",
-    "pt": "sistemas embarcados"
+    "pt": ["sistemas embarcados", "sistemas embebidos"]
   },
   "computer-architecture": {
     "es": [
@@ -554,7 +554,7 @@
     "en": ["databases", "database", "data bases"],
     "it": ["basi di dati", "base di dati", "basi dati"],
     "fr": ["bases de données", "base de données"],
-    "de": ["Datenbanken", "Datenbank"],
+    "de": ["Datenbanken", "Datenbank", "Datenbanksysteme", "Datenbanksystem"],
     "pt": ["bases de dados", "banco de dados", "bancos de dados"]
   },
   "relational-model": {
@@ -748,7 +748,7 @@
     "it": "reti neurali",
     "fr": "réseaux de neurones",
     "de": "neuronale Netze",
-    "pt": "redes neurais"
+    "pt": ["redes neurais", "redes neuronais", "rede neuronal"]
   },
   "decision-trees": {
     "es": "árboles de decisión",
@@ -1347,7 +1347,7 @@
     "it": "ottimizzazione",
     "fr": "optimisation",
     "de": "Optimierung",
-    "pt": "otimização"
+    "pt": ["otimização", "optimização"]
   },
   "convex-optimization": {
     "es": "optimización convexa",
@@ -1387,7 +1387,7 @@
     "it": "ricerca operativa",
     "fr": "recherche opérationnelle",
     "de": "Operations Research",
-    "pt": "pesquisa operacional"
+    "pt": ["pesquisa operacional", "investigação operacional"]
   },
   "queueing": {
     "es": "teoría de colas",
@@ -1410,7 +1410,7 @@
     "en": ["probability", "probabilities"],
     "it": "probabilità",
     "fr": ["probabilité", "probabilités"],
-    "de": "Wahrscheinlichkeit",
+    "de": ["Wahrscheinlichkeit", "Stochastik"],
     "pt": "probabilidade"
   },
   "probability-theory": {
@@ -1422,7 +1422,7 @@
     "en": ["probability theory", "theory of probability"],
     "it": "teoria della probabilità",
     "fr": "théorie des probabilités",
-    "de": "Wahrscheinlichkeitstheorie",
+    "de": ["Wahrscheinlichkeitstheorie", "Wahrscheinlichkeitsrechnung"],
     "pt": "teoria das probabilidades"
   },
   "conditional-probability": {
@@ -2089,7 +2089,7 @@
     "en": "fluid mechanics",
     "it": "meccanica dei fluidi",
     "fr": "mécanique des fluides",
-    "de": "Strömungsmechanik",
+    "de": ["Strömungsmechanik", "Strömungslehre"],
     "pt": "mecânica dos fluidos"
   },
   "fluid-dynamics": {
@@ -2580,12 +2580,12 @@
     "pt": "engenharia mecânica"
   },
   "electrical-engineering": {
-    "es": "ingeniería eléctrica",
+    "es": ["ingeniería eléctrica", "electrotecnia"],
     "en": "electrical engineering",
-    "it": "ingegneria elettrica",
-    "fr": "génie électrique",
+    "it": ["ingegneria elettrica", "elettrotecnica"],
+    "fr": ["génie électrique", "électrotechnique"],
     "de": "Elektrotechnik",
-    "pt": "engenharia elétrica"
+    "pt": ["engenharia elétrica", "eletrotecnia", "eletrotécnica"]
   },
   "industrial-engineering": {
     "es": "ingeniería industrial",
@@ -2821,14 +2821,15 @@
     "it": "teoria del controllo",
     "fr": "théorie du contrôle",
     "de": "Regelungstheorie",
-    "pt": "teoria de controle"
+    "pt": ["teoria de controle", "teoria do controlo", "teoria do controle"]
   },
   "automatic-control": {
     "es": ["control automático", "regulación automática"],
     "en": "automatic control",
     "it": "controlli automatici",
     "de": "Regelungstechnik",
-    "pt": "controle automático"
+    "pt": ["controle automático", "controlo automático"],
+    "fr": "automatique"
   },
   "control-systems": {
     "es": "sistemas de control",
@@ -2836,7 +2837,7 @@
     "it": "sistemi di controllo",
     "fr": "systèmes de commande",
     "de": "Regelungssysteme",
-    "pt": "sistemas de controle"
+    "pt": ["sistemas de controle", "sistemas de controlo"]
   },
   "feedback-control": {
     "es": ["control realimentado", "control por realimentación"],
@@ -3020,7 +3021,7 @@
     "en": "microeconomics",
     "it": "microeconomia",
     "fr": "microéconomie",
-    "de": "Mikroökonomie",
+    "de": ["Mikroökonomie", "Mikroökonomik"],
     "pt": "microeconomia"
   },
   "macroeconomics": {
@@ -3028,7 +3029,7 @@
     "en": "macroeconomics",
     "it": "macroeconomia",
     "fr": "macroéconomie",
-    "de": "Makroökonomie",
+    "de": ["Makroökonomie", "Makroökonomik"],
     "pt": "macroeconomia"
   },
   "econometrics": {
