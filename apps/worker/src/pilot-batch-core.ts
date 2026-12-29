@@ -24,6 +24,7 @@ import {
   getLatestContentCapture,
   getLatestExtractionForCapture,
   type HostRateLimiter,
+  hasEmail,
   listCapturesForSource,
   listFetchAttemptsForSource,
   listFragmentsForExtraction,
@@ -78,11 +79,14 @@ export type PiiLeakRule = {
   pattern: RegExp | ((text: string, field: string) => boolean);
 };
 
+const PLAIN_EMAIL =
+  /(?<![a-z0-9._%+-])(?:mailto:)?[a-z0-9._%+-]{1,64}(?:@|[ \t]{0,3}(?:\[(?:at|arroba)\]|\((?:at|arroba)\))[ \t]{0,3})[a-z0-9.-]{1,253}(?:\.|[ \t]{0,3}(?:\[dot\]|\(dot\))[ \t]{0,3})[a-z]{2,63}(?![a-z0-9-])/i;
+
 export const COMMON_PII_LEAK_CHECKS: readonly PiiLeakRule[] = [
   {
     name: "email",
-    pattern:
-      /(?<![a-z0-9._%+-])(?:mailto:)?[a-z0-9._%+-]{1,64}(?:@|[ \t]{0,3}(?:\[(?:at|arroba)\]|\((?:at|arroba)\))[ \t]{0,3})[a-z0-9.-]{1,253}(?:\.|[ \t]{0,3}(?:\[dot\]|\(dot\))[ \t]{0,3})[a-z]{2,63}(?![a-z0-9-])/i,
+    // Also the disguised forms that the extraction removes.
+    pattern: (text) => PLAIN_EMAIL.test(text) || hasEmail(text),
   },
   {
     name: "labeled_phone",
