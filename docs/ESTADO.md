@@ -169,7 +169,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 29/12/2026 · M6-30. Erasmo responde a las preguntas del estudiante con sus datos y las citas, sin IA, desde un botón presente en todas las pantallas. Falta probarlo con estudiantes.
+- 29/12/2026 · M6-30. Erasmo responde a las preguntas del estudiante con sus datos y las citas, sin IA, desde un botón presente en todas sus pantallas, salvo la bienvenida. Falta probarlo con estudiantes.
 - 29/12/2026 · M6-03, M6-21 y M6-24. Inicio, el menú y Tu semestre hablan del mismo destino, el último que se abrió. La propuesta y el perfil preguntan antes de salir sin guardar, y un análisis anterior a un cambio lo dice y se puede repetir ahí mismo.
 - 29/12/2026 · M6-13 y M6-26. La interfaz del estudiante se pule en móvil, tableta y teclado: áreas táctiles de 44 px, foco visible y tabla de Comparar que cabe. Reintentar en la bienvenida nunca guarda sin asignaturas, y Documentos avisa de una versión atrasada.
 - 28/12/2026 · M6-13, M6-21 e I2-06a. Las pantallas del estudiante distinguen si falta la guía, si no tenemos la asignatura en su plan o si el plan no se puede comprobar. Los análisis que se quedaron sin trabajo se revisan en una sola pasada.
