@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { authClient } from "../lib/auth-client";
+import { forgetStudent } from "../lib/forget-browser";
 import { isNetworkError } from "../lib/network-error";
 import { DEFAULT_NEXT_PATH, safeNextPath } from "../lib/safe-redirect";
 import { AuthLink } from "./auth/auth-link";
@@ -26,6 +27,8 @@ export function SignInForm({
   const t = useTranslations();
   const [errors, setErrors] = useState<FormErrors | null>(null);
   const [pending, setPending] = useState(false);
+  // A session that expired with no page open to see it ends up here.
+  useEffect(forgetStudent, []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

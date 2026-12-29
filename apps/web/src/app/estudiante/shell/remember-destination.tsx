@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { useInterruption } from "../../../lib/session-ended";
 import {
   cookieValue,
   DESTINATION_COOKIE,
@@ -44,12 +45,14 @@ export function RememberDestination({
   accountId: string;
   destinationId: string;
 }) {
+  const interrupted = useInterruption() !== null;
   useEffect(() => {
+    if (interrupted) return;
     const value = encodeURIComponent(cookieValue(accountId, destinationId));
     const secure = window.location.protocol === "https:" ? "; Secure" : "";
     // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store is missing in browsers that Next supports.
     document.cookie = `${DESTINATION_COOKIE}=${value}; Path=/; SameSite=Lax${secure}`;
     window.dispatchEvent(new Event(CHANGED));
-  }, [accountId, destinationId]);
+  }, [accountId, destinationId, interrupted]);
   return null;
 }
