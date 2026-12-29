@@ -37,6 +37,17 @@ export function useRememberedDestination(
   );
 }
 
+export function rememberDestination(
+  accountId: string,
+  destinationId: string,
+): void {
+  const value = encodeURIComponent(cookieValue(accountId, destinationId));
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store is missing in browsers that Next supports.
+  document.cookie = `${DESTINATION_COOKIE}=${value}; Path=/; SameSite=Lax${secure}`;
+  window.dispatchEvent(new Event(CHANGED));
+}
+
 /** In a page the student opened for one of their saved destinations. */
 export function RememberDestination({
   accountId,
@@ -47,12 +58,7 @@ export function RememberDestination({
 }) {
   const interrupted = useInterruption() !== null;
   useEffect(() => {
-    if (interrupted) return;
-    const value = encodeURIComponent(cookieValue(accountId, destinationId));
-    const secure = window.location.protocol === "https:" ? "; Secure" : "";
-    // biome-ignore lint/suspicious/noDocumentCookie: Cookie Store is missing in browsers that Next supports.
-    document.cookie = `${DESTINATION_COOKIE}=${value}; Path=/; SameSite=Lax${secure}`;
-    window.dispatchEvent(new Event(CHANGED));
+    if (!interrupted) rememberDestination(accountId, destinationId);
   }, [accountId, destinationId, interrupted]);
   return null;
 }
