@@ -2,6 +2,7 @@ import { type Actor, authorize, GLOBAL_RESOURCE } from "@ea/identity";
 import { z } from "zod";
 import { getStudentHome } from "../_home/get-student-home";
 import { formatCredits } from "../_home/hero";
+import { formatCourseList } from "../_home/missing-guides";
 import type { StudentHome } from "../_home/types";
 import { loadExplorer } from "../comparar/_explorer/load-explorer";
 import { EXPLORER_PATH } from "../comparar/_explorer/paths";
@@ -74,16 +75,17 @@ export type ErasmoResult =
       error: "unauthenticated" | "forbidden" | "mfa_required" | "invalid";
     };
 
-/** The courses of the destinations that the analyses of today propose. */
+/** The courses of the destinations that the last analyses propose. */
 const proposed = (home: StudentHome) =>
   home.matrix.flatMap(({ course: { courseId }, cells }) =>
     cells.flatMap((cell) =>
-      cell.kind === "bloque"
-        ? cell.destinationCourses.map((course) => ({
+      cell.kind === "bloque" || cell.kind === "anterior"
+        ? (cell.destinationCourses ?? []).map((course, _, { length }) => ({
             course,
             courseId,
             destinationId: cell.destinationId,
-            together: cell.destinationCourses.length > 1,
+            together: length > 1,
+            previous: cell.kind === "anterior",
           }))
         : [],
     ),
@@ -298,6 +300,13 @@ const ABOUT_THE_OTHER: ReadonlySet<Intent> = new Set([
   "credits",
   "compare",
 ]);
+/** «Plazos de Reti di Calcolatori» are those of its destination. */
+const OF_ITS_DESTINATION: ReadonlySet<Intent> = new Set([
+  "deadlines",
+  "proposal",
+  "questions",
+  "analysis",
+]);
 
 /**
  * «¿Cuántos ECTS tiene Reti di Calcolatori?»: its own credits and what it is
@@ -309,20 +318,79 @@ async function aboutTheirs(
 ): Promise<Answer | null> {
   const { home } = asked;
   const { intent, theirs, courses, maybe, destinations } = question;
-  if (!theirs || !ABOUT_THE_OTHER.has(intent)) return null;
-  if (courses.length + maybe.courses.length > 0) return null;
+  const itsPlace = OF_ITS_DESTINATION.has(intent);
+  if (!theirs || !(itsPlace || ABOUT_THE_OTHER.has(intent))) return null;
+  if (maybe.courses.length > 0 || (itsPlace && destinations.length > 0))
+    return null;
   const all = proposed(home).filter((p) => p.course.title === theirs);
   const there = all.filter((p) => destinations.includes(p.destinationId));
-  const places = [
-    ...new Set((there.length > 0 ? there : all).map((p) => p.destinationId)),
-  ];
-  const found = all.find((p) => p.destinationId === places[0]);
+  const near = there.length > 0 ? there : all;
+  const [own] = courses;
+  // «¿Encaja Reti di Calcolatori con Redes?»: whether it is that pair.
+  const pair = near.filter((p) => p.courseId === own);
+  const chosen = pair.length > 0 ? pair : near;
+  const [found] = chosen;
   if (!found) return null;
+  const places = [...new Set(chosen.map((p) => p.destinationId))];
+  const placeNames = (ids: readonly string[]) =>
+    formatCourseList(
+      home.destinations
+        .filter((d) => ids.includes(d.institutionId))
+        .map((d) => d.name),
+    );
+  // Asked about a destination whose analysis does not have it.
+  const missing = destinations
+    .filter((id) => !all.some((p) => p.destinationId === id))
+    .map((id) => {
+      const cells = home.matrix.flatMap((row) =>
+        row.cells.filter((c) => c.destinationId === id),
+      );
+      return t("theirsNotThere", {
+        course: theirs,
+        destination: placeNames([id]),
+        read: cells.some((c) => c.kind === "bloque" || c.kind === "sin_bloque")
+          ? "yes"
+          : "no",
+      });
+    });
+
+  if (itsPlace || (own && pair.length === 0)) {
+    const titleOf = (id: string) =>
+      home.origin?.courses.find((c) => c.courseId === id)?.title ?? "";
+    if (itsPlace && places.length > 1)
+      return {
+        intent,
+        text: [t("whichOne")],
+        choices: pickDestination(home, { ...question, courses: [] }, places),
+      };
+    const rest = await answer(
+      {
+        ...question,
+        intent: intent === "compare" ? "fit" : intent,
+        theirs: null,
+        destinations: places,
+        also: null,
+      },
+      asked,
+    );
+    const lead = itsPlace
+      ? t("theirsPlace", { course: theirs, destination: placeNames(places) })
+      : t("notThatPair", {
+          theirs,
+          course: titleOf(own ?? ""),
+          destination: placeNames(places),
+          others: formatCourseList([
+            ...new Set(chosen.map((p) => titleOf(p.courseId))),
+          ]),
+        });
+    return { ...rest, text: [...missing, lead, ...rest.text] };
+  }
+
   const { course, courseId, destinationId } = found;
   if (places.length > 1)
     return {
       intent: "fit",
-      text: [t("whichOne")],
+      text: [...missing, t("whichOne")],
       choices: pickDestination(
         home,
         { ...question, intent: "fit", courses: [courseId] },
@@ -333,7 +401,9 @@ async function aboutTheirs(
   const rest = await answer(
     {
       ...question,
-      intent: intent === "why" ? "why" : "fit",
+      // With a course of their own, the credits of both.
+      intent:
+        intent === "why" || (own && intent === "credits") ? intent : "fit",
       theirs: null,
       courses: [courseId],
       destinations: [destinationId],
@@ -344,16 +414,25 @@ async function aboutTheirs(
   return {
     ...rest,
     text: [
+      ...missing,
       t("theirCourse", {
         course: theirs,
-        destination:
-          home.destinations.find((d) => d.institutionId === destinationId)
-            ?.name ?? "",
+        destination: placeNames([destinationId]),
         known: creditsSystem ? "yes" : "no",
         credits: formatCredits(credits),
         system: creditsSystem,
         together: found.together ? "yes" : "no",
       }),
+      // An older result does not say it on its own.
+      ...(found.previous
+        ? [
+            t("theirsBefore", {
+              course:
+                home.origin?.courses.find((c) => c.courseId === courseId)
+                  ?.title ?? "",
+            }),
+          ]
+        : []),
       ...rest.text,
     ],
   };

@@ -100,6 +100,44 @@ type Trap = [
 const TRAPS: Trap[] = [
   [
     "base",
+    "Statistical Learning en Brno",
+    ["fit"],
+    /El análisis de Brno \(demostración\) no propone «Statistical Learning».*asignatura de Bolonia/,
+  ],
+  [
+    "base",
+    "reti di calcolatori en dresde",
+    ["fit"],
+    /De Dresde \(demostración\) no hay un análisis al día.*asignatura de Bolonia/,
+    /análisis de Dresde/,
+  ],
+  [
+    "base",
+    "¿Encaja Reti di Calcolatori con Estadística?",
+    ["fit"],
+    /no propone «Reti di Calcolatori» para Estadística II, sino para Redes I.*Statistical Learning/,
+  ],
+  [
+    "base",
+    "encaja reti di calcolatori con redes",
+    ["fit"],
+    /Para Redes I, el análisis de Bolonia \(demostración\) propone Reti di Calcolatori/,
+    /no propone/,
+  ],
+  [
+    "base",
+    "Plazos de Reti di Calcolatori",
+    ["deadlines"],
+    /^\{Bolonia \(demostración\)\}.*es una asignatura de Bolonia.*Learning Agreement/,
+  ],
+  [
+    "previous",
+    "encaja reti di calcolatori con estadistica",
+    ["fit"],
+    /no propone «Reti di Calcolatori» para Estadística II.*anterior/,
+  ],
+  [
+    "base",
     "cuantos ects tiene reti di calcolatori",
     ["fit"],
     /«Reti di Calcolatori» es una asignatura de Bolonia \(demostración\): 6 ECTS/,
@@ -129,8 +167,7 @@ const TRAPS: Trap[] = [
     "base",
     "reti di calcolatori en brno",
     ["fit"],
-    /es una asignatura de Bolonia/,
-    /Brno/,
+    /^\S+ .*?El análisis de Brno \(demostración\) no propone «Reti di Calcolatori»\. .*es una asignatura de Bolonia/,
   ],
   [
     "partial",
@@ -142,9 +179,9 @@ const TRAPS: Trap[] = [
   [
     "previous",
     "cuantos creditos tiene reti di calcolatori",
-    ["credits"],
-    /un nombre que no es de tus asignaturas/,
-    /\d ECTS/,
+    ["fit"],
+    /es una asignatura de Bolonia.*Un análisis anterior la proponía para Redes I/,
+    /30 ECTS|un nombre que no es/,
   ],
   [
     "base",

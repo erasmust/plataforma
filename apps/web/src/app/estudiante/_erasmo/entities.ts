@@ -414,7 +414,8 @@ export function entitiesIn(text: string, names: Names): Entities {
       tokens[i] !== undefined &&
       !own.has(tokens[i] ?? "") &&
       !cityAt(i) &&
-      !familiar(tokens[i] ?? ""),
+      !familiar(tokens[i] ?? "") &&
+      !ownHits.some((h) => h.sure && h.at.includes(i)),
   );
   // The same title in both universities is that of the student.
   const theirs =
