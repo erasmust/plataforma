@@ -139,8 +139,8 @@ export function JoinByHand({
                       code: course.code,
                     })}
                     <span className="block">
-                      {course.languages || t("languageUnknown")},{" "}
-                      {t("periodInline", { value: course.period })}
+                      {t("period", { value: course.period })},{" "}
+                      {course.languages || t("languageUnknown")}
                       {away(course) ? `. ${t("otherSemester")}` : null}
                     </span>
                     {busy(course) ? (
