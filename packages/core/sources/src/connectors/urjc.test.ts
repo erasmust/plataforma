@@ -113,6 +113,139 @@ describe("English teaching guides (I1-17)", () => {
     );
   });
 
+  // Fictitious content in the layout the university uses since 2026/27.
+  const currentTemplate = (syllabus: string[]) =>
+    buildSyntheticPdf({
+      pages: [
+        [
+          "GUÍA DOCENTE",
+          "MATERIA FICTICIA",
+          "GRADO EN PRUEBAS",
+          "CURSO 2026-27",
+        ],
+        [
+          "I.-Identificación de la Asignatura",
+          "Período de impartición 1 curso, 1Q semestre",
+          "Nº de créditos 6",
+          "Idioma en el que se imparte Castellano",
+          "III.-Resultados de Aprendizaje",
+          "CG01. Resolver problemas ficticios.",
+          "IV.-Contenido",
+          "IV.A.-Temario de la asignatura",
+          ...syllabus,
+        ],
+        [
+          "IV.B.-Actividades formativas",
+          "Tutorías académicas AF7- Tutorías",
+          "Clases de teoría AF1- Clase",
+          "V.-Tiempo de trabajo del alumnado (30h grado y 25h máster)",
+          "Tutorías académicas 18",
+          "VI.-Metodología y plan de trabajo",
+          "Tutorías académicas Semana 1 a Semana 15",
+          "VII.-Método de evaluación",
+          "Examen final 60%",
+          "IX.-Profesorado",
+          "Nombre y apellidos Persona Reservada",
+        ],
+      ],
+    });
+
+  it("reads every field when training activities follow the syllabus", async () => {
+    const syllabus = [
+      "Tema 1. Introducción a los grafos.",
+      "Tema 2. Caminos y árboles.",
+    ];
+    const result = await extractDocument(
+      {
+        bytes: currentTemplate(syllabus),
+        sourceUrl: "https://urjc.test/guia?txtAsignatura=99990001",
+      },
+      urjcExtractionProfile,
+    );
+    expect(result.fields).toMatchObject({
+      code: "99990001",
+      title: "MATERIA FICTICIA",
+      credits: { value: "6" },
+      period: "1 curso, 1Q semestre",
+      languages: ["Castellano"],
+      contents: ["IV.A.-Temario de la asignatura", ...syllabus].join("\n"),
+      learningOutcomes: "CG01. Resolver problemas ficticios.",
+    });
+    expect(result.qualityReport.missingFields).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain("Persona Reservada");
+  });
+
+  it("does not lose the guide to a tutoring row in the activities table", async () => {
+    const at = (text: string, x: number, y: number) => ({ text, x, y });
+    const bytes = buildSyntheticPdf({
+      pages: [
+        [
+          "GUÍA DOCENTE",
+          "MATERIA FICTICIA",
+          "GRADO EN PRUEBAS",
+          "CURSO 2026-27",
+        ],
+        [
+          at("I.-Identificación de la Asignatura", 41, 760),
+          at("Nº de créditos", 41, 740),
+          at("6", 303, 740),
+        ],
+        [
+          at("IV.-Contenido", 41, 760),
+          at("IV.A.-Temario de la asignatura", 41, 740),
+          at("Tema 1. Caminos y árboles.", 41, 720),
+          at("IV.B.-Actividades formativas", 41, 278),
+          at("Tipo", 41, 253),
+          at("Descripción", 303, 253),
+          at("Tutorías académicas", 41, 177),
+          at("AF7- Tutorías", 303, 177),
+          at("Trabajos individuales", 41, 94),
+          at("A10- Trabajo autónomo de realización de prácticas", 303, 100),
+          at("y preparación de pruebas escritas.", 303, 87),
+        ],
+        [
+          at(
+            "V.-Tiempo de trabajo del alumnado (30h grado y 25h máster)",
+            41,
+            753,
+          ),
+          at("Tutorías académicas", 41, 613),
+          at("18", 303, 613),
+          at("VII.-Método de evaluación", 41, 400),
+          // The standard notice that turned the pending tutor into a lost code.
+          at("recogidos en el Código Ético de la Universidad.", 41, 216),
+        ],
+      ],
+    });
+    const result = await extractDocument(
+      {
+        bytes,
+        sourceUrl: "https://urjc.test/guia?txtAsignatura=99990001",
+      },
+      urjcExtractionProfile,
+    );
+    expect(result.fields).toMatchObject({
+      code: "99990001",
+      title: "MATERIA FICTICIA",
+      credits: { value: "6" },
+      contents: "IV.A.-Temario de la asignatura\nTema 1. Caminos y árboles.",
+    });
+  });
+
+  it("still withholds a tutor named inside the syllabus of that layout", async () => {
+    const result = await extractDocument(
+      {
+        bytes: currentTemplate([
+          "Tema 1. Introducción a los grafos.",
+          "Tutor: Persona Reservada",
+        ]),
+      },
+      urjcExtractionProfile,
+    );
+    expect(JSON.stringify(result)).not.toContain("Persona Reservada");
+    expect(result.qualityReport.needsReview).toBe(true);
+  });
+
   it("distinguishes credits in prose from teaching-guide declarations", async () => {
     const bytes = buildSyntheticPdf({
       pages: [

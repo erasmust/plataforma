@@ -102,7 +102,7 @@ export const tutoringAssignment = {
   section:
     /^IV\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:contenidos?|temario|contents?)\s*[:.]?$/iu,
   nextSection:
-    /^(?:V|VI|VII|VIII)\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:evaluación|dedicación|tiempo de trabajo(?: del (?:alumno|estudiante))?|volumen de trabajo|metodología|recursos|assessment|(?:student )?workload|methodology|resources)\s*[:.]?$/iu,
+    /^(?:V|VI|VII|VIII)\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:evaluación|dedicación|tiempo de trabajo(?: del (?:alumno|alumnado|estudiante))?(?: \(\d+ ?h [^()]{1,40}\))?|volumen de trabajo|metodología(?: y plan de trabajo)?|método de evaluación|recursos(?: y materiales didácticos)?|assessment|(?:student )?workload|methodology|resources)\s*[:.]?$/iu,
   label: /^tutor[ií]as?$/iu,
   personalLabel: new RegExp(
     String.raw`^(?:${tutoringRole.source}|tutor(?!\s*[:：]\s*$))(?=\s|\p{P}|$)`,

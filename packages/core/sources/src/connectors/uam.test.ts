@@ -696,6 +696,117 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
     expect(fp1.normalizerVersion).toBe(UAM_NORMALIZER_VERSION);
   });
 
+  describe("headings pasted by the author inside an official section", () => {
+    const guide = (contents: string) => `<html><body><div id="pilles">
+      <h2>89999 - Curso sintético</h2>
+      <div><h3>1.6. Número de créditos ECTS</h3><p>6.0</p></div>
+      <div><h3>1.13. Contenidos del programa</h3>${contents}</div>
+      <div><h3>1.14. Referencias de consulta</h3><p>Manual ficticio.</p></div>
+    </div></body></html>`;
+    const extract = (contents: string) =>
+      extractDocument(
+        { bytes: Buffer.from(guide(contents), "latin1") },
+        uamExtractionProfile,
+      );
+
+    it("keeps the whole syllabus and cites each part", async () => {
+      const contents =
+        "<p>Programa detallado</p><ol><li><h4>Grafos</h4><ol><li><p>Caminos</p></li></ol></li></ol><h4>Redes</h4><p>Protocolos</p>";
+      const output = await extract(contents);
+      expect(output.fields.contents).toBe(
+        ["Programa detallado", "Grafos", "Caminos", "Redes", "Protocolos"].join(
+          "\n\n",
+        ),
+      );
+      expect(output.qualityReport.missingFields).not.toContain("contents");
+      const quotes = output.fragments.filter((f) => f.field === "contents");
+      expect(quotes).toHaveLength(5);
+      const page = parse(serialize(parseHtml5(guide(contents))));
+      for (const { locator } of quotes)
+        expect(
+          page.querySelectorAll(locator.selector ?? "missing"),
+        ).toHaveLength(1);
+      expect(output.fields.contents).not.toContain("Manual ficticio");
+    });
+
+    it("reads a syllabus that opens with a pasted heading", async () => {
+      const output = await extract("<h4>Grafos</h4><p>Caminos</p>");
+      expect(output.fields.contents).toBe("Grafos\n\nCaminos");
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:contents:pasted_headings",
+      );
+    });
+
+    it("adds no doubt to a syllabus without pasted headings", async () => {
+      const output = await extract("<p>Grafos y caminos</p>");
+      expect(output.fields.contents).toBe("Grafos y caminos");
+      expect(output.qualityReport.reasons).not.toContain(
+        "doubtful:contents:pasted_headings",
+      );
+    });
+
+    // Sanitizing does not know every way to name a person. Doubt means review.
+    it.each([
+      "<h4>Profesores</h4><p>Persona Reservada</p>",
+      "<h4>Profesora:</h4><h4>Persona Reservada</h4>",
+      "<h4>Profesorado</h4><h4>Persona Reservada</h4><p>Despacho 1</p>",
+      "<h4>Profesora Persona Reservada</h4>",
+      "<h4>Responsable</h4><p>Persona Reservada</p>",
+      "<h4>Tutorías</h4><p>Persona Reservada</p>",
+      "<h4>Coordinación</h4><p>Persona Reservada</p>",
+      "<h4>Contacto</h4><p>Persona Reservada</p>",
+      "<h4>Dra. Persona Reservada</h4>",
+      "<h4>Impartido por Persona Reservada</h4>",
+      "<h4>Persona Reservada</h4>",
+      "<h4>Reservada, Persona de la</h4>",
+      "<h4>Grafos</h4><p>Dr. Persona Reservada</p>",
+      "<h4>Grafos</h4><h5>Persona Reservada</h5>",
+      // The label is already gone here. Its trace is the text that is missing.
+      "<h4>Equipo docente</h4><h4>Teoría</h4><p>Persona Reservada</p>",
+      "<h4>Profesorado</h4><p>dato</p><h4>Grupo 1</h4><p>Persona Reservada</p>",
+      "<h4>Profesorado</h4><h4>Persona Reservada, lunes</h4>",
+      "<h4>Profesora: Persona</h4><h4>Reservada</h4>",
+      "<h4>Coordinadora</h4><h4>Reservada</h4>",
+    ])("withholds a possible person and asks for review: %s", async (block) => {
+      const output = await extract(`<p>Programa</p>${block}`);
+      expect(output.fields.contents).toContain("Programa");
+      expect(JSON.stringify([output.fields, output.fragments])).not.toMatch(
+        /Persona|Reservada/,
+      );
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:contents:pasted_headings",
+      );
+    });
+
+    it.each([
+      ["another section", "<h4>1.14. Referencias</h4><p>Ajeno</p>"],
+      ["a bibliography", "<h4>Bibliografía</h4><p>Ajeno</p>"],
+      ["an assessment", "<h4>4. Evaluación</h4><p>Ajeno</p>"],
+      ["a topic outside the section", "<h3>Tema 2</h3><p>Ajeno</p>"],
+      ["a numbered topic", "<h3>1.1. Grafos dirigidos</h3><p>Ajeno</p>"],
+      ["a similar title", "<h3>2. Metodología de diseño</h3><p>Ajeno</p>"],
+      ["working time", "<h4>3. Tiempo de trabajo</h4><p>Ajeno</p>"],
+      ["a redacted heading", "<h4>+34 914 971 234</h4><p>Ajeno</p>"],
+    ])("stops before %s and says a part may be missing", async (_, block) => {
+      const output = await extract(`<h4>Grafos</h4><p>Caminos</p>${block}`);
+      expect(output.fields.contents).toBe("Grafos\n\nCaminos");
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:contents:pasted_headings",
+      );
+    });
+
+    it.each(["Profesorado", "Coordinador/a de la asignatura"])(
+      "drops a private %s block pasted among the topics",
+      async (heading) => {
+        const output = await extract(
+          `<h4>Grafos</h4><p>Caminos</p><h4>${heading}</h4><p>Persona Reservada</p><h4>Redes</h4><p>Protocolos</p>`,
+        );
+        expect(output.fields.contents).toContain("Caminos");
+        expect(JSON.stringify(output)).not.toContain("Persona Reservada");
+      },
+    );
+  });
+
   describe("SIGMA unit lists inside the contents paragraph", () => {
     const unit =
       "<h3>UNIDAD 1: Grafos</h3><ul><li>Árboles y <em>ciclos</em>.</li></ul>";

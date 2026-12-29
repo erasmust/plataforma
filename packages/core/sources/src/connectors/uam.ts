@@ -11,7 +11,10 @@ import {
   sumPiiBreakdown,
 } from "../extraction/pii.ts";
 import { normalizeLine } from "../extraction/text.ts";
-import type { ConnectorExtractionProfile } from "../extraction/types.ts";
+import type {
+  ConnectorExtractionProfile,
+  SubsectionRules,
+} from "../extraction/types.ts";
 import { type FetchSourceResult, fetchSource } from "../fetcher.ts";
 import { type PoliteHttpOptions, politeHttpRequest } from "../http-polite.ts";
 import { type ContentNormalizer, sha256Hex } from "../normalizer.ts";
@@ -155,6 +158,35 @@ function isUamUnitParagraph(paragraph: HTMLElement): boolean {
   });
 }
 
+const UAM_STAFF_WORD =
+  /(?<!\p{L})(?:profesor(?:a|ado|es|as)?|prof[ae]?\.|docentes?|coordinador(?:a|es|as)?|coordinaci[oó]n|tutor(?:a|es|as|[ií]as?)?|responsables?|impartid[oa]s?|imparten?|contacto|despachos?|autor(?:a|es|as)?|dra?\.|d\.|d[ñn]a\.?|don|doña|teachers?|lecturers?|professors?|instructors?|coordinators?|staff|taught by|contact|office)(?!\p{L})/iu;
+const UAM_OTHER_SECTION =
+  /^(?:1\.1\d\.?\s|(?:\d+(?:\.\d+)*\.?\s*)?(?:bibliograf[ií]a|referencias|evaluaci[oó]n|sistemas? de evaluaci[oó]n|m[eé]todos? de evaluaci[oó]n|metodolog[ií]a|cronograma|actividades formativas|requisitos|recursos|tiempo de trabajo)(?!\p{L}))/iu;
+const UAM_TOPIC_LABEL =
+  /^(?:tema|unidad|bloque|m[oó]dulo|cap[ií]tulo|parte|secci[oó]n|pr[aá]ctica|lecci[oó]n)\s+(?:\d+|[IVX]+)(?!\p{L})/iu;
+
+// Two or more capitalized words can be a person as well as a topic. Both read
+// the same, so neither is asserted without a review.
+function mayBeName(heading: string) {
+  if (UAM_TOPIC_LABEL.test(heading)) return false;
+  const words = (heading.match(/[\p{L}\p{M}'’-]+/gu) ?? []).filter(
+    (word) => !/^(?:de|del|la|las|los|y|e|i|da|do|dos|van|von)$/iu.test(word),
+  );
+  return (
+    words.length >= 2 &&
+    words.length <= 6 &&
+    words.every((word) => /^\p{Lu}/u.test(word))
+  );
+}
+
+const uamSubsections: SubsectionRules = {
+  unsafeHeading: (heading) =>
+    UAM_STAFF_WORD.test(heading) ||
+    UAM_OTHER_SECTION.test(heading) ||
+    mayBeName(heading),
+  unsafeLine: (line) => UAM_STAFF_WORD.test(line),
+};
+
 /**
  * Deterministic extraction and PII removal profile for UAM SIGMA HTML teaching
  * guides (`FU-02`, `DOMINIO.md` §5.1).
@@ -169,7 +201,7 @@ function isUamUnitParagraph(paragraph: HTMLElement): boolean {
  */
 export const uamExtractionProfile: ConnectorExtractionProfile = {
   profileId: UAM_CONNECTOR_ID,
-  version: "1.5.2",
+  version: "1.6.0",
   format: "html",
   originalHtmlAnchors: true,
   compactInlineImages: true,
@@ -304,6 +336,7 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
       {
         sectionHeadingPattern:
           /^1\.12(?:\.[123])?\.?\s*(?:competencias|resultados\s+de(?:l)?\s+aprendizaje|objetivos)/i,
+        includeSubsections: uamSubsections,
       },
       {
         labelPattern:
@@ -314,6 +347,7 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
       {
         sectionHeadingPattern:
           /^1\.13(?:\.\d+)?\.?\s*(?:contenidos?|temario|programa)/i,
+        includeSubsections: uamSubsections,
       },
       {
         labelPattern: /^1\.13(?:\.\d+)?\.?\s*(?:contenidos?|temario|programa)/i,

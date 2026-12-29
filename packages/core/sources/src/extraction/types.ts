@@ -279,11 +279,23 @@ export type HtmlCreditOptions = {
   };
 };
 
+export type SubsectionRules = {
+  /** A heading that may name a person or open another section. */
+  unsafeHeading: (heading: string) => boolean;
+  /** A line that may name a person. */
+  unsafeLine: (line: string) => boolean;
+};
+
 export type FieldExtractionRule = Partial<HtmlCreditOptions> & {
   /** CSS selector (HTML only) matched against the scoped document root. */
   selector?: string | GuardedHtmlSelector;
   /** Matches the heading of a structured section and reads its body text. */
   sectionHeadingPattern?: RegExp;
+  /**
+   * Also read the headings nested under the matched one, each with its own
+   * locator. Authors paste them inside a field, where they would end it early.
+   */
+  includeSubsections?: SubsectionRules;
   /** Track the heading's original first cell and inline code declarations together. */
   pdfInlineCode?: RegExp;
   /** Matches a key-value pair label or `Label: Value` line. */

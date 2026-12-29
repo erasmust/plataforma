@@ -48,6 +48,7 @@ import type {
   QualityReport,
   StructuredDocument,
   StructuredSection,
+  SubsectionRules,
 } from "./types.ts";
 import { parseXlsxDocument } from "./xlsx-parser.ts";
 
@@ -395,6 +396,90 @@ function academicParts(
   return parts;
 }
 
+/**
+ * A section followed by the ones nested under it, as they read in the page.
+ *
+ * No list of words finds every name. The reading stops where sanitizing removed
+ * something (`original` differs) or a heading or line looks unsafe, and any
+ * pasted heading sends the field to a person (`needsReview`).
+ */
+function sectionWithSubsections(
+  document: StructuredDocument,
+  originalSections: () => readonly StructuredSection[],
+  index: number,
+  profile: ConnectorExtractionProfile,
+  subsections: SubsectionRules,
+): { parts: CandidateMatch[]; needsReview: boolean } {
+  const parent = document.sections[index];
+  const parts: CandidateMatch[] = [];
+  if (!parent) return { parts, needsReview: false };
+  const fieldHeadings = Object.values(profile.fields).flatMap((rules) =>
+    rules.flatMap(({ sectionHeadingPattern }) =>
+      sectionHeadingPattern ? [sectionHeadingPattern] : [],
+    ),
+  );
+  const append = (section: StructuredSection) => {
+    const text = section.text.trim();
+    if (text)
+      parts.push({ text, locator: computeLocator(section, text), section });
+  };
+  append(parent);
+  const nested = document.sections.slice(index + 1);
+  const end = nested.findIndex(
+    ({ heading, path }) =>
+      path.length <= parent.path.length ||
+      parent.path.some((title, depth) => path[depth] !== title) ||
+      // A heading that declares a field is read by its own rule.
+      (heading && matchesAnyRegex(heading, fieldHeadings)),
+  );
+  if (end >= 0) nested.length = end;
+  if (!nested.length) return { parts, needsReview: false };
+
+  const sameHeading = (section: StructuredSection) =>
+    section.heading === parent.heading;
+  const original = originalSections();
+  const twins = original.filter(sameHeading);
+  const occurrence = document.sections.slice(0, index).filter(sameHeading);
+  const twin = twins[occurrence.length];
+  if (
+    !twin ||
+    twins.length !== document.sections.filter(sameHeading).length ||
+    twin.text !== parent.text
+  )
+    return { parts, needsReview: true };
+  const start = original.indexOf(twin) + 1;
+  for (const [offset, section] of nested.entries()) {
+    const { heading } = section;
+    const source = original[start + offset];
+    if (
+      !heading ||
+      source?.heading !== heading ||
+      source.text !== section.text ||
+      subsections.unsafeHeading(heading) ||
+      section.lines.some((line) =>
+        line.split("\n").some((part) => subsections.unsafeLine(part)),
+      )
+    )
+      break;
+    parts.push({
+      text: heading,
+      locator: {
+        page: section.page,
+        section: parent.heading,
+        selector: section.selector,
+        startOffset: 0,
+        endOffset: heading.length,
+      },
+    });
+    append(section);
+  }
+  return { parts, needsReview: true };
+}
+
+function matchesAnyRegex(text: string, patterns: readonly RegExp[]) {
+  return patterns.some((pattern) => matchesRegex(text, pattern));
+}
+
 function findRuleMatches(
   rule: FieldExtractionRule,
   cleanDoc: StructuredDocument,
@@ -407,6 +492,8 @@ function findRuleMatches(
   onRunningHeaderOnly?: () => void,
   creditRows?: PdfRows,
   periodClauses?: ReadonlyMap<string, CalendarRange[]>,
+  onPastedHeadings?: () => void,
+  unsanitizedSections?: () => readonly StructuredSection[],
 ): CandidateMatch[] {
   const candidates: CandidateMatch[] = [];
 
@@ -440,7 +527,23 @@ function findRuleMatches(
   }
 
   if (rule.sectionHeadingPattern) {
-    for (const section of cleanDoc.sections) {
+    for (const [index, section] of cleanDoc.sections.entries()) {
+      if (
+        rule.includeSubsections &&
+        section.heading &&
+        matchesRegex(section.heading, rule.sectionHeadingPattern)
+      ) {
+        const { parts, needsReview } = sectionWithSubsections(
+          cleanDoc,
+          unsanitizedSections ?? (() => []),
+          index,
+          profile,
+          rule.includeSubsections,
+        );
+        candidates.push(...parts);
+        if (needsReview) onPastedHeadings?.();
+        continue;
+      }
       if (
         section.heading &&
         matchesRegex(section.heading, rule.sectionHeadingPattern) &&
@@ -1522,6 +1625,17 @@ export async function extractDocument(
     parsedDoc = parseXlsxDocument(input.bytes, profile);
   }
 
+  // Only compared with the clean sections, never cited or stored.
+  let unsanitized: readonly StructuredSection[] | undefined;
+  const unsanitizedSections = () => {
+    unsanitized ??= parseHtmlDocument(
+      input.bytes,
+      { ...profile, pii: undefined },
+      input.contentType,
+    ).document.sections;
+    return unsanitized;
+  };
+
   const sanitized = sanitizeDocumentPii(
     parsedDoc,
     profile.pii,
@@ -1768,6 +1882,7 @@ export async function extractDocument(
     let matchedRule: FieldExtractionRule | null = null;
     let matches: CandidateMatch[] = [];
     let hadRunningHeaderOnly = false;
+    let pastedHeadings = false;
     let detachedTitle = false;
     let codeCells: ReturnType<typeof pdfCodeCells> | undefined;
     for (const rule of rules) {
@@ -1835,6 +1950,10 @@ export async function extractDocument(
           : undefined,
         field === "credits" ? pdfRows : undefined,
         isMultiPartField(field) ? pdfPeriods?.clauses : undefined,
+        () => {
+          pastedHeadings = true;
+        },
+        unsanitizedSections,
       );
       if (found.length > 0) {
         // A repeated heading inside the opening identity block should
@@ -1903,6 +2022,8 @@ export async function extractDocument(
         continue;
       }
     }
+    if (pastedHeadings)
+      doubtfulFields.push({ field, reason: "pasted_headings" });
     if (matches.length === 0 || !matchedRule) {
       if (detachedTitle) unlocatable.add("title");
       if (hadRunningHeaderOnly) {
@@ -2213,7 +2334,8 @@ export async function extractDocument(
       issue.reason === "conditional_period" ||
       issue.reason === "unlocatable_evidence" ||
       issue.reason === "conflicting_values" ||
-      issue.reason === "repeated_header_only"
+      issue.reason === "repeated_header_only" ||
+      issue.reason === "pasted_headings"
     ) {
       reasons.push(`doubtful:${issue.field}:${issue.reason}`);
     }

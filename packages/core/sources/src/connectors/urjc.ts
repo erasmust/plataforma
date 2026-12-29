@@ -29,7 +29,7 @@ export const URJC_CONNECTOR_ID = "urjc-guias-pdf" as const;
 export const URJC_MIN_INTERVAL_SECONDS = 10;
 export const URJC_DEFAULT_BASE_URL = "https://servicios.urjc.es/guiasdocentes";
 export const URJC_LEGAL_NOTICE_URL = "https://www.urjc.es/aviso-legal-urjc";
-export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.9.0";
+export const URJC_NORMALIZER_VERSION = "urjc-guias-pdf-norm@1.10.0";
 
 const cover = /^(?:gu[ií]a\s+docente|teaching\s+guide)$/i;
 const codeName =
@@ -119,6 +119,11 @@ const contentsHeading =
   /^IV\s*(?:\.?\s*[-–—]\s*|\.\s+)(?:contenidos?|temario|contents?\b)/i;
 const contentsHeadings = [contentsHeading, /contenidos?/i];
 
+// Since 2026/27 this table follows the syllabus inside IV. Its row for tutoring
+// hours is an activity with a code, not the name of a tutor. No field reads it.
+const trainingActivities =
+  /^IV\s*\.\s*B\s*\.?\s*[-–—]\s*(?:actividades formativas|training activities)\s*[:.]?$/iu;
+
 function languageComparisonKey(text: string): string {
   const name = text.toLowerCase().replace(/\.$/, "");
   if (/^(?:castellano|español|spanish)$/.test(name)) return "español";
@@ -148,7 +153,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.9.0",
+  version: "1.10.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -173,6 +178,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     staffHeading,
     /^IV\s*\.\s+(?:contenidos?|temario|contents?)\s*[:.]?$/i,
     tutoringAssignment.nextSection,
+    trainingActivities,
     /^(?:I|II(?:\.[AB])?|III|IV|V|VI|VII|VIII|IX)\s*\.?\s*[-–—]\s*.+/i,
   ],
   pdfTopicEndPattern:
