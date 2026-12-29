@@ -837,7 +837,7 @@ test("a stored source date that is not a date does not break the proposal (M6-25
   ).toBeVisible();
 });
 
-test("the state says what is missing and saving is at hand on a phone", async ({
+test("the state says what is missing and saving is at hand on a phone, with the same facts in the PDF", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -914,6 +914,22 @@ test("the state says what is missing and saving is at hand on a phone", async ({
   const {
     versions: [last],
   } = await (await page.request.get(VERSIONS_API)).json();
+  const pdf = await page.request.post(`${VERSIONS_API}/${last.id}/exportar`);
+  const text = readText(await pdf.body());
+  expect(text).toContain(`Estado al guardarla: Con dudas abiertas. ${says}`);
+  expect(text).toContain("Créditos: 6 ECTS en destino por 6 ECTS en origen.");
+  // With what only the profile knows, saved with the version.
+  expect(text).toMatch(/Titulación: Grado en Ingeniería Informática/);
+  const left = text.split("quedan fuera: ")[1]?.split("Institución de")[0];
+  for (const course of [
+    "Estadística II",
+    "Redes I",
+    "Ingeniería del Software",
+    "Inteligencia Artificial",
+  ])
+    expect(left).toContain(`${course} (`);
+  expect(left).not.toContain("Sistemas Operativos");
+  expect(text).not.toMatch(/@example\.test/);
   // The brief and the tables of the agreement say the same.
   await page.getByText("Tablas A y B para el acuerdo").click();
   await expect(
