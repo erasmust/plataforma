@@ -181,4 +181,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 28/12/2026 · M6-13, M6-21 e I2-06a. Las pantallas del estudiante distinguen si falta la guía, si no tenemos la asignatura en su plan o si el plan no se puede comprobar. Los análisis que se quedaron sin trabajo se revisan en una sola pasada.
 - 28/12/2026 · S-07. La baja no deja nada escrito mientras se tramita y la pantalla dice qué se conserva. Los registros de errores guardan solo la clase y el código. Un borrador ocupa como máximo 1,5 MiB.
 - 28/12/2026 · M6-20. En Destinos, deshacer repone la nota, el puesto y la oferta confirmados por el servidor, los finalistas no comparten puesto y «Sin docencia en inglés» solo aparece si se entienden todas las guías.
-- 28/12/2026 · M6-26. Quien entra sin perfil elige titulación, cuándo y asignaturas en tres pasos, con un billete que resume lo elegido. Un alta tardía ya no sobrescribe un perfil creado en otra pestaña.
