@@ -363,7 +363,7 @@ export type PiiProfileRules = {
   htmlWrappedName?: {
     mayBeName: (line: string) => boolean;
     /** A line that starts a topic or another section, never a name. */
-    independent: RegExp;
+    independent: (line: string) => boolean;
   };
   /** Join complete name labels split across contiguous HTML paragraphs. */
   joinSplitNameLabels?: boolean;

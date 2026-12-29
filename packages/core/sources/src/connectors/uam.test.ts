@@ -747,6 +747,7 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
 
     // Sanitizing does not know every way to name a person. Doubt means review.
     it.each([
+      "<h4>Profesora: Persona</h4><h4>Reservada</h4>",
       "<h4>Profesores</h4><p>Persona Reservada</p>",
       "<h4>Profesora:</h4><h4>Persona Reservada</h4>",
       "<h4>Profesorado</h4><h4>Persona Reservada</h4><p>Despacho 1</p>",
@@ -779,7 +780,6 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
 
     // The surname does not say whose it is. Only the line before does.
     it.each([
-      "<h4>Profesora: Persona</h4><h4>Reservada</h4>",
       "<h4>Profesora: Persona</h4><p>Reservada</p>",
       "<p>Profesora: Persona</p><p>Reservada de la Reservada</p>",
       "<p>Profesora: Persona<br>Reservada</p>",
@@ -797,11 +797,34 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
     });
 
+    // Without the heading, what hangs from it would read as part of the topics.
+    it.each([
+      "<h4>Reservada Reservada</h4><p>Otra Persona, despacho 3</p>",
+      "<h4>Tutorías</h4><p>Otra Persona, lunes.</p>",
+      "<h4>Bibliografía</h4><p>Manual de Redes.</p>",
+      "<h4>Evaluación</h4><p>Examen final 70 %.</p>",
+    ])("keeps the limit that a heading sets: %s", async (block) => {
+      const output = await extract(
+        `<p>Tema 1. Grafos</p><p>Profesora: Persona</p>${block}`,
+      );
+      expect(output.fields.contents).toBe("Tema 1. Grafos");
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:contents:pasted_headings",
+      );
+    });
+
     it("asks for review when prose follows a staff line", async () => {
       const output = await extract(
         "<p>Profesora: Persona</p><p>Se estudian los grafos dirigidos.</p>",
       );
       expect(output.fields.contents).toBe("Se estudian los grafos dirigidos.");
+      expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
+    it("asks for review when another staff label follows alone", async () => {
+      const output = await extract(
+        "<p>Tema 1. Grafos</p><p>Profesora: Persona</p><p>Despacho</p>",
+      );
       expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
     });
 

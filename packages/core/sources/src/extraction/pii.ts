@@ -29,20 +29,37 @@ import type {
   StructuredSection,
 } from "./types.ts";
 
-// Anchor at the start of a token and bound each component to avoid rescanning
-// long words. A separator is a symbol or a word in brackets.
+// Anchor at the start of a token and bound each component to avoid rescanning long words.
+const EMAIL_PATTERN =
+  /(?<![a-z0-9._%+-])(?:mailto:)?[a-z0-9._%+-]{1,64}(?:@|[ \t]{0,3}(?:\[(?:at|arroba)\]|\((?:at|arroba)\))[ \t]{0,3})[a-z0-9.-]{1,253}(?:\.|[ \t]{0,3}(?:\[dot\]|\(dot\))[ \t]{0,3})[a-z]{2,63}(?![a-z0-9-])/gi;
+// Disguised: spaces around the sign, or signs written as words in brackets.
+// Code reads the same («W @ x.reshape»), so the ending has to be a known one.
+const EMAIL_ENDING =
+  "(?:es|com|org|edu|net|eu|info|cat|eus|gal|at|be|ch|cz|de|dk|fi|fr|gr|hu|ie|it|nl|no|pl|pt|ro|se|uk)(?![a-z0-9-])";
 const EMAIL_DOT = String.raw`(?:\.{1,3}|[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3})`;
-const EMAIL_AT = String.raw`(?:[ \t]{0,3}@[ \t]{0,3}|[ \t]{0,3}[[({<](?:at|arroba|@)[\])}>][ \t]{0,3})`;
+const EMAIL_AT = String.raw`[ \t]{0,3}(?:@|[[({<](?:at|arroba|@)[\])}>])[ \t]{0,3}`;
 const EMAIL_LOCAL = String.raw`(?<![a-z0-9._%+-])(?:mailto:)?(?:[a-z0-9_%+-]{1,64}[ \t]{0,3}[[({<](?:dot|punto)[\])}>][ \t]{0,3}){0,3}[a-z0-9._%+-]{1,64}`;
-const EMAIL_PATTERN = new RegExp(
-  `${EMAIL_LOCAL}${EMAIL_AT}(?:[a-z0-9-]{1,63}${EMAIL_DOT}){1,8}[a-z]{2,63}(?![a-z0-9-])`,
+const DISGUISED_EMAIL_PATTERN = new RegExp(
+  `${EMAIL_LOCAL}${EMAIL_AT}(?:[a-z0-9-]{1,63}${EMAIL_DOT}){1,8}${EMAIL_ENDING}`,
   "gi",
 );
-// Without brackets the words are ordinary prose: "at a dot product". Both have
-// to be there, and the last one has to be a common ending.
-const SPELLED_EMAIL_PATTERN =
-  /(?<![a-z0-9._%+-])[a-z0-9._%+-]{1,64}[ \t]{1,3}(?:at|arroba)[ \t]{1,3}[a-z0-9.-]{1,63}(?:[ \t]{1,3}(?:dot|punto)[ \t]{1,3}[a-z0-9-]{1,63}){0,3}[ \t]{1,3}(?:dot|punto)[ \t]{1,3}(?:es|com|org|edu|net|eu|info)(?![a-z0-9-])/gi;
-const EMAIL_PATTERNS = [EMAIL_PATTERN, SPELLED_EMAIL_PATTERN];
+// Without brackets the words are ordinary prose: «look at the dot com bubble».
+// The English one needs a name that is not a plain word before it.
+const SPELLED_EMAIL_PATTERN = new RegExp(
+  String.raw`(?<![a-z0-9._%+-])(?:(?=[a-z%+-]{0,64}[0-9._])[a-z0-9._%+-]{1,64}[ \t]{1,3}at|[a-z0-9._%+-]{1,64}[ \t]{1,3}arroba)[ \t]{1,3}(?!(?:an?|the|every|each|any|this|that|y|e|o|el|la|un|una|con|en|de)[ \t])[a-z0-9.-]{1,63}(?:[ \t]{1,3}(?:dot|punto)[ \t]{1,3}[a-z0-9-]{1,63}){0,3}[ \t]{1,3}(?:dot|punto)[ \t]{1,3}${EMAIL_ENDING}`,
+  "gi",
+);
+// The disguised ones first: the plain one would take only a part of them.
+const EMAIL_PATTERNS = [
+  DISGUISED_EMAIL_PATTERN,
+  SPELLED_EMAIL_PATTERN,
+  EMAIL_PATTERN,
+];
+
+/** For the checks that look for what the extraction should have removed. */
+export function hasEmail(text: string): boolean {
+  return EMAIL_PATTERNS.some((pattern) => text.search(pattern) >= 0);
+}
 
 export function emptyPiiBreakdown(): PiiRemovalBreakdown {
   return {

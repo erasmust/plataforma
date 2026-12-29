@@ -249,8 +249,12 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
       // One capitalized word is enough here: a staff line comes just before.
       mayBeName: (line) =>
         isWrappedNamePart(line) &&
+        !UAM_STAFF_WORD.test(line) &&
         (mayBeName(line) || /^\p{Lu}\S*$/u.test(line)),
-      independent: new RegExp(`^\\d|${UAM_TOPIC_LABEL.source}`, "iu"),
+      independent: (line) =>
+        /^\d/u.test(line) ||
+        UAM_TOPIC_LABEL.test(line) ||
+        UAM_OTHER_SECTION.test(line),
     },
     // This narrow exception applies inside a possible contact column only.
     // Keep an ambiguous row label for review without copying free text.

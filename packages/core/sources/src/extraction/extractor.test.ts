@@ -462,6 +462,8 @@ describe("scrubPiiText (I1-06)", () => {
     "ana.ficticia{at}ejemplo.es",
     "ana.ficticia<at>ejemplo.es",
     "ana.ficticia[@]ejemplo.es",
+    "ana.ficticia@.ejemplo.es",
+    "ana.ficticia[at]ejemplo.museum",
     "ana.ficticia @ ejemplo.es",
     "ana.ficticia arroba ejemplo punto es",
     "ana.ficticia AT inf DOT ejemplo DOT es",
@@ -476,6 +478,11 @@ describe("scrubPiiText (I1-06)", () => {
     "El operador arroba en Python. Decoradores.",
     "Se marca con un punto es decir, una coordenada.",
     "Look at example.com for the exercises.",
+    "Producto y = W @ x.reshape(3) en NumPy.",
+    "Decorador @app.route en Flask y operador (@) numpy.matmul.",
+    "A look at the dot com bubble.",
+    "Looking at big dot com companies.",
+    "El signo arroba y punto es decir, el dominio.",
   ])("keeps academic prose: %s", (text) => {
     expect(scrubPiiText(text)).toMatchObject({
       text,

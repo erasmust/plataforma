@@ -2065,12 +2065,14 @@ function stripWrappedNames(
         state = isBarePiiLabel(line, labels) ? "label" : "name";
       else if (state === "label") state = "name";
       else if (state === "name") {
-        if (wrapped.independent.test(line)) {
+        if (wrapped.independent(line)) {
           state = null;
           return;
         }
         ambiguous = true;
-        if (!wrapped.mayBeName(line)) {
+        // Its own rules decide what hangs from a heading: without it, the text
+        // below would read as part of the section.
+        if (block.closest("h1,h2,h3,h4,h5,h6") || !wrapped.mayBeName(line)) {
           state = null;
           return;
         }
