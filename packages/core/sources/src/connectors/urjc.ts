@@ -124,6 +124,21 @@ const contentsHeadings = [contentsHeading, /contenidos?/i];
 const trainingActivities =
   /^IV\s*\.\s*B\s*\.?\s*[-–—]\s*(?:actividades formativas|training activities)\s*[:.]?$/iu;
 
+// Hours, weekly plan, assessment, resources and staff. No field reads them.
+const unreadTail: ConnectorExtractionProfile["pdfUnreadTail"] = {
+  headings: [
+    trainingActivities,
+    /^V\s*\.\s*[-–—]\s*Tiempo de trabajo del alumnado(?: \(30h grado y 25h máster\))?$/iu,
+    /^VI\s*\.\s*[-–—]\s*Metodología y plan de trabajo$/iu,
+    /^VII\s*\.\s*[-–—]\s*Método de evaluación$/iu,
+    /^VIII\s*\.\s*[-–—]\s*Recursos y materiales didácticos$/iu,
+    /^IX\s*\.\s*[-–—]\s*(?:Profesorado|Tutores académicos)$/iu,
+  ],
+  // The activity with its code, its hours or its weeks, and nothing else.
+  unnamedRow:
+    /^(?:(?:Tutorías académicas|Otras actividades) (?:AF ?\d{1,2} ?[-–.]? ?)?\(?Tutor[ií]as\)?\.?|Tutorías académicas (?:\d{1,3}|Semana \d{1,2} a Semana \d{1,2}))$/u,
+};
+
 function languageComparisonKey(text: string): string {
   const name = text.toLowerCase().replace(/\.$/, "");
   if (/^(?:castellano|español|spanish)$/.test(name)) return "español";
@@ -153,7 +168,7 @@ const URJC_FOOTER_PAGE_PATTERN =
  */
 export const urjcExtractionProfile: ConnectorExtractionProfile = {
   profileId: URJC_CONNECTOR_ID,
-  version: "1.10.0",
+  version: "1.11.0",
   format: "pdf",
   excludeLinePatterns: [
     URJC_SIGNATURE_LINE_PATTERN,
@@ -165,6 +180,7 @@ export const urjcExtractionProfile: ConnectorExtractionProfile = {
     coverHeading: cover,
     footer: /^Vicerrectorado\s+de\s+.+$/i,
   },
+  pdfUnreadTail: unreadTail,
   pdfRunningTitle: {
     excludeFromHeadings: [...outcomesHeadings, ...contentsHeadings],
     placeholderPatterns: [/^no\s+procede\.?$/i],

@@ -114,7 +114,11 @@ describe("English teaching guides (I1-17)", () => {
   });
 
   // Fictitious content in the layout the university uses since 2026/27.
-  const currentTemplate = (syllabus: string[]) =>
+  const currentTemplate = (
+    syllabus: string[],
+    closing: string[] = [],
+    activities: string[] = [],
+  ) =>
     buildSyntheticPdf({
       pages: [
         [
@@ -136,6 +140,7 @@ describe("English teaching guides (I1-17)", () => {
         ],
         [
           "IV.B.-Actividades formativas",
+          ...activities,
           "Tutorías académicas AF7- Tutorías",
           "Clases de teoría AF1- Clase",
           "V.-Tiempo de trabajo del alumnado (30h grado y 25h máster)",
@@ -144,6 +149,8 @@ describe("English teaching guides (I1-17)", () => {
           "Tutorías académicas Semana 1 a Semana 15",
           "VII.-Método de evaluación",
           "Examen final 60%",
+          "VIII.-Recursos y materiales didácticos",
+          ...closing,
           "IX.-Profesorado",
           "Nombre y apellidos Persona Reservada",
         ],
@@ -244,6 +251,159 @@ describe("English teaching guides (I1-17)", () => {
     );
     expect(JSON.stringify(result)).not.toContain("Persona Reservada");
     expect(result.qualityReport.needsReview).toBe(true);
+  });
+
+  describe("a possible name in sections that no field reads", () => {
+    const read = (...content: Parameters<typeof currentTemplate>) =>
+      extractDocument(
+        {
+          bytes: currentTemplate(...content),
+          sourceUrl: "https://urjc.test/guia?txtAsignatura=99990001",
+        },
+        urjcExtractionProfile,
+      );
+    const topics = ["Tema 1. Introducción a los grafos."];
+
+    it("does not send the guide to review for rows without a name", async () => {
+      const { document, qualityReport } = await read(topics);
+      // The sanitized document keeps the doubt for its other uses.
+      expect(document.ambiguousNameBoundary).toBe(true);
+      expect(qualityReport.reasons).toEqual([]);
+      expect(qualityReport.needsReview).toBe(false);
+    });
+
+    it("still removes a tutor named there", async () => {
+      const result = await read(topics, [
+        "Profesora responsable: Persona Reservada",
+      ]);
+      expect(JSON.stringify(result)).not.toMatch(/Persona|Reservada/);
+    });
+
+    // The label comes after the value that the syllabus ends with.
+    it.each([
+      ["Profesora responsable"],
+      ["Tutor"],
+      ["Tutorías"],
+      ["Nombre y apellidos"],
+      ["Tipo Descripción", "Profesora responsable"],
+    ])(
+      "keeps the review for a label across the boundary: %s",
+      async (...rows) => {
+        const result = await read([...topics, "Persona Reservada"], [], rows);
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+      },
+    );
+
+    it("keeps the review when a closing heading repeats on the same page", async () => {
+      const heading = "IV.B.-Actividades formativas";
+      const result = await read([...topics, heading, "Presas", heading]);
+      expect(result.fields.contents).not.toContain("Presas");
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
+    it("keeps the review for a label right after an unnamed row", async () => {
+      const result = await read(
+        [...topics, "Persona Reservada"],
+        [],
+        ["Otras actividades Tutorías", "Profesora responsable"],
+      );
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
+    it.each([
+      ["the heading", ["IV.B.-Actividades formativas"], []],
+      ["one row", ["IV.B.-Actividades formativas", "Tipo Descripción"], []],
+      [
+        "a repeated heading",
+        ["IV.B.-Actividades formativas"],
+        ["IV.B.-Actividades formativas"],
+      ],
+      [
+        "an empty section",
+        ["IV.B.-Actividades formativas"],
+        ["V.-Tiempo de trabajo del alumnado"],
+      ],
+    ])(
+      "keeps the review when the label follows %s on the next page",
+      async (_, end, opening) => {
+        const closing = [
+          "V.-Tiempo de trabajo del alumnado",
+          "VI.-Metodología y plan de trabajo",
+          "VII.-Método de evaluación",
+          "VIII.-Recursos y materiales didácticos",
+        ].filter((heading) => !opening.includes(heading));
+        const guide = (label: string) =>
+          extractDocument(
+            {
+              bytes: buildSyntheticPdf({
+                pages: [
+                  ["GUÍA DOCENTE", "MATERIA FICTICIA", "CURSO 2026-27"],
+                  [
+                    "I.-Identificación de la Asignatura",
+                    "Nº de créditos 6",
+                    "IV.-Contenido",
+                    ...topics,
+                    "Persona Reservada",
+                    ...end,
+                  ],
+                  [
+                    ...opening,
+                    label,
+                    "Clases de teoría AF1- Clase",
+                    ...closing,
+                  ],
+                ],
+              }),
+              sourceUrl: "https://urjc.test/guia?txtAsignatura=99990001",
+            },
+            urjcExtractionProfile,
+          );
+        const { qualityReport } = await guide("Profesora responsable");
+        expect(qualityReport.reasons).toContain("ambiguous_name_boundary");
+        const unnamed = await guide("Tutorías académicas AF7- Tutorías");
+        expect(unnamed.qualityReport.reasons).not.toContain(
+          "ambiguous_name_boundary",
+        );
+      },
+    );
+
+    it.each([
+      ["V.- Recursos hídricos"],
+      ["VI.-Metodología de la investigación"],
+      ["V.-Tiempo de trabajo y salario"],
+      ["VII.-Método de evaluación"],
+    ])(
+      "keeps the review when the topic %s cuts the syllabus",
+      async (topic) => {
+        const result = await read([...topics, topic, "Presas"]);
+        expect(result.fields.contents).not.toContain("Presas");
+        expect(result.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+      },
+    );
+
+    it.each([
+      ["in the syllabus", [...topics, "Tutor: Persona Reservada"], []],
+      ["split at the end", [...topics, "Tutor: Persona", "Reservada"], []],
+      ["pending at the end", [...topics, "Profesora responsable"], []],
+      [
+        "before a section that is read",
+        topics,
+        ["IV.-Contenido", "Tema 2. Caminos."],
+      ],
+      [
+        "before an unknown section",
+        topics,
+        ["II.-Presentación", "Texto ficticio."],
+      ],
+    ])("keeps the review for a doubt %s", async (_, syllabus, closing) => {
+      const result = await read(syllabus, closing);
+      expect(result.qualityReport.reasons).toContain("ambiguous_name_boundary");
+      expect(JSON.stringify(result)).not.toMatch(/Persona|Reservada/);
+    });
   });
 
   it("distinguishes credits in prose from teaching-guide declarations", async () => {

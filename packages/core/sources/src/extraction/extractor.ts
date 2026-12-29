@@ -1594,6 +1594,111 @@ function pdfRowEvidence(
   return { rows, courses };
 }
 
+// A table can be read with the value before its label, across the boundary.
+const TAIL_BOUNDARY_ROWS = 3;
+
+function sectionRows(
+  section: StructuredSection,
+  kept: readonly number[],
+): StructuredSection {
+  const move = (rows: readonly number[]) =>
+    rows.flatMap((row) => {
+      const index = kept.indexOf(row);
+      return index < 0 ? [] : [index];
+    });
+  const lines = kept.flatMap((row) => section.lines[row] ?? []);
+  const { pdfRoleEnds, pdfLineBreaks, pdfPersonalCells: cells } = section;
+  return {
+    ...section,
+    lines,
+    text: lines.join("\n"),
+    pairs: [],
+    ...(pdfRoleEnds ? { pdfRoleEnds: move(pdfRoleEnds) } : {}),
+    ...(pdfLineBreaks ? { pdfLineBreaks: move(pdfLineBreaks) } : {}),
+    ...(cells
+      ? {
+          pdfPersonalCells: {
+            heading: cells.heading,
+            rows: move(cells.rows),
+            ...(cells.tutoringRows
+              ? { tutoringRows: move(cells.tutoringRows) }
+              : {}),
+            ...(cells.inlinePrefixRows
+              ? { inlinePrefixRows: move(cells.inlinePrefixRows) }
+              : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * Whether the doubt about a name comes only from closing sections that no field
+ * reads. They must follow the syllabus with the exact headings of the template,
+ * once and in order: a topic may look like one of them and cut the syllabus.
+ * The sections before them are sanitized again with the rows at the boundary,
+ * so a doubt there still counts.
+ */
+function ambiguousOnlyInUnreadTail(
+  document: StructuredDocument,
+  fragments: readonly ExtractedFragment[],
+  profile: ConnectorExtractionProfile,
+) {
+  const tail = profile.pdfUnreadTail;
+  if (!tail || document.format !== "pdf") return false;
+  const { sections } = document;
+  const position = ({ heading }: { heading: string | null }) =>
+    heading
+      ? tail.headings.findIndex((pattern) => matchesRegex(heading, pattern))
+      : -1;
+  const start = sections.findIndex((section) => position(section) === 0);
+  const syllabus = sections[start - 1]?.heading;
+  if (
+    !syllabus ||
+    !profile.fields.contents?.some(
+      ({ sectionHeadingPattern }) =>
+        sectionHeadingPattern && matchesRegex(syllabus, sectionHeadingPattern),
+    ) ||
+    sections.slice(0, start).some((section) => position(section) >= 0)
+  )
+    return false;
+  let last = 0;
+  let page = sections[start]?.page;
+  for (const section of sections.slice(start + 1)) {
+    const next = position(section);
+    // A heading repeats only when its section continues on another page.
+    const follows = next === last ? section.page !== page : next === last + 1;
+    if (!follows) return false;
+    last = next;
+    page = section.page;
+  }
+  if (last < tail.headings.length - 2) return false;
+  if (
+    fragments.some(({ locator }) => position({ heading: locator.section }) >= 0)
+  )
+    return false;
+
+  // The boundary can span several pages, or a section without rows.
+  const boundary: StructuredSection[] = [];
+  let pending = TAIL_BOUNDARY_ROWS;
+  for (const section of sections.slice(start)) {
+    if (!pending) break;
+    const kept = [...section.lines.keys()]
+      .filter((row) => !matchesRegex(section.lines[row] ?? "", tail.unnamedRow))
+      .slice(0, pending);
+    pending -= kept.length;
+    boundary.push(sectionRows(section, kept));
+  }
+  const read = sanitizeDocumentPii(
+    { ...document, sections: [...sections.slice(0, start), ...boundary] },
+    profile.pii,
+    undefined,
+    profile.pdfPeriodEvidence?.heading,
+    profile.pdfRunningTitle,
+  );
+  return !read.document.ambiguousNameBoundary;
+}
+
 /**
  * Pure, deterministic document extraction pipeline (I1-06):
  * 1. Parses HTML or PDF into structured pages and sections.
@@ -2308,7 +2413,11 @@ export async function extractDocument(
     profile.criticalFields ?? DEFAULT_CRITICAL_FIELDS,
   );
   const reasons: string[] = [];
-  if (cleanDoc.ambiguousNameBoundary) reasons.push("ambiguous_name_boundary");
+  if (
+    cleanDoc.ambiguousNameBoundary &&
+    !ambiguousOnlyInUnreadTail(parsedDoc, fragments, profile)
+  )
+    reasons.push("ambiguous_name_boundary");
 
   const isEmptyDocument =
     cleanDoc.sections.length === 0 ||
