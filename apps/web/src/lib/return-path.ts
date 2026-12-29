@@ -11,6 +11,9 @@ const ID = new RegExp(`^${UUID}$`, "i");
 /** A course of the plan: its id or, without one, its code (`itemKey`). */
 const COURSE = new RegExp(`^(${UUID}|codigo-[\\p{L}\\p{N}._/-]{1,40})$`, "iu");
 
+/** What would replace a course: one that was evaluated, or one or two guides. */
+const REPLACEMENT = new RegExp(`^${UUID}(\\+${UUID})?$`, "i");
+
 /** A block of the analysis, or a course outside every block. */
 const BLOCK = new RegExp(`^(curso-)?${UUID}$`, "i");
 
@@ -35,6 +38,10 @@ const PAGES: readonly (readonly [path: string, parameters?: Parameters])[] = [
   ["/estudiante/fuentes/normas"],
   ["/estudiante/fuentes/tuyas"],
   ["/estudiante/plan", { destino: ID, asignatura: COURSE }],
+  [
+    "/estudiante/plan/imprevistos",
+    { destino: ID, cae: COURSE, con: REPLACEMENT },
+  ],
   ["/estudiante/plazos"],
   ["/estudiante/propuestas", { analysisId: ID }],
   ["/estudiante/propuestas/:id"],

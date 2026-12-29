@@ -2,7 +2,7 @@ import type { Balance, MinimumLoad } from "@ea/engine";
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import es from "../../../../../../messages/es.json";
-import { balanceValues, minimumNote, minimumVerdict } from "./copy";
+import { balanceValues, minimumNote, minimumVerdict, noneKey } from "./copy";
 
 /** The sentences as they are read, with fictional figures. */
 const t = createTranslator({
@@ -108,6 +108,58 @@ describe("the totals of the agreement", () => {
   });
 });
 
+describe("without a replacement", () => {
+  const say = (unread: "sin_guias" | "sin_materia" | null, looked = 3) =>
+    t.markup(noneKey(unread), {
+      destination: "Universidad ficticia",
+      looked,
+      link: (text) => `[${text}]`,
+    });
+
+  it("says that it did not know how to look, not that there is none", () => {
+    expect(say("sin_materia")).toBe(
+      "No hemos sabido encontrar repuesto: solo reconocemos algunas materias. [Mira tú las guías libres].",
+    );
+    expect(say("sin_guias")).toContain("No tenemos guías suficientes");
+    expect(say(null)).toContain("entre las 3 guías libres");
+  });
+
+  it("does not blame a language for the subjects we do not know", () => {
+    const text = t.markup("unrelated", {
+      count: 2,
+      link: (chunks) => `[${chunks}]`,
+    });
+    expect(text).toBe(
+      "En 2 guías libres no hemos encontrado temas en común. Solo reconocemos algunas materias. [Mira tú las guías libres].",
+    );
+  });
+});
+
+describe("the count of cases", () => {
+  const say = (pending: number, unknown: number) =>
+    t("resilience", {
+      credits: "30",
+      system: "ECTS",
+      kept: 2,
+      cases: 5,
+      pending,
+      unknown,
+    }).replace(/^.* en 2 de 5 casos/u, "");
+
+  it("keeps apart what has to be settled and what is not known", () => {
+    expect(say(0, 0)).toBe(".");
+    expect(say(2, 0)).toBe(", y 2 con algo por resolver.");
+    expect(say(0, 1)).toBe(", y 1 no se puede comprobar.");
+    expect(say(0, 2)).toBe(", y 2 no se pueden comprobar.");
+    expect(say(1, 1)).toBe(
+      ", 1 con algo por resolver y 1 no se puede comprobar.",
+    );
+    expect(say(1, 2)).toBe(
+      ", 1 con algo por resolver y 2 no se pueden comprobar.",
+    );
+  });
+});
+
 describe("other sentences", () => {
   it("a course in use always says where", () => {
     const why = (courses: string, period = "S1", reason = "en_otra_union") =>
@@ -116,6 +168,9 @@ describe("other sentences", () => {
     expect(why("no")).toBe("Ya está en tu semestre.");
     expect(why("no", "anual", "otro_periodo")).toBe(
       "Dura todo el curso y tú vas un semestre.",
+    );
+    expect(why("no", "S2", "otro_periodo")).toBe(
+      "Se da en el otro semestre, cuando no estás.",
     );
   });
 

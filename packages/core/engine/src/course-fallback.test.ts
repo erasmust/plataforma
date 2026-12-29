@@ -534,11 +534,25 @@ describe("what can take its place", () => {
     expect(f.alternatives[0]?.words.every((w) => w.with === "destino")).toBe(
       true,
     );
-    // Like the one that falls, but nothing of it is seen in the origin guide.
-    expect(f.alternatives[0]).toMatchObject({ strength: "parcial" });
+    // Like the one that falls. The origin guide names nothing that we know,
+    // which is not the same as having nothing in common.
+    expect(f.alternatives[0]).toMatchObject({ strength: "por_comprobar" });
     expect(f.alternatives[0]?.doubts).toContainEqual({
-      code: "sin_comun",
+      code: "origen_sin_materia",
       courses: ["Unidad de grafos"],
+    });
+    const known = lose(
+      semester(
+        { o1: { subject: "ethics" } },
+        { d1: { subject: "graphs" }, x: { subject: "graphs" } },
+        [[["o1"], ["d1"]]],
+      ),
+      "d1",
+    );
+    expect(known.alternatives[0]).toMatchObject({ strength: "parcial" });
+    expect(known.alternatives[0]?.doubts).toContainEqual({
+      code: "sin_comun",
+      courses: ["Unidad o1"],
     });
   });
 
@@ -1226,6 +1240,7 @@ describe("a whole semester of 30 ECTS, one course less each time", () => {
       credits: ects("30"),
       cases: 4,
       kept: 2,
+      pending: 0,
       unknown: 0,
     });
   });
@@ -1249,7 +1264,11 @@ describe("a whole semester of 30 ECTS, one course less each time", () => {
     expect(one({}, { mobilityPeriod: "desconocido" })).toMatchObject(unknown);
     expect(one({ period: "anual" })).toMatchObject({ kept: 0, unknown: 0 });
     const balance = { maximum: "1", system: "ECTS" };
-    expect(one({ credits: "10" }, { balance })).toMatchObject(unknown);
+    expect(one({ credits: "10" }, { balance })).toMatchObject({
+      kept: 0,
+      pending: 1,
+      unknown: 0,
+    });
     // One of difference is inside the margin of the rule.
     expect(one({ credits: "7" }, { balance })).toMatchObject({ kept: 1 });
     // A rule in another credit system: it cannot be checked.
@@ -1266,6 +1285,214 @@ describe("a whole semester of 30 ECTS, one course less each time", () => {
         semesterFallback({ ...input, destinationEditions: [] }),
       ),
     ).toMatchObject({ cases: 4, kept: 0, unknown: 4 });
+  });
+});
+
+describe("subjects that the glossary does not have", () => {
+  /** Titles alone: neither guide has a syllabus. */
+  const falls = (origin: string, lost: string, free: Record<string, Guide>) =>
+    semesterFallback(
+      semester(
+        { o1: { title: origin } },
+        {
+          d1: { title: lost },
+          ...free,
+        },
+        [[["o1"], ["d1"]]],
+      ),
+    );
+
+  it("cannot be compared: neither «there is none» nor a lost case", () => {
+    const f = falls("Geología estructural", "Structural Geology", {
+      x: { subject: "graphs" },
+    });
+    expect(f.courses[0]).toMatchObject({
+      level: "no_se_puede_comprobar",
+      unread: "sin_materia",
+      alternatives: [],
+      unrelated: 1,
+    });
+    expect(semesterResilience(f)).toMatchObject({ kept: 0, unknown: 1 });
+  });
+
+  it("without guides it is another reason", () => {
+    const input = semester({ o1: {} }, { d1: {} }, [[["o1"], ["d1"]]]);
+    expect(
+      semesterFallback({ ...input, destinationEditions: [] }).courses[0],
+    ).toMatchObject({ level: "no_se_puede_comprobar", unread: "sin_guias" });
+  });
+
+  it("once one side is known, or nothing is left to look at, there is none", () => {
+    expect(
+      falls("Teoría de grafos", "Structural Geology", {
+        x: { subject: "ethics" },
+      }).courses[0],
+    ).toMatchObject({ level: "ninguno", unread: null });
+    // The only free guide is out because of its dates, whatever it is about.
+    expect(
+      falls("Geología estructural", "Structural Geology", {
+        x: { period: "S2" },
+      }).courses[0],
+    ).toMatchObject({ level: "ninguno", unread: null, unrelated: 0 });
+  });
+
+  it.each([
+    ["Structural Geology", "Structural Geology"],
+    ["Structural Geology", "Advanced Structural Geology"],
+    ["Structural Geology I", "Introduction to Structural Geology"],
+    ["Paleontología", "Paleontologia II"],
+  ])("«%s» and «%s» have the title in common", (lost, title) => {
+    const f = falls("Zzz", lost, { x: { title } }).courses[0];
+    expect(f?.alternatives).toHaveLength(1);
+    expect(f?.alternatives[0]?.words).toEqual([
+      { word: title, other: lost, with: "destino" },
+    ]);
+    // The origin was not read: it may be covered or not.
+    expect(f?.alternatives[0]).toMatchObject({
+      strength: "por_comprobar",
+      doubts: expect.arrayContaining([
+        { code: "origen_sin_materia", courses: ["Zzz"] },
+      ]),
+    });
+    expect(f?.level).toBe("propio");
+  });
+
+  it("covers the origin course whose title it has", () => {
+    expect(
+      falls("Paleontología", "Zzz", { x: { title: "Paleontología básica" } })
+        .courses[0]?.alternatives[0],
+    ).toMatchObject({ strength: "completa" });
+  });
+
+  it.each([
+    ["Structural Geology", "Historical Geology"],
+    ["Structural Geology", "Structural Geology of Iceland"],
+    ["Bachelor Thesis", "Bachelor Thesis"],
+    ["Research Project II", "Research Project"],
+    ["Prácticas externas", "Prácticas externas"],
+    ["Trabajo fin de grado", "Trabajo fin de grado"],
+    ["Special Topics", "Special Topics"],
+    ["Introduction to Design", "Design"],
+    ["Advanced Seminar", "Advanced Seminar"],
+    ["Introduction", "Introduction"],
+  ])("«%s» and «%s» say nothing", (lost, title) => {
+    const f = falls("Zzz", lost, { x: { title } }).courses[0];
+    expect(f?.alternatives).toEqual([]);
+    expect(f?.level).toBe("no_se_puede_comprobar");
+  });
+});
+
+describe("courses that an analysis recommends one by one", () => {
+  const evaluated = (
+    id: string,
+    originKeys: string[],
+    destinationKeys: string[],
+  ) => ({
+    id,
+    status: "recomendada" as const,
+    originKeys,
+    destinationKeys,
+    doubts: [],
+  });
+  const both = (list: ReturnType<typeof evaluated>[]) =>
+    semesterFallback(
+      semester(
+        { o1: { subject: "graphs" }, o2: { subject: "ethics" } },
+        {
+          d1: { credits: "12" },
+          x: { subject: "graphs" },
+          y: { subject: "ethics" },
+        },
+        [[["o1", "o2"], ["d1"]]],
+        { evaluated: list },
+      ),
+    ).courses[0];
+
+  it("still make a pair for a 2:1, not evaluated as such", () => {
+    const f = both([
+      evaluated("e1", ["o1"], ["x"]),
+      evaluated("e2", ["o2"], ["y"]),
+    ]);
+    expect(f?.alternatives.map((a) => [a.id, a.strength])).toEqual([
+      ["edition-x+edition-y", "completa"],
+      ["e1", "parcial"],
+      ["e2", "parcial"],
+    ]);
+    expect(f?.alternatives[0]?.evaluated).toBeNull();
+    expect(f?.level).toBe("propio");
+  });
+
+  it("also with one that nobody evaluated", () => {
+    const f = both([evaluated("e1", ["o1"], ["x"])]);
+    expect(f?.alternatives.map((a) => a.id)).toEqual([
+      "edition-x+edition-y",
+      "e1",
+      "edition-y",
+    ]);
+  });
+
+  it("the pair the analysis read is not offered as not evaluated", () => {
+    const f = both([evaluated("e1", ["o1"], ["x", "y"])]);
+    expect(f?.alternatives.map((a) => a.id)).toEqual(["e1"]);
+  });
+});
+
+describe("what still has something in the way", () => {
+  const graphs = (free: Record<string, Guide>, d1: Guide = {}) =>
+    semesterFallback(
+      semester(
+        { o1: { subject: "graphs", title: "Teoría de grafos" } },
+        { d1, ...free },
+        [[["o1"], ["d1"]]],
+        { balance: { maximum: "1", system: "ECTS" } },
+      ),
+    );
+  const same = { subject: "graphs", title: "Teoría de grafos" } as const;
+
+  it.each([
+    ["a language out of the profile", { languages: ["Noruego"] }],
+    ["an unknown language", { languages: [] }],
+    ["an unknown period", { period: "desconocido" as const }],
+  ])("%s goes behind, however close the guide is", (_, doubt) => {
+    const f = graphs(
+      { x: { ...same, ...doubt }, y: { subject: "graphs", title: "Otra" } },
+      { languages: ["Inglés", "Noruego"] },
+    ).courses[0];
+    expect(f?.alternatives.map((a) => a.courses[0]?.courseId)).toEqual([
+      "y",
+      "x",
+    ]);
+    expect(f?.reserve?.courses[0]?.courseId).toBe("y");
+    // Also behind one that asks for the exception on the totals.
+    const g = graphs(
+      { x: { ...same, ...doubt }, y: { subject: "graphs", credits: "7" } },
+      { languages: ["Inglés", "Noruego"] },
+    ).courses[0];
+    expect(g?.reserve?.courses[0]?.courseId).toBe("y");
+  });
+
+  it("is kept in reserve when there is nothing else", () => {
+    const f = graphs({ x: { ...same, languages: [] } }).courses[0];
+    expect(f?.reserve?.courses[0]?.courseId).toBe("x");
+  });
+
+  it("what is known and has to be settled is not «cannot be checked»", () => {
+    const count = (x: Guide) =>
+      semesterResilience(
+        graphs(
+          { x: { subject: "graphs", ...x } },
+          { languages: ["Inglés", "Noruego"] },
+        ),
+      );
+    const pending = { kept: 0, pending: 1, unknown: 0 };
+    expect(count({ credits: "10" })).toMatchObject(pending);
+    expect(count({ languages: ["Noruego"] })).toMatchObject(pending);
+    const unknown = { kept: 0, pending: 0, unknown: 1 };
+    expect(count({ languages: [] })).toMatchObject(unknown);
+    expect(count({ period: "desconocido" })).toMatchObject(unknown);
+    // One thing to settle and another that is not known.
+    expect(count({ credits: "10", languages: [] })).toMatchObject(unknown);
+    expect(count({})).toMatchObject({ kept: 1, pending: 0, unknown: 0 });
   });
 });
 

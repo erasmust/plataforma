@@ -24,6 +24,7 @@ import {
   type AcademicEvidence,
   type AcademicMention,
   academicEvidenceOf,
+  titleWordsOf,
 } from "./candidate-ranking.ts";
 
 /**
@@ -113,6 +114,8 @@ export type FallbackDoubt =
   /** Origin courses that the new ones do not seem to talk about. */
   | { code: "sin_comun"; courses: string[] }
   | { code: "origen_sin_guia"; courses: string[] }
+  /** Their guides are there, but name no subject that we know. */
+  | { code: "origen_sin_materia"; courses: string[] }
   | { code: "sin_temario"; courses: string[] }
   | { code: "guia_otro_curso"; courses: string[]; years: string[] }
   | { code: "faltan_creditos"; missing: AnalysisCreditAmount }
@@ -206,6 +209,12 @@ export type FallbackLevel =
   | "ninguno"
   | "no_se_puede_comprobar";
 
+/** Why nothing could be compared, which is not the same as «there is none». */
+export type FallbackUnread =
+  | "sin_guias"
+  /** We know the subject of neither the course nor its origin ones. */
+  | "sin_materia";
+
 export type CourseFallback = {
   course: SemesterCourse;
   blockId: string;
@@ -230,6 +239,8 @@ export type CourseFallback = {
   /** Free guides without a subject in common with the course or its origin. */
   unrelated: number;
   level: FallbackLevel;
+  /** Set only when the level is «no_se_puede_comprobar». */
+  unread: FallbackUnread | null;
   /** The replacement kept for this course, shared with no other. */
   reserve: FallbackAlternative | null;
 };
@@ -422,14 +433,57 @@ const DISCIPLINES = new Set(
   qualitative-research quantitative-research business-ethics`.split(/\s+/),
 );
 
+/** Titles of any degree: «trabajo fin de grado», «research project». */
+const FORMAL_WORDS = new Set(
+  `trabajo fin final grado master project projects proyecto proyectos externas
+  practica practice practical practicum prakticum praktikum placement internship
+  thesis dissertation tesis tesina memoria bachelor degree work year unidad unit
+  modulo optativa elective optional special especial especiales selected
+  seleccion independent independiente directed dirigido reading readings lectura
+  lecturas research investigacion study studies estudio estudios credits
+  creditos formacion training activities actividades abschlussarbeit
+  bachelorarbeit masterarbeit projekt arbeit projet stage memoire travail
+  recherche progetto tirocinio tesi lavoro laurea projeto estagio trabalho
+  projecte treball`.split(/\s+/),
+);
+
+/** Alone they do not say of what: «design», «análisis». */
+const BROAD_WORDS = new Set(
+  `analisis analysis design diseno management gestion systems system sistemas
+  sistema communication comunicacion development desarrollo process processes
+  procesos tools herramientas skills habilidades professional profesional
+  science sciences ciencia ciencias engineering ingenieria technology
+  technologies tecnologia tecnologias innovation innovacion`.split(/\s+/),
+);
+
+/** What is compared of a guide. */
+type Read = {
+  subjects: AcademicEvidence;
+  title: string;
+  /** The title without its level; null when it names no subject. */
+  named: string | null;
+};
+
+function readOf(edition: AnalysisEditionInput): Read {
+  const words = titleWordsOf(edition.title).filter((w) => !LEVEL_WORDS.has(w));
+  const own = words.filter((w) => !FORMAL_WORDS.has(w));
+  const names = own.length > 1 || own.some((w) => !BROAD_WORDS.has(w));
+  return {
+    subjects: academicEvidenceOf(edition),
+    title: edition.title,
+    named: names ? words.join(" ") : null,
+  };
+}
+
 /** What two guides need in common to be worth showing. */
 const ENOUGH = 3;
 
 export type SharedSubject = { word: SharedWord; weight: number; in: number };
 
 /**
- * The subjects of the glossary that two guides have in common, or nothing
- * when it is too little. One in both titles is enough, unless it is a single
+ * The subjects that two guides have in common, or nothing when it is too
+ * little. The same title is one, also when the glossary does not have it. Of
+ * those of the glossary, one in both titles is enough, unless it is a single
  * word beside other subjects: «física» and «educación física». In one title
  * and the other syllabus it needs one more, and in both syllabi there must be
  * three. A subject of many syllabi of the destination says nothing. Everyday
@@ -437,8 +491,8 @@ export type SharedSubject = { word: SharedWord; weight: number; in: number };
  * showing, not what matches: nobody has evaluated it.
  */
 function shared(
-  candidate: AcademicEvidence,
-  other: AcademicEvidence,
+  candidate: Read,
+  other: Read,
   side: SharedWord["with"],
   guidesWith: ReadonlyMap<string, number>,
   common: number,
@@ -446,8 +500,8 @@ function shared(
   const found: SharedSubject[] = [];
   const alone = (m: AcademicMention) =>
     m.besides.every((word) => LEVEL_WORDS.has(word));
-  for (const [id, own] of candidate) {
-    const theirs = other.get(id);
+  for (const [id, own] of candidate.subjects) {
+    const theirs = other.subjects.get(id);
     if (!theirs) continue;
     const titles = Number(own.inTitle) + Number(theirs.inTitle);
     const count = guidesWith.get(id) ?? 0;
@@ -465,6 +519,17 @@ function shared(
         in: count,
       });
   }
+  // Whole titles, unless a name of both already says it.
+  if (
+    candidate.named !== null &&
+    candidate.named === other.named &&
+    !found.some((f) => f.weight === ENOUGH)
+  )
+    found.push({
+      word: { word: candidate.title, other: other.title, with: side },
+      weight: ENOUGH,
+      in: 0,
+    });
   return found.reduce((n, f) => n + f.weight, 0) < ENOUGH ? [] : found;
 }
 
@@ -528,8 +593,13 @@ type Loss = {
   others: SemesterBlock[];
 };
 
-/** Origin courses that what stays talks about and the lost course did not. */
-type Carried = ReadonlySet<string>;
+/** What is known of the origin courses of a match before looking for one. */
+type Origins = {
+  /** What stays talks about them and the lost course did not. */
+  carried: ReadonlySet<string>;
+  /** Their guide names nothing that we know. */
+  unread: ReadonlySet<string>;
+};
 
 /** What a guide of the destination has in common with a course that falls. */
 type Related = {
@@ -642,7 +712,7 @@ function alternativeOf(
   loss: Loss,
   added: readonly Ranked[],
   evaluated: EvaluatedBlock | null,
-  carried: Carried,
+  { carried, unread }: Origins,
 ): FallbackAlternative {
   const courses = added.map((a) => a.candidate);
   const { block, others } = loss;
@@ -684,15 +754,17 @@ function alternativeOf(
       );
   const hasGuide = (c: SemesterCourse) =>
     input.originEditions.some((e) => e.courseId === c.key);
-  const apart = unseen.filter(hasGuide);
   const noGuide = unseen.filter((c) => !hasGuide(c));
+  // Not knowing what it is about is not having nothing in common.
+  const unknown = unseen.filter((c) => unread.has(c.key));
+  const apart = unseen.filter((c) => hasGuide(c) && !unread.has(c.key));
   const strength: FallbackStrength =
     left.length > 0 ||
     apart.length > 0 ||
     rule === "no_cumple" ||
     (rule !== "cumple" && enough === false)
       ? "parcial"
-      : noGuide.length === 0 && (rule === "cumple" || enough)
+      : noGuide.length + unknown.length === 0 && (rule === "cumple" || enough)
         ? "completa"
         : "por_comprobar";
 
@@ -718,6 +790,11 @@ function alternativeOf(
     doubts.push({
       code: "origen_sin_guia",
       courses: noGuide.map((c) => c.title),
+    });
+  if (unknown.length > 0)
+    doubts.push({
+      code: "origen_sin_materia",
+      courses: unknown.map((c) => c.title),
     });
   if (left.length > 0)
     doubts.push({ code: "deja_origen", courses: left.map((c) => c.title) });
@@ -765,6 +842,8 @@ function alternativeOf(
 const STRENGTH = { completa: 0, por_comprobar: 1, parcial: 2 } as const;
 const EVALUATED = { recomendada: 0, condicional: 1 } as const;
 
+const NOTHING_KNOWN: Origins = { carried: new Set(), unread: new Set() };
+
 type Known = {
   destination: ReadonlyMap<string, AnalysisEditionInput>;
   candidates: BaseLayerCandidate[];
@@ -773,7 +852,9 @@ type Known = {
   >["excludedByRule"];
   /** Per course that falls and guide, what they have in common. */
   related: Map<string, Map<string, Related>>;
-  carried: Map<string, Carried>;
+  origins: Map<string, Origins>;
+  /** Whether the guide names a subject that we know. */
+  recognised: (edition: AnalysisEditionInput) => boolean;
   originOf: (block: SemesterBlock) => AnalysisEditionInput[];
 };
 
@@ -842,16 +923,22 @@ export function applyGuideRules(
   };
 }
 
-/** Compares guides of a destination with others, by what they talk about. */
+/** What was read of each guide. */
+export type GuideReads = Map<AnalysisEditionInput, Read>;
+
+/**
+ * Compares guides of a destination with others, by what they talk about. Each
+ * guide is read once: a large catalogue does not fit in the memory of the
+ * evidence, and would be read again for every course it is compared with.
+ */
 export function subjectReader(
   destinationEditions: readonly AnalysisEditionInput[],
+  reads: GuideReads = new Map(),
 ) {
-  // Each guide is compared with many: its subjects are looked up once.
-  const known = new Map<AnalysisEditionInput, AcademicEvidence>();
-  const evidenceOf = (e: AnalysisEditionInput) => {
-    const evidence = known.get(e) ?? academicEvidenceOf(e);
-    known.set(e, evidence);
-    return evidence;
+  const read = (e: AnalysisEditionInput) => {
+    const known = reads.get(e) ?? readOf(e);
+    reads.set(e, known);
+    return known;
   };
   const guidesWith = new Map<string, number>();
   /** The guides that name each subject, and whether in the title. */
@@ -859,19 +946,26 @@ export function subjectReader(
     string,
     { guide: AnalysisEditionInput; inTitle: boolean }[]
   >();
-  for (const guide of destinationEditions)
-    for (const [id, { inTitle }] of evidenceOf(guide)) {
+  const titled = new Map<string, AnalysisEditionInput[]>();
+  const add = <T>(map: Map<string, T[]>, key: string, value: T) => {
+    const list = map.get(key);
+    if (list) list.push(value);
+    else map.set(key, [value]);
+  };
+  for (const guide of destinationEditions) {
+    const { subjects, named } = read(guide);
+    for (const [id, { inTitle }] of subjects) {
       guidesWith.set(id, (guidesWith.get(id) ?? 0) + 1);
-      const list = naming.get(id);
-      if (list) list.push({ guide, inTitle });
-      else naming.set(id, [{ guide, inTitle }]);
+      add(naming, id, { guide, inTitle });
     }
+    if (named !== null) add(titled, named, guide);
+  }
   const common = Math.max(5, Math.floor(destinationEditions.length / 12));
   const between = (
     e: AnalysisEditionInput,
     other: AnalysisEditionInput,
     side: SharedWord["with"],
-  ) => shared(evidenceOf(e), evidenceOf(other), side, guidesWith, common);
+  ) => shared(read(e), read(other), side, guidesWith, common);
   /**
    * What `between` finds with every guide of the destination, only for those
    * that have something. It looks at the subjects of the other guide, not at
@@ -880,33 +974,35 @@ export function subjectReader(
   const withAll = (other: AnalysisEditionInput, side: SharedWord["with"]) => {
     // Never less than what `shared` would give: it only saves reading a pair.
     const most = new Map<AnalysisEditionInput, number>();
-    for (const [id, theirs] of evidenceOf(other))
+    const { subjects, named } = read(other);
+    for (const [id, theirs] of subjects)
       for (const { guide, inTitle } of naming.get(id) ?? []) {
         const titles = Number(inTitle) + Number(theirs.inTitle);
         most.set(guide, (most.get(guide) ?? 0) + 1 + titles);
       }
+    if (named !== null)
+      for (const guide of titled.get(named) ?? []) most.set(guide, ENOUGH);
     return [...most].flatMap(([guide, weight]) => {
       const found = weight < ENOUGH ? [] : between(guide, other, side);
       return found.length > 0 ? [{ guide, found }] : [];
     });
   };
-  return { between, withAll };
+  return { between, withAll, read };
 }
 
-/**
- * Reads the subjects of many guides without holding the process: the first
- * time takes a while, and later ones find them in memory.
- */
+/** Reads many guides, which takes a while, without holding the process. */
 export async function readSubjects(
   editions: readonly AnalysisEditionInput[],
-): Promise<void> {
+): Promise<GuideReads> {
+  const reads: GuideReads = new Map();
   let since = performance.now();
   for (const edition of editions) {
-    academicEvidenceOf(edition);
+    reads.set(edition, readOf(edition));
     if (performance.now() - since < 20) continue;
     await new Promise((resolve) => setImmediate(resolve));
     since = performance.now();
   }
+  return reads;
 }
 
 /** What every loss needs, worked out once for the whole semester. */
@@ -918,9 +1014,10 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
   const originOf = (block: SemesterBlock) =>
     block.origin.map((c) => origin.get(c.key)).filter((e) => e !== undefined);
   const { candidates, excludedByRule } = applyGuideRules(input);
-  const { between } = subjectReader(input.destinationEditions);
+  const { between, read } = subjectReader(input.destinationEditions);
   const related: Known["related"] = new Map();
-  const carried: Known["carried"] = new Map();
+  const originsOf: Known["origins"] = new Map();
+  const recognised = (e: AnalysisEditionInput) => read(e).subjects.size > 0;
   for (const { course, block, remaining } of losses) {
     const lost = destination.get(course.key);
     const origins = originOf(block);
@@ -945,9 +1042,8 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
         });
     }
     related.set(course.key, found);
-    carried.set(
-      course.key,
-      new Set(
+    originsOf.set(course.key, {
+      carried: new Set(
         origins
           .filter(
             (o) =>
@@ -960,14 +1056,18 @@ function prepare(input: SemesterFallbackInput, losses: readonly Loss[]): Known {
           )
           .map((o) => o.courseId),
       ),
-    );
+      unread: new Set(
+        origins.filter((o) => !recognised(o)).map((o) => o.courseId),
+      ),
+    });
   }
   return {
     destination,
     candidates,
     excludedByRule,
     related,
-    carried,
+    origins: originsOf,
+    recognised,
     originOf,
   };
 }
@@ -979,11 +1079,38 @@ function totalsTier(a: FallbackAlternative): 0 | 1 | 2 {
   return doubt.balance.state === "fuera" ? 2 : 1;
 }
 
+/** Doubts that may leave the replacement out: it cannot be counted on yet. */
+const OPEN = new Set<FallbackDoubt["code"]>([
+  "periodo_desconocido",
+  "tu_periodo_desconocido",
+  "otro_semestre",
+  "anual",
+  "idioma_desconocido",
+  "idioma_fuera",
+  "norma",
+]);
+const isOpen = (a: FallbackAlternative) =>
+  totalsTier(a) === 2 || a.doubts.some((d) => OPEN.has(d.code));
+
+/** Doubts for lack of a fact, not for something that has to be settled. */
+const isUnknown = (doubt: FallbackDoubt) =>
+  doubt.code === "norma"
+    ? doubt.verdict.verdict === "no_se_puede_comprobar"
+    : doubt.code === "periodo_desconocido" ||
+      doubt.code === "tu_periodo_desconocido" ||
+      doubt.code === "idioma_desconocido";
+
+/** Behind goes what has something in the way, and in each half the totals. */
+const USE_TIERS = [0, 1, 2, 3, 4] as const;
+const useTier = (a: FallbackAlternative) => totalsTier(a) + (isOpen(a) ? 2 : 0);
+
 /** What the student could go on with first; `sort` keeps the rest as it was. */
 const byUse = (a: FallbackAlternative, b: FallbackAlternative) =>
   STRENGTH[a.strength] - STRENGTH[b.strength] ||
-  totalsTier(a) - totalsTier(b) ||
+  useTier(a) - useTier(b) ||
   Number(!a.keepsSemesterCredits) - Number(!b.keepsSemesterCredits);
+
+const sameCourses = (keys: readonly string[]) => [...keys].sort().join("+");
 
 type Single = { entry: Ranked; alternative: FallbackAlternative };
 
@@ -993,6 +1120,10 @@ type Sifted = {
   fromAnalysis: FallbackAlternative[];
   /** No more than can be shown, and still without comparing the texts. */
   singles: Single[];
+  /** Read by an analysis, which offers them already: only for a pair. */
+  halves: Single[];
+  /** What each evaluated one adds, not to be offered as not evaluated. */
+  evaluated: ReadonlySet<string>;
   looked: number;
   unrelated: number;
 };
@@ -1000,7 +1131,7 @@ type Sifted = {
 /** What is free, what is not and why, for one course that falls. */
 function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
   const { course, block, remaining, others } = loss;
-  const carried = known.carried.get(course.key) ?? new Set<string>();
+  const origins = known.origins.get(course.key) ?? NOTHING_KNOWN;
   const relatedOf = (edition: AnalysisEditionInput) =>
     known.related.get(course.key)?.get(edition.editionId);
   const usedBy = new Map(
@@ -1065,6 +1196,7 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
   );
   // What an analysis read for these origin courses is not offered once more
   // as if nobody had looked at it.
+  const alone = new Set<string>();
   const evaluated = new Set<string>();
   const fromAnalysis = input.evaluated.flatMap((e) => {
     const added = e.destinationKeys.filter(
@@ -1078,19 +1210,21 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
       e.originKeys.some((key) => busyOrigins.has(key))
     )
       return [];
-    for (const key of added) evaluated.add(key);
-    return [alternativeOf(input, loss, entries, e, carried)];
+    for (const key of added) alone.add(key);
+    evaluated.add(sameCourses(added));
+    return [alternativeOf(input, loss, entries, e, origins)];
   });
-  const singles = free
-    .filter((f) => !evaluated.has(f.candidate.edition.courseId))
+  const all = free
     .map((entry) => ({
       entry,
-      alternative: alternativeOf(input, loss, [entry], null, carried),
+      alternative: alternativeOf(input, loss, [entry], null, origins),
     }))
     .sort(
       (a, b) =>
         byUse(a.alternative, b.alternative) || b.entry.weight - a.entry.weight,
     );
+  const isRead = (x: Single) => alone.has(x.entry.candidate.edition.courseId);
+  const singles = all.filter((x) => !isRead(x));
   // For the pairs, some of each origin course have to be among them.
   const first = new Set(
     block.origin.flatMap((c) =>
@@ -1114,6 +1248,8 @@ function sift(input: SemesterFallbackInput, loss: Loss, known: Known): Sifted {
         (x) => x.alternative.strength === "parcial" && !first.has(x),
       ),
     ].slice(0, MAX_REPLACEMENTS),
+    halves: all.filter(isRead),
+    evaluated,
     looked,
     unrelated,
   };
@@ -1171,19 +1307,23 @@ function compare(
 
 function fallbackOf(
   input: SemesterFallbackInput,
-  { loss, discarded, fromAnalysis, singles, looked, unrelated }: Sifted,
+  sifted: Sifted,
   known: Known,
   closeness: ReturnType<typeof compare>,
 ): CourseFallback {
+  const { loss, discarded, fromAnalysis, singles, looked, unrelated } = sifted;
   const { course, block, remaining, others } = loss;
   const lostEdition = known.destination.get(course.key);
   const originEditions = known.originOf(block);
-  const carried = known.carried.get(course.key) ?? new Set<string>();
+  const origins = known.origins.get(course.key) ?? NOTHING_KNOWN;
   const ranked = singles
     .map((x) => ({ ...x, score: closeness(loss, x.entry.candidate) }))
     .sort((a, b) => b.score - a.score);
   const pairs: FallbackAlternative[] = [];
-  const short = ranked.filter((x) => x.alternative.strength === "parcial");
+  // Those of the analysis first: somebody read them for this course.
+  const short = [...sifted.halves, ...ranked].filter(
+    (x) => x.alternative.strength === "parcial",
+  );
   const pool = [
     ...new Set(
       block.origin.flatMap((c) =>
@@ -1196,12 +1336,16 @@ function fallbackOf(
   if (!fromAnalysis.some((a) => a.strength !== "parcial"))
     for (const [i, first] of pool.entries())
       for (const second of pool.slice(i + 1)) {
+        const keys = [first, second].map(
+          (x) => x.entry.candidate.edition.courseId,
+        );
+        if (sifted.evaluated.has(sameCourses(keys))) continue;
         const pair = alternativeOf(
           input,
           loss,
           [first.entry, second.entry],
           null,
-          carried,
+          origins,
         );
         if (pair.strength === "completa") pairs.push(pair);
       }
@@ -1217,7 +1361,7 @@ function fallbackOf(
   ].sort((a, b) => STRENGTH[a.strength] - STRENGTH[b.strength]);
 
   const everything = input.blocks.flatMap((b) => b.destination);
-  const origins = input.blocks.flatMap((b) => b.origin);
+  const covered = input.blocks.flatMap((b) => b.origin);
   const destinationCredits: CreditChange = {
     before: amountOf(everything),
     after: totalOf(
@@ -1226,16 +1370,22 @@ function fallbackOf(
     ),
   };
   const originCredits: CreditChange = {
-    before: amountOf(origins),
+    before: amountOf(covered),
     after: totalOf(
       others.flatMap((b) => b.origin),
-      origins,
+      covered,
     ),
   };
   // Without any guide to compare with, silence is not «there is none».
-  const comparable =
-    input.destinationEditions.length > 0 &&
-    (lostEdition !== undefined || originEditions.length > 0);
+  const compared = [lostEdition, ...originEditions].filter((e) => !!e);
+  const unread =
+    input.destinationEditions.length === 0 || compared.length === 0
+      ? ("sin_guias" as const)
+      : alternatives.length === 0 &&
+          unrelated > 0 &&
+          !compared.some(known.recognised)
+        ? ("sin_materia" as const)
+        : null;
   return {
     course,
     blockId: block.id,
@@ -1272,7 +1422,8 @@ function fallbackOf(
     discarded,
     looked,
     unrelated,
-    level: !comparable
+    unread,
+    level: unread
       ? "no_se_puede_comprobar"
       : alternatives.some((a) => a.strength !== "parcial")
         ? "compartido"
@@ -1287,14 +1438,14 @@ function fallbackOf(
  * One replacement for each course, and no course for two: if two fall, both
  * plans still hold. It gives a reserve to as many courses as single
  * replacements allow (augmenting paths), and only then tries the pairs. Those
- * that leave the totals of the agreement as the rule asks go first, however
- * close the others are.
+ * with nothing in the way of their language, their period or the totals of the
+ * agreement go first, however close the others are.
  */
 function keepReserves(courses: readonly CourseFallback[]): CourseFallback[] {
   const options = courses.map((c) =>
     c.alternatives
       .filter((a) => a.strength !== "parcial")
-      .sort((a, b) => totalsTier(a) - totalsTier(b)),
+      .sort((a, b) => useTier(a) - useTier(b)),
   );
   const single = options.map((list) =>
     list.filter((a) => a.courses.length === 1),
@@ -1305,7 +1456,7 @@ function keepReserves(courses: readonly CourseFallback[]): CourseFallback[] {
   const assign = (index: number, tier: number, tried: Set<string>): boolean => {
     for (const option of single[index] ?? []) {
       const [key] = keysOf(option);
-      if (!key || tried.has(key) || totalsTier(option) > tier) continue;
+      if (!key || tried.has(key) || useTier(option) > tier) continue;
       tried.add(key);
       const other = holder.get(key);
       if (other !== undefined && !assign(other, tier, tried)) continue;
@@ -1322,7 +1473,7 @@ function keepReserves(courses: readonly CourseFallback[]): CourseFallback[] {
       n: single[index]?.length ?? 0,
     }))
     .sort((a, b) => a.n - b.n || (a.key < b.key ? -1 : Number(a.key > b.key)));
-  for (const tier of [0, 1, 2])
+  for (const tier of USE_TIERS)
     for (const { index } of order)
       if (!given.has(index)) assign(index, tier, new Set());
   for (const { index } of order) {
@@ -1389,22 +1540,11 @@ export type SemesterResilience = {
   cases: number;
   /** Cases with a whole replacement that keeps them and nothing in the way. */
   kept: number;
+  /** Kept only if the coordinator or the student settles something known. */
+  pending: number;
   /** Cases that could not be checked: neither kept nor lost. */
   unknown: number;
 };
-
-/** Doubts that may leave the replacement out: it cannot be counted on yet. */
-const OPEN = new Set<FallbackDoubt["code"]>([
-  "periodo_desconocido",
-  "tu_periodo_desconocido",
-  "otro_semestre",
-  "anual",
-  "idioma_desconocido",
-  "idioma_fuera",
-  "norma",
-]);
-const isOpen = (a: FallbackAlternative) =>
-  totalsTier(a) === 2 || a.doubts.some((d) => OPEN.has(d.code));
 
 /**
  * «Conserva 30 ECTS en 4 de 5 casos»: a count of the cases that were checked,
@@ -1418,12 +1558,14 @@ export function semesterResilience(
   const credits = fallback.courses[0]?.destinationCredits.before;
   if (!credits || fallback.repeated.length > 0) return null;
   let kept = 0;
+  let pending = 0;
   let unknown = 0;
   for (const { alternatives, level } of fallback.courses) {
     const keeping = alternatives.filter(
       (a) => a.strength === "completa" && a.keepsSemesterCredits === true,
     );
     if (keeping.some((a) => !isOpen(a))) kept++;
+    else if (keeping.some((a) => !a.doubts.some(isUnknown))) pending++;
     else if (
       level === "no_se_puede_comprobar" ||
       keeping.length > 0 ||
@@ -1431,5 +1573,5 @@ export function semesterResilience(
     )
       unknown++;
   }
-  return { credits, cases: fallback.courses.length, kept, unknown };
+  return { credits, cases: fallback.courses.length, kept, pending, unknown };
 }

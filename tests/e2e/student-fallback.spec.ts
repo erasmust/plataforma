@@ -308,7 +308,7 @@ test.describe("a course that falls (M6-33)", () => {
     );
     await ml.getByText("2 con temas en común que no sirven").click();
     await expect(ml).toContainText("Se da en noruego");
-    await expect(ml).toContainText("Se da en el segundo semestre");
+    await expect(ml).toContainText("Se da en el otro semestre");
     await expect(ml).toContainText(
       "Tabla A, en destino: sale Machine Learning y entra Statistical Learning.",
     );
@@ -335,8 +335,17 @@ test.describe("a course that falls (M6-33)", () => {
       /No hemos encontrado repuesto entre las 6 guías libres de/,
     );
     await lab.getByText("Ver por qué").click();
-    await expect(lab).toContainText("no hemos encontrado temas en común");
+    await expect(lab).toContainText(
+      "no hemos encontrado temas en común. Solo reconocemos algunas materias.",
+    );
     await expectNoAxeViolations(page);
+    // The list of guides already exists, in «Tu semestre».
+    await lab.getByRole("link", { name: "Mira tú las guías libres" }).click();
+    await expectPath(page, "/estudiante/plan");
+    await expect(
+      page.getByText(/^(Unir con otra|Añadir otra asignatura)$/).first(),
+    ).toBeVisible();
+    await page.goBack();
 
     // The edition is in «Tu semestre»: here nothing was written.
     const after = await listProposalDrafts(actor);

@@ -1,4 +1,4 @@
-import type { Balance, MinimumLoad } from "@ea/engine";
+import type { Balance, CourseFallback, MinimumLoad } from "@ea/engine";
 import { formatCredits } from "../../../_home/hero";
 
 /** What the sentences of «StudentFallback» are given. No sentence is here. */
@@ -67,3 +67,11 @@ export const balanceValues = (b: Balance) => ({
   difference: formatCredits(b.difference.amount),
   system: b.difference.system,
 });
+
+/** Not knowing how to look is not having found none. */
+export const noneKey = (unread: CourseFallback["unread"]) =>
+  unread === "sin_guias"
+    ? "noGuides"
+    : unread === "sin_materia"
+      ? "notRecognised"
+      : "none";

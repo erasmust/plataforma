@@ -69,11 +69,11 @@ export async function loadBalance(plan: LoadedPlan, now = new Date()) {
     ];
   });
   const reader = once(async () => {
-    await readSubjects([
+    const reads = await readSubjects([
       ...(await originEditions()),
       ...plan.destinationEditions,
     ]);
-    return subjectReader(plan.destinationEditions);
+    return subjectReader(plan.destinationEditions, reads);
   });
 
   async function proposals(): Promise<{

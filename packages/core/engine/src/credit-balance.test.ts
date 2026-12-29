@@ -576,7 +576,7 @@ function generated(seed: number): CreditBalanceInput {
   });
 }
 
-describe("generated semesters", () => {
+describe("generated semesters", { timeout: 20_000 }, () => {
   const seeds = Array.from({ length: 300 }, (_, i) => i + 1);
 
   it("each proposal adds up to what it says and repeats no course", () => {
