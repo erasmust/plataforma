@@ -16,7 +16,9 @@ export type PdfCell = {
 };
 
 const MAX_CELLS = 500;
+const MAX_OPERATIONS = 50_000;
 const EDGE = 1;
+const MIN_SIDE = 5;
 
 type Matrix = [number, number, number, number, number, number];
 
@@ -27,6 +29,7 @@ type Matrix = [number, number, number, number, number, number];
 export async function readPdfCells(page: PdfPage): Promise<PdfCell[]> {
   const { OPS } = await getResolvedPDFJS();
   const { fnArray, argsArray } = await page.getOperatorList();
+  if (fnArray.length > MAX_OPERATIONS) return [];
   const cells = new Map<string, PdfCell>();
   const stack: Matrix[] = [];
   let matrix: Matrix = [1, 0, 0, 1, 0, 0];
@@ -99,7 +102,9 @@ function rectangle(path: number[], matrix: Matrix): PdfCell | null {
       // Consecutive corners share exactly one side.
       near(x, xs[(index + 1) % 4] ?? 0) !== near(y, ys[(index + 1) % 4] ?? 0),
   );
-  return upright && cell.right - cell.left > 5 && cell.top - cell.bottom > 5
+  return upright &&
+    cell.right - cell.left > MIN_SIDE &&
+    cell.top - cell.bottom > MIN_SIDE
     ? cell
     : null;
 }
@@ -135,9 +140,14 @@ export function tableCellItems(
     return null;
   const top = Math.max(...leaves.map((cell) => cell.top));
   const bottom = Math.min(...leaves.map((cell) => cell.bottom));
-  const ordered = leaves.toSorted((a, b) =>
-    Math.abs(a.top - b.top) > EDGE ? b.top - a.top : a.left - b.left,
-  );
+  // The tops of one row can differ slightly. No cell is that short.
+  const rows: PdfCell[][] = [];
+  for (const cell of leaves.toSorted((a, b) => b.top - a.top)) {
+    const row = rows.at(-1);
+    if (row?.[0] && row[0].top - cell.top < MIN_SIDE) row.push(cell);
+    else rows.push([cell]);
+  }
+  const ordered = rows.flatMap((row) => row.sort((a, b) => a.left - b.left));
   const grouped = new Map<PdfCell, StructuredTextItem[]>(
     ordered.map((cell) => [cell, []]),
   );

@@ -1713,6 +1713,50 @@ export async function extractDocument(
   input: ExtractionInput,
   profile: ConnectorExtractionProfile,
 ): Promise<ExtractionOutput> {
+  if (!profile.pdfCellTables) return extractInOrder(input, profile);
+  const visual = await extractInOrder(input, {
+    ...profile,
+    pdfCellTables: undefined,
+  });
+  if (!visual.fields.contents) return visual;
+  const byCell = await extractInOrder(input, profile);
+  return onlyReordersContents(visual, byCell) ? byCell : visual;
+}
+
+/**
+ * Privacy rules read neighbouring rows, and a cell can look like a heading or a
+ * declaration. Moving text must not reveal, lose or reinterpret any of it.
+ */
+function onlyReordersContents(
+  visual: ExtractionOutput,
+  byCell: ExtractionOutput,
+): boolean {
+  const words = (text: string) => text.split(/\s+/).filter(Boolean).sort();
+  const summary = ({
+    document,
+    fields,
+    fragments,
+    ...rest
+  }: ExtractionOutput) => {
+    const { pages, sections, ...flags } = document;
+    return JSON.stringify([
+      rest.qualityReport,
+      flags,
+      { ...fields, contents: words(fields.contents ?? "") },
+      fragments
+        .filter(({ field }) => field !== "contents" && field !== "section")
+        .map(({ field, text }) => [field, text]),
+      pages.map(({ text }) => words(text)),
+      sections.map(({ heading, page, text }) => [heading, page, words(text)]),
+    ]);
+  };
+  return summary(visual) === summary(byCell);
+}
+
+async function extractInOrder(
+  input: ExtractionInput,
+  profile: ConnectorExtractionProfile,
+): Promise<ExtractionOutput> {
   let htmlResult: ParsedHtmlResult | null = null;
   let parsedDoc: StructuredDocument;
 

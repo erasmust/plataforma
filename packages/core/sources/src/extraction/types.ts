@@ -582,8 +582,8 @@ export type ConnectorExtractionProfile = {
   };
   /**
    * The part of the guide whose drawn tables are read cell by cell, between two
-   * headings. Without both of them, or with a possible person in the table, the
-   * rows stay in visual order.
+   * headings. The new order is kept only if the clean text has the same words
+   * as the visual rows and no other field, quote or warning changes.
    */
   pdfCellTables?: { from: RegExp; to: RegExp };
   /** Two complete margin items at the left edge, before unrelated body text. */

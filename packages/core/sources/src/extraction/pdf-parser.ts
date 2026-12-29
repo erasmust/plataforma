@@ -17,6 +17,7 @@ import type {
 
 export const MAX_PDF_BYTES = 25 * 1024 * 1024;
 export const MAX_PDF_PAGES = 200;
+const MAX_TABLE_PAGES = 10;
 
 function shouldExcludeLine(line: string, patterns?: RegExp[]): boolean {
   if (!line) return true;
@@ -466,7 +467,7 @@ async function readTablesByCell(
   )
     from.line++;
   const to = from && find(limits.to, from.page, from.line);
-  if (!to) return;
+  if (!to || to.page - from.page >= MAX_TABLE_PAGES) return;
   for (let page = from.page; page <= to.page; page++) {
     const lines = pages[page] ?? [];
     const first = page === from.page ? from.line + 1 : 0;
