@@ -38,6 +38,9 @@ const EMAIL_LOOSE_DOT = String.raw`[ \t\u00a0]{1,3}\.[ \t\u00a0]{1,3}`;
 const EMAIL_WRITTEN_DOT = `(?:${EMAIL_BRACKET_DOT}|${EMAIL_WORD_DOT}|${EMAIL_LOOSE_DOT})`;
 const EMAIL_DOT = String.raw`(?:\.{1,3}|${EMAIL_WRITTEN_DOT})`;
 const EMAIL_START = "(?<![a-z0-9._%+-])";
+// Never start in the domain of another address: in «a.b@x.es-c.d@x.es» the
+// second would leave the first name behind.
+const EMAIL_FRESH = String.raw`(?<![a-z0-9._%+-][ \t\u00a0]{0,3}(?:@|[[(](?:at|arroba)[\])])[ \t\u00a0]{0,3})`;
 // Words that are prose next to «punto», «arroba» or «at», never part of a name.
 const EMAIL_PROSE =
   "(?!(?:an?|the|every|each|any|this|that|y|e|o|el|la|un|una|con|en|de)[ \\t\\u00a0])";
@@ -61,16 +64,16 @@ const EMAIL_KNOWN_DOMAIN = String.raw`${EMAIL_LABELS}(?:\.{1,3}${EMAIL_KNOWN_END
 // it has to be short: «punto final» is prose.
 const EMAIL_REST = String.raw`(?:(?:\.{1,3}|${EMAIL_BRACKET_DOT})[a-z0-9-]{1,63}(?![a-z0-9-])|${EMAIL_WORD_DOT}[a-z]{2,3}(?![a-z0-9-])){0,8}`;
 const DISGUISED_EMAIL_PATTERN = new RegExp(
-  String.raw`${EMAIL_LOCAL}(?:(?:@|[ \t\u00a0]{0,3}(?:[[({<][ \t\u00a0]{0,2}(?:at|arroba|@)[ \t\u00a0]{0,2}[\])}>]|[-_/](?:at|arroba)[-_/])[ \t\u00a0]{0,3})${EMAIL_DOMAIN}|[ \t\u00a0]{0,3}@[ \t\u00a0]{0,3}${EMAIL_KNOWN_DOMAIN})${EMAIL_REST}`,
+  String.raw`${EMAIL_FRESH}${EMAIL_LOCAL}(?:(?:@|[ \t\u00a0]{0,3}(?:[[({<][ \t\u00a0]{0,2}(?:at|arroba|@)[ \t\u00a0]{0,2}[\])}>]|[-_/](?:at|arroba)[-_/])[ \t\u00a0]{0,3})${EMAIL_DOMAIN}|[ \t\u00a0]{0,3}@[ \t\u00a0]{0,3}${EMAIL_KNOWN_DOMAIN})${EMAIL_REST}`,
   "gi",
 );
 // Without brackets the words are ordinary prose: «look at the dot com bubble».
 // The English one needs a name that is not a plain word before it, and one with
 // letters around a dot if the domain is written as usual: «3.2 at python.org».
 const EMAIL_WORD_AT = String.raw`[ \t\u00a0]{1,3}at[ \t\u00a0]{1,3}${EMAIL_PROSE}`;
-const EMAIL_DOTTED_NAME = `(?:(?:${EMAIL_WRITTEN_PART}){1,3}[a-z0-9._%+-]{1,64}|[a-z0-9_%+-]{0,63}[a-z][._][a-z][a-z0-9._%+-]{0,62}[a-z0-9])`;
+const EMAIL_DOTTED_NAME = `(?:(?:${EMAIL_WRITTEN_PART}){1,3}[a-z0-9._%+-]{1,64}|[a-z0-9_%+-]{0,63}[a-z][._][a-z][a-z0-9._%+-]{0,62}[a-z0-9]|(?!(?:self|model)\\.)[a-z]{3,63}[._][a-z])`;
 const SPELLED_EMAIL_PATTERN = new RegExp(
-  String.raw`(?:${EMAIL_LOCAL}[ \t\u00a0]{1,3}arroba[ \t\u00a0]{1,3}${EMAIL_PROSE}${EMAIL_DOMAIN}|${EMAIL_START}(?:${EMAIL_DOTTED_NAME}${EMAIL_WORD_AT}${EMAIL_DOMAIN}|(?=[a-z%+-]{0,64}[0-9._])[a-z0-9._%+-]{1,64}${EMAIL_WORD_AT}${EMAIL_LABELS}${EMAIL_WORD_DOT}${EMAIL_ENDING}))${EMAIL_REST}`,
+  String.raw`${EMAIL_FRESH}(?:${EMAIL_LOCAL}[ \t\u00a0]{1,3}arroba[ \t\u00a0]{1,3}${EMAIL_PROSE}${EMAIL_DOMAIN}|${EMAIL_START}(?:${EMAIL_DOTTED_NAME}${EMAIL_WORD_AT}${EMAIL_DOMAIN}|(?=[a-z%+-]{0,64}[0-9._])[a-z0-9._%+-]{1,64}${EMAIL_WORD_AT}${EMAIL_LABELS}${EMAIL_WORD_DOT}${EMAIL_ENDING}))${EMAIL_REST}`,
   "gi",
 );
 // A name written with a dot is a person, or code if the sign is between spaces
@@ -86,7 +89,7 @@ const CODE_TARGET = String.raw`(?<=\.to)\(["']?(?:device|cpu|mps|(?:cuda|xpu)(?:
 const CODE_ZERO = String.raw`(?<=(?<![a-z0-9-])[a-z]{1,2}\.(?:lt|le|gt|ge|eq|ne|at))[(\[]0[)\]]`;
 const EMAIL_LOOSE_ENDING = String.raw`\.(?!(?-i:mT))(?:[a-z]{2}|gov|int|mil|biz|name|mobi)(?![a-z0-9-])(?!${CODE_TARGET}|${CODE_ZERO})`;
 const LOOSE_EMAIL_PATTERN = new RegExp(
-  String.raw`${EMAIL_START}(?:${EMAIL_DOTTED_NAME}(?:(?:@|[ \t\u00a0]{0,3}(?:[[({<][ \t\u00a0]{0,2}(?:at|arroba|@)[ \t\u00a0]{0,2}[\])}>]|[-_/](?:at|arroba)[-_/])[ \t\u00a0]{0,3}|[ \t\u00a0]{1,3}(?:arroba|at)[ \t\u00a0]{1,3}${EMAIL_PROSE})${EMAIL_LABELS}${EMAIL_DOT}${EMAIL_ANY_ENDING}|[ \t\u00a0]{0,3}@[ \t\u00a0]{0,3}${EMAIL_LABELS}(?:${EMAIL_WRITTEN_DOT}${EMAIL_ANY_ENDING}|${EMAIL_LOOSE_ENDING}))|[a-z0-9._%+-]{1,64}[ \t\u00a0]{1,3}arroba[ \t\u00a0]{1,3}${EMAIL_PROSE}${EMAIL_LABELS}(?:\.|${EMAIL_BRACKET_DOT})${EMAIL_ANY_ENDING})`,
+  String.raw`${EMAIL_FRESH}${EMAIL_START}(?:${EMAIL_DOTTED_NAME}(?:(?:@|[ \t\u00a0]{0,3}(?:[[({<][ \t\u00a0]{0,2}(?:at|arroba|@)[ \t\u00a0]{0,2}[\])}>]|[-_/](?:at|arroba)[-_/])[ \t\u00a0]{0,3}|[ \t\u00a0]{1,3}(?:arroba|at)[ \t\u00a0]{1,3}${EMAIL_PROSE})${EMAIL_LABELS}${EMAIL_DOT}${EMAIL_ANY_ENDING}|[ \t\u00a0]{0,3}@[ \t\u00a0]{0,3}${EMAIL_LABELS}(?:${EMAIL_WRITTEN_DOT}${EMAIL_ANY_ENDING}|${EMAIL_LOOSE_ENDING}))|[a-z0-9._%+-]{1,64}[ \t\u00a0]{1,3}arroba[ \t\u00a0]{1,3}${EMAIL_PROSE}${EMAIL_LABELS}(?:\.|${EMAIL_BRACKET_DOT})${EMAIL_ANY_ENDING})`,
   "gi",
 );
 // The disguised ones first: the plain one would take only a part of them.

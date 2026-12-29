@@ -582,6 +582,23 @@ describe("scrubPiiText (I1-06)", () => {
     });
   });
 
+  it.each([
+    "ana.perez@uam.es-luis.gil@uam.es",
+    "ana.perez@uam.esluis.gil@uam.es",
+    "ana.perez(at)uam.es-luis.gil(at)uam.es",
+    "ana.perez@uam.es;luis.gil@uam.es",
+  ])("leaves no name when two addresses are stuck together: %s", (text) => {
+    const { text: clean } = scrubPiiText(`Contacto: ${text}`);
+    expect(clean).not.toMatch(/ana|perez/);
+  });
+
+  it.each(["perez.a @ uio.no", "perez.a at uio.no", "perez_a @ uam.es"])(
+    "removes a name that ends in an initial: %s",
+    (text) => {
+      expect(scrubPiiText(`Contacto: ${text}`).text).not.toContain("perez");
+    },
+  );
+
   it("removes an address whatever way each sign is written", () => {
     const left: string[] = [];
     const dots = [
