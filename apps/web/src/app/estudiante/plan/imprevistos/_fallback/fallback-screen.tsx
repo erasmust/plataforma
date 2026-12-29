@@ -233,6 +233,7 @@ async function Detail({
                     destination: destination.name,
                     looked: fallback.looked,
                     unrelated: fallback.unrelated,
+                    out: fallback.looked - fallback.unrelated,
                   })}
             </p>
             <Button asChild variant="outline">
@@ -739,7 +740,7 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
 async function Notes({ notes }: { notes: readonly NoteMatch[] }) {
   const t = await getTranslations("StudentFallback");
   return notes.map((n) => (
-    <div key={n.id} className="flex flex-col items-start">
+    <div key={n.id} className="mt-1 flex flex-col items-start">
       <p>
         {n.window !== undefined
           ? t("window", {
