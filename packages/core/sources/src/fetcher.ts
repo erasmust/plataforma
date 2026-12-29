@@ -473,11 +473,11 @@ export async function recoverCaptureOriginal(
   );
 }
 
-// Old projections do not say whether redaction hid academic material.
-// Recheck only a retained, intact original and never persist its transient text.
 /**
  * Hash of the kept original read with the current normalizer. Null if the
- * original is gone, damaged or can no longer be read.
+ * original is gone, damaged or can no longer be read. Old projections do not
+ * say whether redaction hid academic material: only a retained, intact original
+ * is read again, and its transient text is never persisted.
  */
 async function currentTextOfOriginal(
   db: Db,
@@ -1103,7 +1103,7 @@ async function fetchRegisteredSource(
     // A page without the guide, such as a maintenance notice, must not take the
     // place of a reading that had it.
     if (
-      normalizer.version !== RAW_BYTES_NORMALIZER_VERSION &&
+      normalizer.keepsLastReading &&
       latest?.normalizerVersion &&
       latest.normalizerVersion !== RAW_BYTES_NORMALIZER_VERSION &&
       fingerprints.normalizerVersion === RAW_BYTES_NORMALIZER_VERSION

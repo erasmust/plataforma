@@ -319,8 +319,8 @@ export async function publishEditionFromReview(
   if (reuse) {
     // The capture becomes terminal even if all links already exist or no plan
     // was selected. Its evidence must still match the edition it confirms: the
-    // same document, or a later reading of the same page whose academic
-    // content has not changed.
+    // same document, or another reading of the same page with the same
+    // academic content.
     const evidence = await listGuideEditionEvidence(
       [reuse.extractionId, values.extractionId],
       tx,

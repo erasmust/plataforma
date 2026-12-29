@@ -16,6 +16,9 @@ export type NormalizeInput = {
 export interface ContentNormalizer {
   readonly version: string;
   normalize(input: NormalizeInput): Promise<string | null> | string | null;
+  /** An answer it cannot read is a failed visit once there is a good reading.
+   * Without it, the raw file is kept and waits for a person. */
+  readonly keepsLastReading?: boolean;
   /** Optional single-pass variant for a connector that may withhold
    * academic material during redaction. Its text must match normalize(). */
   normalizeForCapture?(input: NormalizeInput): Promise<{
