@@ -15,6 +15,12 @@ import {
 import { Citation, Cited, FactList, Missing } from "./cited";
 import type { KnownArrival, LoadedArrival } from "./load-arrival";
 
+const dayMonth = new Intl.DateTimeFormat("es-ES", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+const dayAndMonth = (iso: string) => dayMonth.format(new Date(iso));
 const dated = (iso: string) => `${weekday(iso)} ${fullDay(iso)}`;
 
 export function Section({
@@ -107,7 +113,7 @@ function DateRow({
             <p className="text-pretty text-muted-foreground">
               {milestone.text}
             </p>
-            <Citation fact={milestone} today={today} />
+            <Citation facts={[milestone]} today={today} />
             {proof && milestone.attendanceFact ? (
               <Cited fact={milestone.attendanceFact} today={today} />
             ) : null}
@@ -160,13 +166,19 @@ function WindowAnswer({ a }: { a: KnownArrival }) {
       const activity = dated(w.activity);
       return box(
         w.earliest
-          ? t("between", { from: fullDay(w.earliest), to: fullDay(w.latest) })
+          ? t("between", {
+              from:
+                w.earliest.slice(0, 4) === w.latest.slice(0, 4)
+                  ? dayAndMonth(w.earliest)
+                  : fullDay(w.earliest),
+              to: fullDay(w.latest),
+            })
           : t("by", { to: dated(w.latest) }),
         `${
           w.earliest
             ? t("whyBetween", { from: dated(w.earliest), activity })
             : t("whyBy", { activity })
-        }${w.undatedWelcome ? ` ${t("undatedWelcome")}` : ""}`,
+        }${w.undatedWelcome ? ` ${t("undatedWelcome")}` : ""} ${t("keysFirst")}`,
       );
     }
   }
@@ -286,7 +298,7 @@ function BookingAnswer({ a }: { a: KnownArrival }) {
           <p className={strong}>{t("notYet")}</p>
           <p>{t("notYetWhy", { name, date: fullDay(b.opens) })}</p>
           {a.housing.apply ? (
-            <Citation fact={a.housing.apply} today={today} />
+            <Citation facts={[a.housing.apply]} today={today} />
           ) : null}
         </>
       );
@@ -445,7 +457,7 @@ export function HousingSection({ a }: { a: KnownArrival }) {
               {apply.academicYear ? null : (
                 <p className="text-sm text-muted-foreground">{t("yearless")}</p>
               )}
-              <Citation fact={apply} today={today} />
+              <Citation facts={[apply]} today={today} />
             </>
           ) : reference ? (
             <>
@@ -457,7 +469,7 @@ export function HousingSection({ a }: { a: KnownArrival }) {
                   to: fullDay(reference.to),
                 })}
               </p>
-              <Citation fact={reference.fact} today={today} />
+              <Citation facts={[reference.fact]} today={today} />
             </>
           ) : (
             <p className="mt-0.5">{t("noWindow")}</p>
@@ -473,7 +485,7 @@ export function HousingSection({ a }: { a: KnownArrival }) {
               }
             />
           ) : null}
-          <Outside href={h.url}>{t("goHousing", { name: h.name })}</Outside>
+          <Outside href={h.url}>{t("goHousing")}</Outside>
         </div>
       </div>
       <FactList

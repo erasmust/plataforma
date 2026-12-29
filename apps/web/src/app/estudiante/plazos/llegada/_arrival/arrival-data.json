@@ -275,7 +275,7 @@
     ],
     "health": [
       {
-        "text": "Pide la Tarjeta Sanitaria Europea antes de salir y mira que no caduque antes de tu vuelta. Es gratuita.",
+        "text": "Pide la Tarjeta Sanitaria Europea antes de salir y mira que no caduque antes de tu vuelta.",
         "quote": "compruebe que dispone de TSE y que su periodo de validez comprende la fecha de regreso prevista",
         "source": "tse"
       },
@@ -287,17 +287,17 @@
     ],
     "phone": [
       {
-        "text": "Tu tarifa española funciona también en Noruega, Islandia y Liechtenstein, aunque no son de la UE.",
+        "text": "Tu tarifa española no solo vale en la UE: también en Noruega, Islandia y Liechtenstein.",
         "quote": "El régimen «en itinerancia como en casa» también está disponible en los países del Espacio Económico Europeo (Islandia, Liechtenstein y Noruega)",
         "source": "roaming"
       },
       {
-        "text": "Está pensada para viajes, no para vivir fuera. Si en cuatro meses usas el móvil más fuera que en España, tu operador puede avisarte y cobrarte un recargo.",
+        "text": "Si en cuatro meses usas el móvil más fuera que en España, tu operador puede avisarte y cobrarte un recargo.",
         "quote": "If you stay and use roaming services in another country within the EU longer than in your home country over a period of 4 months, the operator may contact you and may apply a surcharge.",
         "source": "roaming-policy"
       },
       {
-        "text": "Si te avisa, tienes 14 días para explicar tu situación.",
+        "text": "Si tu operador te avisa de un uso excesivo fuera, tienes 14 días para explicar tu situación.",
         "quote": "Tienes catorce días para hacerlo.",
         "source": "roaming"
       }
@@ -347,7 +347,7 @@
             "months": 3
           },
           "text": "Regístrate por internet en UDI, la oficina de inmigración. No hace falta cita.",
-          "quote": "You do not need an appointment at the Service Centre for Foreign Workers (SUA). Online registration is sufficient.",
+          "quote": "You must register online at How to register as an EU/EEA national -UDI (external link). You do not need an appointment at the Service Centre for Foreign Workers (SUA). Online registration is sufficient.",
           "source": "uib-registration"
         },
         {
@@ -374,7 +374,7 @@
           "topic": "idNumber",
           "audience": "eu",
           "stay": "Más de dos semestres",
-          "text": "Tendrás que registrarte también en la agencia tributaria. Para uno o dos semestres, la UiB no lo pide en esta página.",
+          "text": "Tendrás que registrarte también en la agencia tributaria, después de la cita en SUA.",
           "quote": "If you are an EU/EFTA citizens and you are staying in Norway for more than 2 semesters, you must register at the Norwegian Tax Administration after completing the SUA registration.",
           "source": "uib-id-number"
         },
@@ -382,7 +382,7 @@
           "topic": "idNumber",
           "audience": "any",
           "stay": "Cualquier duración",
-          "text": "El número noruego no se pide directamente. Sin él no podrás abrir una cuenta en un banco noruego.",
+          "text": "El número noruego no se pide directamente: te lo asignan.",
           "quote": "You cannot apply for a D number or a national identity number.",
           "source": "skatteetaten"
         },
@@ -398,7 +398,15 @@
           "topic": "registration",
           "audience": "nonEu",
           "stay": "Más de tres meses",
-          "text": "Al llegar, regístrate en la oficina de inmigración de Bergen y pide la tarjeta de residencia. No reserves viajes fuera de Noruega hasta tenerla.",
+          "text": "Al llegar, regístrate en la oficina de inmigración de Bergen y pide la tarjeta de residencia.",
+          "quote": "Non-EU/EFTA citizens staying in Norway for more than 3 months must register with the Bergen Immigration Office and apply for a residence card after arrival in Norway.",
+          "source": "uib-registration"
+        },
+        {
+          "topic": "registration",
+          "audience": "nonEu",
+          "stay": "Hasta tener la tarjeta",
+          "text": "No reserves viajes fuera de Noruega hasta tener esa tarjeta.",
           "quote": "Students should not leave Norway or book any trips abroad, until they have obtained a valid residence card.",
           "source": "uib-registration"
         }
@@ -410,8 +418,13 @@
           "source": "helsenorge"
         },
         {
-          "text": "No paga el viaje de vuelta a casa si enfermas. La sanidad noruega recomienda además un seguro privado.",
+          "text": "No paga el viaje de vuelta a casa si enfermas o tienes un accidente.",
           "quote": "The European Health Insurance Card does not cover expenses for travel home when you have become ill or have suffered an accident.",
+          "source": "helsenorge"
+        },
+        {
+          "text": "La sanidad noruega recomienda un seguro privado, porque la tarjeta cubre poco.",
+          "quote": "We recommend that you have private travel insurance because what the health insurance card covers is limited.",
           "source": "helsenorge"
         },
         {
@@ -432,7 +445,7 @@
             "months": 3
           },
           "text": "Registra tu residencia en persona ante el gobernador de la provincia. El último día es el siguiente a cumplir tres meses en Polonia.",
-          "quote": "no later than the next day after the end of the 3-month period following the date of entry into the territory of the Republic of Poland.",
+          "quote": "must be submitted in person (i.e. it is required to appear in person when submitting the application or at the request of the authority) to the competent province governor for the area where the EU citizen resides, no later than the next day after the end of the 3-month period following the date of entry into the territory of the Republic of Poland.",
           "source": "gov-pl-registration"
         },
         {
@@ -467,7 +480,7 @@
           "source": "agh-useful"
         },
         {
-          "text": "La AGH avisa de que, sin nacionalidad de la UE o la EFTA, la atención médica se paga. Un seguro puede cubrirla.",
+          "text": "Sin nacionalidad de la UE o la EFTA, la atención médica se paga.",
           "quote": "You have to pay for medical care.",
           "source": "agh-useful"
         }
@@ -540,7 +553,7 @@
               "time": "10:00",
               "attendance": "optional",
               "text": "Bienvenida. El 6 van Derecho, Medicina, Humanidades y Bellas Artes; el 7, Ciencias Sociales, Psicología y Ciencias y Tecnología.",
-              "quote": "Wednesday, 6 January, 10 am to 2:15 pm",
+              "quote": "Wednesday, 6 January, 10 am to 2:15 pm You meet on this date if you are going to study at one of the following faculties: Faculty of Law Faculty of Medicine Faculty of Humanities Faculty of Fine Art, Music and Design Thursday, 7 January, 10 am to 2:15 pm You meet on this date if you are going to study at one of the following faculties: Faculty of Social Sciences Faculty of Psychology Faculty of Science and Technology",
               "source": "uib-welcome-2027",
               "attendanceFact": {
                 "text": "La UiB la recomienda mucho, pero no obliga.",
@@ -573,7 +586,7 @@
         "url": "https://sammen.no/en/boligressurser/for-students-with-housing-guarantee",
         "about": [
           {
-            "text": "Es la residencia oficial. Hay que pedirla en plazo y llegar a principio de semestre.",
+            "text": "Tienes que llegar a principio de semestre: el alquiler cuenta desde el 1 de agosto o el 1 de enero.",
             "quote": "You must be arriving at the beginning of the semester (rent must be paid from 1 August/1 January).",
             "source": "uib-housing"
           },
@@ -659,7 +672,7 @@
             },
             "before": {
               "text": "Puedes renunciar solo si al final no vas a estudiar en Bergen, con un escrito de tu universidad.",
-              "quote": "If you wish to cancel the offer for a room you may do so, provided that you are not going to study in Bergen after all.",
+              "quote": "If you wish to cancel the offer for a room you may do so, provided that you are not going to study in Bergen after all. A written statement from your place of Study must be presented to Sammen",
               "source": "sammen-guarantee"
             },
             "after": {
@@ -676,7 +689,7 @@
             },
             "before": {
               "text": "Puedes renunciar solo si al final no vas a estudiar en Bergen, con un escrito de tu universidad.",
-              "quote": "If you wish to cancel the offer for a room you may do so, provided that you are not going to study in Bergen after all.",
+              "quote": "If you wish to cancel the offer for a room you may do so, provided that you are not going to study in Bergen after all. A written statement from your place of Study must be presented to Sammen",
               "source": "sammen-guarantee"
             },
             "after": {
@@ -792,7 +805,7 @@
               "kind": "welcome",
               "attendance": "unknown",
               "from": null,
-              "text": "ESN organiza una semana de orientación. AGH no publica qué días.",
+              "text": "ESN organiza una semana de orientación. La AGH no dice qué días.",
               "quote": "For exchange students ESN organizes an Orientation Week.",
               "source": "agh-before"
             },
@@ -829,7 +842,7 @@
               "kind": "welcome",
               "attendance": "unknown",
               "from": null,
-              "text": "ESN organiza una semana de orientación. AGH no publica qué días.",
+              "text": "ESN organiza una semana de orientación. La AGH no dice qué días.",
               "quote": "For exchange students ESN organizes an Orientation Week.",
               "source": "agh-before"
             },
@@ -894,7 +907,7 @@
               "year": 0
             },
             "text": "Solicitud de residencia para intercambio, curso 2026/27.",
-            "quote": "16 September (Wednesday) until 15:00 (CEST) Final deadline for submitting electronic applications in the system.",
+            "quote": "31 May (Sunday) Beginning of submitting electronic applications in the system for a place in a student dormitory. 16 September (Wednesday) until 15:00 (CEST) Final deadline for submitting electronic applications in the system.",
             "source": "agh-dorm-schedule"
           },
           {
@@ -948,7 +961,7 @@
           },
           {
             "text": "Las llaves se dan de día. En 2026, el sábado no hubo entradas y el domingo fue de 12:00 a 19:00.",
-            "quote": "26.09 (Saturday) – break in checking-in procedure",
+            "quote": "26.09 (Saturday) – break in checking-in procedure 27.09 (Sunday) – 12:00 PM – 7:00 PM",
             "source": "agh-dorm-rules"
           },
           {
@@ -974,8 +987,8 @@
             "source": "ha-fees"
           },
           "note": {
-            "text": "Aunque anules con 31 días o más, esa comisión no se devuelve.",
-            "quote": "The Tenant Protection fee is non-refundable.",
+            "text": "Con la cancelación flexible, si anulas con 31 días o más te devuelven el primer mes, pero no esa comisión.",
+            "quote": "31 days or more before your move-in date: You will receive an automatic full refund of your first month's rent. The Tenant Protection fee is non-refundable.",
             "source": "ha-cancel"
           }
         }
@@ -987,7 +1000,7 @@
           "name": "ESN AGH",
           "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
           "text": "La AGH remite a ESN para tener un mentor los primeros días, incluida la recogida en el aeropuerto. La web propia de la sección no abría cuando la miramos, así que enlazamos la página de la universidad.",
-          "quote": "If necessary, ESN will find a mentor/tutor who will help you during your stay in Poland, especially in the first days",
+          "quote": "If necessary, ESN will find a mentor/tutor who will help you during your stay in Poland, especially in the first days (including pickup from the airport",
           "source": "agh-before"
         },
         {
@@ -995,7 +1008,7 @@
           "name": "Departamento de Estudiantes Internacionales",
           "url": "https://www.international.agh.edu.pl/en/exchange/during-mobility",
           "text": "Firma tu certificado de llegada. Tienes que pasar por allí.",
-          "quote": "A visit to the Department for International Students is obligatory.",
+          "quote": "And when you come to Department for International Students we will sign it and send it back and issue in original if needed. A visit to the Department for International Students is obligatory.",
           "source": "agh-before"
         }
       ]

@@ -7,9 +7,16 @@ import { fullDay } from "../../wording";
 import { arrivalData, type Fact } from "./arrival-data";
 
 /** Who says it, folded: its words, where they hold and until when. */
-export function Citation({ fact, today }: { fact: Fact; today: string }) {
+export function Citation({
+  facts,
+  today,
+}: {
+  /** All of the same source. */
+  facts: readonly Fact[];
+  today: string;
+}) {
   const t = useTranslations("StudentArrival");
-  const source = arrivalData.sources[fact.source];
+  const source = arrivalData.sources[facts[0]?.source ?? ""];
   if (!source) return null;
   const href = publicSourceLink(source.url);
   const expired = today > source.reviewBy;
@@ -26,12 +33,14 @@ export function Citation({ fact, today }: { fact: Fact; today: string }) {
           {t("source", { publisher: source.publisher })}
         </summary>
         <div className="mt-1 mb-2 border-l-2 border-art pl-3.5 text-sm">
-          <blockquote>
-            <q className="leading-relaxed text-ink-quote [quotes:'«'_'»']">
-              {fact.quote}
-            </q>
-          </blockquote>
-          <p className="mt-1.5 text-muted-foreground">
+          {facts.map((fact) => (
+            <blockquote key={fact.quote} className="mb-1.5">
+              <q className="leading-relaxed text-ink-quote [quotes:'«'_'»']">
+                {fact.quote}
+              </q>
+            </blockquote>
+          ))}
+          <p className="text-muted-foreground">
             {t("scope", { scope: source.scope })}.{" "}
             {t("checked", {
               date: fullDay(source.checkedAt),
@@ -68,11 +77,12 @@ export function Cited({
     <>
       {lead}
       <p className="text-pretty">{fact.text}</p>
-      <Citation fact={fact} today={today} />
+      <Citation facts={[fact]} today={today} />
     </>
   );
 }
 
+/** What each source says, together: its name appears once, not at every line. */
 export function FactList({
   facts,
   today,
@@ -80,15 +90,23 @@ export function FactList({
   facts: readonly Fact[];
   today: string;
 }) {
-  if (!facts.length) return null;
+  const groups = new Map<string, Fact[]>();
+  for (const fact of facts)
+    groups.set(fact.source, [...(groups.get(fact.source) ?? []), fact]);
+  if (!groups.size) return null;
   return (
-    <ul className="divide-y border-y">
-      {facts.map((fact) => (
-        <li key={fact.text} className="pt-2.5 pb-1">
-          <Cited fact={fact} today={today} />
-        </li>
+    <div className="divide-y border-y">
+      {[...groups].map(([source, said]) => (
+        <div key={source} className="pt-2.5 pb-1">
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-pretty marker:text-muted-foreground">
+            {said.map((fact) => (
+              <li key={fact.text}>{fact.text}</li>
+            ))}
+          </ul>
+          <Citation facts={said} today={today} />
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 
