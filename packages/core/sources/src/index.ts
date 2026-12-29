@@ -273,12 +273,14 @@ export {
   extractCapture,
   type FragmentRecord,
   type FragmentSnapshotRecord,
+  type GuideFactFragment,
   getExtractionOrigin,
   getLatestExtractionForCapture,
   listExtractionsForCapture,
   listFragmentsByIds,
   listFragmentsForExtraction,
   listFragmentsForExtractions,
+  listGuideFactFragments,
 } from "./extraction/service.ts";
 export type {
   ConnectorExtractionProfile,
