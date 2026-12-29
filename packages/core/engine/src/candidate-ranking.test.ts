@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import glossary from "./academic-glossary.json" with { type: "json" };
 import type { AnalysisEditionInput } from "./analysis-types.ts";
 import {
   computeCosineSimilarity,
@@ -1043,17 +1044,31 @@ describe("glossary scoring invariants", () => {
   });
 
   it("ranks 40 by 200 synthetic guides within five seconds", () => {
-    const batch = (size: number, title: string, body: string) =>
-      Array.from({ length: size }, (_, i) =>
-        guide(`${title} ${i}`, `${body} `.repeat(12), `Case study ${i}`),
-      );
+    const subjects = Object.values(glossary);
+    const batch = (
+      size: number,
+      language: "es" | "en",
+      title: string,
+      body: string,
+    ) =>
+      Array.from({ length: size }, (_, i) => {
+        // Vary the vocabulary as well as the text length for each guide.
+        const topics = Array.from({ length: 60 }, (_, j) => {
+          const forms =
+            subjects[(i * 13 + j * 7) % subjects.length]?.[language];
+          return Array.isArray(forms) ? forms[0] : forms;
+        });
+        return guide(`${title} ${i}`, `${body} `.repeat(12), topics.join(". "));
+      });
     const originEditions = batch(
       40,
+      "es",
       "Aprendizaje automático",
       "Árboles de decisión y regresión lineal. Clasificamos series temporales con redes neuronales y validación cruzada.",
     );
     const destinationEditions = batch(
       200,
+      "en",
       "Machine learning",
       "Feature selection, decision trees, random forests and linear regression. Compare time series with convolutional neural networks and cross validation.",
     );
