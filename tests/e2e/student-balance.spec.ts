@@ -407,6 +407,29 @@ test.describe("credits that match (M6-36)", () => {
     await expect(strip.getByText("No hemos podido buscarlo.")).toHaveCount(0);
   });
 
+  test("without a connection the semester stays, and it can be repeated", async ({
+    page,
+    context,
+  }) => {
+    await openSemester(page, EPS);
+    await page.goto(PATH);
+    const strip = credits(page);
+    await page.waitForLoadState("networkidle");
+    await context.setOffline(true);
+    await strip.getByText(OPTIONS).click();
+    const again = strip.getByRole("button", { name: "Volver a intentarlo" });
+    await expect(again).toBeVisible();
+    await expect(strip).toContainText("3 ECTS de diferencia");
+    await context.setOffline(false);
+    await again.click();
+    await expect(
+      strip.locator("summary").filter({ hasText: OPTIONS }),
+    ).toBeFocused();
+    await expect(
+      strip.getByRole("heading", { name: "Une Estadística con Statistics." }),
+    ).toBeVisible();
+  });
+
   test("a match of several counts whole, and can be split into the smallest ones", async ({
     page,
   }) => {
