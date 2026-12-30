@@ -11,6 +11,9 @@ import {
   test,
 } from "./helpers.ts";
 
+// With the worker of the installed app, as in production (M6-40).
+test.use({ serviceWorkers: "allow" });
+
 // When the request never reaches the server, the account forms say so, keep
 // what was typed and can be sent again without reloading the page.
 

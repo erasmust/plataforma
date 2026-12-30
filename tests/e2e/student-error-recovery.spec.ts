@@ -3,6 +3,9 @@ import { expect } from "@playwright/test";
 import pg from "pg";
 import { newEmail, signUpAndVerify, test } from "./helpers.ts";
 
+// With the worker of the installed app, as in production (M6-40).
+test.use({ serviceWorkers: "allow" });
+
 async function withAdminClient<T>(
   fn: (client: pg.Client) => Promise<T>,
 ): Promise<T> {

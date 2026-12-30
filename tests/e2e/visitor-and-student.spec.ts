@@ -17,6 +17,9 @@ import {
 } from "./helpers.ts";
 import { seedStudies } from "./student-catalog-seed.ts";
 
+// With the worker of the installed app, as in production (M6-40).
+test.use({ serviceWorkers: "allow" });
+
 test.afterAll(closeDb);
 
 test("a visitor is sent to sign-in from the protected areas", async ({

@@ -15,7 +15,11 @@ import {
 // The tabs of a browser share one session: what one of them does with it, or
 // what happens while a tab is hidden, reaches the others.
 
-test.use({ viewport: { width: 1440, height: 900 } });
+// With the worker of the installed app, as in production (M6-40).
+test.use({
+  viewport: { width: 1440, height: 900 },
+  serviceWorkers: "allow",
+});
 
 test.afterAll(async () => {
   await closeJobs();

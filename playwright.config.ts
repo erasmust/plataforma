@@ -48,7 +48,7 @@ export default defineConfig({
     locale: "es-ES",
     trace: "retain-on-failure",
     // `page.route` does not see the pages that a service worker asks for.
-    // installed-app.spec.ts turns ours on.
+    // The specs of the installed app, the session and the network turn ours on.
     serviceWorkers: "block",
   },
   projects: [
