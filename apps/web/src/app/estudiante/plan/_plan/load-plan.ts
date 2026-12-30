@@ -15,8 +15,6 @@ import {
   listDestinationInterests,
   listProposalDrafts,
 } from "@ea/mobility";
-import { findAlternative } from "../../_fit/find-alternative";
-import { clashes } from "../../_fit/fit-text";
 import { loadFits, loadStudentRules } from "../../_fit/load";
 import {
   editionsInUse,
@@ -171,8 +169,7 @@ export async function loadPlan(
   };
   const byId = new Map(institutions.map((i) => [i.id, i]));
   const view = planView(input);
-  // What the analysis found for the course in view, evaluated or not: only if
-  // it clashes, the next one that does not is looked for.
+  // What the analysis found for the course in view, evaluated or not.
   const course = view.origins.find((o) => o.selected && !o.blockId);
   const courseOf = new Map(editions.map((e) => [e.editionId, e]));
   const likely =
@@ -188,25 +185,6 @@ export async function loadPlan(
     const fit = fits.get(id);
     return edition && fit ? [{ key: id, title: edition.title, fit }] : [];
   });
-  const alternative =
-    course && found.some(({ fit }) => clashes(fit).length > 0)
-      ? await findAlternative({
-          context,
-          student,
-          rules,
-          destinationId,
-          originCourseIds: [course.courseId],
-          destinations: destinationEditions,
-          taken: [
-            ...(analysis?.blocks ?? []).flatMap((b) =>
-              b.destinationCourseEditionIds.flatMap(
-                (id) => courseOf.get(id)?.courseId ?? [],
-              ),
-            ),
-            ...view.destinations.map((d) => d.key),
-          ],
-        })
-      : null;
   return {
     kind: "plan" as const,
     context,
@@ -221,7 +199,6 @@ export async function loadPlan(
     fits,
     /** By likeness only: the analysis has not evaluated it. */
     likeness: analysis?.isPartial ? found : [],
-    alternative,
     originName: byId.get(context.institutionId)?.name ?? "",
     destination: {
       id: destinationId,

@@ -2337,11 +2337,7 @@
     "guide": "Ver la guía",
     "newTab": "(se abre en una pestaña nueva)",
     "clash": "{value, select, period {otro semestre} other {otro idioma}}",
-    "alternative": "Otra que no choca, sin evaluar:",
-    "topics": "Las dos guías tratan de {topics}.",
-    "noAlternative": "No hemos encontrado otra del mismo tema que no choque con tu semestre o tus idiomas.",
-    "joinInPlan": "Unirla en Tu semestre",
-    "join": "Unir con {course}"
+    "others": "Ver las que encajan"
   },
   "StudentPlan": {
     "metaTitle": "Tu semestre",

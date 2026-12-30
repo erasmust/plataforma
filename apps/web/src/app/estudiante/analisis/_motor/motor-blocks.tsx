@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { AlternativeLine } from "../../_fit/alternative-line";
 import { FitLine } from "../../_fit/fit-line";
 import { AddToProposal } from "../../_home/add-to-proposal";
 import { DestinationArt } from "../../_home/destination-art";
@@ -388,12 +387,13 @@ const DETAIL_STATUS_ID = "detalle-estado";
 
 async function Answer({
   detail,
-  alternative,
+  othersHref,
 }: {
   detail: MotorDetail;
-  alternative: MotorAlternative | null;
+  othersHref: string | null;
 }) {
   const t = await getTranslations("StudentMotorBlocks");
+  const tf = await getTranslations("StudentFit");
   const block = detail.kind === "bloque" ? detail : null;
   const v = block?.verdict;
   const status = shownStatus(detail);
@@ -460,17 +460,10 @@ async function Answer({
               <FitLine fit={fit} course={title} />
             </div>
           ))}
-          {alternative ? (
-            <AlternativeLine
-              found={alternative.found}
-              link={
-                alternative.href ? (
-                  <Link href={alternative.href} className={linkClass}>
-                    {alternative.label}
-                  </Link>
-                ) : null
-              }
-            />
+          {othersHref ? (
+            <Link href={othersHref} className={`self-start ${lineLinkClass}`}>
+              {tf("others")}
+            </Link>
           ) : null}
         </div>
       ) : null}
@@ -516,14 +509,6 @@ async function Elsewhere({
   );
 }
 
-/** Another course for the block in view, when its suggestion clashes. */
-export type MotorAlternative = {
-  found: Parameters<typeof AlternativeLine>[0]["found"];
-  /** To join it by hand. */
-  href: string | null;
-  label: string;
-};
-
 export type MotorElsewhere = {
   id: string;
   name: string;
@@ -538,7 +523,7 @@ export async function MotorBlocksView({
   headline,
   destinations,
   elsewhere,
-  alternative,
+  othersHref,
   notice,
 }: {
   view: MotorBlocks;
@@ -547,8 +532,8 @@ export async function MotorBlocksView({
   headline: Parameters<typeof MotorQuestion>[0]["headline"];
   destinations: MotorDestination[];
   elsewhere: MotorElsewhere[];
-  /** Null when nothing clashes: it is not looked for. */
-  alternative: MotorAlternative | null;
+  /** Where to choose another by hand. Null when nothing clashes. */
+  othersHref: string | null;
   /** What changed since the analysis, between the question and its answer. */
   notice?: React.ReactNode;
 }) {
@@ -575,7 +560,7 @@ export async function MotorBlocksView({
           className="home-evidence flex flex-col gap-[26px]"
         >
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-            <Answer detail={d} alternative={alternative} />
+            <Answer detail={d} othersHref={othersHref} />
             <div className="flex flex-wrap items-end gap-2">
               {block ? (
                 <AddToProposal

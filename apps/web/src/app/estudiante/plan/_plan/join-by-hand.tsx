@@ -8,7 +8,7 @@ import { type CourseFit, clashes } from "../../_fit/fit-text";
 import { formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { normalizeSearchText } from "../../asignaturas/courses-model";
-import { itemKey } from "./join";
+import { itemKey, PLAN_BY_HAND_ID } from "./join";
 import { usePlan } from "./plan-actions";
 
 /** A course to join, with its guide against what the student told us. */
@@ -60,7 +60,7 @@ export function JoinByHand({
       setOpen(true);
       setAsked((n) => n + 1);
     };
-    if (openOnRender) show();
+    if (openOnRender || window.location.hash === `#${PLAN_BY_HAND_ID}`) show();
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
   }, [originKey]);
@@ -82,6 +82,7 @@ export function JoinByHand({
 
   return (
     <details
+      id={PLAN_BY_HAND_ID}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       className="group/hand border-t"

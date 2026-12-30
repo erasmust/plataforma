@@ -22,7 +22,7 @@ async function checkAxe(page: Page) {
   ).toEqual([]);
 }
 
-test("an unread analysis says what clashes and offers the next that does not", async ({
+test("an unread analysis says what clashes and leads to those that do not", async ({
   page,
 }) => {
   const scenario = await seedFitScenario();
@@ -41,18 +41,6 @@ test("an unread analysis says what clashes and offers the next that does not", a
   await line.click();
   await expect(quotes).toHaveText(["Spring", "English"]);
 
-  const other = answer.getByRole("region", {
-    name: scenario.destination.autumn.title,
-  });
-  await expect(other).toContainText("sin evaluar");
-  await expect(other).toContainText("Las dos guías tratan de bases de datos.");
-  await other.locator("summary").click();
-  await expect(other.locator("q")).toHaveText([
-    "Autumn",
-    "English",
-    "Basic programming in Python.",
-  ]);
-
   // The rule is still unknown, said once for the three; no false «no doubts».
   await expect(
     page.getByRole("region", { name: "Normas que se aplican" }),
@@ -62,19 +50,29 @@ test("an unread analysis says what clashes and offers the next that does not", a
   await expect(answer).not.toContainText("%");
   await checkAxe(page);
 
-  await other.getByRole("link", { name: "Unirla en Tu semestre" }).click();
-  await expect(page).toHaveURL(/\/estudiante\/plan\?/);
+  await answer.getByRole("link", { name: "Ver las que encajan" }).click();
+  await expect(page).toHaveURL(/\/estudiante\/plan\?.*#unir-con-otra$/);
   const aside = page.getByRole("complementary", {
     name: "Asignatura elegida",
   });
   await expect(
     aside.getByRole("region", { name: "Lo más parecido, sin evaluar" }),
   ).toContainText(SPRING);
+  const byHand = aside.locator("details", { hasText: "Unir con otra" });
+  await expect(byHand.getByRole("searchbox")).toBeFocused();
+  // Its fact is the same one, a tap away, before joining it.
+  const fits = byHand.locator("li", {
+    hasText: scenario.destination.autumn.title,
+  });
+  await fits.locator("summary").click();
+  await expect(fits.locator("q")).toHaveText([
+    "Autumn",
+    "English",
+    "Basic programming in Python.",
+  ]);
   await checkAxe(page);
-  await aside
-    .getByRole("button", {
-      name: `Unir con ${scenario.destination.autumn.title}`,
-    })
+  await fits
+    .getByRole("button", { name: scenario.destination.autumn.title })
     .click();
   await expect(aside).toContainText("Añadida por ti. Sin evaluar.");
   // Stored, and not only shown: the draft refuses any field it does not know.
@@ -97,9 +95,6 @@ test("what clashes is joined one by one, never as something that fits", async ({
   });
   await expect(aside).toContainText(
     `${SPRING}. En noruego, que no está en tu perfil. Pide conocimientos previos.`,
-  );
-  await expect(aside).toContainText(
-    "No hemos encontrado otra del mismo tema que no choque",
   );
   await expect(
     aside.getByRole("button", { name: "Unir con Computer Networks" }),

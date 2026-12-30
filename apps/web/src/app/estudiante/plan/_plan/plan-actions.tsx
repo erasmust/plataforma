@@ -430,30 +430,6 @@ export function JoinButton({
   );
 }
 
-/** Joins one course of the destination by hand, «sin evaluar». */
-export function JoinCourseButton({
-  originKey,
-  course,
-  children,
-}: {
-  originKey: string;
-  course: ProposalBlockItem;
-  children: ReactNode;
-}) {
-  const plan = usePlan();
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      aria-disabled={plan.busy || undefined}
-      onClick={() => plan.joinCourses(originKey, course)}
-      className="h-auto min-h-11 text-left aria-disabled:opacity-50 whitespace-normal md:pointer-fine:min-h-9"
-    >
-      {children}
-    </Button>
-  );
-}
-
 export function RemoveButton({
   blockId,
   children,

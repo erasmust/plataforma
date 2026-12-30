@@ -51,7 +51,7 @@ export async function loadStudentRules(
  * Reads the fit of many courses. The rules are only asked about what clashes,
  * and once for each combination of semester and languages.
  */
-export function fitReader(
+function fitReader(
   student: FitStudent,
   { rules, asOf, scope }: StudentRules,
   facts: readonly GuideFact[],

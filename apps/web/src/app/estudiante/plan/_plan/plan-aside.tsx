@@ -3,7 +3,6 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Button } from "../../../../components/ui/button";
-import { AlternativeLine } from "../../_fit/alternative-line";
 import { FitLine } from "../../_fit/fit-line";
 import { formatCredits } from "../../_home/hero";
 import { joinCourses, StatusDot } from "../../analisis/_motor/motor-header";
@@ -15,7 +14,7 @@ import { itemKey, PLAN_COURSE_ID } from "./join";
 import { JoinByHand } from "./join-by-hand";
 import type { LoadedPlan } from "./load-plan";
 import type { LooseReason, PlanCourse, PlanOrigin } from "./plan";
-import { JoinButton, JoinCourseButton, RemoveButton } from "./plan-actions";
+import { JoinButton, RemoveButton } from "./plan-actions";
 
 const QUOTES = 6;
 
@@ -41,8 +40,7 @@ const analysisHref = (analysisId: string, bloque: string) =>
 /** The selected course, explained: what joins it or what could. */
 export async function PlanAside({ plan }: { plan: LoadedPlan }) {
   const t = await getTranslations("StudentPlan");
-  const tf = await getTranslations("StudentFit");
-  const { view, analysis, destination, alternative } = plan;
+  const { view, analysis, destination } = plan;
   const course = view.origins.find((o) => o.selected);
   if (!course) return null;
   const block = plan.draft?.blocks.find((b) => b.id === course.blockId) ?? null;
@@ -150,7 +148,6 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
               <JoinButton
                 blockIds={[course.suggestion.analysisBlockId]}
                 courses={joinCourses(course.suggestion.origin)}
-                variant={alternative ? "outline" : "default"}
               >
                 {t("joinWith", {
                   destination: joinCourses(course.suggestion.destination),
@@ -171,20 +168,6 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
               </Button>
             ) : null}
           </div>
-          {alternative ? (
-            <div className="mt-3.5">
-              <AlternativeLine found={alternative.found}>
-                {alternative.found ? (
-                  <JoinCourseButton
-                    originKey={course.key}
-                    course={itemFromCurrentEdition(alternative.found.edition)}
-                  >
-                    {tf("join", { course: alternative.found.title })}
-                  </JoinCourseButton>
-                ) : null}
-              </AlternativeLine>
-            </div>
-          ) : null}
         </>
       )}
       {course.ambiguous ? (

@@ -4,6 +4,8 @@ import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 
 /** Title of the course in view, which takes the focus its button lost. */
 export const PLAN_COURSE_ID = "asignatura-elegida";
+/** «Unir con otra», which an address with this fragment opens. */
+export const PLAN_BY_HAND_ID = "unir-con-otra";
 
 /** Solid when recommended; hatched while something is open. */
 export const STATUS_BAR: Record<
