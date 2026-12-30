@@ -283,7 +283,9 @@ export function proposalBrief(input: BriefInput): Brief {
     };
   });
 
-  const load = rule("minimum_load");
+  const minimum = rule("minimum_load");
+  // Without a line about it, a doubt that repeats it is the only one to say it.
+  const load = minimum?.verdict === "cumple" ? undefined : minimum;
   const known = new Set(snapshot.blocks.map((b) => b.id));
   const institution = (i: ProposalSnapshot["originInstitution"]) => ({
     name: i.name,
@@ -313,15 +315,14 @@ export function proposalBrief(input: BriefInput): Brief {
     decide: rows.filter((r) => open(r).some(forHome)),
     ask: rows.filter((r) => open(r).length > 0 && !open(r).some(forHome)),
     ready: rows.filter((r) => open(r).length === 0),
-    load:
-      load && load.verdict !== "cumple"
-        ? {
-            verdict: load.verdict,
-            sources: rulesOnce(load.blocks.flatMap((b) => b.failed)).flatMap(
-              (f) => (f.source && f.verdict === load.verdict ? [f.source] : []),
-            ),
-          }
-        : null,
+    load: load
+      ? {
+          verdict: load.verdict,
+          sources: rulesOnce(load.blocks.flatMap((b) => b.failed)).flatMap(
+            (f) => (f.source && f.verdict === load.verdict ? [f.source] : []),
+          ),
+        }
+      : null,
     doubts: snapshot.doubts
       .filter(
         (d) =>

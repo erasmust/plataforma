@@ -191,6 +191,14 @@ describe("proposalBrief (M6-34)", () => {
       sources: [],
     });
     expect(brief.doubts).toEqual([]);
+    // Once the load is met there is no other line about it: the state counts
+    // the doubt as open until the student closes it, so the brief shows it.
+    const met = build(version([match("a", [est], [stat])], { doubts }), {
+      checks: ruleChecks({ minimum_load: { verdict: "cumple" } }),
+    });
+    expect(met.load).toBeNull();
+    expect(met.doubts).toMatchObject([{ id: "d", text: noted }]);
+    expect(met.state.written).toBe(1);
     // The same words the engine writes.
     const engine = readFileSync(
       join(
