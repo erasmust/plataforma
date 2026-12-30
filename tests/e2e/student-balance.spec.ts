@@ -235,6 +235,7 @@ async function openSemester(
 
 const credits = (page: Page) =>
   page.getByRole("region", { name: "Créditos del acuerdo" });
+const OPTIONS = "Ver qué puedes cambiar";
 const BEFORE = [
   "Aprendizaje automático + Sistemas operativos = Machine Learning + Operating Systems",
   "Redes de ordenadores = Computer Networks",
@@ -263,7 +264,12 @@ test.describe("credits that match (M6-36)", () => {
 
     // Folded: the table is still what is seen first.
     await expect(strip.getByRole("listitem")).toHaveCount(0);
-    await strip.getByText(/de cuadrarlos$/).click();
+    // Nor looked for: every guide would be read each time the page is seen.
+    expect(await (await page.request.get(PATH)).text()).not.toContain(
+      "Une Estadística con Statistics.",
+    );
+    await strip.getByText(OPTIONS).click();
+    await expect(strip).toContainText(/formas? de (cuadr|acerc)arlos/);
     const option = strip.getByRole("listitem").filter({
       has: page.getByRole("heading", {
         name: "Une Estadística con Statistics.",
@@ -285,13 +291,48 @@ test.describe("credits that match (M6-36)", () => {
       .click();
     await expect(strip).toContainText("Suman lo mismo");
     await expect(strip).toContainText("Es lo que pide tu centro.");
-    await expect(strip.getByText(/de cuadrarlos$/)).toHaveCount(0);
+    await expect(strip.getByText(OPTIONS)).toHaveCount(0);
     expect(await matches()).toEqual(
       [...BEFORE, "Estadística = Statistics"].toSorted(),
     );
     await page.getByRole("button", { name: "Deshacer" }).click();
     await expect(strip).toContainText("3 ECTS de diferencia");
     expect(await matches()).toEqual(BEFORE);
+  });
+
+  test("a change is stored once, and not over what another tab changed", async ({
+    page,
+    context,
+  }) => {
+    const { matches } = await openSemester(page, EPS);
+    const other = await context.newPage();
+    const apply = (tab: Page) =>
+      credits(tab).getByRole("button", {
+        name: "Hacer este cambio Une Estadística con Statistics.",
+      });
+    for (const tab of [page, other]) {
+      await tab.goto(PATH);
+      await credits(tab).getByText(OPTIONS).click();
+      await expect(apply(tab)).toBeVisible();
+    }
+    let writes = 0;
+    page.on("request", (request) => {
+      if (request.method() === "PUT") writes++;
+    });
+    await apply(page).dblclick();
+    await expect(credits(page)).toContainText("Suman lo mismo");
+    expect(writes).toBe(1);
+    const after = [...BEFORE, "Estadística = Statistics"].toSorted();
+    expect(await matches()).toEqual(after);
+
+    await apply(other).click();
+    await expect(
+      other
+        .getByRole("status")
+        .getByText(/^Tu propuesta había cambiado en otra pestaña/),
+    ).toBeVisible();
+    await expect(credits(other)).toContainText("Suman lo mismo");
+    expect(await matches()).toEqual(after);
   });
 
   test("a match of several counts whole, and can be split into the smallest ones", async ({
@@ -378,7 +419,7 @@ test.describe("credits that match, on a phone", () => {
     const { matches } = await openSemester(page, EPS);
     await page.goto(PATH);
     const strip = credits(page);
-    const summary = strip.locator("summary").filter({ hasText: "cuadrarlos" });
+    const summary = strip.locator("summary").filter({ hasText: OPTIONS });
     await expect(summary).toBeVisible();
     await summary.focus();
     await page.keyboard.press("Enter");
