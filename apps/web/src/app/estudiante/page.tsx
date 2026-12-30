@@ -135,7 +135,7 @@ async function HomeContent({
             <HomeHero home={home} />
           </div>
           {/* On phones the dates and the proposal go right after the main piece. */}
-          <div className="grid content-start gap-[30px] border-y bg-surface px-4 pt-[26px] pb-8 max-sm:mt-4 max-sm:gap-4 max-sm:py-4 @min-[600px]/home:@max-[820px]/home:mt-5 @min-[820px]/home:row-span-3 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-y-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] beside-erasmo:row-span-1 beside-erasmo:grid-cols-2 beside-erasmo:mt-5 beside-erasmo:border-y beside-erasmo:border-l-0 lg:pb-10">
+          <div className="grid content-start gap-[30px] border-y bg-surface px-4 sm:px-5 pt-[26px] pb-8 max-sm:mt-4 max-sm:gap-4 max-sm:py-4 @min-[600px]/home:@max-[820px]/home:mt-5 @min-[820px]/home:row-span-3 @min-[600px]/home:grid-cols-2 @min-[820px]/home:grid-cols-1 @min-[820px]/home:border-y-0 @min-[820px]/home:border-l @min-[1000px]/home:px-[22px] beside-erasmo:row-span-1 beside-erasmo:grid-cols-2 beside-erasmo:grid-rows-[auto_1fr] @min-[600px]/home:@max-[820px]/home:grid-rows-[auto_1fr] beside-erasmo:mt-5 beside-erasmo:border-y beside-erasmo:border-l-0 lg:pb-10">
             <HomeMonth today={home.asOf} marks={deadlineMarks(home)} />
             <HomeDeadlines home={home} />
             <HomeProposal home={home} />

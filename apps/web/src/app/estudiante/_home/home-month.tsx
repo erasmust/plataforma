@@ -36,7 +36,11 @@ export function HomeMonth({
     "flex size-11 items-center justify-center rounded-sm text-muted-foreground hover:bg-soft hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-35 md:pointer-fine:size-[30px]";
   return (
     // On phones the list of dates below says the same in less room.
-    <section aria-labelledby="mes" className="@max-[600px]/home:hidden">
+    // With two columns it takes the first one: the rest goes beside it.
+    <section
+      aria-labelledby="mes"
+      className="@max-[600px]/home:hidden beside-erasmo:row-span-2 @min-[600px]/home:@max-[820px]/home:row-span-2"
+    >
       <div className="mb-2.5 flex items-center justify-between">
         <h2
           id="mes"
