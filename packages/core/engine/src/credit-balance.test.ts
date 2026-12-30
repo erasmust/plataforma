@@ -138,7 +138,7 @@ function semester(
 }
 
 const propose = (input: CreditBalanceInput) =>
-  balanceProposals(input, subjectReader(input.destinationEditions));
+  balanceProposals(input, subjectReader(input.destinationEditions)).list;
 
 /** `anadir o2`, `cambiar d1>d2`, `unir o1+o2:d1`. */
 const nameOf = (c: BalanceChange) => {
@@ -709,9 +709,16 @@ describe("combinations that bring the totals closer", () => {
       o2: { about: ["graphs"] },
     };
     // 6 for 5: changing o1 for o2 would be exact, and leave out o1.
-    expect(
-      propose(semester(own, { d1: { about: ["graphs"] } }, [[["o1"], ["d1"]]])),
-    ).toEqual([]);
+    const input = semester(own, { d1: { about: ["graphs"] } }, [
+      [["o1"], ["d1"]],
+    ]);
+    const read = subjectReader(input.destinationEditions);
+    expect(balanceProposals(input, read)).toEqual({ list: [], kept: true });
+    const alone = {
+      ...input,
+      originEditions: input.originEditions.slice(0, 1),
+    };
+    expect(balanceProposals(alone, read)).toEqual({ list: [], kept: false });
   });
 
   it("brings an own course that only goes with what replaces the other", () => {
@@ -1159,7 +1166,9 @@ it("the work grows with the guides, and what is combined does not", () => {
     const read = subjectReader(destinationEditions, new Reads());
     looked = 0;
     const work: BalanceWork = { steps: 0, combinations: 0 };
-    expect(balanceProposals(input, read, work)).toHaveLength(MAX_PROPOSALS);
+    expect(balanceProposals(input, read, work).list).toHaveLength(
+      MAX_PROPOSALS,
+    );
     return { looked, ...work };
   };
   const half = workWith(guides.slice(0, 500));

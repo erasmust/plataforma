@@ -182,6 +182,7 @@ export {
   type BalanceChange,
   type BalanceDoubt,
   type BalanceProposal,
+  type BalanceProposals,
   type BlockSplit,
   balanceProposals,
   type CreditBalanceInput,

@@ -80,14 +80,20 @@ export async function loadBalance(plan: LoadedPlan, now = new Date()) {
     list: (BalanceProposal & { stored: BlockChange[] })[];
     /** Courses the proposals bring, as the draft stores them. */
     items: Record<"origin" | "destination", ProposalBlockItem[]>;
+    /** Others are not shown because they take out a chosen course. */
+    kept: boolean;
   }> {
-    const none = { list: [], items: { origin: [], destination: [] } };
+    const none = {
+      list: [],
+      items: { origin: [], destination: [] },
+      kept: false,
+    };
     if (!note || !semester.balance || semester.balance.state === "igual")
       return none;
     const [origin, read] = [await originEditions(), await reader()];
     const editions = [...origin, ...plan.destinationEditions];
     const academicYear = plan.draft?.academicYear ?? context.academicYear;
-    const found = balanceProposals(
+    const { list: found, kept } = balanceProposals(
       {
         blocks,
         balance: note,
@@ -147,6 +153,7 @@ export async function loadBalance(plan: LoadedPlan, now = new Date()) {
         })),
       })),
       items: { origin: items("origin"), destination: items("destination") },
+      kept,
     };
   }
 

@@ -248,6 +248,12 @@ const roomOf = (o: SemesterCourse, d: SemesterCourse, among: number) =>
 /** What it took, which does not depend on how busy the machine is. */
 export type BalanceWork = { steps: number; combinations: number };
 
+export type BalanceProposals = {
+  list: BalanceProposal[];
+  /** Others would take out a chosen course, and are not shown for that. */
+  kept: boolean;
+};
+
 /**
  * Up to three combinations of up to three changes, the best first. A change
  * that a combination could do without is never in it. Empty when the totals
@@ -257,10 +263,11 @@ export function balanceProposals(
   input: CreditBalanceInput,
   read: SubjectReader,
   work: BalanceWork = { steps: 0, combinations: 0 },
-): BalanceProposal[] {
+): BalanceProposals {
   const { balance: rule } = input;
   const now = semesterTotals(input.blocks, rule);
-  if (!now.balance || now.balance.state === "igual") return [];
+  if (!now.balance || now.balance.state === "igual")
+    return { list: [], kept: false };
   const own = parseExactDecimalUnits(now.balance.origin.amount);
   const start = parseExactDecimalUnits(now.balance.destination.amount) - own;
   const maximum = parseExactDecimalUnits(rule.maximum);
@@ -320,7 +327,7 @@ export function balanceProposals(
     ? found.filter((x) => x.drops === 0)
     : found;
 
-  return different(whole).flatMap(({ id, steps }) => {
+  const list = different(whole).flatMap(({ id, steps }) => {
     const changes = changesOf(steps, input, read);
     const load = loadAfter(input.blocks, changes);
     const balance = balanceOf({ balance: rule }, load);
@@ -341,6 +348,7 @@ export function balanceProposals(
         ]
       : [];
   });
+  return { list, kept: whole.length < found.length };
 }
 
 /** Whether a side misses the minimum load that it did not miss before. */
