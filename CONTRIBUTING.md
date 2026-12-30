@@ -65,6 +65,49 @@ Usa solo datos ficticios. Mantén fuera de Git las capturas, los informes y cual
 - `pnpm seed:demo -- --email <correo>`: datos de demostración del Inicio del estudiante (M6-03b) para una cuenta **local** ya registrada y verificada, sin contexto académico. Crea instituciones, guías, normas, plazos, análisis y una propuesta ficticias (todo bajo el dominio reservado `.test`, sin descargas ni llamadas a la IA). Se niega en producción, con una base que no esté en esta máquina y con una cuenta que ya tenga contexto; para repetirlo, usa otra cuenta local.
 - `pnpm eval:engine [-- --suite <archivo.json> | --validate-csv <pares.csv>] [--k 5,10,15,20] [--primary-k 15] [--min-recall 0.9] [--ai-disabled] [--json]` ejecuta la evaluación manual de I2-11 fuera de la CI de cada PR. El comando usa `FakeAiAdapter` incluso con una batería privada. Sin `--suite` usa escenarios sintéticos. Con `--ai-disabled` comprueba la recuperación y las abstenciones sin atribuir ganancias o pérdidas al modelo. La evaluación devuelve código 1 ante un error crítico, una interrupción del juicio solicitado o un umbral incumplido. Consulta la [receta de evaluación](docs/ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar) para interpretar el informe.
 
+### Añadir una ciudad a las fichas de destino
+
+Los datos de la estancia están en `packages/core/sources/src/facts/data`, un archivo por ámbito. Una ciudad nueva hereda lo de su país y lo de la UE.
+
+1. **Mira qué falta.** Añade la ciudad y su universidad a `places.json`, colgando de su país (y el país de `eu`), y ejecuta `pnpm facts:coverage`. El final de la lista dice qué investigar y en qué ámbito.
+2. **Investiga** y escribe un archivo JSON por ámbito, fuera del repositorio. Copia la frase justa, en su idioma, y mira antes el `robots.txt` del sitio. Sin cita, a `sin_comprobar`.
+
+   ```json
+   {
+     "ambito": "ciudad:bolonia",
+     "datos": [
+       {
+         "id": "bolonia-habitacion",
+         "tema": "coste",
+         "pregunta": "room_rent",
+         "texto": "Una habitación cuesta de 300 a 400 € al mes.",
+         "valor": { "min": 300, "max": 400, "moneda": "EUR", "periodo": "mes" },
+         "fecha": { "desde": null, "hasta": null, "curso": "2026-27" },
+         "cita": "Rooms cost from 300 to 400 EUR",
+         "idioma": "en",
+         "url": "https://www.example.test/rooms",
+         "titulo": "Rooms",
+         "consultado": "2026-12-30",
+         "vigencia": "2027-08-31",
+         "para_quien": null
+       }
+     ],
+     "sin_comprobar": [
+       { "tema": "coste", "clave": "food", "pregunta": "Cuánto cuesta comer", "donde_se_miro": "example.test/living" }
+     ]
+   }
+   ```
+
+   - **Ámbitos:** `ue`, `pais:IT`, `ciudad:bolonia`, `universidad:unibo.it`, `origen:ES` y `origen:uam.es`. Usa el más amplio en que sea cierto. Los de origen dicen siempre `para_quien`.
+   - **Opcionales:** `semestre` (`S1` o `S2`), `sobre` (si hay varias cosas bajo una pregunta), `paises` (países de destino a los que se limita), `notas` y `pruebas` (varias fuentes para un dato).
+   - **Conjunto abierto:** en lugar de la cita, `registro` con `conjunto`, `editor`, `version`, `url`, `descargado`, `vigencia`, `licencia`, `licencia_url`, `atribucion`, `fila` y `dato`.
+   - **Estimación nuestra**, solo de costes de un país: `estimacion` con `metodo` y `ano`, y en `pruebas` los datos de partida.
+3. **Ensaya:** `pnpm facts:import <archivos>`. Dice qué rechaza y por qué, sin guardar. Corrige en la fuente, no en `data`.
+4. **Guarda** con `--write`, comprueba las citas con `pnpm facts:check --scope city:bolonia` y pasa `pnpm test facts`.
+5. **Abre la PR** con los datos en un commit aparte y la lista de sitios nuevos. Fernán o Juan tienen que aprobarlos antes de publicar.
+
+Cada verano, `pnpm facts:check --renew` pone fecha nueva a las citas que siguen igual. Las que han cambiado y las de un curso concreto hay que buscarlas otra vez.
+
 ### Base de datos y cuentas
 
 - `DATABASE_URL` (en `.env`) conecta la web, el worker y los comandos `jobs:*` como `ea_app`. `DATABASE_ADMIN_URL` (en `.env.admin`) conecta al propietario `ea` para migraciones y comandos `admin:*`. Ambos destinos señalan a la misma base y usan contraseñas distintas. Conserva los dos archivos fuera de Git.
