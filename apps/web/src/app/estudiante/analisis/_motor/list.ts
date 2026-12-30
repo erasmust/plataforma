@@ -55,12 +55,13 @@ type Analysis = Pick<
   }[];
 };
 
-/** Nothing yet, or a result that no longer stands. */
+/** Nothing yet, or a result that no longer stands or was never read. */
 const ASKS: ReadonlySet<ListStatus> = new Set([
   "sin_analisis",
   "a_revisar",
   "anterior",
   "fallido",
+  "parcial",
 ]);
 
 export type AnalysisListInput = {

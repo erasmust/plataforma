@@ -109,6 +109,22 @@ describe("analysisList (M6-09, block 5)", () => {
     ).toBeNull();
   });
 
+  it("offers to repeat one without the automatic reading, as its page does", () => {
+    const rows = analysisList(
+      input({
+        analyses: [
+          analysis("p", "bo", { isPartial: true }),
+          analysis("r", "br", { status: "running", completedAt: null }),
+        ],
+      }),
+    );
+    expect(rows.map((r) => [r.status, r.request])).toEqual([
+      ["parcial", true],
+      ["analizando", false],
+      ["sin_analisis", true],
+    ]);
+  });
+
   it("asks to analyse again what is older than the saved selection", () => {
     const own = (updatedAt: string, id = "ctx") =>
       analysisList(input({ selection: { id, updatedAt: at(updatedAt) } }));
