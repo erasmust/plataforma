@@ -42,6 +42,15 @@ const unsave = (userId: string, ids: string[]) =>
     [userId, ids],
   );
 
+const visitedAWeekAgo = (userId: string) =>
+  sql(
+    `INSERT INTO mobility.home_visit (user_id, last_seen_at, since_at)
+     VALUES ($1, now() - interval '7 days', NULL)
+     ON CONFLICT (user_id) DO UPDATE
+     SET last_seen_at = excluded.last_seen_at, since_at = NULL`,
+    [userId],
+  );
+
 async function expectNoAxeViolations(page: Page) {
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
@@ -105,7 +114,7 @@ test("beside a saved destination with a result, the unsaved proposal waits in it
 test("on a phone the step and the next date come first, and the whole box opens it", async ({
   page,
 }) => {
-  await openDemo(page);
+  const { userId } = await openDemo(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/estudiante");
   const step = page.locator("main a.bg-primary");
@@ -116,11 +125,28 @@ test("on a phone the step and the next date come first, and the whole box opens 
       .locator(selector)
       .first()
       .evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY);
-  // One screen and a half.
-  expect(await bottomOf("main a.bg-primary")).toBeLessThan(1266);
-  expect(await bottomOf("section[aria-labelledby=plazos] li")).toBeLessThan(
-    1266,
-  );
+  // The button, whole and with room above the bar of the first screen; the
+  // date, in one screen and a half. Without news, and with them.
+  const news = page.locator("details", { hasText: /novedad(es)? desde el/ });
+  for (const items of [0, 3]) {
+    if (items > 0) {
+      await visitedAWeekAgo(userId);
+      await page.reload();
+    }
+    await expect(news).toHaveCount(items > 0 ? 1 : 0);
+    await expect(step).toBeVisible();
+    expect(await bottomOf("main a.bg-primary")).toBeLessThan(660);
+    expect(await bottomOf("section[aria-labelledby=plazos] li")).toBeLessThan(
+      1266,
+    );
+  }
+  // One line that a tap opens.
+  const line = news.locator("summary");
+  await expect(line).toHaveText(/^3 novedades desde el \d+ \w+ \d{4}$/);
+  expect((await line.boundingBox())?.height).toBe(44);
+  await expect(news.getByRole("link")).toHaveCount(0);
+  await line.click();
+  await expect(news.getByRole("link")).toHaveCount(3);
   await expect(
     page.getByRole("button", { name: "Mes siguiente" }),
   ).toBeHidden();
@@ -147,13 +173,7 @@ test("the step opens with the keyboard, and what is new is said and linked", asy
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   const news = page.getByRole("region", { name: /^Desde tu última visita/ });
   await expect(news).toHaveCount(0);
-  await sql(
-    `INSERT INTO mobility.home_visit (user_id, last_seen_at, since_at)
-     VALUES ($1, now() - interval '7 days', NULL)
-     ON CONFLICT (user_id) DO UPDATE
-     SET last_seen_at = excluded.last_seen_at, since_at = NULL`,
-    [userId],
-  );
+  await visitedAWeekAgo(userId);
   await page.goto("/estudiante");
   await expect(news.getByRole("listitem")).toHaveCount(3);
   await expect(
@@ -170,4 +190,33 @@ test("the step opens with the keyboard, and what is new is said and linked", asy
   await expect(
     page.getByRole("dialog", { name: /^Redes I frente a/ }),
   ).toBeVisible();
+});
+
+test("beside Erasmo the dates and the proposal go next to the month", async ({
+  page,
+}) => {
+  await openDemo(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/estudiante");
+  await page.waitForLoadState("networkidle");
+  const box = async (id: string) => {
+    const found = await page
+      .locator(`section[aria-labelledby=${id}]`)
+      .boundingBox();
+    if (!found) throw new Error(`${id} has no box`);
+    return found;
+  };
+  await page.getByRole("button", { name: "Preguntar a Erasmo" }).click();
+  await expect(
+    page.getByRole("complementary", { name: "Erasmo" }),
+  ).toBeVisible();
+  const [hero, month, dates, proposal] = await Promise.all(
+    ["titular", "mes", "plazos", "propuesta"].map(box),
+  );
+  if (!hero || !month || !dates || !proposal) throw new Error("no box");
+  expect(month.x).toBeCloseTo(hero.x, 0);
+  expect(dates.x).toBeGreaterThan(month.x + month.width);
+  expect(proposal.x).toBeCloseTo(dates.x, 0);
+  // No empty half: the proposal starts before the month ends.
+  expect(proposal.y).toBeLessThan(month.y + month.height);
 });
