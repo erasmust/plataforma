@@ -14,6 +14,7 @@ import type {
   HomeDestination,
   HomeDestinationTotals,
   NoFigure,
+  OtherWork,
   StudentHome,
 } from "./types";
 
@@ -176,8 +177,9 @@ export type DestinationCard = DestinationTab & {
 };
 
 export function destinationCards(home: StudentHome): DestinationCard[] {
-  return destinationTabs(home).map((tab, index) => {
+  return destinationTabs(home).flatMap((tab, index) => {
     const d = home.destinations[index] as HomeDestination;
+    if (d.notSaved) return [];
     const finalist = d.finalist === true;
     const total = home.origin?.creditsTotal ?? "0";
     const units = parseExactDecimalUnits(total);
@@ -204,6 +206,79 @@ export function destinationCards(home: StudentHome): DestinationCard[] {
         openShare: Math.min(1 - recommendedShare, share(open)),
       },
     };
+  });
+}
+
+/** What is already done with a destination outside the saved ones, in a word. */
+export type WorkView = {
+  id: string;
+  name: string;
+  state: "version" | "borrador" | "analizado" | "analizando" | "fallido";
+  /** 0 without one. */
+  version: number;
+  href: string;
+};
+
+function workView(work: OtherWork, href: string): WorkView {
+  const status = work.analysis?.status;
+  return {
+    id: work.destinationId,
+    name: work.name,
+    state: work.version
+      ? "version"
+      : work.draftId
+        ? "borrador"
+        : status === "queued" || status === "running"
+          ? "analizando"
+          : status === "failed"
+            ? "fallido"
+            : "analizado",
+    version: work.version ?? 0,
+    href,
+  };
+}
+
+/**
+ * The line «Sin guardar»: a proposal opens in the home; what is only an
+ * analysis, in its own page, because an old link does not bring it back here.
+ */
+export function unsavedWork(home: StudentHome): WorkView[] {
+  return (home.otherWork ?? []).flatMap((work) => {
+    if (work.draftId)
+      return [
+        workView(
+          work,
+          `/estudiante?${new URLSearchParams({ destino: work.destinationId })}`,
+        ),
+      ];
+    return work.analysis
+      ? [workView(work, `/estudiante/analisis/${work.analysis.id}`)]
+      : [];
+  });
+}
+
+/** What is still there while the student has no courses chosen. */
+export function keptWork(home: StudentHome): WorkView[] {
+  const focus = home.destinations.find(
+    (d) => d.institutionId === home.focus.destinationId,
+  );
+  const own: OtherWork[] = focus
+    ? [
+        {
+          destinationId: focus.institutionId,
+          name: focus.name,
+          analysis: focus.analysis,
+          draftId: home.proposal?.blockCount ? home.proposal.draftId : null,
+          version: home.proposal?.versions.at(-1)?.versionNumber ?? null,
+        },
+      ]
+    : [];
+  return [...own, ...(home.otherWork ?? [])].flatMap((work) => {
+    if (work.draftId)
+      return [workView(work, `/estudiante/propuestas/${work.draftId}`)];
+    return work.analysis
+      ? [workView(work, `/estudiante/analisis/${work.analysis.id}`)]
+      : [];
   });
 }
 

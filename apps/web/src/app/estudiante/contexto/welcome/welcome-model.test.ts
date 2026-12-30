@@ -11,6 +11,7 @@ import {
   keepOffered,
   resolveScreen,
   restoreAnswers,
+  resumeScreen,
   stepOfScreen,
   storeAnswers,
   validateWhen,
@@ -154,6 +155,32 @@ describe("welcome model (M6-26)", () => {
     for (const [key, value] of Object.entries(es.StudentWelcome)) {
       expect(containsForbiddenAcademicStatusTerm(value), key).toBe(false);
     }
+  });
+});
+
+describe("coming back to the home halfway through", () => {
+  const answers = {
+    draft: draft({ institutionId: "b", degreeId: "b1" }),
+    confirmedDegreeId: "b1",
+    reached: "cuando" as const,
+  };
+
+  it("goes on where the student was", () => {
+    expect(resumeScreen(null, answers, "universidad")).toBe("cuando");
+  });
+
+  it("respects an address that names a screen, and an empty welcome", () => {
+    expect(resumeScreen("universidad", answers, "universidad")).toBeNull();
+    expect(resumeScreen(null, null, "universidad")).toBeNull();
+    expect(
+      resumeScreen(null, { ...answers, reached: "universidad" }, "universidad"),
+    ).toBeNull();
+  });
+
+  it("never skips an answer that is no longer there", () => {
+    expect(
+      resumeScreen(null, { ...answers, confirmedDegreeId: "" }, "universidad"),
+    ).toBe("titulacion");
   });
 });
 

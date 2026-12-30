@@ -11,6 +11,9 @@ const FOCUS =
 /** A link on its own line: a full touch target on phones. */
 export const TEXT_LINK = `inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover md:pointer-fine:min-h-6 ${FOCUS}`;
 
+/** A link inside a sentence, tall enough to tap. */
+export const INLINE_LINK = `rounded-sm py-1 font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover ${FOCUS}`;
+
 /** The link at the end of a block title: its colour says it is one. */
 export const HEADER_LINK = `inline-flex min-h-11 shrink-0 items-center rounded-sm text-sm font-medium text-accent-text underline-offset-[3px] hover:text-accent-hover hover:underline md:pointer-fine:min-h-6 ${FOCUS}`;
 

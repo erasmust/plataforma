@@ -91,8 +91,18 @@ describe("sinceLastVisit (M6-08)", () => {
       }),
     );
     expect(view?.items).toEqual([
-      { kind: "fallido", destinationId: "lo", destination: "Destino lo" },
-      { kind: "analizado", destinationId: "bo", destination: "Destino bo" },
+      {
+        kind: "fallido",
+        destinationId: "lo",
+        destination: "Destino lo",
+        analysisId: "a-failed",
+      },
+      {
+        kind: "analizado",
+        destinationId: "bo",
+        destination: "Destino bo",
+        analysisId: "a-completed",
+      },
     ]);
   });
 

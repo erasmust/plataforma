@@ -63,3 +63,28 @@ export function pendingCourses(
     ];
   });
 }
+
+/**
+ * Chosen courses that a started proposal leaves out. Without a guide of its
+ * own, or any of the destination, a course has nothing to be joined with yet.
+ */
+export function coursesToJoin(
+  home: Pick<StudentHome, "destinations" | "focus" | "origin" | "proposal">,
+): {
+  ready: number;
+  withoutGuide: number;
+} {
+  const { proposal } = home;
+  if (!proposal || proposal.blockCount === 0)
+    return { ready: 0, withoutGuide: 0 };
+  const left = (home.origin?.courses ?? []).filter(
+    (c) => !isAttended(proposal, c.courseId),
+  );
+  const focus = home.destinations.find(
+    (d) => d.institutionId === home.focus.destinationId,
+  );
+  const ready = focus?.unread
+    ? 0
+    : left.filter((c) => c.editionId !== null).length;
+  return { ready, withoutGuide: left.length - ready };
+}

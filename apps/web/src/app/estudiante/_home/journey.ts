@@ -3,7 +3,7 @@ import type { MobilityPeriod } from "@ea/mobility";
 import { destinationTabs, type TabMetric } from "./destinations";
 import { formatAcademicYear } from "./hero";
 import { planIssue } from "./missing-guides";
-import { pendingCourses } from "./pending";
+import { coursesToJoin, pendingCourses } from "./pending";
 import type { Decimal, NoFigure, StudentHome } from "./types";
 
 /**
@@ -40,6 +40,8 @@ export type Stage = { status: StageStatus; href: string } & (
       version: number | null;
       /** Courses still to decide: a saved version does not close them. */
       pending: number;
+      /** Neither to decide nor in the draft yet. */
+      toJoin: number;
     }
 );
 
@@ -77,6 +79,7 @@ export function journeyStages(home: StudentHome): Stage[] | null {
   const planUnknown = issue === "plan_desconocido";
   const proposal = proposalStage(home);
   const pending = pendingCourses(home).length;
+  const toJoin = coursesToJoin(home).ready;
   const latest = home.destinations.find(
     (d) => d.institutionId === tab.id,
   )?.analysis;
@@ -87,7 +90,7 @@ export function journeyStages(home: StudentHome): Stage[] | null {
     true,
     issue === null,
     analysis === "analizado",
-    proposal.state === "guardada" && pending === 0,
+    proposal.state === "guardada" && pending === 0 && toJoin === 0,
   ];
   const current = done.indexOf(false);
   const status = (index: number): StageStatus =>
@@ -130,6 +133,7 @@ export function journeyStages(home: StudentHome): Stage[] | null {
         : "/estudiante/propuestas",
       ...proposal,
       pending,
+      toJoin,
     },
   ];
 }

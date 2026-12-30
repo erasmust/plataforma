@@ -173,7 +173,11 @@ describe("headlineFor", () => {
           ],
         }),
       ),
-    ).toEqual({ kind: "sin_comparar", destination: "Bolonia" });
+    ).toEqual({
+      kind: "sin_comparar",
+      destination: "Bolonia",
+      outdated: false,
+    });
   });
 
   it("points back to the selection when a choice is outside the plan", () => {

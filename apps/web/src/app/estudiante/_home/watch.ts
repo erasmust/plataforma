@@ -4,10 +4,10 @@ import type { StudentHome } from "./types";
 /** An analysis the home is waiting for (M6-04 polish). */
 export type WatchedAnalysis = { analysisId: string; destination: string };
 
-/** Destinations whose latest analysis is still queued or running. */
+/** Destinations, saved or not, whose latest analysis is still queued or running. */
 export function watchedAnalyses(home: StudentHome): WatchedAnalysis[] {
   return watchedOf(
-    home.destinations.flatMap((d) =>
+    [...home.destinations, ...(home.otherWork ?? [])].flatMap((d) =>
       d.analysis ? [{ ...d.analysis, destination: d.name }] : [],
     ),
   );

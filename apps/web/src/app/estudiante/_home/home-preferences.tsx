@@ -8,6 +8,7 @@ import {
 import { formatAcademicYear } from "./hero";
 import { Icon } from "./icons";
 import type { StudentHome } from "./types";
+import { TEXT_LINK } from "./ui";
 
 const languages = new Intl.ListFormat("es", {
   style: "long",
@@ -42,26 +43,41 @@ export async function HomePreferences({ home }: { home: StudentHome }) {
   const profile = (chunks: ReactNode) => (
     <Choice href={STUDENT_CONTEXT_PATH}>{chunks}</Choice>
   );
+  const when = [
+    t("period", { value: period }),
+    academicYear ? formatAcademicYear(academicYear) : null,
+  ];
   return (
-    <p className="px-1 text-[14.5px] wrap-anywhere leading-[1.75] text-muted-foreground max-sm:leading-[2.05]">
-      {t.rich("sentence", {
-        degree: degreeName ?? "",
-        hasDegree: String(Boolean(degreeName)),
-        courses: home.origin.courses.length,
-        languages: languages
-          .format(home.context.languages)
-          .toLocaleLowerCase("es"),
-        hasLanguages: String(home.context.languages.length > 0),
-        length:
-          period === "S1" || period === "S2" ? "semestre" : String(period),
-        period: t("period", { value: period }).toLocaleLowerCase("es"),
-        year: academicYear ? formatAcademicYear(academicYear) : "",
-        hasYear: String(Boolean(academicYear)),
-        profile,
-        selection: (chunks) => (
-          <Choice href={STUDENT_COURSES_PATH}>{chunks}</Choice>
-        ),
-      })}
-    </p>
+    <>
+      {/* The sentence took five lines on a phone. */}
+      <p className="-my-2 flex flex-wrap gap-x-5 px-1 text-sm @min-[600px]/home:hidden">
+        <Link href={STUDENT_COURSES_PATH} className={TEXT_LINK}>
+          {t("courses", { count: home.origin.courses.length })}
+        </Link>
+        <Link href={STUDENT_CONTEXT_PATH} className={TEXT_LINK}>
+          {when.filter(Boolean).join(" · ")}
+        </Link>
+      </p>
+      <p className="@max-[600px]/home:hidden px-1 text-[14.5px] wrap-anywhere leading-[1.75] text-muted-foreground">
+        {t.rich("sentence", {
+          degree: degreeName ?? "",
+          hasDegree: String(Boolean(degreeName)),
+          courses: home.origin.courses.length,
+          languages: languages
+            .format(home.context.languages)
+            .toLocaleLowerCase("es"),
+          hasLanguages: String(home.context.languages.length > 0),
+          length:
+            period === "S1" || period === "S2" ? "semestre" : String(period),
+          period: t("period", { value: period }).toLocaleLowerCase("es"),
+          year: academicYear ? formatAcademicYear(academicYear) : "",
+          hasYear: String(Boolean(academicYear)),
+          profile,
+          selection: (chunks) => (
+            <Choice href={STUDENT_COURSES_PATH}>{chunks}</Choice>
+          ),
+        })}
+      </p>
+    </>
   );
 }

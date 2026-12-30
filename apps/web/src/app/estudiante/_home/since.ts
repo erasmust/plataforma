@@ -18,6 +18,7 @@ export type SinceItem =
       kind: "analizado" | "fallido";
       destinationId: string;
       destination: string;
+      analysisId: string;
     }
   | {
       kind: "guia_cambiada";
@@ -39,18 +40,32 @@ function after(iso: string | null, since: number): boolean {
   return !Number.isNaN(at) && at > since;
 }
 
-export function sinceLastVisit(home: StudentHome): SinceView | null {
+export function sinceLastVisit(
+  home: StudentHome,
+  max: number = MAX_ITEMS,
+): SinceView | null {
   if (home.state !== "en_marcha" || !home.lastVisitSince) return null;
   const since = Date.parse(home.lastVisitSince);
   if (Number.isNaN(since)) return null;
 
   const items: SinceItem[] = [];
-  for (const d of home.destinations) {
-    const a = d.analysis;
+  const done = [
+    ...home.destinations.map((d) => ({
+      destinationId: d.institutionId,
+      destination: d.name,
+      analysis: d.analysis,
+    })),
+    ...(home.otherWork ?? []).map((d) => ({
+      destinationId: d.destinationId,
+      destination: d.name,
+      analysis: d.analysis,
+    })),
+  ];
+  for (const { analysis: a, ...names } of done) {
     if (!a) continue;
-    const base = { destinationId: d.institutionId, destination: d.name };
+    const base = { ...names, analysisId: a.id };
     if (a.status === "needs_review" && after(a.reviewMarkedAt, since))
-      items.push({ kind: "guia_cambiada", ...base, analysisId: a.id });
+      items.push({ kind: "guia_cambiada", ...base });
     else if (
       (a.status === "completed" || a.status === "needs_review") &&
       after(a.completedAt, since)
@@ -79,6 +94,6 @@ export function sinceLastVisit(home: StudentHome): SinceView | null {
   const order = { guia_cambiada: 0, fallido: 1, analizado: 2, plazo: 3 };
   items.sort((x, y) => order[x.kind] - order[y.kind]);
   return items.length > 0
-    ? { since: home.lastVisitSince, items: items.slice(0, MAX_ITEMS) }
+    ? { since: home.lastVisitSince, items: items.slice(0, max) }
     : null;
 }

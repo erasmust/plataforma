@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { STUDENT_DEADLINES_PATH } from "../shell/navigation";
 import { formatShortDate } from "./dates";
-import { nextStepView } from "./hero";
 import { Icon } from "./icons";
 import { type TodoItem, todoItems } from "./todo";
 import type { StudentHome } from "./types";
@@ -11,15 +11,7 @@ import { BLOCK_TITLE, CARD } from "./ui";
 const ROW =
   "group flex w-full items-center gap-3 rounded-sm py-[11px] leading-[1.35] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-function RowText({
-  title,
-  detail,
-  link = true,
-}: {
-  title: ReactNode;
-  detail: ReactNode;
-  link?: boolean;
-}) {
+function RowText({ title, detail }: { title: ReactNode; detail: ReactNode }) {
   return (
     <>
       <span className="flex min-w-0 flex-1 flex-col">
@@ -30,9 +22,7 @@ function RowText({
           {detail}
         </span>
       </span>
-      {link ? (
-        <Icon name="arrow" className="shrink-0 text-muted-foreground" />
-      ) : null}
+      <Icon name="arrow" className="shrink-0 text-muted-foreground" />
     </>
   );
 }
@@ -44,7 +34,6 @@ async function Todo({ item }: { item: TodoItem }) {
     const text =
       alert.kind === "plazo" ? (
         <RowText
-          link={alert.href !== null}
           title={t("plazoTitle", { label: alert.label })}
           detail={t("plazoBody", {
             days: alert.days,
@@ -53,33 +42,23 @@ async function Todo({ item }: { item: TodoItem }) {
         />
       ) : alert.kind === "guia_cambiada" ? (
         <RowText
-          link={alert.href !== null}
           title={t("guia_cambiadaTitle", { destination: alert.destination })}
           detail={t("guia_cambiadaBody")}
         />
       ) : (
         <RowText
-          link={alert.href !== null}
           title={t("guias_incompletasTitle", {
             destination: alert.destination,
           })}
           detail={t("guias_incompletasBody", { coverage: alert.coverage })}
         />
       );
-    if (alert.href === null)
-      return <div className={ROW.replace("group ", "")}>{text}</div>;
-    return alert.kind === "plazo" ? (
-      <a
-        href={alert.href}
-        target="_blank"
-        rel="noopener noreferrer"
+    // The date opens in the calendar; its source is in «Próximas fechas».
+    return (
+      <Link
+        href={alert.kind === "plazo" ? STUDENT_DEADLINES_PATH : alert.href}
         className={ROW}
       >
-        {text}
-        <span className="sr-only"> {t("externalHint")}</span>
-      </a>
-    ) : (
-      <Link href={alert.href} className={ROW}>
         {text}
       </Link>
     );
@@ -107,37 +86,32 @@ async function Todo({ item }: { item: TodoItem }) {
   );
 }
 
-/** «Te toca» (M6-23): the next step explained and what else is waiting. */
+/** «Te toca» (M6-23): what else is waiting besides the next step above. */
 export async function HomeTodo({ home }: { home: StudentHome }) {
-  const [t, tStep] = await Promise.all([
-    getTranslations("StudentHomeTodo"),
-    getTranslations("StudentHomeNextStep"),
-  ]);
-  const view = nextStepView(home);
+  const t = await getTranslations("StudentHomeTodo");
   const items = todoItems(home);
   return (
     <section
       aria-labelledby="te-toca"
       className={`px-5 pt-[18px] pb-3 ${CARD}`}
     >
-      <h2 id="te-toca" className={`mb-3 ${BLOCK_TITLE}`}>
+      <h2 id="te-toca" className={`mb-1 ${BLOCK_TITLE}`}>
         {t("title")}
       </h2>
-      <div className="mb-1 rounded-[8px] bg-soft p-3.5">
-        <p className="text-xs font-semibold text-accent-text">
-          {tStep("label")}
-        </p>
-        <h3 className="mt-0.5 text-body leading-[1.45] font-semibold wrap-break-word">
-          {tStep(`${view.rule}Title`, view.values)}
-        </h3>
-        <p className="mt-1 text-sm text-pretty text-muted-foreground">
-          {tStep(`${view.rule}Body`, view.values)}
-        </p>
-      </div>
       {items.length > 0 ? (
         <ul className="divide-y">
           {items.map((item) => (
-            <li key={item.key}>
+            <li
+              key={item.key}
+              // On phones the dates are right above, unless it is all there is.
+              className={
+                item.kind === "aviso" &&
+                item.alert.kind === "plazo" &&
+                items.length > 1
+                  ? "@max-[600px]/home:hidden"
+                  : undefined
+              }
+            >
               <Todo item={item} />
             </li>
           ))}

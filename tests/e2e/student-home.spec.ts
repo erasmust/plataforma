@@ -360,12 +360,15 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(stages.nth(2)).not.toContainText("Sin fecha");
     await expect(stages.nth(3)).toContainText("Segundo semestre");
     const todo = page.getByRole("region", { name: "Te toca" });
-    // One next step (M6-29): the button and «Te toca» are about the same
-    // course, which is not repeated below. The deadline keeps its date.
+    // One next step (M6-29), said once and beside its button: it used to be
+    // explained in «Te toca», where nothing could be clicked. That list only
+    // has the rest, and a deadline opens the calendar, not another website.
+    const step = page.getByRole("heading", {
+      name: "Resuelve Redes I en Bolonia (demostración)",
+    });
+    await expect(step).toHaveCount(1);
     await expect(
-      todo.getByRole("heading", {
-        name: "Resuelve Redes I en Bolonia (demostración)",
-      }),
+      page.getByRole("region", { name: /^En Bolonia/ }).filter({ has: step }),
     ).toBeVisible();
     const redes = await balance
       .getByRole("link", { name: /^Redes I/ })
@@ -380,7 +383,7 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
       todo.getByRole("link", {
         name: /^Learning Agreement\s*Vence en \d+ días, \d+ \w+ \d{4}/,
       }),
-    ).toBeVisible();
+    ).toHaveAttribute("href", "/estudiante/plazos");
 
     // Comparing opens with the finalists, and their cards say so (M6-29).
     const saved = page.getByRole("region", { name: "Tus destinos guardados" });
@@ -841,9 +844,13 @@ test.describe("student home with the demo scenario (M6-04, blocks 3 to 5)", () =
     await expect(courses).not.toContainText(
       /Recomendada|Condicional|Sin candidata/,
     );
+    // It says why; the next step below is what asks to analyse again.
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "vuelve a analizar con tus datos de hoy",
+      "el análisis es anterior a tu selección actual",
     );
+    await expect(
+      page.getByRole("heading", { name: /^Vuelve a analizar Bolonia/ }),
+    ).toBeVisible();
     await page
       .getByRole("region", { name: /^Tu semestre en Bolonia/ })
       .getByRole("link", { name: /^Redes I/ })

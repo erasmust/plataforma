@@ -277,6 +277,35 @@ describe("seed:demo (M6-03b)", () => {
     });
   });
 
+  it("keeps the work of destinations that are not saved, only for its owner", async () => {
+    const email = await verifiedAccount();
+    const { userId, destinations } = await seedDemo(email, new Date());
+    const other = await loadUserActorByEmail(await verifiedAccount());
+    await sql().query(
+      "DELETE FROM mobility.destination_interest WHERE user_id = $1",
+      [userId],
+    );
+    const actor = await loadUserActorByEmail(email);
+    const home = await getStudentHome(actor, { unsaved: true });
+    expect(home.state).toBe("en_marcha");
+    expect(home.focus.destinationId).toBe(destinations[0]);
+    expect(home.destinations).toMatchObject([{ notSaved: true }]);
+    expect(home.otherWork?.map((w) => w.name)).toEqual([
+      "Brno (demostración)",
+      "Łódź (demostración)",
+    ]);
+    expect(headlineFor(home)).toMatchObject({ recommended: "18", total: "30" });
+
+    // The menu and Erasmo do not ask for it: for them nothing is saved.
+    expect((await getStudentHome(actor)).state).toBe("sin_destinos");
+    const theirs = await getStudentHome(other, {
+      unsaved: true,
+      destinationId: destinations[0],
+    });
+    expect(theirs.destinations).toEqual([]);
+    expect(theirs.otherWork).toBeUndefined();
+  });
+
   it("refuses an account that already has a context, and remote databases", async () => {
     const email = await verifiedAccount();
     await seedDemo(email, new Date());

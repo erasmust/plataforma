@@ -11,19 +11,19 @@ import {
   offerDeadlines,
   resolveOffer,
 } from "../offer-deadlines";
-import { currentDestination, inSavedOrder } from "../shell/current-destination";
 import {
   courseResult,
   isOutdated,
   withoutDestinationGuides,
 } from "./course-result";
 import { type PlanIssue, planIssue } from "./missing-guides";
-import { type PendingCourse, pendingCourses } from "./pending";
+import { coursesToJoin, type PendingCourse, pendingCourses } from "./pending";
 import type {
   Decimal,
   EvidencePanel,
   HomeAlert,
   HomeDestination,
+  HomeDestinationAnalysis,
   HomeDestinationCourse,
   HomeProposal,
   HomeState,
@@ -32,9 +32,11 @@ import type {
   NextStep,
   NoFigure,
   OriginCourse,
+  OtherWork,
   SourcedDeadline,
   StudentHome,
 } from "./types";
+import { destinationsInStudy, latestAnalysis, latestDraft } from "./work";
 
 export { madridDate };
 
@@ -45,10 +47,14 @@ export type HomeSources = {
     destinationId?: string | null;
     courseId?: string | null;
     remembered?: string | null;
+    /** Also what the student has done with destinations not saved. */
+    unsaved?: boolean;
   };
   context: {
     id: string;
     updatedAt: Date;
+    /** The home university: never one of the destinations. */
+    institutionId?: string;
     institutionName?: string | null;
     degreeName?: string | null;
     academicYear: string | null;
@@ -102,6 +108,7 @@ export type HomeSources = {
   }[];
   drafts: readonly {
     id: string;
+    originInstitutionId?: string;
     destinationInstitutionId: string;
     revision: number;
     title: string;
@@ -151,31 +158,20 @@ function sameSet(left: readonly (string | null)[], right: readonly string[]) {
   return a.size === right.length && right.every((v) => a.has(v));
 }
 
-function latestAnalysis(
-  analyses: readonly Analysis[],
-  destinationId: string,
-): Analysis | null {
-  let best: Analysis | null = null;
-  for (const item of analyses) {
-    if (item.destinationInstitutionId !== destinationId) continue;
-    if (
-      !best ||
-      item.createdAt > best.createdAt ||
-      (item.createdAt.getTime() === best.createdAt.getTime() &&
-        item.id > best.id)
-    ) {
-      best = item;
-    }
-  }
-  return best;
-}
-
 function isReadable(analysis: Analysis | null): analysis is Analysis {
   return (
     analysis !== null &&
     (analysis.status === "completed" || analysis.status === "needs_review")
   );
 }
+
+const analysisView = (analysis: Analysis): HomeDestinationAnalysis => ({
+  id: analysis.id,
+  status: analysis.status,
+  isPartial: analysis.isPartial,
+  completedAt: analysis.completedAt?.toISOString() ?? null,
+  reviewMarkedAt: analysis.reviewMarkedAt?.toISOString() ?? null,
+});
 
 /** Every deadline of the destinations in study, past ones included. */
 function callDeadlines(
@@ -247,11 +243,12 @@ function proposalFor(
   drafts: HomeSources["drafts"],
   versions: HomeSources["versions"],
   destinationId: string,
-  courseOf: (editionId: string) => string | undefined,
+  courseOf: (
+    item: ProposalBlock["originItems"][number],
+    originInstitutionId: string | undefined,
+  ) => string | undefined,
 ): (HomeProposal & { blocks: readonly ProposalBlock[] }) | null {
-  const draft = [...drafts]
-    .filter((d) => d.destinationInstitutionId === destinationId)
-    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+  const draft = latestDraft(drafts, destinationId);
   if (!draft) return null;
   const own = versions
     .filter((v) => v.draftId === draft.id)
@@ -267,9 +264,7 @@ function proposalFor(
       ...new Set(
         draft.blocks
           .flatMap((b) => b.originItems)
-          .map(
-            (i) => i.courseId ?? (i.editionId ? courseOf(i.editionId) : null),
-          )
+          .map((i) => courseOf(i, draft.originInstitutionId))
           .filter((id): id is string => !!id),
       ),
     ],
@@ -356,7 +351,20 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     originByCourse.get(courseId)?.creditsValue ?? null;
 
   // --- destinations in study, by priority then date added
-  const interests = inSavedOrder(sources.interests);
+  const study = destinationsInStudy({
+    asked: sources.query.destinationId,
+    remembered: sources.query.remembered,
+    unsaved: sources.query.unsaved ?? false,
+    origin: context?.institutionId ?? null,
+    interests: sources.interests,
+    analyses: sources.analyses,
+    drafts: sources.drafts,
+    versions: sources.versions,
+  });
+  const interests = study.followed;
+  const savedIds = new Set(
+    sources.interests.map((i) => i.destinationInstitutionId),
+  );
   const institutionById = new Map(sources.institutions.map((i) => [i.id, i]));
   const screeningById = new Map(
     sources.screening.map((s) => [s.destinationInstitutionId, s]),
@@ -450,31 +458,35 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
       ...(repeatable ? { repeatable } : {}),
       analysis: analysis
         ? {
-            id: analysis.id,
-            status: analysis.status,
-            isPartial: analysis.isPartial,
-            completedAt: analysis.completedAt?.toISOString() ?? null,
-            reviewMarkedAt: analysis.reviewMarkedAt?.toISOString() ?? null,
+            ...analysisView(analysis),
+            ...(context && isOutdated(analysis, context)
+              ? { outdated: true }
+              : {}),
           }
         : null,
       totals,
       ...(isFinalist(interest) ? { finalist: true } : {}),
+      ...(savedIds.has(id) ? {} : { notSaved: true }),
     };
   });
 
   // --- focus
-  const interestIds = new Set(interests.map((i) => i.destinationInstitutionId));
-  const focusDestination =
-    sources.query.destinationId && interestIds.has(sources.query.destinationId)
-      ? sources.query.destinationId
-      : currentDestination({
-          remembered: sources.query.remembered,
-          saved: interests.map((i) => i.destinationInstitutionId),
-          latest: (id) => latest.get(id),
-        });
+  const focusDestination = study.focus;
   const focusAnalysis = focusDestination
     ? (latest.get(focusDestination) ?? null)
     : null;
+  const courseOfItem: Parameters<typeof proposalFor>[3] = (item, origin) => {
+    if (item.courseId) return item.courseId;
+    if (item.editionId) return editionById.get(item.editionId)?.courseId;
+    // Written by hand. Codes only say the same within one university.
+    if (origin !== undefined && origin !== context?.institutionId)
+      return undefined;
+    const code = item.code?.trim().toLowerCase();
+    return code
+      ? originCourses.find((c) => c.code.trim().toLowerCase() === code)
+          ?.courseId
+      : undefined;
+  };
   const draftByDestination = new Map(
     interests.map((i) => [
       i.destinationInstitutionId,
@@ -482,7 +494,7 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
         sources.drafts,
         sources.versions,
         i.destinationInstitutionId,
-        (id) => editionById.get(id)?.courseId,
+        courseOfItem,
       ),
     ]),
   );
@@ -750,6 +762,12 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     focusRepeatable: focus?.repeatable ?? false,
     originGuidesMissing,
     focusUnread: focus?.unread ?? false,
+    toJoin: coursesToJoin({
+      destinations,
+      focus: { destinationId: focusDestination, courseId: focusCourse },
+      origin,
+      proposal: focusProposal,
+    }),
     planIssue: planIssue(originCourses),
     pending: pendingCourses({
       destinations,
@@ -759,6 +777,27 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
       proposal: focusProposal,
     }),
     focusProposal,
+  });
+
+  const otherWork = study.others.flatMap((id): OtherWork[] => {
+    const name = institutionById.get(id)?.name;
+    if (!name) return [];
+    const analysis = latestAnalysis(sources.analyses, id);
+    const proposal = proposalFor(
+      sources.drafts,
+      sources.versions,
+      id,
+      courseOfItem,
+    );
+    return [
+      {
+        destinationId: id,
+        name,
+        analysis: analysis ? analysisView(analysis) : null,
+        draftId: proposal && proposal.blockCount > 0 ? proposal.draftId : null,
+        version: proposal?.versions.at(-1)?.versionNumber ?? null,
+      },
+    ];
   });
 
   return {
@@ -781,12 +820,14 @@ export function buildStudentHome(sources: HomeSources): StudentHome {
     alerts: alerts.slice(0, MAX_ALERTS),
     destinations,
     focus: { destinationId: focusDestination, courseId: focusCourse },
+    ...(study.reason ? { focusReason: study.reason } : {}),
+    ...(otherWork.length > 0 ? { otherWork } : {}),
     matrix,
     evidence,
     savedVersions: sources.versions.flatMap((v) => {
       const draft = sources.drafts.find((d) => d.id === v.draftId);
       return draft &&
-        sources.interests.some(
+        interests.some(
           (i) => i.destinationInstitutionId === draft.destinationInstitutionId,
         )
         ? [
@@ -891,6 +932,8 @@ export function decideNextStep(input: {
   /** It had no guide of the destination either: there is nothing to join. */
   focusUnread: boolean;
   planIssue: PlanIssue | null;
+  /** Chosen courses the draft leaves out, with and without a guide today. */
+  toJoin: { ready: number; withoutGuide: number };
   pending: readonly PendingCourse[];
   focusProposal: HomeProposal | null;
 }): NextStep {
@@ -930,6 +973,11 @@ export function decideNextStep(input: {
       rule: "repetir_analisis",
       destinationId,
       analysisId: input.focusAnalysis.id,
+      ...(input.focusOutdated
+        ? { why: "anterior" as const }
+        : input.focusRepeatable
+          ? { why: "guias" as const }
+          : {}),
     };
 
   const course =
@@ -959,11 +1007,26 @@ export function decideNextStep(input: {
       destinationId,
       draftId: input.focusProposal.draftId,
     };
+  // Saved, but not whole: it cannot be called up to date.
+  if (input.toJoin.ready > 0)
+    return {
+      rule: "unir_asignaturas",
+      destinationId,
+      count: input.toJoin.ready,
+    };
+  const last = input.focusProposal.versions.at(-1);
+  const { completedAt } = input.focusAnalysis;
   return (
     analysisStep(others) ?? {
       rule: "propuesta_al_dia",
       destinationId,
       draftId: input.focusProposal.draftId,
+      ...(input.toJoin.withoutGuide > 0
+        ? { withoutGuide: input.toJoin.withoutGuide }
+        : {}),
+      ...(last && completedAt && new Date(last.createdAt) < completedAt
+        ? { older: true as const }
+        : {}),
     }
   );
 }

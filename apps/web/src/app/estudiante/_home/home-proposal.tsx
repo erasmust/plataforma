@@ -109,7 +109,9 @@ async function ProposalCard({ view }: { view: ProposalView }) {
       ) : (
         <>
           <Versions view={view} />
-          <p className="text-sm text-pretty text-muted-foreground">
+          <p
+            className={`text-sm text-pretty text-muted-foreground ${view.empty ? "" : "@max-[600px]/home:hidden"}`}
+          >
             {view.empty ? t("empty") : t("immutable")}
           </p>
           <div className="mt-auto flex flex-wrap items-start gap-2 pt-1 max-md:[&_button]:min-h-11">
