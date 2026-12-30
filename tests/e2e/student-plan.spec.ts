@@ -172,6 +172,23 @@ test.describe("study plan (M6-25)", () => {
     await expect(page).toHaveURL(/\/estudiante\/propuestas\/[0-9a-f-]{36}$/);
   });
 
+  test("a free course joined from the list is stored", async ({ page }) => {
+    await openPlan(page);
+    await aside(page).getByText("Unir con otra", { exact: true }).click();
+    await aside(page)
+      .getByRole("searchbox", { name: "Buscar por nombre o código" })
+      .fill("reti");
+    const course = aside(page)
+      .getByRole("listitem")
+      .getByRole("button", { name: /^Reti di Calcolatori/ });
+    await expect(course).not.toContainText("Ya está en otra unión");
+    await course.click();
+    await expect(status(page).getByText("Unida: Redes I")).toBeVisible();
+    await expect(total(page)).toHaveText("24 de 30 ECTS");
+    await page.reload();
+    await expect(total(page)).toHaveText("24 de 30 ECTS");
+  });
+
   test("without seeing the ribbons nor using a mouse, a change says what it joined and keeps the place", async ({
     page,
   }) => {

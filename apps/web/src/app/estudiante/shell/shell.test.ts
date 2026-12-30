@@ -97,6 +97,8 @@ describe("student navigation", () => {
       undefined,
     ]);
     expect(current("/estudiante/plan")[2]).toBe("true");
+    // Below the semester and without an entry of its own.
+    expect(current("/estudiante/plan/imprevistos")[2]).toBe("page");
     expect(current("/estudiante/asignaturas")[2]).toBe("true");
     expect(current("/estudiante/propuestas/abc")).toEqual([
       undefined,
@@ -151,6 +153,8 @@ describe("student navigation", () => {
     expect(isWideStudentPage("/estudiante/asignaturas")).toBe(true);
     expect(isWideStudentPage("/estudiante/plan")).toBe(true);
     expect(isEdgeToEdgePage("/estudiante/plan")).toBe(true);
+    expect(isWideStudentPage("/estudiante/plan/imprevistos")).toBe(true);
+    expect(isEdgeToEdgePage("/estudiante/plan/imprevistos")).toBe(true);
     expect(isEdgeToEdgePage("/estudiante/asignaturas")).toBe(false);
     expect(isWideStudentPage("/estudiante/analisis/abc")).toBe(true);
     expect(isWideStudentPage("/estudiante/analisis/abc/")).toBe(true);

@@ -9,6 +9,9 @@ import { normalizeSearchText } from "../../asignaturas/courses-model";
 import { itemKey } from "./join";
 import { usePlan } from "./plan-actions";
 
+/** A course to join, with the languages of its guide already in Spanish. */
+export type HandCourse = ProposalBlockItem & { languages: string };
+
 const SHOWN = 8;
 const OPEN_EVENT = "plan:join-by-hand";
 let openOnRender = false;
@@ -26,16 +29,22 @@ export function requestJoinByHand(selected: boolean) {
 export function JoinByHand({
   originKey,
   courses,
+  stay,
   used,
   joined,
+  whole,
   taken,
 }: {
   originKey: string;
-  courses: readonly ProposalBlockItem[];
+  courses: readonly HandCourse[];
+  /** Semester of the stay: what is taught in the other one goes last. */
+  stay: string | null;
   /** Already joined to this course. */
   used: readonly string[];
   /** It has a block, which changes if another course is added. */
   joined: boolean;
+  /** A sourced rule says that a match counts whole or not at all. */
+  whole: boolean;
   /** In another block: joining it merges both. */
   taken: readonly string[];
 }) {
@@ -70,8 +79,12 @@ export function JoinByHand({
     return words.every((word) => text.includes(word));
   });
   const busy = (c: ProposalBlockItem) => taken.includes(itemKey(c));
-  // What is free comes first.
-  const found = [...matches.filter((c) => !busy(c)), ...matches.filter(busy)];
+  const away = (c: ProposalBlockItem) =>
+    (stay === "S1" && c.period === "S2") ||
+    (stay === "S2" && c.period === "S1");
+  // What is free and is taught during the stay comes first.
+  const rank = (c: HandCourse) => (busy(c) ? 2 : 0) + (away(c) ? 1 : 0);
+  const found = matches.toSorted((a, b) => rank(a) - rank(b));
 
   return (
     <details
@@ -89,7 +102,9 @@ export function JoinByHand({
       </summary>
       <div className="flex flex-col gap-2 pb-3">
         <p className="text-sm text-pretty text-muted-foreground">
-          {t(joined ? "addByHandNote" : "joinByHandNote")}
+          {joined
+            ? t("addByHandNote", { whole: String(whole) })
+            : t("joinByHandNote")}
         </p>
         <label htmlFor={id} className="sr-only">
           {t("searchCourse")}
@@ -110,7 +125,8 @@ export function JoinByHand({
           })}
         </p>
         <ul className="flex flex-col">
-          {found.slice(0, SHOWN).map((course) => (
+          {/* The draft stores the course alone: it refuses anything else. */}
+          {found.slice(0, SHOWN).map(({ languages, ...course }) => (
             <li key={itemKey(course)}>
               <button
                 type="button"
@@ -128,6 +144,11 @@ export function JoinByHand({
                       system: course.creditsSystem,
                       code: course.code,
                     })}
+                    <span className="block">
+                      {t("period", { value: course.period })},{" "}
+                      {languages || t("languageUnknown")}
+                      {away(course) ? `. ${t("otherSemester")}` : null}
+                    </span>
                     {busy(course) ? (
                       <span className="block">{t("courseTaken")}</span>
                     ) : null}

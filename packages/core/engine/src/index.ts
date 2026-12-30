@@ -151,9 +151,46 @@ export {
   evaluatePeriodCompatibility,
 } from "./compatibility.ts";
 export {
+  type Balance,
+  type BalanceRule,
+  type CourseFallback,
+  type EvaluatedBlock,
+  type FallbackAlternative,
+  type FallbackDiscard,
+  type FallbackDoubt,
+  type FallbackLevel,
+  type FallbackStrength,
+  type MinimumLoad,
+  readSubjects,
+  type SemesterBlock,
+  type SemesterCourse,
+  type SemesterFallback,
+  type SemesterFallbackInput,
+  type SemesterResilience,
+  type SharedWord,
+  semesterFallback,
+  semesterResilience,
+  subjectReader,
+  type Totals,
+} from "./course-fallback.ts";
+export {
   computeGuideCoverage,
   selectCurrentEditionsPerCourse,
 } from "./coverage.ts";
+export {
+  type BalanceBlock,
+  type BalanceChange,
+  type BalanceDoubt,
+  type BalanceProposal,
+  type BalanceProposals,
+  type BlockSplit,
+  balanceProposals,
+  type CreditBalanceInput,
+  type SemesterTotals,
+  type SubjectReader,
+  semesterTotals,
+  splitBlock,
+} from "./credit-balance.ts";
 export {
   DEFAULT_EMBEDDING_SCHEMA_VERSION,
   type IndexEditionEmbeddingOptions,

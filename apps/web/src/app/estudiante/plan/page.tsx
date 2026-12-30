@@ -8,6 +8,8 @@ import { pageAddress } from "../../../lib/return-path";
 import { HomeAnalysisWatcher } from "../_home/home-watcher";
 import { PAGE } from "../comparar/_explorer/page-class";
 import { RememberDestination } from "../shell/remember-destination";
+import { OPTIONS_PARAM } from "./_plan/join";
+import { loadBalance } from "./_plan/load-balance";
 import { loadPlan, PLAN_PATH } from "./_plan/load-plan";
 import { PlanScreen } from "./_plan/plan-screen";
 
@@ -20,6 +22,7 @@ type PlanPageProps = {
   searchParams: Promise<{
     destino?: string | string[];
     asignatura?: string | string[];
+    [OPTIONS_PARAM]?: string | string[];
   }>;
 };
 
@@ -63,7 +66,7 @@ async function Plan({
   actor: Awaited<ReturnType<typeof requireAccess>>;
   searchParams: PlanPageProps["searchParams"];
 }) {
-  const { destino, asignatura } = await searchParams;
+  const { destino, asignatura, [OPTIONS_PARAM]: options } = await searchParams;
   const plan = await loadPlan(actor, {
     destination: typeof destino === "string" ? destino : null,
     course: typeof asignatura === "string" ? asignatura : null,
@@ -93,6 +96,8 @@ async function Plan({
     <>
       <PlanScreen
         plan={plan}
+        balance={await loadBalance(plan)}
+        showOptions={options === "1"}
         defaultTitle={tp("defaultTitle", {
           destination: plan.destination.name,
         })}

@@ -6,12 +6,21 @@ import { Button } from "../../../../components/ui/button";
 import { formatCredits } from "../../_home/hero";
 import { joinCourses, StatusDot } from "../../analisis/_motor/motor-header";
 import { ReanalyzeButton } from "../../analisis/_motor/reanalyze-button";
+import { languageNames } from "../../languages";
 import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
-import { safeSourceHref } from "../../propuestas/proposal-ui";
+import { safeSourceHref, TEXT_ACTION } from "../../propuestas/proposal-ui";
+import { fallbackHref } from "../imprevistos/_fallback/href";
+import { WholeMatch } from "./balance";
 import { itemKey, PLAN_COURSE_ID } from "./join";
 import { JoinByHand } from "./join-by-hand";
+import type { LoadedBalance } from "./load-balance";
 import type { LoadedPlan } from "./load-plan";
-import type { LooseReason, PlanCourse, PlanOrigin } from "./plan";
+import type {
+  LooseReason,
+  PlanCourse,
+  PlanDestination,
+  PlanOrigin,
+} from "./plan";
 import { JoinButton, RemoveButton } from "./plan-actions";
 
 const QUOTES = 6;
@@ -36,7 +45,13 @@ const analysisHref = (analysisId: string, bloque: string) =>
   `/estudiante/analisis/${analysisId}?${new URLSearchParams({ bloque })}`;
 
 /** The selected course, explained: what joins it or what could. */
-export async function PlanAside({ plan }: { plan: LoadedPlan }) {
+export async function PlanAside({
+  plan,
+  balance,
+}: {
+  plan: LoadedPlan;
+  balance: LoadedBalance;
+}) {
   const t = await getTranslations("StudentPlan");
   const { view, analysis, destination } = plan;
   const course = view.origins.find((o) => o.selected);
@@ -71,8 +86,10 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
       {block ? (
         <Joined
           block={block}
+          whole={<WholeMatch block={block} balance={balance} />}
           course={course}
           courses={view.destinations.filter((d) => d.blockId === block.id)}
+          destinationId={destination.id}
           doubts={(plan.draft?.doubts ?? []).filter(
             (d) => d.blockId === block.id && !d.resolved,
           )}
@@ -159,9 +176,14 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
           <JoinByHand
             key={course.key}
             originKey={course.key}
-            courses={plan.destinationEditions.map(itemFromCurrentEdition)}
+            courses={plan.destinationEditions.map((edition) => ({
+              ...itemFromCurrentEdition(edition),
+              languages: languageNames(edition.languages),
+            }))}
+            stay={plan.draft?.period ?? plan.context.period}
             used={(block?.destinationItems ?? []).map(itemKey)}
             joined={block !== null}
+            whole={balance.note !== null}
             taken={view.destinations
               .filter((d) => d.blockId !== null && d.blockId !== block?.id)
               .map((d) => d.key)}
@@ -194,7 +216,7 @@ async function CourseFacts({ course }: { course: PlanCourse }) {
       {[
         `${formatCredits(course.credits)} ${course.system}`,
         course.languages?.length
-          ? course.languages.join(", ").toLocaleLowerCase("es")
+          ? languageNames(course.languages)
           : t("languageUnknown"),
         t("period", { value: course.period }),
       ].join(", ")}
@@ -204,15 +226,20 @@ async function CourseFacts({ course }: { course: PlanCourse }) {
 
 async function Joined({
   block,
+  whole,
   course,
   courses,
+  destinationId,
   doubts,
   guides,
   outdated,
 }: {
   block: ProposalBlock;
+  /** What it means that it has several courses. */
+  whole: ReactNode;
   course: PlanOrigin;
-  courses: PlanCourse[];
+  courses: PlanDestination[];
+  destinationId: string;
   doubts: { id: string; text: string }[];
   guides: string | null;
   outdated: {
@@ -250,6 +277,7 @@ async function Joined({
             )}
         {course.outside ? ` ${t("outsideNote")}` : null}
       </p>
+      {whole}
       {outdated?.action ? (
         <div className="mt-3.5 flex flex-wrap gap-2">{outdated.action}</div>
       ) : null}
@@ -258,6 +286,14 @@ async function Joined({
           <li key={c.key} className="flex flex-col py-2.5">
             <span className="font-semibold wrap-break-word">{c.title}</span>
             <CourseFacts course={c} />
+            {c.ambiguous ? null : (
+              <Link
+                href={fallbackHref(destinationId, c.key)}
+                className={`${TEXT_ACTION} self-start`}
+              >
+                {t("fallbackCourse", { course: c.title })}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

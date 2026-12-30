@@ -6,8 +6,11 @@ import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { BlockList } from "../../analisis/_motor/block-list-keys";
 import { Option } from "../../analisis/_motor/motor-header";
 import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
+import { TEXT_ACTION } from "../../propuestas/proposal-ui";
 import { SentencePart } from "../../shell/sentence-part";
-import { STATUS_BAR } from "./join";
+import { fallbackHref } from "../imprevistos/_fallback/href";
+import { BalanceStrip } from "./balance";
+import type { LoadedBalance } from "./load-balance";
 import type { LoadedPlan } from "./load-plan";
 import { creditsUnknownReason } from "./plan";
 import { JoinButton, PlanActions } from "./plan-actions";
@@ -25,9 +28,13 @@ const PARTS = [
 /** «Tu semestre en …»: the table, what it adds up to and why. */
 export async function PlanScreen({
   plan,
+  balance,
+  showOptions,
   defaultTitle,
 }: {
   plan: LoadedPlan;
+  balance: LoadedBalance;
+  showOptions: boolean;
   defaultTitle: string;
 }) {
   const t = await getTranslations("StudentPlan");
@@ -64,6 +71,7 @@ export async function PlanScreen({
       selected={view.origins.find((o) => o.selected)?.key ?? null}
       origins={plan.originEditions.map(itemFromCurrentEdition)}
       destinations={plan.destinationEditions.map(itemFromCurrentEdition)}
+      whole={balance.note !== null}
     >
       <div className="@container/page">
         <div className="min-h-[calc(100dvh-52px)] bg-surface @min-[980px]/page:grid @min-[980px]/page:grid-cols-[minmax(0,1fr)_372px] lg:min-h-dvh">
@@ -152,20 +160,8 @@ export async function PlanScreen({
                 )}
               </p>
             </header>
-            <div
-              aria-hidden="true"
-              className="mt-[18px] grid auto-cols-fr grid-flow-col gap-1"
-            >
-              {view.origins
-                .filter((o) => !o.outside && !o.otherEdition)
-                .map((o) => (
-                  <span
-                    key={o.key}
-                    className={`h-[7px] rounded-[2px] ${o.status ? STATUS_BAR[o.status] : "bg-stone"}`}
-                  />
-                ))}
-            </div>
-            <div className="flex flex-1 flex-col pt-6">
+            <BalanceStrip balance={balance} showOptions={showOptions} />
+            <div className="flex flex-1 flex-col pt-4">
               <PlanTable
                 view={view}
                 origin={plan.originName}
@@ -177,20 +173,20 @@ export async function PlanScreen({
                 {[
                   t("left", { count: view.loose }),
                   open > 0 ? t("open", { count: open }) : null,
-                  view.destinationCredits === "repetida"
-                    ? t("destinationRepeated")
-                    : view.destinationCredits
-                      ? t("destinationSum", {
-                          credits: formatCredits(
-                            view.destinationCredits.amount,
-                          ),
-                          system: view.destinationCredits.system,
-                        })
-                      : null,
                 ]
                   .filter(Boolean)
                   .join(" ")}
               </p>
+              {(draft?.blocks ?? []).some(
+                (b) => b.destinationItems.length > 0,
+              ) ? (
+                <Link
+                  href={fallbackHref(destination.id)}
+                  className={TEXT_ACTION}
+                >
+                  {t("fallback")}
+                </Link>
+              ) : null}
               {view.completion.length > 0 ? (
                 <JoinButton
                   blockIds={view.completion}
@@ -212,7 +208,7 @@ export async function PlanScreen({
               ) : null}
             </footer>
           </div>
-          <PlanAside plan={plan} />
+          <PlanAside plan={plan} balance={balance} />
         </div>
       </div>
     </PlanActions>

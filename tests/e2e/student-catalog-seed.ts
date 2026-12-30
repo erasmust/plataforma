@@ -60,6 +60,9 @@ export async function seedPublishedCourse(
     code: string;
     title: string;
     credits?: string;
+    period?: "S1" | "S2";
+    language?: string;
+    contents?: string;
   },
 ) {
   const source = await registerSource({
@@ -84,8 +87,8 @@ export async function seedPublishedCourse(
   );
   const bytes = Buffer.from(
     `<h1>${input.title}</h1><p>Code: ${input.code}</p><p>Credits: ${input.credits ?? "6 ECTS"}</p>
-     <p>Period: S1</p><p>Language: Español</p>
-     <p id="contents">Contenidos sintéticos.</p><p id="outcomes">Resultados sintéticos.</p>`,
+     <p>Period: ${input.period ?? "S1"}</p><p>Language: ${input.language ?? "Español"}</p>
+     <p id="contents">${input.contents ?? "Contenidos sintéticos."}</p><p id="outcomes">Resultados sintéticos.</p>`,
   );
   const extracted = await extractCapture({
     captureId,
@@ -116,7 +119,7 @@ export async function seedPublishedCourse(
       academicYear: "2026-27",
       extractionId: extracted.extraction.id,
       fieldFragmentRefs: refs,
-      periodNormalized: "S1",
+      periodNormalized: input.period ?? "S1",
     },
     ACTOR_TEAM,
   );

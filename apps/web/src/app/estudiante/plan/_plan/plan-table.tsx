@@ -10,6 +10,7 @@ import {
 } from "react";
 import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
+import { languageNames } from "../../languages";
 import { STATUS_BAR } from "./join";
 import { requestJoinByHand } from "./join-by-hand";
 import type { PlanCopy, PlanDestination, PlanOrigin, PlanView } from "./plan";
@@ -144,7 +145,7 @@ export function PlanTable({
       `${formatCredits(d.credits)} ${d.system}`,
       d.languages === null || d.languages.length === 0
         ? t("languageUnknown")
-        : d.languages.join(", ").toLocaleLowerCase("es"),
+        : languageNames(d.languages),
       d.copy ? copyFacts(d.copy, t) : null,
     ]
       .filter(Boolean)
