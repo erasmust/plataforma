@@ -55,13 +55,50 @@ describe("destinations a student can ask for", () => {
 
   it("says that a country is missing instead of hiding it", () => {
     const blank = destinationChoices(base).groups[0]?.options.at(-1);
-    expect(blank).toEqual({ id: "blank", name: "blank", countryKnown: false });
+    expect(blank).toEqual({
+      id: "blank",
+      name: "blank",
+      countryKnown: false,
+      sameCountry: false,
+    });
     const unknown = destinationChoices({
       ...base,
       origin: { id: "home", country: "" },
     });
     expect(ids(unknown).others).toEqual(["near", "bergen", "milan", "blank"]);
     expect(unknown).toMatchObject({ originUnknown: true, leftOut: null });
+  });
+
+  it("shows a saved one of the same country, and what it lacks", () => {
+    const choices = destinationChoices({ ...base, saved: ["near", "milan"] });
+    expect(ids(choices)).toEqual({
+      saved: ["near", "milan"],
+      others: ["bergen", "blank"],
+    });
+    expect(choices.groups[0]?.options.map((o) => o.sameCountry)).toEqual([
+      true,
+      false,
+    ]);
+    // With an offer it lacks nothing.
+    const offered = destinationChoices({
+      ...base,
+      saved: ["near"],
+      offered: new Set(["near"]),
+    });
+    expect(offered.groups[0]?.options[0]?.sameCountry).toBe(false);
+  });
+
+  it("does not say that none is shown when one is", () => {
+    const institutions = [...base.institutions, at("far", "Spain")];
+    const of = (over: object) =>
+      destinationChoices({ ...base, institutions, ...over });
+    expect(of({})).toMatchObject({ leftOut: "ES", someShown: false });
+    for (const over of [
+      { offered: new Set(["near"]) },
+      { saved: ["near"] },
+      { keep: "near" },
+    ])
+      expect(of(over)).toMatchObject({ leftOut: "ES", someShown: true });
   });
 
   it("believes an agreement over the country", () => {
@@ -83,7 +120,7 @@ describe("destinations a student can ask for", () => {
           taken: ["bergen"],
         }),
       ),
-    ).toEqual({ saved: ["milan"], others: ["blank"] });
+    ).toEqual({ saved: ["milan", "near"], others: ["blank"] });
   });
 
   it("keeps the one of an analysis they already have", () => {

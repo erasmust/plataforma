@@ -3,8 +3,9 @@ import { normalizeText } from "./shell/commands";
 /**
  * Which universities can be a destination for this student, in the order they
  * are offered. A stay abroad is in another country, so those of the student's
- * own are left out, unless an agreement of their university leads there. It
- * all comes from the registry: what is not known is said and never hidden.
+ * own are left out, unless an agreement of their university leads there or
+ * the student has saved one: that one stays, with what it lacks. It all comes
+ * from the registry: what is not known is said and never hidden.
  */
 
 export type DestinationOption = {
@@ -12,6 +13,8 @@ export type DestinationOption = {
   name: string;
   /** Without a country nothing says whether it is abroad. */
   countryKnown: boolean;
+  /** In the country of the student, and no known offer leads there. */
+  sameCountry: boolean;
 };
 
 export type DestinationGroup = {
@@ -23,6 +26,8 @@ export type DestinationChoices = {
   groups: DestinationGroup[];
   /** Country whose universities have been left out. */
   leftOut: string | null;
+  /** Some of that country are there all the same: offered or saved. */
+  someShown: boolean;
   /** The country of the student's university is not in the registry. */
   originUnknown: boolean;
 };
@@ -82,12 +87,16 @@ export function destinationChoices({
 }): DestinationChoices {
   const home = countryKey(origin?.country);
   const gone = new Set(taken);
+  const order = new Map([...new Set(saved)].map((id, at) => [id, at]));
   let leftOut: string | null = null;
+  let someShown = false;
   const possible = institutions.filter((i) => {
     if (i.id === origin?.id || gone.has(i.id)) return false;
-    if (!home || countryKey(i.country) !== home || offered.has(i.id))
+    if (!home || countryKey(i.country) !== home) return true;
+    if (offered.has(i.id) || i.id === keep || order.has(i.id)) {
+      someShown = true;
       return true;
-    if (i.id === keep) return true;
+    }
     leftOut = origin?.country ?? null;
     return false;
   });
@@ -95,8 +104,9 @@ export function destinationChoices({
     id: i.id,
     name: i.name,
     countryKnown: countryKey(i.country) !== null,
+    sameCountry:
+      home !== null && countryKey(i.country) === home && !offered.has(i.id),
   });
-  const order = new Map([...new Set(saved)].map((id, at) => [id, at]));
   const rest = possible.filter((i) => !order.has(i.id));
   const groups: DestinationGroup[] = [
     {
@@ -118,6 +128,7 @@ export function destinationChoices({
   return {
     groups: groups.filter((g) => g.options.length > 0),
     leftOut,
+    someShown,
     originUnknown: origin !== null && home === null,
   };
 }
