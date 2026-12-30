@@ -1,5 +1,4 @@
-import type { FactBase } from "./model.ts";
-import { scopeKind } from "./model.ts";
+import { allFiles, type FactBase, scopeKind } from "./model.ts";
 import {
   type QuestionKey,
   questionSpec,
@@ -37,6 +36,8 @@ export type Coverage = {
     reason: "pending" | "expired";
     serves: number;
   }[];
+  /** What only a person can open, by address or by reference. */
+  byHand: { scope: string; id: string; where: string }[];
   expiring: { scope: string; id: string; on: string; expired: boolean }[];
 };
 
@@ -52,8 +53,12 @@ export function coverageOf(
   const parents = new Set(
     Object.values(base.places).map((place) => place.parent),
   );
+  // The country estimates bring countries where nobody goes yet.
+  const own = new Set(base.files.map(({ scope }) => scope));
   const targets = scopes.filter(
     (scope) =>
+      (scopeKind(scope) !== "country" || own.has(scope)) &&
+      scopeKind(scope) !== "region" &&
       !["eu", "home", "origin"].includes(scopeKind(scope)) &&
       !parents.has(scope),
   );
@@ -113,9 +118,10 @@ export function coverageOf(
             const answers = item?.answers.filter(
               (answer) => answer.question === question,
             );
-            if (answers?.some((answer) => answer.basis === "published"))
-              return "published";
-            if (answers?.length) return "estimated";
+            const has = (basis: string) =>
+              answers?.some((answer) => answer.basis === basis);
+            if (has("published")) return "published";
+            if (has("estimate")) return "estimated";
             return item?.gaps.find((gap) => gap.question === question)
               ?.reason === "not_found"
               ? "notFound"
@@ -126,7 +132,11 @@ export function coverageOf(
           ).find((state) => states.includes(state));
           if (worst && worst !== "missing") count[worst]++;
           for (const gap of both.flatMap((item) => item?.gaps ?? [])) {
-            if (gap.question !== question || gap.reason === "not_found")
+            if (
+              gap.question !== question ||
+              gap.reason === "not_found" ||
+              gap.reason === "blocked"
+            )
               continue;
             const { ask, label } = questionSpec(question);
             const where =
@@ -168,7 +178,12 @@ export function coverageOf(
     next: [...next.values()]
       .map(({ by, ...entry }) => entry)
       .sort((a, b) => b.serves - a.serves || a.scope.localeCompare(b.scope)),
-    expiring: base.files
+    byHand: allFiles(base).flatMap(({ scope, unchecked }) =>
+      unchecked.flatMap(({ question, blockedUrl }) =>
+        blockedUrl ? [{ scope, id: question, where: blockedUrl }] : [],
+      ),
+    ),
+    expiring: allFiles(base)
       .flatMap(({ scope, facts }) =>
         facts.map((fact) => ({
           scope,

@@ -79,7 +79,7 @@ describe("importing research", () => {
   it("can be repeated, and tells what changed", () => {
     const first = run([dato()]).base;
     expect(run([dato()], {}, first).unchanged).toHaveLength(1);
-    const again = run([dato({ texto: "Otra frase." })], {}, first);
+    const again = run([dato({ texto: "Son de 300 a 400 €." })], {}, first);
     expect(again.replaced).toEqual(["alfa-habitacion"]);
     expect(again.base.files).toHaveLength(1);
   });
@@ -189,6 +189,8 @@ describe("importing research", () => {
     const { base: into } = run([]);
     const country = { ambito: "pais:XA" };
     const guess = dato({
+      pregunta: "food",
+      texto: "Comer cuesta unos 700 € al mes.",
       valor: { min: 700, max: 700, moneda: "EUR", periodo: "month" },
       estimacion,
       pruebas: [dato(), { registro }],
@@ -204,6 +206,58 @@ describe("importing research", () => {
     ).toContain("method");
     expect(reasons(run([{ ...guess, estimacion: null }], country))).toContain(
       "700 no aparece",
+    );
+  });
+
+  it.each<[string, Record<string, unknown>, string]>([
+    ["its course", {}, "current"],
+    ["an old article", { vigencia: "artículo del 23/06/2025" }, "outdated"],
+    ["a page of this winter", { vigencia: "leída el 03/11/2026" }, "current"],
+    ["a page without a date", { vigencia: "lista sin fecha" }, "undated"],
+    ["a day to read it again", { vigencia: "2027-08-31" }, "undated"],
+    ["the years of a climate", { vigencia: "media de 1991-2020" }, "outdated"],
+    ["what the research says", { actualidad: "desfasada" }, "outdated"],
+    ["a word of ours", { actualidad: "vieja" }, ""],
+  ])("dates a fact by %s", (_, patch, freshness) => {
+    const fecha = patch.vigencia ? null : undefined;
+    const result = run([dato({ ...patch, ...(fecha === null && { fecha }) })]);
+    expect(result.base.files[0]?.facts[0]?.freshness ?? "").toBe(freshness);
+  });
+
+  it("files a question in free words and keeps them", () => {
+    const { base: stored } = run([
+      dato({ clave: "room_rent", pregunta: "¿Y a precio de mercado?" }),
+    ]);
+    expect(stored.files[0]?.facts[0]).toMatchObject({
+      question: "room_rent",
+      about: { es: "¿Y a precio de mercado?" },
+    });
+  });
+
+  it("refuses a gap that names somebody", () => {
+    const gap = {
+      tema: "coste",
+      clave: "food",
+      pregunta: "Cuánto cuesta comer",
+      donde_se_miro: "Lo dijo ana@uni.test",
+    };
+    const result = run([], { sin_comprobar: [gap] });
+    expect(reasons(result)).toContain("lleva un correo");
+    expect(result.base.files[0]?.unchecked).toEqual([]);
+  });
+
+  it("keeps the page that only a person can open", () => {
+    const gap = {
+      tema: "coste",
+      clave: "food",
+      pregunta: "Cuánto cuesta comer",
+      donde_se_miro: "La página pide un captcha",
+      // One of the sites that we do not read: a link to it is fine.
+      bloqueada: "https://www.finn.no/food",
+    };
+    const { base: stored } = run([], { sin_comprobar: [gap] });
+    expect(stored.files[0]?.unchecked[0]?.blockedUrl).toBe(
+      "https://www.finn.no/food",
     );
   });
 

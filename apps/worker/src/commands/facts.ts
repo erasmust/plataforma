@@ -3,20 +3,22 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
+  COUNTRY_COSTS_FILE,
   checkQuotes,
   coverageOf,
   FACT_BASE,
   factBaseProblems,
   fileNameOf,
+  importCountryCosts,
   importResearch,
   indexSource,
+  isCountryCosts,
   renewQuotes,
-  researchFiles,
+  SURVEY_LICENSE_PAGE,
 } from "@ea/sources";
 
 const HELP = `Fichas de destino. Guion completo en CONTRIBUTING.md.
   pnpm facts:import <archivo.json...> [--write]   comprueba, y con --write guarda
-      --as agh=university:agh.edu.pl             de quién habla una investigación sin ámbito
   pnpm facts:check [--scope city:bolonia] [--json] abre las fuentes y busca las citas
       --renew                                     pone fecha de hoy a las que siguen igual
   pnpm facts:coverage [--course 2027-28] [--json]  qué hay, qué falta y qué caduca
@@ -34,8 +36,11 @@ function saveBase(base: typeof FACT_BASE): void {
     );
   for (const file of base.files)
     if (!FACT_BASE.files.includes(file)) save(fileNameOf(file.scope), file);
+  for (const adapted of base.adapted) save(COUNTRY_COSTS_FILE, adapted);
   save("datasets.json", base.datasets);
-  save("index.ts", indexSource(base.files.map((f) => fileNameOf(f.scope))));
+  const names = base.files.map((f) => fileNameOf(f.scope));
+  if (base.adapted.length) names.push(COUNTRY_COSTS_FILE);
+  save("index.ts", indexSource(names));
   execFileSync("pnpm", ["exec", "biome", "check", "--write", DATA_DIR], {
     cwd: REPO_DIR,
     stdio: "pipe",
@@ -46,34 +51,37 @@ const scopeNameOf = (file: unknown) =>
   String((file as { ambito?: unknown } | null)?.ambito ?? "sin ámbito");
 
 /** Every source is read before anything is written, and all or nothing. */
-function runImport(
-  paths: string[],
-  write: boolean,
-  as: Record<string, string>,
-): boolean {
+function runImport(paths: string[], write: boolean): boolean {
   if (!paths.length) throw new Error(HELP);
   let base = FACT_BASE;
   let refused = 0;
   for (const path of paths) {
     // pnpm runs this from apps/worker, not from where it was called.
     const file = resolve(process.env.INIT_CWD ?? process.cwd(), path);
-    const research = researchFiles(
-      JSON.parse(readFileSync(file, "utf8")),
-      base,
-      as,
-    );
-    for (const { id, motivo } of research.left)
-      say(`  – ${id}: fuera de la ficha, ${motivo}`);
-    for (const part of research.files) {
-      const result = importResearch(part, base, today);
+    const input: unknown = JSON.parse(readFileSync(file, "utf8"));
+    if (isCountryCosts(input)) {
+      if (!SURVEY_LICENSE_PAGE)
+        throw new Error(
+          `${path}: falta la página donde consta la licencia de EUROSTUDENT (SURVEY_LICENSE_PAGE)`,
+        );
+      const result = importCountryCosts(input, base, today);
       say(
-        `${path} · ${scopeNameOf(part)}: ${result.added.length} nuevos, ${result.replaced.length} cambiados, ${result.unchanged.length} iguales, ${result.refused.length} rechazados`,
+        `${path} · gasto medio por país: ${result.added} estimaciones, ${result.refused.length} rechazadas`,
       );
       for (const { id, problems } of result.refused)
         say(`  ✗ ${id}: ${problems.join("; ")}`);
       refused += result.refused.length;
       base = result.base;
+      continue;
     }
+    const result = importResearch(input, base, today);
+    say(
+      `${path} · ${scopeNameOf(input)}: ${result.added.length} nuevos, ${result.replaced.length} cambiados, ${result.unchanged.length} iguales, ${result.refused.length} rechazados`,
+    );
+    for (const { id, problems } of result.refused)
+      say(`  ✗ ${id}: ${problems.join("; ")}`);
+    refused += result.refused.length;
+    base = result.base;
   }
   const problems = factBaseProblems(base, today);
   if (problems.length) throw new Error(problems.join("\n"));
@@ -152,6 +160,9 @@ function runCoverage(course: string, json: boolean): void {
     say(
       `  ${item.serves}× ${item.name} · ${item.label} (${item.question})${item.reason === "expired" ? " · caducado" : ""}`,
     );
+  if (report.byHand.length) say("\nLo tiene que leer una persona");
+  for (const item of report.byHand)
+    say(`  ${item.scope} · ${item.id}: ${item.where}`);
   say("\nCaducado o a menos de 60 días");
   for (const item of report.expiring)
     say(
@@ -177,17 +188,11 @@ try {
       scope: { type: "string" },
       course: { type: "string" },
       renew: { type: "boolean", default: false },
-      as: { type: "string", multiple: true, default: [] },
     },
   });
   const [command, ...paths] = positionals;
   let ok = true;
-  if (command === "import")
-    ok = runImport(
-      paths,
-      values.write,
-      Object.fromEntries(values.as.map((pair) => pair.split("=", 2))),
-    );
+  if (command === "import") ok = runImport(paths, values.write);
   else if (command === "check")
     ok = await runCheck(values.scope, values.json, values.renew);
   else if (command === "coverage")

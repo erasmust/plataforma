@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { base, DATASET, fact, plainFact, quote, TODAY } from "./fixture.ts";
-import { type Fact, factBaseProblems, parseFact } from "./model.ts";
+import {
+  type Fact,
+  factBaseProblems,
+  gapProblems,
+  parseFact,
+} from "./model.ts";
 
 const problems = (input: unknown, scope = "city:alfa", datasets = {}) => {
   const parsed = parseFact(input, scope, datasets, TODAY);
@@ -48,6 +53,11 @@ describe("a fact", () => {
       "450 no aparece",
     ],
     [
+      "a site that we only link to",
+      quoted({ url: "https://www.wu.ac.at/en/costs" }),
+      "no usamos como fuente",
+    ],
+    [
       "countries where they mean nothing",
       fact({ countries: ["XA"] }),
       "distinguen países",
@@ -78,6 +88,7 @@ describe("a fact", () => {
     expect(
       problems(
         fact({
+          text: { es: `Cuesta ${words}.` },
           value: { min, max: null, currency: "EUR", per: "month" },
           evidence: [quote({ quote: words })],
         }),
@@ -131,6 +142,7 @@ describe("a record of an open data set", () => {
 describe("an estimate", () => {
   const estimate = fact({
     question: "food",
+    text: { es: "Comer cuesta de 250 a 300 € al mes." },
     value: { min: 250, max: 300, currency: "EUR", per: "month" },
     estimate: {
       method: { es: "Gasto de otro país por el índice de precios" },
@@ -142,6 +154,13 @@ describe("an estimate", () => {
     expect(problems(estimate, "country:XA")).toBe("");
   });
 
+  it("does not keep the sentence of a figure that has changed", () => {
+    const value = { min: 260, max: 300, currency: "EUR", per: "month" };
+    expect(problems({ ...estimate, value }, "country:XA")).toContain(
+      "el texto no dice la cifra 260",
+    );
+  });
+
   it("only speaks of the cost of a country, with a figure and a source", () => {
     expect(problems(estimate, "city:alfa")).toContain("solo vale para un país");
     const { value: _, ...noFigure } = estimate;
@@ -151,11 +170,167 @@ describe("an estimate", () => {
     );
     expect(
       problems({ ...estimate, question: "climate" }, "country:XA"),
-    ).toContain("solo se estiman costes");
+    ).toContain("no admite una estimación");
+  });
+
+  it("is never made for a rent or for transport", () => {
+    for (const question of ["room_rent", "residence_rent", "transport"])
+      expect(problems({ ...estimate, question }, "country:XA")).toContain(
+        "no admite una estimación",
+      );
+  });
+});
+
+describe("a price shared out by month", () => {
+  const conversion = {
+    min: 2000,
+    max: null,
+    per: "term",
+    divisor: 6,
+    assumption: { es: "Suponemos seis meses" },
+  };
+  const shared = fact({
+    text: { es: "Comer cuesta 333 € al mes." },
+    value: { min: 333, max: null, currency: "EUR", per: "month" },
+    conversion,
+    evidence: [quote({ quote: "Food: € 2,000 per semester" })],
+  });
+
+  it("proves the published amount and says the assumption", () => {
+    expect(problems(shared)).toBe("");
+    const { assumption: _, ...silent } = conversion;
+    expect(problems({ ...shared, conversion: silent })).toContain("assumption");
+  });
+
+  it("has to come out of the published one", () => {
+    expect(
+      problems({ ...shared, conversion: { ...conversion, divisor: 5 } }),
+    ).toContain("no sale de repartir");
+  });
+});
+
+describe("the amount of a grant", () => {
+  it("says its course and how sure it is", () => {
+    const grant = fact({
+      question: "grant_amount",
+      audienceNote: { es: "Con plaza" },
+    });
+    expect(problems(grant, "origin:XH")).toContain("dice su curso");
+    const whole = { ...grant, course: "2026-27", certainty: "announced" };
+    expect(problems(whole, "origin:XH")).toBe("");
+  });
+});
+
+describe("a document of the grants register", () => {
+  const at = (path: string) =>
+    problems(quoted({ url: `https://www.infosubvenciones.es/${path}` }));
+
+  it("is a source only when it is one of the rules already read", () => {
+    expect(at("documentos?idDocumento=1564671")).toBe("");
+    for (const path of [
+      "documentos?idDocumento=1",
+      "documentos?idDocumento=1564671&idDocumento=1",
+      "documentos?iddocumento=1",
+      "convocatoria/1",
+    ])
+      expect(at(path)).toContain("nunca resoluciones ni anexos");
+  });
+});
+
+describe("personal data", () => {
+  const mail = "ana.perez@uni.test";
+  const phone = "+34 612 345 678";
+  const estimate = { method: { es: "Media" }, year: 2026 };
+  const conversion = { min: 400, max: 400, per: "term", divisor: 1 };
+
+  it.each<[string, (words: string) => Fact]>([
+    ["the subject", (es) => fact({ about: { es } })],
+    ["the notes", (es) => fact({ notes: { es } })],
+    ["who it is for", (es) => fact({ audienceNote: { es } })],
+    ["the method", (es) => fact({ estimate: { ...estimate, method: { es } } })],
+    [
+      "the assumption",
+      (es) => fact({ conversion: { ...conversion, assumption: { es } } }),
+    ],
+    ["the title", (title) => quoted({ title })],
+    ["the address", (words) => quoted({ url: `https://uni.test/?q=${words}` })],
+    [
+      "an encoded address",
+      (words) =>
+        quoted({ url: `https://uni.test/?q=${encodeURIComponent(words)}` }),
+    ],
+  ])("is refused in %s", (_, write) => {
+    expect(problems(write(mail))).toContain("lleva un correo");
+    expect(problems(write(phone))).toContain("lleva un teléfono");
+  });
+
+  it.each(["asked", "lookedAt", "blockedUrl"])(
+    "is refused in the «%s» of a gap",
+    (field) => {
+      for (const [words, reason] of [
+        [mail, "lleva un correo"],
+        [phone, "lleva un teléfono"],
+      ] as const) {
+        const gap = {
+          question: "food" as const,
+          asked: { es: "¿Cuánto?" },
+          lookedAt: { es: "uni.test" },
+          [field]:
+            field === "blockedUrl"
+              ? `https://uni.test/?q=${encodeURIComponent(words)}`
+              : { es: words },
+        };
+        expect(gapProblems(gap).join()).toContain(reason);
+        const stored = base({});
+        stored.files.push({ scope: "city:alfa", facts: [], unchecked: [gap] });
+        expect(factBaseProblems(stored, TODAY).join()).toContain(reason);
+      }
+    },
+  );
+
+  it("is not seen in the long number of a page", () => {
+    const url = "https://uni.test/doc/1607048786618/guide.pdf";
+    expect(problems(quoted({ url }))).toBe("");
   });
 });
 
 describe("the whole set", () => {
+  it("keeps what comes from a share-alike source in its own file", () => {
+    const record = {
+      kind: "record" as const,
+      dataset: "survey",
+      locator: "1",
+      raw: "400",
+    };
+    const files = [
+      {
+        scope: "city:alfa",
+        facts: [fact({ evidence: [record] })],
+        unchecked: [],
+      },
+    ];
+    for (const license of ["CC BY-SA 4.0", "ODbL 1.0"]) {
+      const datasets = { survey: { ...DATASET, license } };
+      const loose = base({}, { datasets, files });
+      expect(factBaseProblems(loose, TODAY).join()).toContain(license);
+      const apart = {
+        license,
+        licenseUrl: DATASET.licenseUrl,
+        attribution: DATASET.attribution,
+        changes: { es: "Redondeado" },
+        files,
+      };
+      expect(
+        factBaseProblems(base({}, { datasets, adapted: [apart] }), TODAY),
+      ).toEqual([]);
+    }
+  });
+
+  it("refuses to disagree with what does not answer the same", () => {
+    const facts = base({ "city:alfa": [fact({ disagreesWith: ["nadie"] })] });
+    expect(factBaseProblems(facts, TODAY).join()).toContain("discrepa");
+  });
+
   it("refuses a repeated id and a place that hangs from nowhere", () => {
     const facts = base({ "city:alfa": [fact()], "city:beta": [fact()] });
     expect(factBaseProblems(facts, TODAY)).toEqual([

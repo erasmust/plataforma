@@ -1,11 +1,13 @@
 import {
   addDays,
+  allFiles,
   type Dataset,
   datasetSchema,
   defaultReviewDay,
   type Fact,
   type FactBase,
   type FactFile,
+  gapProblems,
   MAX_REVIEW_DAYS,
   parseFact,
 } from "./model.ts";
@@ -71,6 +73,7 @@ function scopeOf(value: unknown): string {
   const kinds: Record<string, string> = {
     ue: "eu",
     pais: "country",
+    region: "region",
     ciudad: "city",
     universidad: "university",
     origen: "origin",
@@ -102,6 +105,13 @@ function courseOf(value: unknown): unknown {
   return match ? `${match[1]}-${match[2]}` : given(value);
 }
 
+/** The course that some words name: «1991-2020» is not one. */
+const courseIn = (words: string) =>
+  [...words.matchAll(/\b(\d{4})\s*[-/–]\s*(\d{4}|\d{2})\b(?![-/])/g)].find(
+    ([, start, end = ""]) =>
+      (Number(start) + 1) % 100 === Number(end.slice(-2)),
+  )?.[0];
+
 /** The date it was given, or the summer in which its course ends. */
 function reviewDay(
   vigencia: unknown,
@@ -126,8 +136,61 @@ const PERIODS: Record<string, string> = {
   semestre: "term",
   curso: "year",
   ano: "year",
+  semana: "week",
+  viaje: "trip",
+  comida: "meal",
   "una vez": "once",
+  "pago unico": "once",
   mensualidades: "rents",
+};
+
+const FRESHNESS: Record<string, Fact["freshness"]> = {
+  vigente: "current",
+  "sin fecha": "undated",
+  desfasada: "outdated",
+};
+const CERTAINTY: Record<string, Fact["certainty"]> = {
+  concedida: "granted",
+  anunciada: "announced",
+  orientativa: "indicative",
+};
+/** Prices and rules of more than a year before are not taken as today's. */
+const CURRENT_DAYS = 365;
+
+/**
+ * «actualidad» when the research says it. Otherwise it is read from what it
+ * says of its dates, and what says nothing has no date: never the reverse.
+ */
+function freshnessOf(raw: Raw, course: unknown, checkedOn: string): unknown {
+  if (given(raw.actualidad) !== undefined)
+    return FRESHNESS[plain(raw.actualidad)] ?? raw.actualidad;
+  const vigencia = plain(raw.vigencia);
+  if (/\bdesfasad[oa]\b/.test(vigencia)) return "outdated";
+  if (course) return "current";
+  const fecha = isRaw(raw.fecha) ? raw.fecha : {};
+  // An ISO day in «vigencia» is when to read it again, not when it was written.
+  const words = /^\d{4}-\d{2}-\d{2}$/.test(textOf(raw.vigencia))
+    ? ""
+    : textOf(raw.vigencia);
+  const latest = [
+    textOf(fecha.hasta) || textOf(fecha.desde),
+    ...[...words.matchAll(/\b(\d{2})\/(\d{2})\/(\d{4})\b/g)].map(
+      ([, day, month, year]) => `${year}-${month}-${day}`,
+    ),
+    ...[...words.matchAll(/(?<![/\d])20\d{2}\b/g)].map(
+      ([year]) => `${year}-12-31`,
+    ),
+  ]
+    .filter((day) => !Number.isNaN(Date.parse(day)))
+    .sort()
+    .at(-1);
+  if (!latest || Number.isNaN(Date.parse(checkedOn))) return "undated";
+  return latest < addDays(checkedOn, -CURRENT_DAYS) ? "outdated" : "current";
+}
+
+const BILLS: Record<string, Fact["bills"]> = {
+  incluidos: "included",
+  aparte: "apart",
 };
 
 function audienceOf(value: unknown): Fact["audience"] {
@@ -157,6 +220,7 @@ const DATASET_FIELDS = {
   license: "licencia",
   licenseUrl: "licencia_url",
   attribution: "atribucion",
+  changes: "cambios",
 } as const;
 
 function datasetOf(record: Raw): { id: string; dataset: unknown } {
@@ -169,7 +233,7 @@ function datasetOf(record: Raw): { id: string; dataset: unknown } {
       Object.fromEntries(
         Object.entries(DATASET_FIELDS).map(([field, name]) => [
           field,
-          given(record[name]),
+          field === "changes" ? localizedOf(record[name]) : given(record[name]),
         ]),
       ),
     ),
@@ -190,16 +254,16 @@ function convertFact(
 ): { input: Raw; problems: string[]; datasets: Record<string, Dataset> } {
   const problems: string[] = [];
   const found: Record<string, Dataset> = {};
-  const question = questionOf(raw.tema, raw.pregunta);
+  // Asked in free words, «clave» files it and the words say what it is about.
+  const question = questionOf(raw.tema, raw.clave ?? raw.pregunta);
   if (!isQuestion(question)) problems.push(question);
 
   const fecha = isRaw(raw.fecha) ? raw.fecha : {};
   const course = courseOf(
-    given(fecha.curso) ??
-      given(raw.curso) ??
-      /\b\d{4}\s*[-/–]\s*\d{2,4}\b(?![-/])/.exec(textOf(raw.vigencia))?.[0],
+    given(fecha.curso) ?? given(raw.curso) ?? courseIn(textOf(raw.vigencia)),
   );
-  const evidence = proofsOf(raw).map((proof) => {
+  const proofs = proofsOf(raw);
+  const evidence = proofs.map((proof) => {
     if (isRaw(proof.registro)) {
       const { id, dataset } = datasetOf(proof.registro);
       const parsed = datasetSchema.safeParse(dataset);
@@ -231,7 +295,6 @@ function convertFact(
       kind: "quote",
       quote: textOf(proof.cita),
       lang: given(proof.idioma),
-      url: given(proof.url),
       title: given(proof.titulo),
       checkedOn: given(proof.consultado),
       reviewBy: reviewDay(
@@ -239,6 +302,7 @@ function convertFact(
         course,
         proof.consultado,
       ),
+      url: given(proof.url),
     };
   });
 
@@ -255,6 +319,23 @@ function convertFact(
     ? { method: localizedOf(raw.estimacion.metodo), year: raw.estimacion.ano }
     : given(raw.estimacion);
 
+  const conversion = isRaw(raw.reparto)
+    ? {
+        min: raw.reparto.min,
+        max: raw.reparto.max ?? null,
+        per: PERIODS[plain(raw.reparto.periodo)] ?? given(raw.reparto.periodo),
+        divisor: raw.reparto.entre,
+        assumption: localizedOf(raw.reparto.supuesto),
+      }
+    : given(raw.reparto);
+  const checkedOn =
+    proofs
+      .map((proof) => textOf(proof.consultado))
+      .sort()
+      .at(-1) ?? "";
+  const certainty = given(raw.certeza);
+  const bills = given(raw.gastos);
+
   return {
     problems,
     datasets: found,
@@ -264,15 +345,23 @@ function convertFact(
       text: localizedOf(raw.texto),
       value,
       date: Object.keys(date).length ? date : undefined,
+      freshness: freshnessOf(raw, course, checkedOn),
+      certainty: certainty && (CERTAINTY[plain(certainty)] ?? certainty),
       course,
       semester: given(raw.semestre),
       audience: audienceOf(
         isRaw(raw.para_quien) ? raw.para_quien.es : raw.para_quien,
       ),
       audienceNote: localizedOf(raw.para_quien),
-      about: localizedOf(raw.sobre),
+      about: localizedOf(
+        given(raw.sobre) ?? (raw.clave ? raw.pregunta : undefined),
+      ),
       countries: given(raw.paises),
       notes: localizedOf(raw.notas),
+      bills: bills && (BILLS[plain(bills)] ?? bills),
+      conversion,
+      standsInFor: given(raw.sirve_a),
+      disagreesWith: given(raw.contradice),
       estimate,
       evidence,
     }),
@@ -284,7 +373,8 @@ const KNOWN_FIELDS = new Set([
     " ",
   ),
   ..."titulo consultado vigencia para_quien notas sobre paises".split(" "),
-  ..."estimacion registro pruebas".split(" "),
+  ..."estimacion registro pruebas clave actualidad gastos".split(" "),
+  ..."reparto sirve_a contradice certeza".split(" "),
 ]);
 
 export function importResearch(
@@ -317,8 +407,8 @@ export function importResearch(
   const datasets = { ...base.datasets };
   const previous = base.files.find((file) => file.scope === scope);
   const elsewhere = new Set(
-    base.files
-      .filter((file) => file.scope !== scope)
+    allFiles(base)
+      .filter((file) => file !== previous)
       .flatMap((file) => file.facts.map((fact) => fact.id)),
   );
   const facts = new Map(previous?.facts.map((fact) => [fact.id, fact]));
@@ -388,7 +478,15 @@ export function importResearch(
         question,
         asked: { es: asked },
         lookedAt: { es: lookedAt },
+        ...(given(gap.bloqueada) !== undefined && {
+          blockedUrl: textOf(gap.bloqueada),
+        }),
       };
+      const problems = gapProblems(stored);
+      if (problems.length) {
+        refuse(id, problems);
+        continue;
+      }
       unchecked.set(`${question} ${JSON.stringify(stored.asked)}`, stored);
     }
   }
@@ -399,7 +497,7 @@ export function importResearch(
     unchecked: [...unchecked.values()],
   };
   result.base = {
-    places: base.places,
+    ...base,
     datasets,
     files: [...base.files.filter((other) => other !== previous), file],
   };
@@ -409,15 +507,24 @@ export function importResearch(
 /** `ciudad-bolonia` for `city:bolonia`: colons are not welcome in file names. */
 export const fileNameOf = (scope: string) => `${scope.replace(":", "-")}.json`;
 
+/** Apart from the rest: it carries the licence of the survey it comes from. */
+export const COUNTRY_COSTS_FILE = "country-costs.json";
+
 /** The list of files that the bundler can follow. Written by the importer. */
 export function indexSource(files: readonly string[]): string {
-  const sorted = [...files].sort();
+  const costs = files.includes(COUNTRY_COSTS_FILE);
+  const sorted = files.filter((file) => file !== COUNTRY_COSTS_FILE).sort();
   return [
     "// Written by `pnpm facts:import`. Do not edit by hand.",
     "// biome-ignore-all assist/source/organizeImports: written by a command",
     "// biome-ignore-all format: written by a command",
     'import type { FactBase } from "../model.ts";',
     'import datasets from "./datasets.json" with { type: "json" };',
+    ...(costs
+      ? [
+          `import countryCosts from "./${COUNTRY_COSTS_FILE}" with { type: "json" };`,
+        ]
+      : []),
     'import places from "./places.json" with { type: "json" };',
     ...sorted.map(
       (file, i) => `import f${i} from "./${file}" with { type: "json" };`,
@@ -428,6 +535,7 @@ export function indexSource(files: readonly string[]): string {
     "  places,",
     "  datasets,",
     `  files: [${sorted.map((_, i) => `f${i}`).join(", ")}],`,
+    `  adapted: [${costs ? "countryCosts" : ""}],`,
     "} as unknown as FactBase;",
     "",
   ].join("\n");

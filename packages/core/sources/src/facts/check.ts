@@ -74,12 +74,13 @@ export async function checkQuotes(
   } = {},
 ): Promise<QuoteCheck[]> {
   const { onPage, ...http } = options;
+  const checks: QuoteCheck[] = [];
   const byUrl = new Map<string, Omit<QuoteCheck, "status">[]>();
   for (const { scope, facts } of files)
     for (const fact of facts)
       for (const item of fact.evidence) {
-        if (item.kind !== "quote") continue;
-        const { url, quote } = item;
+        if (item.kind === "record") continue;
+        const { quote, url } = item;
         const page = new URL(url);
         page.hash = "";
         const quotes = byUrl.get(page.href) ?? [];
@@ -87,7 +88,6 @@ export async function checkQuotes(
         quotes.push({ scope, id: fact.id, url, quote });
       }
 
-  const checks: QuoteCheck[] = [];
   let done = 0;
   for (const [url, quotes] of byUrl) {
     onPage?.(url, ++done, byUrl.size);

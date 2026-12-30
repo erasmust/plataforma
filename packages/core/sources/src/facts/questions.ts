@@ -23,7 +23,7 @@ export type Topic = keyof typeof TOPICS;
  * health cover, papers by nationality) lives there, for any country.
  */
 export type ScopeKind =
-  "eu" | "country" | "city" | "university" | "home" | "origin";
+  "eu" | "country" | "region" | "city" | "university" | "home" | "origin";
 
 type QuestionSpec = {
   topic: Topic;
@@ -35,10 +35,22 @@ type QuestionSpec = {
   ask: ScopeKind;
   /** The answer changes with the semester. */
   perSemester?: true;
+  /**
+   * The only scopes that answer it. What wider ones say is shown as a
+   * reference and leaves the gap open: the rent of a country is of no city.
+   */
+  levels?: readonly ScopeKind[];
+  /**
+   * What our figure for a whole country is good for. Without it there is none:
+   * for rent it was 24 % off, and for transport more than double.
+   */
+  countryEstimate?: "answer" | "reference";
 };
 
 const define = <K extends string>(questions: Record<K, QuestionSpec>) =>
   questions;
+
+const LOCAL = ["region", "city", "university"] as const;
 
 export const QUESTIONS = define({
   semester_dates: {
@@ -75,17 +87,54 @@ export const QUESTIONS = define({
     label: "Oficina internacional",
     ask: "university",
   },
-  living_total: { topic: "cost", label: "Gasto mensual total", ask: "country" },
+  before_arrival: {
+    topic: "university",
+    label: "Antes de llegar y al llegar",
+    ask: "university",
+  },
+  language_course: {
+    topic: "university",
+    label: "Curso de idioma",
+    ask: "university",
+  },
+  credits: { topic: "university", label: "Créditos", ask: "country" },
+  living_total: {
+    topic: "cost",
+    label: "Gasto mensual total",
+    ask: "country",
+    countryEstimate: "reference",
+  },
   residence_rent: {
     topic: "cost",
     label: "Precio de la residencia",
     ask: "university",
+    levels: LOCAL,
   },
-  room_rent: { topic: "cost", label: "Precio de una habitación", ask: "city" },
+  room_rent: {
+    topic: "cost",
+    label: "Precio de una habitación",
+    ask: "city",
+    levels: LOCAL,
+  },
   utilities: { topic: "cost", label: "Suministros", ask: "city" },
-  food: { topic: "cost", label: "Comida", ask: "city" },
-  transport: { topic: "cost", label: "Transporte", ask: "city" },
-  other_costs: { topic: "cost", label: "Resto de gastos", ask: "country" },
+  food: {
+    topic: "cost",
+    label: "Comida",
+    ask: "city",
+    countryEstimate: "answer",
+  },
+  transport: {
+    topic: "cost",
+    label: "Transporte",
+    ask: "city",
+    levels: LOCAL,
+  },
+  other_costs: {
+    topic: "cost",
+    label: "Resto de gastos",
+    ask: "country",
+    countryEstimate: "answer",
+  },
   deposit: { topic: "cost", label: "Fianza", ask: "university" },
   one_off_fees: { topic: "cost", label: "Tasas únicas", ask: "university" },
   official_residence: {
@@ -104,8 +153,23 @@ export const QUESTIONS = define({
     label: "Alternativas que recomienda la universidad",
     ask: "university",
   },
+  rental_contract: {
+    topic: "housing",
+    label: "Contrato de alquiler",
+    ask: "country",
+  },
   scam_signs: { topic: "housing", label: "Señales de estafa", ask: "eu" },
   grant_amount: { topic: "grant", label: "Cuantía de la beca", ask: "origin" },
+  grant_duration: {
+    topic: "grant",
+    label: "Meses que se pagan",
+    ask: "origin",
+  },
+  grant_return: {
+    topic: "grant",
+    label: "Cuándo hay que devolver la beca",
+    ask: "origin",
+  },
   grant_payer: {
     topic: "grant",
     label: "Quién paga la beca",
@@ -160,6 +224,8 @@ export const QUESTIONS = define({
   library: { topic: "life", label: "Biblioteca", ask: "university" },
   canteen: { topic: "life", label: "Comedor", ask: "university" },
   sport: { topic: "life", label: "Deporte", ask: "university" },
+  culture: { topic: "life", label: "Cultura", ask: "university" },
+  phone: { topic: "life", label: "Móvil fuera de casa", ask: "eu" },
   student_association: {
     topic: "life",
     label: "Asociación de estudiantes",

@@ -1,8 +1,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SURVEY_LICENSE_PAGE } from "./country-costs.ts";
 import { FACT_BASE } from "./data/index.ts";
-import { fileNameOf, indexSource } from "./import.ts";
+import { COUNTRY_COSTS_FILE, fileNameOf, indexSource } from "./import.ts";
 import { factBaseProblems } from "./model.ts";
 
 const dataDir = join(import.meta.dirname, "data");
@@ -23,6 +24,15 @@ describe("the stored facts", () => {
     );
     expect(
       FACT_BASE.files.map(({ scope }) => fileNameOf(scope)).sort(),
-    ).toEqual([...factFiles].sort());
+    ).toEqual(factFiles.filter((name) => name !== COUNTRY_COSTS_FILE).sort());
+  });
+
+  it("have nothing from the survey while its licence is not confirmed", () => {
+    expect(indexSource([COUNTRY_COSTS_FILE])).toContain("[countryCosts]");
+    expect(indexSource([])).not.toContain("countryCosts");
+    if (!SURVEY_LICENSE_PAGE) {
+      expect(factFiles).not.toContain(COUNTRY_COSTS_FILE);
+      expect(JSON.stringify(FACT_BASE)).not.toMatch(/eurostudent/i);
+    }
   });
 });

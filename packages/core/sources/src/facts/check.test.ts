@@ -43,6 +43,16 @@ async function check(
   };
 }
 
+describe("the sites that are not a source", () => {
+  it("are never opened, even if a quote of theirs got this far", async () => {
+    const { checks, asked } = await check({}, [
+      quote({ url: "https://www.numbeo.com/rooms" }),
+    ]);
+    expect(checks).toMatchObject([{ status: "unreadable" }]);
+    expect(asked).toEqual([]);
+  });
+});
+
 describe("checking the quotes", () => {
   it("opens a page once and tells the ones that remain from the ones that do not", async () => {
     const { checks, asked } = await check(
@@ -105,7 +115,7 @@ describe("checking the quotes", () => {
     expect(quoteAppears("Adult […] NOK 302", page)).toBe(false);
   });
 
-  it("renews only what was read again and is not of one course", () => {
+  it("renews only what was read again and names no course and no day", () => {
     const files = [
       {
         scope: "city:alfa",
@@ -113,6 +123,7 @@ describe("checking the quotes", () => {
           fact({ id: "same" }),
           fact({ id: "gone" }),
           plainFact({ id: "dated", course: "2026-27" }),
+          plainFact({ id: "day", date: { from: "2027-02-01" } }),
         ],
         unchecked: [],
       },
@@ -127,6 +138,7 @@ describe("checking the quotes", () => {
     const [renewed] = renewQuotes(files, checks ?? [], "2027-08-20");
     expect(renewed?.facts.map(({ evidence }) => evidence[0])).toMatchObject([
       { checkedOn: "2027-08-20", reviewBy: "2028-08-31" },
+      { checkedOn: "2027-01-02", reviewBy: "2027-08-31" },
       { checkedOn: "2027-01-02", reviewBy: "2027-08-31" },
       { checkedOn: "2027-01-02", reviewBy: "2027-08-31" },
     ]);

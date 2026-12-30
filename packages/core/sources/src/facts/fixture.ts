@@ -19,6 +19,7 @@ export const fact = (patch: Partial<Fact> = {}): Fact => ({
   question: "room_rent",
   text: { es: "Una habitación cuesta 400 € al mes." },
   value: { min: 400, max: 400, currency: "EUR", per: "month" },
+  freshness: "current",
   audience: "any",
   evidence: [quote()],
   ...patch,
@@ -56,6 +57,7 @@ export const base = (
     facts: list,
     unchecked: [],
   })),
+  adapted: [],
   ...patch,
 });
 

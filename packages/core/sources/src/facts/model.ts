@@ -3,30 +3,62 @@ import { hasEmail, scrubPiiText } from "../extraction/pii.ts";
 import { isHostBlocked } from "../url-safety.ts";
 import {
   QUESTION_KEYS,
-  QUESTIONS,
   type QuestionKey,
+  questionSpec,
   type ScopeKind,
 } from "./questions.ts";
 
 /**
  * The shape of a fact and what keeps a bad one out. A fact is one sentence for
- * the student plus its proof. There are two kinds of proof and neither stands
- * in for the other: words copied from a page (`quote`) or a cell of an open
- * data set (`record`). A figure we calculate says so in `estimate`.
+ * the student plus its proof. No kind of proof stands in for another: words
+ * copied from a page (`quote`) or a cell of an open data set (`record`). A
+ * figure we calculate says so in `estimate`.
  */
 export const MAX_QUOTE_LENGTH = 450;
 export const MAX_TEXT_LENGTH = 300;
 /** Nobody can vouch for a page longer than this without opening it again. */
 export const MAX_REVIEW_DAYS = 400;
 
-/** Sites whose terms or owners rule them out as a source. */
+/**
+ * Sites whose terms or owners rule them out as a source. We collect nothing
+ * from them; a plain link for the student to open is another matter.
+ */
 export const FORBIDDEN_HOSTS = [
   "erappmus.com",
   "erasmusguru.com",
   "numbeo.com",
   "finn.no",
   "sede.urjc.es",
+  // Their terms forbid copying what they publish, and a quote is a copy.
+  "bratniak.org",
+  "housingtarget.com",
+  "spotahome.com",
+  "saisaccommodation.it",
+  "sciencespo.fr",
+  "wu.ac.at",
+  // They allow non-commercial use only.
+  "hm.edu",
+  "incibe.es",
+  "international.univie.ac.at",
+  "studyinnl.org",
+  // It reserves its text against mining.
+  "uio.no",
 ];
+
+/**
+ * The national register of grants publishes the rules of a call and also its
+ * resolutions, whose annexes list students one by one. A row without a name is
+ * still somebody's. Only rules and extracts are a source, and only the ones
+ * that a person has read whole and written down here.
+ */
+export const REVIEWED_GRANT_DOCUMENTS = ["1564671", "1573116", "1407131"];
+const GRANTS_REGISTER = "infosubvenciones.es";
+
+function isReviewedGrantDocument(url: string): boolean {
+  if (!isHostBlocked(url, [GRANTS_REGISTER])) return true;
+  const ids = new URL(url).searchParams.getAll("idDocumento");
+  return ids.length === 1 && REVIEWED_GRANT_DOCUMENTS.includes(ids[0] ?? "");
+}
 
 const DAY_MS = 86_400_000;
 
@@ -45,11 +77,18 @@ export function defaultReviewDay(checkedOn: string): string {
 
 export const isoDay = z.iso.date("no es una fecha AAAA-MM-DD");
 const filled = z.string().trim().min(1, "está vacío");
-const httpsUrl = z
-  .url({ protocol: /^https$/, error: "no es una dirección https" })
+const linkUrl = z.url({
+  protocol: /^https$/,
+  error: "no es una dirección https",
+});
+const httpsUrl = linkUrl
   .refine(
     (url) => !isHostBlocked(url, FORBIDDEN_HOSTS),
     "es un sitio que no usamos como fuente",
+  )
+  .refine(
+    isReviewedGrantDocument,
+    "de la BDNS solo valen bases y extractos ya revisados, nunca resoluciones ni anexos",
   );
 const slug = z
   .string()
@@ -58,7 +97,7 @@ const slug = z
 export const scopeId = z
   .string()
   .regex(
-    /^(?:eu|country:[A-Z]{2}|city:[a-z0-9-]+|(?:university|origin):[a-z0-9.-]+\.[a-z]{2,}|origin:[A-Z]{2})$/,
+    /^(?:eu|country:[A-Z]{2}|(?:region|city):[a-z0-9-]+|(?:university|origin):[a-z0-9.-]+\.[a-z]{2,}|origin:[A-Z]{2})$/,
     "no es un ámbito válido",
   );
 const course = z
@@ -135,6 +174,14 @@ export const factSchema = z.strictObject({
     .refine((d) => d.from || d.to, "no tiene ninguna fecha")
     .refine((d) => !d.from || !d.to || d.to >= d.from, "acaba antes de empezar")
     .optional(),
+  /**
+   * What the source lets us say of its own age. `undated`: nothing on the page
+   * tells. `outdated`: it is old, or something else shows that it is. That it
+   * speaks of another course is worked out when it is asked for.
+   */
+  freshness: z.enum(["current", "undated", "outdated"]),
+  /** How sure an amount is. Every amount of a grant says it, and its course. */
+  certainty: z.enum(["granted", "announced", "indicative"]).optional(),
   /** Without a course or a semester, it holds for any. */
   course: course.optional(),
   semester: z.enum(["S1", "S2"]).optional(),
@@ -146,6 +193,31 @@ export const factSchema = z.strictObject({
   /** Only for these destination countries: a grant group, part of Europe. */
   countries: z.array(countryCode).min(1).optional(),
   notes: localized(300).optional(),
+  /** Whether a rent has the bills in it. Absent: the source does not say. */
+  bills: z.enum(["included", "apart"]).optional(),
+  /** The figure as published, when `value` shares it out by a guess of ours. */
+  conversion: z
+    .strictObject({
+      min: z.number().nonnegative(),
+      max: z.number().nonnegative().nullable(),
+      per: filled.max(40),
+      divisor: z.number().positive(),
+      assumption: localized(300),
+    })
+    .optional(),
+  /**
+   * Measured in its own scope and shown in these cities, which have nothing
+   * better. Always with the name of where it comes from.
+   */
+  standsInFor: z
+    .array(z.string().regex(/^city:/))
+    .min(1)
+    .optional(),
+  /**
+   * Facts, of any scope, that say otherwise of the same thing. For what cannot
+   * be told by comparing figures: «must» and «may».
+   */
+  disagreesWith: z.array(slug).min(1).optional(),
   /** Present when the figure is our calculation and not one that is published. */
   estimate: z
     .strictObject({
@@ -164,6 +236,8 @@ const uncheckedSchema = z.strictObject({
   question: z.enum(QUESTION_KEYS as [QuestionKey, ...QuestionKey[]]),
   asked: localized(300),
   lookedAt: localized(600),
+  /** The page that has it but that we may not copy: a person has to open it. */
+  blockedUrl: linkUrl.optional(),
 });
 
 export const factFileSchema = z.strictObject({
@@ -183,11 +257,29 @@ export const datasetSchema = z.strictObject({
   licenseUrl: httpsUrl,
   /** The exact words the licence asks for. They have to reach the screen. */
   attribution: filled.max(400),
+  /** What we did to its figures. Licences ask for it when there is something. */
+  changes: localized(400).optional(),
+});
+
+/**
+ * Facts derived from a source whose licence passes on to what is made from it
+ * (CC BY-SA, ODbL). They live in a file of their own, under that licence, so
+ * that it does not reach the rest.
+ */
+export const adaptedSchema = z.strictObject({
+  license: filled.max(100),
+  licenseUrl: httpsUrl,
+  attribution: filled.max(400),
+  changes: localized(400),
+  files: z.array(factFileSchema),
 });
 
 export const placeSchema = z.strictObject({
   name: localized(100),
-  /** The next wider scope. Absent only in `eu` and in the home countries. */
+  /**
+   * The next wider scope. Absent in `eu`, in the home countries and in the
+   * destination countries where the rules of the EU do not hold.
+   */
   parent: scopeId.optional(),
   /** Other hosts of the same university, when its own is not the only one. */
   sites: z.array(z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/)).optional(),
@@ -198,13 +290,26 @@ export type FactFile = z.infer<typeof factFileSchema>;
 export type Dataset = z.infer<typeof datasetSchema>;
 export type Place = z.infer<typeof placeSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
+export type Gap = z.infer<typeof uncheckedSchema>;
 export type Localized = Record<string, string>;
+
+export type Adapted = z.infer<typeof adaptedSchema>;
 
 export type FactBase = {
   places: Record<string, Place>;
   datasets: Record<string, Dataset>;
   files: FactFile[];
+  adapted: Adapted[];
 };
+
+/** Every file, whatever its licence. */
+export const allFiles = (base: FactBase): FactFile[] => [
+  ...base.files,
+  ...base.adapted.flatMap(({ files }) => files),
+];
+
+const passesOn = (dataset: Dataset | undefined) =>
+  /\bSA\b|\bODbL\b/i.test(dataset?.license ?? "");
 
 const days = (from: string, to: string) =>
   (Date.parse(to) - Date.parse(from)) / DAY_MS;
@@ -250,6 +355,69 @@ function personalDataProblem(text: string): string | null {
   return null;
 }
 
+/** Ids, dates and figures: nobody writes there, and they look like numbers. */
+const NOT_WORDS = new Set([
+  "id",
+  "checkedOn",
+  "reviewBy",
+  "date",
+  "course",
+  "dataset",
+  "locator",
+]);
+const FIELD_NAMES: Record<string, string> = {
+  text: "el texto",
+  notes: "la nota",
+  about: "el asunto",
+  audienceNote: "el destinatario",
+  method: "el método",
+  assumption: "el supuesto",
+  quote: "la prueba",
+  raw: "la prueba",
+  title: "el título",
+  url: "la dirección",
+  blockedUrl: "la dirección",
+  asked: "la pregunta",
+  lookedAt: "dónde se miró",
+};
+
+function decoded(url: string): string {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+}
+
+/** Every word that is stored, wherever it is: a new field is looked at too. */
+function personalData(value: unknown, field = ""): string[] {
+  if (typeof value === "string") {
+    const isUrl = /url$/i.test(field);
+    // A long id is not a telephone; one written as such in a link is.
+    const words = isUrl
+      ? decoded(value).replace(/(?<![\d+])\d{10,}(?!\d)/g, "#")
+      : value;
+    const problem = personalDataProblem(words);
+    return problem ? [`${FIELD_NAMES[field] ?? field} ${problem}`] : [];
+  }
+  if (Array.isArray(value))
+    return value.flatMap((item) => personalData(item, field));
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([key, item]) =>
+    NOT_WORDS.has(key)
+      ? []
+      : personalData(item, /^[a-z]{2}$/.test(key) ? field : key),
+  );
+}
+
+/** What is wrong with a gap: its shape and the people it may name. */
+export function gapProblems(gap: unknown): string[] {
+  const parsed = uncheckedSchema.safeParse(gap);
+  return parsed.success
+    ? personalData(parsed.data)
+    : shapeProblems(parsed.error);
+}
+
 /** What the shape alone cannot say. `today` is the day of the check. */
 export function factProblems(
   fact: Fact,
@@ -258,25 +426,10 @@ export function factProblems(
   today: string,
   options: { allowExpired?: boolean } = {},
 ): string[] {
-  const found: string[] = [];
-  const spec = QUESTIONS[fact.question];
-  for (const [field, text] of [
-    ["el texto", fact.text],
-    ["la nota", fact.notes],
-    ["el destinatario", fact.audienceNote],
-    ["el método", fact.estimate?.method],
-    ...fact.evidence.map((item) => [
-      "la prueba",
-      item.kind === "quote" ? `${item.quote}\n${item.title}` : item.raw,
-    ]),
-  ] as [string, string | Localized | undefined][]) {
-    const words = typeof text === "object" ? Object.values(text) : [text ?? ""];
-    const problem = personalDataProblem(words.join("\n"));
-    if (problem) found.push(`${field} ${problem}`);
-  }
+  const found = personalData(fact);
 
   for (const item of fact.evidence) {
-    if (item.kind === "quote")
+    if (item.kind !== "record")
       found.push(
         ...dateProblems(
           item.checkedOn,
@@ -295,12 +448,46 @@ export function factProblems(
   if (scope.startsWith("origin:") && !fact.audienceNote)
     found.push("un dato de origen tiene que decir para quién es");
 
+  if (fact.conversion) {
+    const { value, conversion } = fact;
+    const shared = (figure: number | null) =>
+      figure === null ? null : Math.round(figure / conversion.divisor);
+    if (
+      !value ||
+      shared(conversion.min) !== value.min ||
+      shared(conversion.max) !== value.max
+    )
+      found.push("la cifra no sale de repartir la original");
+  }
+  if (fact.standsInFor && scopeKind(scope) !== "city")
+    found.push("solo el dato de una ciudad puede servir de referencia a otra");
+  if (
+    fact.question === "grant_amount" &&
+    fact.value &&
+    !(fact.course && fact.certainty)
+  )
+    found.push(
+      "la cuantía de una beca dice su curso y si está concedida, anunciada o es orientativa",
+    );
+
+  // A figure that is corrected and its sentence that is not: the student would
+  // read one and the sum would use the other.
+  if (fact.value?.currency)
+    for (const words of Object.values(fact.text)) {
+      const said = figuresIn(words);
+      for (const figure of new Set([fact.value.min, fact.value.max]))
+        if (figure !== null && !said.has(figure))
+          found.push(`el texto no dice la cifra ${figure}`);
+    }
+
   if (fact.estimate) {
     if (!scope.startsWith("country:"))
       found.push("una estimación solo vale para un país");
-    if (spec.topic !== "cost") found.push("solo se estiman costes");
+    if (!questionSpec(fact.question).countryEstimate)
+      found.push("esa pregunta no admite una estimación de país");
     if (!fact.value) found.push("una estimación necesita su cifra");
   } else if (fact.value) {
+    const { min, max } = fact.conversion ?? fact.value;
     // A published figure has to be in the proof. An estimate comes from it,
     // and a count such as «one month's rent» can be written in words.
     const proof = fact.evidence.flatMap((item) =>
@@ -312,7 +499,7 @@ export function factProblems(
     );
     const figures = figuresIn(proof.join("\n"));
     if (proof.length)
-      for (const figure of new Set([fact.value.min, fact.value.max]))
+      for (const figure of new Set([min, max]))
         if (figure !== null && !figures.has(figure))
           found.push(`la cifra ${figure} no aparece en la prueba`);
   }
@@ -345,7 +532,8 @@ const PARENT_KINDS: Record<string, readonly string[]> = {
   home: [],
   origin: ["home"],
   country: ["eu"],
-  city: ["country"],
+  region: ["country"],
+  city: ["region", "country"],
   university: ["city"],
 };
 
@@ -359,6 +547,7 @@ function placeProblems(base: FactBase): string[] {
       continue;
     }
     const allowed = PARENT_KINDS[scopeKind(id)] ?? [];
+    if (scopeKind(id) === "country" && !place.parent) continue;
     if (!allowed.length && place.parent)
       found.push(`${id}: no puede colgar de otro ámbito`);
     else if (
@@ -392,8 +581,18 @@ export function factBaseProblems(base: FactBase, today: string): string[] {
       : shapeProblems(parsed.error);
     found.push(...problems.map((p) => `${id}: ${p}`));
   }
-  const ids = new Set<string>();
-  for (const file of base.files) {
+  for (const { files: _, ...terms } of base.adapted) {
+    const parsed = adaptedSchema.safeParse({ ...terms, files: [] });
+    if (!parsed.success)
+      found.push(...shapeProblems(parsed.error).map((p) => `adaptados: ${p}`));
+  }
+  const licenseOf = new Map(
+    base.adapted.flatMap(({ license, files }) =>
+      files.map((file) => [file, license] as const),
+    ),
+  );
+  const ids = new Map<string, Fact>();
+  for (const file of allFiles(base)) {
     const where = file.scope;
     const parsed = factFileSchema.safeParse(file);
     if (!parsed.success) {
@@ -404,7 +603,18 @@ export function factBaseProblems(base: FactBase, today: string): string[] {
       found.push(`${where}: no está en places.json`);
     for (const fact of parsed.data.facts) {
       if (ids.has(fact.id)) found.push(`${where} · ${fact.id}: id repetido`);
-      ids.add(fact.id);
+      ids.set(fact.id, fact);
+      for (const item of fact.evidence) {
+        const dataset =
+          item.kind === "record" ? base.datasets[item.dataset] : undefined;
+        if (passesOn(dataset) && dataset?.license !== licenseOf.get(file))
+          found.push(
+            `${where} · ${fact.id}: va en el archivo con licencia ${dataset?.license}`,
+          );
+      }
+      for (const city of fact.standsInFor ?? [])
+        if (!Object.hasOwn(base.places, city))
+          found.push(`${where} · ${fact.id}: ${city} no está en places.json`);
       found.push(
         ...factProblems(fact, where, base.datasets, today, {
           allowExpired: true,
@@ -412,11 +622,14 @@ export function factBaseProblems(base: FactBase, today: string): string[] {
       );
     }
     for (const gap of parsed.data.unchecked) {
-      const problem = personalDataProblem(
-        [gap.asked, gap.lookedAt].flatMap(Object.values).join("\n"),
+      found.push(
+        ...personalData(gap).map((p) => `${where} · ${gap.question}: ${p}`),
       );
-      if (problem) found.push(`${where} · ${gap.question}: ${problem}`);
     }
   }
+  for (const [id, { question, disagreesWith }] of ids)
+    for (const other of disagreesWith ?? [])
+      if (ids.get(other)?.question !== question)
+        found.push(`${id}: discrepa de ${other}, que no responde a lo mismo`);
   return found;
 }

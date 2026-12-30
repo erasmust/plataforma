@@ -10,4 +10,5 @@ export const FACT_BASE = {
   places,
   datasets,
   files: [],
+  adapted: [],
 } as unknown as FactBase;
