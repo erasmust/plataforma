@@ -1,8 +1,5 @@
 import { listDestinationAnalyses } from "@ea/engine";
-import {
-  listInstitutionsByIds,
-  listPublicInstitutions,
-} from "@ea/institutions";
+import { listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext, listDestinationInterests } from "@ea/mobility";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,12 +13,13 @@ import { HomeAnalysisWatcher } from "../_home/home-watcher";
 import { STATUS_TEXT, StatusIcon } from "../_home/status-icon";
 import { watchedOf } from "../_home/watch";
 import { PAGE } from "../comparar/_explorer/page-class";
+import { DestinationNote } from "../destination-options";
+import { loadDestinationChoices } from "../load-destination-choices";
 import {
   type AnalysisListRow,
   analysisList,
   type ListStatus,
   latestByDestination,
-  suggestedDestination,
 } from "./_motor/list";
 import { provenTotalsFor } from "./_motor/proven-totals";
 import { ReanalyzeButton } from "./_motor/reanalyze-button";
@@ -116,6 +114,17 @@ async function Row({ row, now }: { row: AnalysisListRow; now: Date }) {
           <span className="sr-only">{th("metricResultadoSr", figure)}</span>
         </span>
       ) : null}
+      {row.request ? (
+        // Over the link of the row, which takes the rest of it.
+        <span className="relative z-10 flex max-w-full flex-wrap gap-2">
+          <ReanalyzeButton
+            destinationId={row.destinationId}
+            currentId={row.analysisId}
+            destination={row.name}
+            listed
+          />
+        </span>
+      ) : null}
       {row.href ? (
         <svg
           aria-hidden="true"
@@ -131,15 +140,7 @@ async function Row({ row, now }: { row: AnalysisListRow; now: Date }) {
         >
           <path d="M3 8h10M9 4l4 4-4 4" />
         </svg>
-      ) : (
-        <span className="flex max-w-full flex-wrap gap-2">
-          <ReanalyzeButton
-            destinationId={row.destinationId}
-            currentId={null}
-            destination={row.name}
-          />
-        </span>
-      )}
+      ) : null}
     </li>
   );
 }
@@ -205,13 +206,11 @@ async function AnalysisList({
 }) {
   const now = new Date();
 
-  const [contextResult, interestsResult, analysesResult, publicInstitutions] =
-    await Promise.all([
-      getStudentContext(actor),
-      listDestinationInterests(actor),
-      listDestinationAnalyses(actor),
-      listPublicInstitutions(),
-    ]);
+  const [contextResult, interestsResult, analysesResult] = await Promise.all([
+    getStudentContext(actor),
+    listDestinationInterests(actor),
+    listDestinationAnalyses(actor),
+  ]);
   const context = contextResult.ok ? contextResult.context : null;
   const analyses = analysesResult.ok ? analysesResult.analyses : [];
   const interests = interestsResult.ok
@@ -232,11 +231,16 @@ async function AnalysisList({
     ]),
   ];
   // The figure of each row uses the total its analysis can prove (D20).
-  const [institutions, totals, t] = await Promise.all([
+  const [institutions, totals, choices, t] = await Promise.all([
     listInstitutionsByIds(
       context ? [context.institutionId, ...destinationIds] : destinationIds,
     ),
     provenTotalsFor(actor, analyses, context),
+    loadDestinationChoices({
+      context,
+      saved: interests,
+      taken: analyses.map((a) => a.destinationInstitutionId),
+    }),
     getTranslations("StudentMotorList"),
   ]);
 
@@ -251,11 +255,6 @@ async function AnalysisList({
     })),
     totals,
   });
-  const inStudy = new Set(interests);
-  const destinationOptions = publicInstitutions.filter(
-    (inst) =>
-      (!context || inst.id !== context.institutionId) && !inStudy.has(inst.id),
-  );
   const ta = await getTranslations("StudentAnalysis");
 
   return (
@@ -317,15 +316,22 @@ async function AnalysisList({
               {ta("chooseCoursesLink")}
             </Link>
           </div>
-        ) : destinationOptions.length > 0 ? (
-          <AnalysisRequestForm
-            destinations={destinationOptions}
-            suggested={suggestedDestination(destinationOptions, analyses)}
-          />
+        ) : choices.groups.length > 0 ? (
+          <>
+            <AnalysisRequestForm
+              // One just asked for leaves the list, and the choice with it.
+              key={choices.groups[0]?.options[0]?.id}
+              choices={choices}
+            />
+            <DestinationNote choices={choices} />
+          </>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {ta("noDestinations")}
-          </p>
+          <>
+            <p className="text-sm text-muted-foreground">
+              {analyses.length > 0 ? t("allAsked") : ta("noDestinations")}
+            </p>
+            <DestinationNote choices={choices} />
+          </>
         )}
       </section>
     </>

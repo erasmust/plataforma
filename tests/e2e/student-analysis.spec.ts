@@ -793,7 +793,7 @@ test("student launches an analysis, sees progress, reads verified evidence and d
   );
   await checkAxe(page);
 
-  // Negative actor: another student gets homogeneous 403 on foreign and nonexistent IDs.
+  // Negative actor: another student gets the same 404 page on foreign and nonexistent IDs, and 403 on the API.
   const otherContext = await browser.newContext();
   await attachRandomAuthIp(otherContext);
   const otherPage = await otherContext.newPage();
@@ -803,12 +803,12 @@ test("student launches an analysis, sees progress, reads verified evidence and d
     const foreignPageRes = await otherPage.goto(
       `/estudiante/analisis/${analysisId}`,
     );
-    expect(foreignPageRes?.status()).toBe(403);
+    expect(foreignPageRes?.status()).toBe(404);
 
     const nonexistentPageRes = await otherPage.goto(
       `/estudiante/analisis/${randomUUID()}`,
     );
-    expect(nonexistentPageRes?.status()).toBe(403);
+    expect(nonexistentPageRes?.status()).toBe(404);
 
     const foreignApiRes = await otherPage.request.get(
       `/api/estudiante/analisis/${analysisId}`,

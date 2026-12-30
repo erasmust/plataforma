@@ -1,16 +1,35 @@
-import type { Intent, Outside, Place, Task } from "./types";
+import {
+  asksToDecide,
+  aspectOf,
+  type Covered,
+  covers,
+  isClose,
+  isOnly,
+} from "./scope";
+import type {
+  Ask,
+  Aspect,
+  Explanation,
+  Intent,
+  Outside,
+  Place,
+  Task,
+} from "./types";
 
 /**
  * What a question is about, by rules. Each rule reads the question in plain
  * words (`language.ts`) and without the names of courses and destinations. The
- * intent with most weight wins; below `ENOUGH` nobody does. A rule that is
- * wrong is worse than one that is missing: «no te he entendido» is honest.
+ * intent with most weight wins; below `ENOUGH` nobody does. They only find the
+ * subject: `scope.ts` says whether its answer covers what is asked of it. A
+ * rule that is wrong is worse than one that is missing.
  */
 
 export type Clues = {
   course: boolean;
   /** How many of the student's destinations it names. */
   destinations: number;
+  /** It carries a name that is nobody's: the answer says it on its own. */
+  named?: boolean;
 };
 
 type Rule = [pattern: RegExp, weight: number];
@@ -18,10 +37,11 @@ type Rule = [pattern: RegExp, weight: number];
 const ENOUGH = 2;
 
 const RULES: Record<
-  Exclude<Intent, "unknown" | "greeting" | "outside" | "where">,
+  Exclude<Intent, "unknown" | "greeting" | "outside" | "where" | "explain">,
   readonly Rule[]
 > = {
   next: [
+    [/^no entiendo( nada)?$/, 8],
     [
       /\bque (me )?(necesito|hace falta|hay que hacer)( hacer| saber)? para (ir|irme|irse|salir|hacer)( un| el)?( de| al| fuera)?( erasmus| intercambio| movilidad)?$/,
       6,
@@ -39,6 +59,7 @@ const RULES: Record<
     [/\b(empezar|empiezo|continuar|continuo|sigo|seguir)\b/, 2],
     [/\bque (es lo )?(primero|siguiente|proximo)\b/, 4],
     [/\b(tareas?|cosas) (tengo |me quedan? )?pendientes?\b/, 4],
+    [/\b(tengo|(me )?(queda|falta)) algo( por hacer| pendiente)?\b/, 4],
     [/\bpasos?\b/, 1],
     [/\bcomo voy\b/, 3],
     [/^(y )?que sigue$/, 4],
@@ -64,6 +85,7 @@ const RULES: Record<
       3,
     ],
     [/\b(seleccion|lista) de asignaturas\b/, 1.5],
+    [/\b(asignaturas?|materias?)\b.*\b(falta|queda)n?\b.*\bpor\b/, 3],
   ],
   why: [
     // «¿Qué asignaturas mías no salen en Lovaina?»
@@ -77,6 +99,8 @@ const RULES: Record<
     ],
     [/\bpor que\b/, 2],
     [/\b(motivo|razon|a que se debe|a que viene)\b/, 2.5],
+    // The words of a state, as the pages write them.
+    [/\bno se puede comprobar\b/, 3],
     [/\b(explica|explicame|explicar|entiendo|significa|quiere decir)\b/, 1.5],
     [
       /\b(condicional(es)?|sin evaluar|no evaluad[oa]s?|sin candidat[oa]s?)\b/,
@@ -145,10 +169,17 @@ const RULES: Record<
     [/\bcuantos\b.*\b(creditos|llevo|sumo|tengo|son)\b/, 1],
     [/\bcarga (academica|total|minima)\b/, 2],
     // The answer is the list of what has been chosen.
+    [/^(que|cuales|cuantas) (asignaturas|materias) (tengo|llevo)$/, 5],
     [
       /\b(cuantas|que|cuales) (son )?(mis )?(asignaturas|materias)\b.*\b(elegidas?|elegido|seleccionadas?|escogidas?|puestas?|apuntadas?)\b/,
       5,
     ],
+  ],
+  missing: [
+    // It asks for what is left, not for the list of what has been chosen.
+    [/\b(falta|queda)n? (\w+ )?creditos?\b/, 9],
+    [/\bcreditos? (que )?(me |nos )?(falta|queda)n?\b/, 9],
+    [/\bno (me )?(llego|alcanzo|llega|alcanza)n? .*\bcreditos?\b/, 9],
   ],
   deadlines: [
     [
@@ -213,6 +244,11 @@ const RULES: Record<
     [/\bque (le )?(pregunto|digo|consulto|comento) (a|al)\b/, 2],
   ],
   rules: [
+    // What the student has chosen says nothing of what has to be taken.
+    [
+      /\bcuantos creditos (me )?(tengo que|hay que|debo|deberia|puedo|se pueden?|necesito|dejan|permiten)\b/,
+      7,
+    ],
     [/\b(norma|normas|normativa|normativas|reglamento|regla|reglas)\b/, 3.5],
     [/\b(requisito|requisitos)\b/, 2.5],
     [
@@ -221,6 +257,11 @@ const RULES: Record<
     ],
     [
       /\b(segun|dice|exige|exigen|obliga|obligan|pide|piden|permite|deja|dejan)\b.*\b(universidad|facultad|escuela|centro)\b|\b(universidad|facultad|escuela|centro)\b.*\b(exige|obliga|pide|permite|deja|dice)\b/,
+      5,
+    ],
+    // «¿Puedo irme con menos de 24 créditos?» is a limit, not a count.
+    [
+      /\b(puedo|podria|se puede|hay que|tengo que|dejan)\b.*\b(menos|mas) de \d+ (creditos?|ects)\b/,
       5,
     ],
     [/\bsegun (la|las) norma/, 5],
@@ -252,6 +293,10 @@ const RULES: Record<
     [/\b(ha terminado|termino|acabo|acabado|sigue|esta) (de )?analiz/, 3],
   ],
   sources: [
+    [
+      /\b(que (mira|comprueba|compara|tiene en cuenta)|como (se hace|haceis|funciona)) (el|un|los) analisis\b/,
+      8,
+    ],
     [
       /\bcomo (se |lo )?(calcul\w+|sac\w+|obt\w+|gener\w+|elabor\w+|funciona\w*|haces|haceis|hacen)( \w+)? (recomendaci\w+|equivalencias?|encajes?|candidatas?)\b/,
       7,
@@ -299,7 +344,7 @@ const RULES: Record<
     [/\bpuedes ayudar\w*$/, 4],
     [/\b(guardas|guardais|privad\w+|privacidad|mis datos|quien (lee|ve))\b/, 3],
     [
-      /\bque (hace|ofrece|es) (esta |la |esto|erasmust)(plataforma|web|pagina|app)?/,
+      /\bque (hace|ofrece|es) ((esta |la )(plataforma|web|pagina|app)|esto|erasmust?)$/,
       4,
     ],
     [/\bque no (puedes|sabes)\b/, 4],
@@ -313,6 +358,11 @@ const RULES: Record<
     [/\b(esta|la) (web|plataforma|pagina|app) (puede|sirve|hace|me)\b/, 3.5],
   ],
   action: [
+    // «¿A quién le mando la propuesta?» asks where it goes, not how it is.
+    [
+      /\b(a quien|a donde|adonde|donde) (se )?(la |lo |le |les )?(mand|envi|entreg)\w+/,
+      7,
+    ],
     [/\bpuedo (cambiar|quitar|borrar|anadir|repetir|guardar|descargar)\b/, 4],
     // The period of the stay, which is part of the profile.
     [/^(\w+ )?(el )?(primer|segundo|1|2|1er|2o) (cuatrimestre|semestre)$/, 4],
@@ -336,7 +386,7 @@ const OUTSIDE_RULES: Record<Outside, RegExp> = {
   housing:
     /\b(piso|pisos|alojamiento|residencia|residencias|alquiler|alquilar|habitacion|habitaciones|vivir|compartir piso|donde duermo|casa)\b/,
   papers:
-    /\b(visado|visa|pasaporte|dni|nie|seguro medico|tarjeta sanitaria|seguro de|sanidad|medico|vacunas?|permiso de residencia|certificado de estancia|vuelo|vuelos|billete|billetes|avion|tren)\b/,
+    /\b(visado|visa|pasaporte|dni|nie|seguro medico|tarjeta sanitaria|seguro de (viaje|salud|accidentes)|sanidad|medico|vacunas?|permiso de residencia|certificado de estancia|vuelo|vuelos|billete|billetes|avion|tren)\b/,
   language:
     /\b(b1|b2|c1|c2|toefl|ielts|cambridge|certificado de idioma|nivel de (idioma|ingles|italiano|frances|aleman|portugues|polaco)|curso de idiomas?|examen de (idioma|ingles)|traduce|traducir|nivel de idioma)\b/,
   grades:
@@ -351,6 +401,198 @@ const OUTSIDE_RULES: Record<Outside, RegExp> = {
   other:
     /\b(chiste|poema|cancion|futbol|receta|receta|deberes|ejercicios?|resuelve|capital de|presidente|trabajo de fin|tfg|tfm|practicas en empresa|programa(me)? (un|en)|codigo en|horoscopo|bitcoin|pelicula|serie)\b/,
 };
+
+const WHAT_IS =
+  /\b(que (es|son|significan?|quieren? decir)|en que consisten?|definicion de|define)\b/;
+const GONE =
+  /\b(cancel(a|an|en|aran|aron|ada|ado)|anul(an|en|aran|aron|ada)|quit(an|en|aran|aron)|(ha|han) (quitado|retirado|eliminado|anulado)|retir(an|en|aran|aron)|elimin(an|en|aran|aron)|se ca(e|en|yera)|desaparecen?|ya no (la |se )?(ofrecen?|imparten?|dan?|abren?))\b/;
+/** «¿Qué asignaturas han quitado?» asks for a list that nobody has. */
+const ASKS_WHICH = /^(que|cuales) (asignaturas|materias)\b|\bpor que\b/;
+const A_COURSE = /\b(asignaturas?|materias?|curso)\b/;
+
+const AGREEMENT =
+  /\b(learning|agreement|acuerdo( de (estudios|aprendizaje)| academico)?)\b/;
+const SIGNS = /\b(firm\w+|aprueban?|aprobar(lo)?|autoriz\w+|visto bueno)\b/;
+const CHANGES = /\b(cambi(ar|arlo|o|os|arla|arlas)|modific\w+)\b/;
+const CHANGES_ANOTHER =
+  /\bcambi\w+ (de|el|la|mi) (destino|universidad|ciudad|idioma|carrera|grado|plan|pais)\b/;
+const ENDS_CHANGING =
+  /\b(cambiar|cambios?|modificar|modificaciones)( (algo|cosas|alli|una vez alli))?$/;
+const A_DATE =
+  /\b(cuando|que (dia|mes|fecha|plazo)|plazo|fecha (limite|tope)|cuanto tiempo|cuant[oa]s (dias|semanas|meses))\b/;
+const HANDS_IN = /\b(entreg|present|envi|mand)\w*/;
+
+/** Already at the destination, or on the way. */
+const AWAY =
+  /\b(una vez|cuando (llegue|este|empiece)|durante|estancia|estando|alli|alla|a mitad)\b/;
+
+/**
+ * What is asked about a word or a situation, not about the student's data:
+ * «¿qué es un ECTS?» is not «¿cuántos ECTS llevo?».
+ */
+/** What a thread was about, in the words that a question would name it with. */
+const THREADS: Partial<Record<Explanation, string>> = {
+  agreement: "learning agreement",
+  agreementSigns: "learning agreement",
+  agreementChanges: "learning agreement",
+  credits: "un credito",
+  yearCredits: "un credito",
+};
+
+/** «¿Y quién lo firma?», after the Learning Agreement has been explained. */
+export function goneOn(
+  text: string,
+  before: Explanation,
+  clues: Clues,
+): Explanation | undefined {
+  const thread = THREADS[before];
+  // It brings its own subject.
+  if (!thread || NAMES_ITS_OWN.test(text)) return undefined;
+  const asked = text
+    .replace(/\b(firm|aprob|aprueb|cambi|modific)([a-z]+?)(lo|la)\b/g, "$1$2")
+    .replace(/^(y|e|o|pero|vale)( (y|ahora))? /, "")
+    .replace(/\bpara que sirven?\b/, "que es");
+  const whole = `${asked} ${thread}`;
+  const about = explanationIn(whole, clues);
+  return about && covers({ explain: about }, whole, clues) ? about : undefined;
+}
+
+const AGREEMENT_DATES: Understood = {
+  intent: "deadlines",
+  agreementDates: true,
+  score: 9,
+  margin: 9,
+  near: [],
+};
+const ONLY_A_DATE =
+  /^((y|e|o|pero|vale) )?(eso )?(hasta )?(cuando|que (dia|mes|fecha|plazo)|(el |cual es el )?plazo|cuanto tiempo)( (es|eso|tengo|hay))?$/;
+
+/**
+ * «¿Hasta cuándo?» is about what came before: the dates of a call are no
+ * answer when that was changing the Learning Agreement, or a grant.
+ */
+export function dateOf(text: string, last: Ask): Understood | undefined {
+  const about = last.explanation;
+  if (
+    !A_DATE.test(text) ||
+    NAMES_ITS_OWN.test(text.replace(/\b(plazo|fecha)\b/g, "")) ||
+    !covers(
+      { explain: "agreementChanges" },
+      text.replace(/\bque plazo\b/, "plazo"),
+    )
+  )
+    return undefined;
+  if (about === "agreementChanges" || about === "cancelled")
+    return {
+      intent: "explain",
+      explanation: "agreementChanges",
+      score: 9,
+      margin: 9,
+      near: [],
+    };
+  if (about === "agreement" || about === "agreementSigns")
+    return AGREEMENT_DATES;
+  if (!ONLY_A_DATE.test(text) || HAS_DATES.has(last.intent)) return undefined;
+  return { intent: "unknown", score: 0, margin: 0, near: ["deadlines"] };
+}
+const HAS_DATES: ReadonlySet<Intent> = new Set([
+  "deadlines",
+  "next",
+  "proposal",
+]);
+
+const NAMES_ITS_OWN =
+  /\b(propuestas?|borrador|creditos?|plazos?|fechas?|guias?|normas?|analisis|asignaturas?|materias?|destinos?|dudas?|learning|agreement|notas?|becas?|perfil|cuenta)\b/;
+
+function explanationIn(text: string, clues: Clues): Explanation | undefined {
+  if (
+    (clues.course || A_COURSE.test(text)) &&
+    GONE.test(text) &&
+    !ASKS_WHICH.test(text)
+  )
+    return "cancelled";
+  if (clues.course) return undefined;
+  // The conversation is another thing: `abilities` says what becomes of it.
+  if (
+    !/\b(escribo|conversacion|chat|preguntas?|hablo|digo|leeis|lo que)\b/.test(
+      text,
+    )
+  ) {
+    if (
+      /\b(ve|ven|ver|vera|veran|lee|leen|leer|acceder|accede|acceden|acceso)\b.*\b(mis datos|mi (propuesta|perfil|borrador|informacion|analisis))\b/.test(
+        text,
+      ) &&
+      (/\b(quien|quienes|alguien)\b/.test(text) ||
+        /\b(universidad|coordina\w+|tutor\w*|profesor\w*|estudiantes?|companer\w+|gente)\b/.test(
+          text,
+        ))
+    )
+      return "privacyWho";
+    if (
+      /^(la )?(privacidad|politica de privacidad)$|\b(que|donde|como) .*\b(guardais|guardan|almacen\w+|conserv\w+|proteg\w+)\b.*\bdatos\b|\bque (datos|informacion) (mia |mios |personales )?(guardais|guardan|teneis|almacen\w+)\b/.test(
+        text,
+      )
+    )
+      return "privacy";
+  }
+  const agreement = AGREEMENT.test(text);
+  if (
+    CHANGES.test(text) &&
+    !CHANGES_ANOTHER.test(text) &&
+    (agreement ||
+      (A_COURSE.test(text) && (AWAY.test(text) || A_DATE.test(text))) ||
+      (A_DATE.test(text) && ENDS_CHANGING.test(text)))
+  )
+    return "agreementChanges";
+  if (
+    (agreement && SIGNS.test(text) && !/\bmi\b/.test(text)) ||
+    /^quien(es)? (lo |tiene que |tienen que )?firman?r?$/.test(text)
+  )
+    return "agreementSigns";
+  if (
+    clues.destinations === 0 &&
+    /\bcuantos creditos (son|tiene|hay en|lleva|vale)( por)?( un| el| cada)? (curso|ano)\b/.test(
+      text,
+    )
+  )
+    return "yearCredits";
+  if (
+    /\b(cambi(a|an|e|en|ara|aran|aron)|actualiz(a|an|en|aran)|modific(a|an|en|aran))\b.*\b(guias?|temarios?)\b/.test(
+      text,
+    )
+  )
+    return "guideChanged";
+  if (/\bcuanto (tiempo )?(tard\w+|dura)\b.*\banali[sz]/.test(text))
+    return "analysisTime";
+  if (
+    clues.destinations === 0 &&
+    /\b(que|cuales) (destinos|universidades|ciudades|paises|sitios) (puedo|podria|hay|existen|tengo disponibles)\b(?!.*\b(mejor|mas|guardad\w+)\b)/.test(
+      text,
+    )
+  )
+    return "destinations";
+  if (
+    /^((a )?cuantas horas (son|es|tiene|vale)n? (\w+ )?creditos?|(que|cuanto) vale un creditos?)$/.test(
+      text,
+    )
+  )
+    return "credits";
+  if (!WHAT_IS.test(text)) return undefined;
+  if (/\bsin candidat[oa]s?$/.test(text)) return "uncovered";
+  if (
+    /\b(learning|agreement|acuerdo de (aprendizaje|estudios)|acuerdo academico)$/.test(
+      text,
+    )
+  )
+    return "agreement";
+  if (
+    /\b(es|son|significan?|decir|consisten?|de|define)( eso de| lo de)?( un| el| los| cada)?( creditos?)+( europeos?)?$/.test(
+      text,
+    )
+  )
+    return "credits";
+  return undefined;
+}
 
 const PLACE_RULES: readonly (readonly [Place, RegExp])[] = [
   ["map", /\bmapa\b/],
@@ -420,25 +662,76 @@ export type Understood = {
   place?: Place;
   outside?: Outside;
   task?: Task;
+  explanation?: Explanation;
   /** Of the winner and the next one, to know how sure it is. */
   score: number;
   margin: number;
+  /** Subjects it names, for when there is no answer to what it asks of them. */
+  near: Intent[];
+  /** The only close answer, which may not be what is asked. */
+  perhaps?: true;
+  /** The date asked for is that of the application. */
+  applying?: true;
+  /** A date of the Learning Agreement, without saying to do what with it. */
+  agreementDates?: true;
+  /** What it asks of a subject without data. */
+  aspect?: Aspect;
 };
 
 export const placeIn = (text: string): Place | undefined =>
   PLACE_RULES.find(([, pattern]) => pattern.test(text))?.[0];
 
-export const outsideIn = (text: string): Outside | undefined =>
-  (Object.keys(OUTSIDE_RULES) as Outside[]).find((key) =>
+/** The subjects without data it names, when it is about nothing else. */
+export function outsideIn(text: string): Outside | undefined {
+  const found = topicsIn(text);
+  return isOnly(found, text) ? found[0] : undefined;
+}
+
+const topicsIn = (text: string): Outside[] =>
+  (Object.keys(OUTSIDE_RULES) as Outside[]).filter((key) =>
     OUTSIDE_RULES[key].test(text),
   );
+
+/** To ask for a place has its date in the call, which is among the dates. */
+const APPLYING =
+  /\b(plazos?|cuando|fechas?|ultimo dia|que dia|limite)\b.*\b((solicit\w+|pedir|pido|apunt\w+|inscri\w+|postul\w+)\b.*\b(plaza|erasmus|movilidad|intercambio)|(solicitar|solicitud|inscribir(me|se)|inscripcion|apuntar(me|se)))\b/;
 
 /** `text`: plain words, without the names of courses and destinations. */
 export function classify(text: string, clues: Clues): Understood {
   // «Bolonia, ¿qué tal?» is no greeting.
   const named = clues.course || clues.destinations > 0;
   if (GREETING.test(text) && !(named && /\bque tal\b/.test(text)))
-    return { intent: "greeting", score: 5, margin: 5 };
+    return { intent: "greeting", score: 5, margin: 5, near: [] };
+
+  const explanation = explanationIn(text, clues);
+  if (explanation && covers({ explain: explanation }, text, clues))
+    return { intent: "explain", explanation, score: 9, margin: 9, near: [] };
+
+  if (asksToDecide(text))
+    return { intent: "decision", score: 9, margin: 9, near: [] };
+  // To hand it in and to change it have different dates.
+  if (
+    AGREEMENT.test(text) &&
+    A_DATE.test(text) &&
+    !HANDS_IN.test(text) &&
+    !SIGNS.test(text) &&
+    covers("deadlines", text, clues)
+  )
+    return AGREEMENT_DATES;
+
+  const topics = topicsIn(text);
+  if (
+    APPLYING.test(text) &&
+    topics.every((topic) => topic === "places") &&
+    covers("deadlines", text, clues)
+  )
+    return {
+      intent: "deadlines",
+      applying: true,
+      score: 9,
+      margin: 9,
+      near: [],
+    };
 
   const scores = new Map<Intent, number>();
   const add = (intent: Intent, weight: number) =>
@@ -467,7 +760,7 @@ export function classify(text: string, clues: Clues): Understood {
   if (there && /\bque (me )?(falta|queda)n?( por)? hacer\b/.test(text))
     add("proposal", 6);
 
-  const outside = outsideIn(text);
+  const outside = isOnly(topics, text) ? topics[0] : undefined;
   // «¿Qué nivel de idioma exige mi universidad?» has an answer in its rules.
   if (outside)
     add(
@@ -498,15 +791,52 @@ export function classify(text: string, clues: Clues): Understood {
 
   const task = taskIn(text);
   const ranked = [...scores.entries()].sort((a, b) => b[1] - a[1]);
-  const [best, second] = ranked;
-  if (!best || best[1] < ENOUGH)
-    return { intent: "unknown", score: 0, margin: 0 };
+  const near = ranked.map(([intent]) => intent).filter((i) => i !== "outside");
+  // The subject is not the question: whoever cannot answer it stands aside,
+  // and what the platform has no data of is said before anything else.
+  const able = ranked.filter(
+    ([intent, weight]) =>
+      weight >= ENOUGH && covers(intent, text, clues) && intent !== "outside",
+  );
+  const [first] = ranked;
+  const best =
+    outside && first?.[0] !== able[0]?.[0]
+      ? (["outside", scores.get("outside") ?? 0] as const)
+      : able[0];
+  if (!best) {
+    // What has no data is not close to anything.
+    const close: Covered[] =
+      topics.length > 0
+        ? []
+        : [
+            ...ranked
+              .filter(([, weight]) => weight >= ENOUGH)
+              .map(([intent]) => intent),
+            ...(explanation ? [{ explain: explanation }] : []),
+          ].filter((about) => isClose(about, text, clues));
+    const [only, another] = close;
+    if (!only || another)
+      return { intent: "unknown", score: 0, margin: 0, near };
+    return {
+      ...(typeof only === "object"
+        ? { intent: "explain", explanation: only.explain }
+        : { intent: only }),
+      perhaps: true,
+      score: 0,
+      margin: 0,
+      near,
+    };
+  }
+  const aspect = best[0] === "outside" ? aspectOf(text) : undefined;
+  const second = ranked.find(([intent]) => intent !== best[0]);
   return {
     intent: best[0],
     ...(best[0] === "where" && place ? { place } : {}),
     ...(best[0] === "action" && task ? { task } : {}),
     ...(best[0] === "outside" && outside ? { outside } : {}),
+    ...(aspect ? { aspect } : {}),
     score: best[1],
     margin: best[1] - (second?.[1] ?? 0),
+    near,
   };
 }

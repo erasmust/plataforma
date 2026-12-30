@@ -190,6 +190,17 @@ const PHRASES: Record<Exclude<Intent, "unknown">, string[]> = {
     "cuéntame un chiste",
     "hay fiesta en brno?",
   ],
+  missing: [
+    "¿Cuántos créditos me faltan?",
+    "me faltan creditos",
+    "no llego a 30 ects q hago",
+  ],
+  explain: [
+    "¿Qué es un ECTS?",
+    "que es el learning agreement",
+    "cuanto tarda el analisis",
+    "si me cancelan una asignatura",
+  ],
   greeting: ["hola", "Hola Erasmo", "gracias", "buenas tardes", "ok gracias"],
 };
 

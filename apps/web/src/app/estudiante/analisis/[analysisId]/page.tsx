@@ -9,7 +9,7 @@ import { listInstitutionsByIds } from "@ea/institutions";
 import { getStudentContext, listProposalDrafts } from "@ea/mobility";
 import { listFragmentsByIds } from "@ea/sources";
 import type { Metadata } from "next";
-import { forbidden, notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
@@ -67,14 +67,10 @@ export default async function StudentAnalysisDetailPage({
     pageAddress(`/estudiante/analisis/${analysisId}`, await searchParams),
   );
   const result = await getDestinationAnalysis(actor, analysisId);
-  if (!result.ok) {
-    if (result.error === "invalid") {
-      notFound();
-    }
-    forbidden();
-  }
+  // Unknown, foreign and malformed ids all answer 404: no existence leak.
+  if (!result.ok) notFound();
 
-  // Authorised above, so a refusal keeps its status code; the rest streams.
+  // Settled above, so a refusal keeps its status code; the rest streams.
   const t = await getTranslations("StudentAnalysis");
   return (
     <Suspense
@@ -331,6 +327,7 @@ async function AnalysisDetail({
             <AnalysisProgressWatcher
               analysisId={analysis.id}
               initialStatus={analysis.status}
+              requestedAt={analysis.createdAt.toISOString()}
             />
             <MotorStepsView />
           </div>

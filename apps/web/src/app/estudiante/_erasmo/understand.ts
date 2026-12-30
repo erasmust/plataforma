@@ -1,13 +1,23 @@
 import { type Entities, entitiesIn, type Names } from "./entities";
-import { classify, type Understood } from "./intents";
-import { plain, words } from "./language";
-import type { Ask, Intent, Outside, Place, Task } from "./types";
+import { classify, dateOf, goneOn, type Understood } from "./intents";
+import { fromEnglish, plain, words } from "./language";
+import { covers } from "./scope";
+import type {
+  Ask,
+  Aspect,
+  Explanation,
+  Intent,
+  Outside,
+  Place,
+  Task,
+} from "./types";
 
 export type Question = Omit<Entities, "rest"> & {
   intent: Intent;
   place?: Place;
   outside?: Outside;
   task?: Task;
+  explanation?: Explanation;
   /** Something else it asks in the same sentence. */
   also: Intent | null;
   /** «Allí», «¿y los plazos?»: it goes on about the same destination. */
@@ -20,12 +30,25 @@ export type Question = Omit<Entities, "rest"> & {
   sameCourse: boolean;
   /** A button of the line that says what it is about. */
   change?: Ask["change"];
+  /** Subjects it names, for when it is «unknown». */
+  near: Intent[];
+  /** The only close answer, which may not be what is asked. */
+  perhaps?: true;
+  /** The date asked for is that of the application. */
+  applying?: true;
+  /** A date of the Learning Agreement, without saying to do what with it. */
+  agreementDates?: true;
+  /** What it asks of a subject without data. */
+  aspect?: Aspect;
   /** How sure the rules are. */
   sure: boolean;
 };
 
 /** «¿Y en Brno?», «¿y Redes?»: the same question about something else. */
 const FOLLOW_UP = /^(y|e|o|pero|ahora)\b/;
+const FOLLOWS = /^y\b/;
+/** A follow-up, or a pronoun in the place of the subject. */
+const GOES_ON = /^(y|e|o|pero|ahora|vale)\b|\b(lo|eso|esto)\b|(ar|er|ir)lo\b/;
 /** «¿Y qué más encaja en Brno?», but not «¿y encaja en Brno?». */
 const ASKS_FOR_ALL =
   /^((y|e|o|pero|ahora) )*(que|cuales|cuantas) (?!(tal|pasa|hay de)\b)/;
@@ -49,6 +72,7 @@ const REPEATABLE: ReadonlySet<Intent> = new Set([
   "fit",
   "guides",
   "credits",
+  "missing",
   "questions",
   "analysis",
 ]);
@@ -74,7 +98,11 @@ function partsOf(text: string, names: Names): Intent[] {
  * asks for, the only outcome is one of the closed intents and some of the ids
  * of `names`.
  */
-export function understand(text: string, names: Names, last?: Ask): Question {
+export function understand(asked: string, names: Names, last?: Ask): Question {
+  const text = fromEnglish(asked, [
+    ...names.courses.flatMap((c) => c.names),
+    ...(names.theirs ?? []),
+  ]);
   const { rest, ...entities } = entitiesIn(text, names);
   const { courses, destinations, maybe, elsewhere, theirs } = entities;
   const question = plain(rest);
@@ -85,10 +113,33 @@ export function understand(text: string, names: Names, last?: Ask): Question {
       destinations.length +
       Math.min(1, maybe.destinations.length) +
       (elsewhere ? 1 : 0),
+    named: entities.stranger,
   };
   let found: Understood = classify(question, clues);
 
   const named = clues.course || clues.destinations > 0;
+  // «¿Y quién lo firma?» is about what has just been explained.
+  const thread =
+    last?.explanation && !named && GOES_ON.test(plain(words(text)))
+      ? goneOn(question, last.explanation, clues)
+      : undefined;
+  if (thread)
+    found = {
+      intent: "explain",
+      explanation: thread,
+      score: 9,
+      margin: 9,
+      near: [],
+    };
+  else if (last && !named && dateOf(question, last))
+    found = dateOf(question, last) ?? found;
+  // «¿Y para qué sirve?» is said of that, never of Erasmo.
+  else if (
+    last?.explanation &&
+    found.intent === "abilities" &&
+    FOLLOWS.test(plain(words(text)))
+  )
+    found = { intent: "unknown", score: 0, margin: 0, near: found.near };
   const short = rest.length <= 4;
   if (
     last &&
@@ -97,19 +148,25 @@ export function understand(text: string, names: Names, last?: Ask): Question {
       ((last.intent === "next" || last.intent === "deadlines") &&
         !clues.course)) &&
     named &&
+    covers(last.intent, question, clues) &&
     (found.intent === "unknown" ||
       (found.intent === "fit" && found.score < 3)) &&
     (AROUND_A_NAME.test(question) ||
       (short && (FOLLOW_UP.test(plain(words(text))) || rest.length <= 2)))
   )
-    found = { intent: last.intent, score: 3, margin: 3 };
+    found = { intent: last.intent, score: 3, margin: 3, near: [] };
   // Only a name: what the platform knows best about it.
-  else if (found.intent === "unknown" && named && rest.length <= 3)
-    found = {
-      intent: clues.destinations >= 2 ? "compare" : "fit",
-      score: 2,
-      margin: 2,
-    };
+  else if (
+    found.intent === "unknown" &&
+    named &&
+    rest.length <= 3 &&
+    // «¿Qué hacer en Brno?» is about the city.
+    !/\b(hacer|hago|hay|ver|veo)\b/.test(question)
+  ) {
+    const intent = clues.destinations >= 2 ? "compare" : "fit";
+    if (covers(intent, question, clues))
+      found = { intent, score: 2, margin: 2, near: [] };
+  }
 
   // «¿Cuántos créditos tiene Bolonia?» is about Bolonia.
   const same =
@@ -121,12 +178,18 @@ export function understand(text: string, names: Names, last?: Ask): Question {
     intent: found.intent,
     ...(found.place ? { place: found.place } : {}),
     ...(found.outside ? { outside: found.outside } : {}),
+    ...(found.explanation ? { explanation: found.explanation } : {}),
+    ...(found.perhaps ? { perhaps: true as const } : {}),
+    ...(found.applying ? { applying: true as const } : {}),
+    ...(found.agreementDates ? { agreementDates: true as const } : {}),
+    ...(found.aspect ? { aspect: found.aspect } : {}),
     ...(found.intent === "action" ? taskOf(found.task, clues) : {}),
     ...entities,
     goesOn: FOLLOW_UP.test(plain(words(text))) || THERE.test(question),
     onlyNames: AROUND_A_NAME.test(question),
     asksForAll: ASKS_FOR_ALL.test(plain(words(text))),
     sameCourse: same,
+    near: found.near,
     also: partsOf(text, names).find((i) => i !== found.intent) ?? null,
     // «¿Bolonia o Brno?» can only be one thing; in a longer question, two
     // names alone do not say that they are to be compared.

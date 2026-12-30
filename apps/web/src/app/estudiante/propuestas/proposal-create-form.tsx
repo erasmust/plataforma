@@ -18,13 +18,14 @@ import { Input } from "../../../components/ui/input";
 import { Label } from "../../../components/ui/label";
 import { accountFetch } from "../../../lib/account-fetch";
 import { reportSessionEnded } from "../../../lib/session-ended";
+import type { DestinationChoices } from "../destination-choices";
+import {
+  DestinationNote,
+  DestinationOptions,
+  destinationNoteId,
+} from "../destination-options";
 import { watchDeparture } from "../shell/departure";
 import { PERIOD_OPTIONS, SELECT_CLASS, TEXT_ACTION } from "./proposal-ui";
-
-export type ProposalDestinationOption = {
-  id: string;
-  name: string;
-};
 
 export type ProposalCreateSeed = {
   analysisId: string;
@@ -44,13 +45,13 @@ type CreateErrorKind =
   | "generic";
 
 export function ProposalCreateForm({
-  destinations,
+  choices,
   existingDraftIdByDestination,
   defaultAcademicYear,
   defaultPeriod,
   seed,
 }: {
-  destinations: readonly ProposalDestinationOption[];
+  choices: DestinationChoices;
   existingDraftIdByDestination: Readonly<Record<string, string>>;
   defaultAcademicYear: string | null;
   defaultPeriod: MobilityPeriod;
@@ -58,7 +59,9 @@ export function ProposalCreateForm({
 }) {
   const router = useRouter();
   const t = useTranslations("StudentProposals");
-  const nameById = new Map(destinations.map((d) => [d.id, d.name]));
+  const nameById = new Map(
+    choices.groups.flatMap((g) => g.options).map((d) => [d.id, d.name]),
+  );
 
   const initialDestination =
     seed && nameById.has(seed.destinationInstitutionId)
@@ -191,19 +194,21 @@ export function ProposalCreateForm({
           disabled={submitting}
           required
           aria-describedby={
-            existingDraftId ? "proposal-existing-draft" : undefined
+            [
+              destinationNoteId(choices),
+              existingDraftId ? "proposal-existing-draft" : null,
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined
           }
           className={SELECT_CLASS}
         >
           <option value="" disabled>
             {t("destinationPlaceholder")}
           </option>
-          {destinations.map((destination) => (
-            <option key={destination.id} value={destination.id}>
-              {destination.name}
-            </option>
-          ))}
+          <DestinationOptions groups={choices.groups} />
         </select>
+        <DestinationNote choices={choices} />
         {existingDraftId ? (
           <p id="proposal-existing-draft" className="text-sm">
             {t("existingDraftHint")}{" "}

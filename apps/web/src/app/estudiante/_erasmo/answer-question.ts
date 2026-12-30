@@ -9,6 +9,7 @@ import { EXPLORER_PATH } from "../comparar/_explorer/paths";
 import { loadOwnGuides, loadRules } from "../fuentes/_sources/load";
 import { loadAgenda } from "../plazos/load-agenda";
 import { answerFor, nextTitle, type Sources } from "./answers";
+import { withDraftToday } from "./draft-today";
 import type { Names } from "./entities";
 import { guideFor } from "./guides";
 import { type IntentModel, intentModel } from "./model";
@@ -19,6 +20,7 @@ import {
   type Ask,
   type ErasmoReply,
   type ErasmoRequest,
+  EXPLANATIONS,
   GUIDES,
   type Hello,
   INTENTS,
@@ -45,6 +47,7 @@ const askInput = z.strictObject({
   otherId: id.optional(),
   place: z.enum(PLACES).optional(),
   change: z.enum(["course", "destination"]).optional(),
+  explanation: z.enum(EXPLANATIONS).optional(),
 });
 const erasmoInput = z
   .strictObject({
@@ -148,6 +151,7 @@ const ABOUT_DESTINATION: ReadonlySet<Intent> = new Set([
   "why",
   "fit",
   "credits",
+  "missing",
   "questions",
   "analysis",
 ]);
@@ -438,6 +442,9 @@ async function aboutTheirs(
   };
 }
 
+/** They count what the draft covers. */
+const PROPOSAL: ReadonlySet<Intent> = new Set(["proposal", "missing"]);
+
 async function answer(question: Question, asked: Asked): Promise<Answer> {
   const { actor, now, home, here, last } = asked;
   const { courses, destinations } = question;
@@ -489,7 +496,7 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
   const focusedAlready =
     (destinationId === null || destinationId === home.focus.destinationId) &&
     (courseId === null || courseId === home.focus.courseId);
-  const focused = focusedAlready
+  const focusedHome = focusedAlready
     ? home
     : await getStudentHome(
         actor,
@@ -499,6 +506,9 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
         },
         now,
       );
+  const { home: focused, joined } = PROPOSAL.has(intent)
+    ? await withDraftToday(actor, focusedHome)
+    : { home: focusedHome, joined: undefined };
   const sources: Sources = {
     explorer: () => loadExplorer(actor),
     agenda: () => loadAgenda(actor, now),
@@ -531,6 +541,12 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
       ...(question.place ? { place: question.place } : {}),
       ...(question.outside ? { outside: question.outside } : {}),
       ...(question.task ? { task: question.task } : {}),
+      ...(question.explanation ? { explanation: question.explanation } : {}),
+      near: question.near,
+      joined,
+      ...(question.applying ? { applying: true as const } : {}),
+      ...(question.agreementDates ? { agreementDates: true as const } : {}),
+      ...(question.aspect ? { aspect: question.aspect } : {}),
     },
     sources,
   );
@@ -543,7 +559,9 @@ function withTheRest(
   question: Question,
   home: StudentHome,
 ): Answer {
-  const { destinations, elsewhere, also } = question;
+  const { destinations, elsewhere } = question;
+  // Without an answer there is no other thing left to answer.
+  const also = found.intent === "unknown" ? null : question.also;
   const { destinationId } = found.subject ?? {};
   // What is about one destination leaves out the others that were named.
   const one =
@@ -596,10 +614,13 @@ function greet(home: StudentHome, here: Here, path: string): Hello {
 /** A button carries the question already understood; its ids are checked. */
 function fromAsk(home: StudentHome, wanted: Ask): Question {
   const { intent, place, destinationId, courseId, otherId, change } = wanted;
+  const { explanation } = wanted;
   return {
     intent,
     ...(place ? { place } : {}),
     ...(change ? { change } : {}),
+    ...(explanation ? { explanation } : {}),
+    near: [],
     goesOn: false,
     sameCourse: false,
     courses: (home.origin?.courses ?? [])
@@ -671,7 +692,10 @@ export async function answerQuestion(
     return {
       ok: true,
       reply: guide
-        ? { kind: "guide", guide: guideFor(guide, home) }
+        ? {
+            kind: "guide",
+            guide: guideFor(guide, (await withDraftToday(actor, home)).home),
+          }
         : { kind: "hello", hello: greet(home, here, at?.path ?? "") },
     };
   }
@@ -695,6 +719,7 @@ export async function answerQuestion(
   // A question back is not a guess that has to be excused.
   const doubtful =
     !question.sure &&
+    !question.perhaps &&
     question.intent !== "unknown" &&
     toClarify(question, home) === null;
   return {
@@ -705,6 +730,10 @@ export async function answerQuestion(
         ...found,
         ...(rows ? { rows } : {}),
         ...(doubtful ? { text: [t("unsure"), ...found.text] } : {}),
+        // Close, and said as such: nobody claims that this was asked.
+        ...(question.perhaps && toClarify(question, home) === null
+          ? { text: [t("perhaps"), ...found.text] }
+          : {}),
       },
     },
   };

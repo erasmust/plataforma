@@ -1,3 +1,4 @@
+import { sumExactCredits } from "@ea/engine";
 import { httpUrl } from "../_home/alerts";
 import { formatShortDate } from "../_home/dates";
 import { notEvaluatedCredits } from "../_home/destinations";
@@ -20,6 +21,7 @@ import type { loadOwnGuides, loadRules } from "../fuentes/_sources/load";
 import { buildAgenda } from "../plazos/agenda";
 import type { loadAgenda } from "../plazos/load-agenda";
 import { type Copy, eventLabel, timing, when } from "../plazos/wording";
+import { normalizeText } from "../shell/commands";
 import {
   ACCOUNT_SECURITY_PATH,
   STUDENT_CONTEXT_PATH,
@@ -29,15 +31,19 @@ import {
   STUDENT_HOME_PATH,
   studentNavigation,
 } from "../shell/navigation";
+import type { JoinedApart } from "./draft-today";
+import { CHANGED, explain } from "./explain";
 import { guideOfStep } from "./guides";
 import { say } from "./say";
-import { afterwards, ask, askWhy } from "./suggestions";
+import { afterwards, ask, askWhy, closeTo } from "./suggestions";
 import type {
   About,
   Answer,
   AnswerAction,
   AnswerQuote,
   AnswerRow,
+  Aspect,
+  Explanation,
   GuideKey,
   Intent,
   Outside,
@@ -81,6 +87,17 @@ export type Topic = {
   place?: Place;
   outside?: Outside;
   task?: Task;
+  explanation?: Explanation;
+  /** What an «unknown» question was close to. */
+  near?: readonly Intent[];
+  /** Courses of the proposal that do not count today, and why. */
+  joined?: JoinedApart;
+  /** The date asked for is that of the application. */
+  applying?: true;
+  /** Both dates of the Learning Agreement: to hand it in and to change it. */
+  agreementDates?: true;
+  /** What is asked of a subject without data. */
+  aspect?: Aspect;
 };
 
 /**
@@ -323,7 +340,66 @@ function cellsOf(home: StudentHome, destinationId: string) {
   });
 }
 
-function proposal(home: StudentHome, destination: HomeDestination): Written {
+/** What is joined and does not count today, in the words of the proposal. */
+function apartFrom(home: StudentHome, joined: JoinedApart | undefined) {
+  if (!joined || !home.origin) return [];
+  const { courses, creditsSystem: system } = home.origin;
+  const of = (ids: readonly string[]) => {
+    const found = courses.filter((c) => ids.includes(c.courseId));
+    const titles = found.map((c) => c.title.trim()).filter(Boolean);
+    return {
+      count: found.length,
+      // A course without a name is counted, never written as a gap.
+      named: titles.length === found.length ? "yes" : "no",
+      courses: formatCourseList(titles),
+      credits:
+        system !== null && found.every((c) => c.credits !== null)
+          ? amount(sumExactCredits(found.map((c) => c.credits ?? "0")), system)
+          : null,
+    };
+  };
+  const changed = of(joined.changed);
+  const noGuide = of(joined.noGuide);
+  const noEdition = of(joined.noEdition);
+  return [
+    ...(changed.count > 0
+      ? [
+          changed.credits && changed.named === "yes"
+            ? t("apartCredits", { ...changed, credits: changed.credits })
+            : t("apartCourses", { count: changed.count }),
+          t("apartAgain", { count: changed.count }),
+        ]
+      : []),
+    ...(noGuide.count > 0
+      ? [t("apartNoGuide", { ...noGuide, credits: "" })]
+      : []),
+    ...(noEdition.count > 0
+      ? [t("apartNoEdition", { ...noEdition, credits: "" })]
+      : []),
+    ...(joined.noCourse ? [t("apartNoCourse")] : []),
+  ];
+}
+
+/** The chosen courses that are in no union at all. */
+const stillLoose = (
+  courseIds: readonly string[],
+  home: StudentHome,
+  joined: JoinedApart | undefined,
+) => {
+  const inside = new Set([
+    ...(home.proposal?.courseIds ?? []),
+    ...(joined?.changed ?? []),
+    ...(joined?.noGuide ?? []),
+    ...(joined?.noEdition ?? []),
+  ]);
+  return new Set(courseIds.filter((id) => !inside.has(id)));
+};
+
+function proposal(
+  home: StudentHome,
+  destination: HomeDestination,
+  joined?: JoinedApart,
+): Written {
   const { institutionId, name } = destination;
   const base = {
     intent: "proposal" as const,
@@ -341,29 +417,37 @@ function proposal(home: StudentHome, destination: HomeDestination): Written {
     };
   const cells = cellsOf(home, institutionId);
   const total = cells.length;
-  const left = cells.filter(
-    ({ row }) => !draft.courseIds.includes(row.courseId),
+  const loose = stillLoose(
+    cells.map(({ row }) => row.courseId),
+    home,
+    joined,
   );
+  const left = cells.filter(({ row }) => loose.has(row.courseId));
+  const apart = apartFrom(home, joined);
+  const inside = cells.filter(({ row }) =>
+    draft.courseIds.includes(row.courseId),
+  ).length;
   const last = draft.versions.at(-1);
   return {
     ...base,
     // Only the states of what is left come from the analysis.
     from: left.length > 0 ? "analysis" : "record",
     text: [
-      left.length === 0
+      inside === total && apart.length === 0
         ? t("proposalAll", { destination: name, total })
-        : t("proposalIn", {
-            destination: name,
-            inside: total - left.length,
-            total,
-          }),
+        : t("proposalIn", { destination: name, inside, total }),
+      ...apart,
       draft.hasUnversionedChanges || !last
         ? t("proposalUnsaved", { version: last?.versionNumber ?? 0 })
         : t("proposalSaved", {
             version: last.versionNumber,
             date: formatShortDate(last.createdAt),
           }),
-      left.length > 0 ? t("proposalMissing") : t("proposalDecides"),
+      left.length > 0
+        ? t("proposalMissing")
+        : apart.length === 0
+          ? t("proposalDecides")
+          : t("proposalApart"),
     ],
     rows: left.map(({ row, cell }) => ({
       label: row.title,
@@ -372,7 +456,9 @@ function proposal(home: StudentHome, destination: HomeDestination): Written {
     })),
     actions: [
       link(t("openDraft"), `/estudiante/propuestas/${draft.draftId}`),
-      guide(left.length > 0 ? "proposal" : "pdf"),
+      ...(apart.length > 0
+        ? [goTo("plan")]
+        : [guide(left.length > 0 ? "proposal" : "pdf")]),
     ],
     choices: afterwards(home, ["questions", "decision"]),
   };
@@ -895,6 +981,77 @@ function credits(
   };
 }
 
+/** «Me faltan créditos»: what the proposal does not have yet. */
+function missing(
+  home: StudentHome,
+  destination: HomeDestination,
+  origin: NonNullable<StudentHome["origin"]>,
+  joined?: JoinedApart,
+): Written {
+  const { institutionId, name } = destination;
+  const loose = stillLoose(
+    origin.courses.map((c) => c.courseId),
+    home,
+    joined,
+  );
+  const left = origin.courses.filter((c) => loose.has(c.courseId));
+  const apart = apartFrom(home, joined);
+  // As in «Comprobaciones»: with one of those, no sum can be given.
+  const unknown = joined?.noCourse || (joined?.noEdition.length ?? 0) > 0;
+  const states = new Map(
+    cellsOf(home, institutionId).map(({ row, cell }) => [row.courseId, cell]),
+  );
+  const { creditsSystem: system } = origin;
+  // Without the figure of one of them the sum would look complete.
+  const summed =
+    !unknown &&
+    system !== null &&
+    origin.courses.every((c) => c.credits !== null)
+      ? amount(sumExactCredits(left.map((c) => c.credits ?? "0")), system)
+      : null;
+  return {
+    intent: "missing",
+    of: [institutionId],
+    from: left.length > 0 ? "analysis" : "record",
+    text: [
+      left.length === 0
+        ? t(apart.length === 0 ? "missingNone" : "missingApart", {
+            destination: name,
+          })
+        : summed
+          ? t("missingCredits", {
+              started: home.proposal ? "yes" : "no",
+              destination: name,
+              credits: summed,
+              total: amount(origin.creditsTotal, system ?? ""),
+            })
+          : t("missingCourses", { destination: name, count: left.length }),
+      ...apart,
+      t("missingScope"),
+      ...(left.length > 0 ? [t("missingRows")] : []),
+    ],
+    rows: left.map((c) => {
+      const cell = states.get(c.courseId);
+      return {
+        label: c.title,
+        value:
+          c.credits && c.creditsSystem
+            ? amount(c.credits, c.creditsSystem)
+            : t("creditsUnknown"),
+        ...(cell ? { status: cell.status, href: cell.href } : {}),
+      };
+    }),
+    actions:
+      apart.length > 0
+        ? [goTo("plan")]
+        : left.length > 0
+          ? [guide("proposal")]
+          : [goTo("choose")],
+    choices: afterwards(home, ["rules", "fit"]),
+    subject: { destinationId: institutionId },
+  };
+}
+
 async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
   const { home, destination, explicit } = topic;
   const agenda = await sources.agenda();
@@ -907,8 +1064,16 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
     today,
     only?.institutionId,
   );
-  const soon = upcoming.slice(0, 3);
   const scope = only?.name ?? t("deadlinesScopeAll");
+  // The next date of the call is no answer to when a place is asked for.
+  const asked = topic.applying
+    ? upcoming.filter((e) => e.application)
+    : topic.agreementDates
+      ? upcoming.filter((e) =>
+          /\b(learning|agreement|acuerdo)\b/.test(normalizeText(e.label)),
+        )
+      : upcoming;
+  const soon = asked.slice(0, 3);
   const wording = say.deadlines as unknown as Copy;
   return {
     intent: "deadlines",
@@ -918,10 +1083,16 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
     // The dates come from the calls, not from any analysis.
     from: "record",
     text: [
-      soon.length > 0
-        ? t("deadlinesNext", { count: soon.length, scope })
-        : t("deadlinesNone", { scope }),
-      ...(pending.length > 0
+      ...(topic.agreementDates
+        ? [
+            t("agreementDates", { count: soon.length, scope }),
+            t("explain", { about: "agreementChanges" }),
+            t("explainMore", { about: "agreementChanges" }),
+          ]
+        : soon.length > 0
+          ? [t("deadlinesNext", { count: soon.length, scope })]
+          : [t(topic.applying ? "applyingNone" : "deadlinesNone", { scope })]),
+      ...(pending.length > 0 && !topic.applying && !topic.agreementDates
         ? [t("deadlinesPending", { count: pending.length })]
         : []),
     ],
@@ -932,16 +1103,28 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
         ...new Set(e.scope.map((s) => s.destination)),
       ])}`,
     })),
-    quotes: soon.flatMap((e) =>
-      e.evidence.slice(0, 1).map((source) => ({
-        text: source.sourceQuote,
-        from: t("quoteCall", { call: e.call.callTitle }),
-        href: httpUrl(source.sourceUrl),
-      })),
-    ),
+    quotes: [
+      ...soon.flatMap((e) =>
+        e.evidence.slice(0, 1).map((source) => ({
+          text: source.sourceQuote,
+          from: t("quoteCall", { call: e.call.callTitle }),
+          href: httpUrl(source.sourceUrl),
+        })),
+      ),
+      ...(topic.agreementDates ? CHANGED : []),
+    ],
     actions: [link(t("openCalendar"), STUDENT_DEADLINES_PATH)],
     choices: afterwards(home, ["next", "proposal"]),
-    ...(only ? { subject: { destinationId: only.institutionId } } : {}),
+    ...(only || topic.agreementDates
+      ? {
+          subject: {
+            ...(only ? { destinationId: only.institutionId } : {}),
+            ...(topic.agreementDates
+              ? { explanation: "agreement" as const }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1224,7 +1407,15 @@ function action({ home, task }: Topic): Answer {
         actions: (["save", "analyse", "proposal", "pdf"] as const).map(guide),
       };
     default:
-      return { intent, text: [t("actionIntro")], actions: [guide(task)] };
+      return {
+        intent,
+        text: [t("actionIntro")],
+        actions: [guide(task)],
+        // «¿Hasta cuándo?», after it, is about the document of those courses.
+        ...(task === "courses" || task === "proposal"
+          ? { subject: { explanation: "agreement" as const } }
+          : {}),
+      };
   }
 }
 
@@ -1235,6 +1426,7 @@ const NEEDS: Partial<Record<Intent, Lack>> = {
   fit: "destinations",
   guides: "courses",
   credits: "courses",
+  missing: "destinations",
   compare: "destinations",
   questions: "destinations",
   rules: "profile",
@@ -1303,10 +1495,17 @@ async function write(
         text: [t("abilities"), t("abilitiesHow"), t("abilitiesPrivacy")],
         choices: afterwards(home, ["next", "why", "deadlines"], 3),
       });
+    case "explain":
+      if (topic.explanation)
+        return plainly(explain(topic.explanation, home, { goTo, guide }));
+      return write("unknown", topic, sources);
     case "outside":
       return plainly({
         intent,
-        text: [t("outside", { topic: topic.outside ?? "other" })],
+        text: [
+          t("outside", { topic: topic.outside ?? "other" }),
+          ...outsideMore(topic),
+        ],
         choices: afterwards(home, [
           ...(topic.outside === "message" ? (["questions"] as const) : []),
           ...(topic.outside === "language" ? (["rules"] as const) : []),
@@ -1323,14 +1522,18 @@ async function write(
     case "unknown":
       return plainly({
         intent,
-        text: [t("unknown")],
-        choices: afterwards(home, ["next", "proposal", "abilities"], 3),
+        text: [t(topic.near?.length ? "unknownNear" : "unknown")],
+        choices: closeTo(home, topic.near ?? []),
       });
   }
   if (!destination) return plainly(lacks.destinations(intent));
   switch (intent) {
     case "proposal":
-      return proposal(home, destination);
+      return proposal(home, destination, topic.joined);
+    case "missing":
+      return home.origin
+        ? missing(home, destination, home.origin, topic.joined)
+        : plainly(lacks.courses(intent));
     case "why":
       return why(home, destination, courseId);
     case "fit":
@@ -1340,4 +1543,24 @@ async function write(
     case "analysis":
       return analysis(home, destination, explicit);
   }
+}
+
+/** Of the subjects without data, those that say what exactly is not known. */
+const TELLS: ReadonlySet<Outside> = new Set([
+  "money",
+  "housing",
+  "papers",
+  "language",
+  "grades",
+  "teaching",
+  "places",
+  "life",
+]);
+
+function outsideMore({ outside, aspect }: Topic): string[] {
+  if (!outside || !TELLS.has(outside)) return [];
+  // How many there are is the one thing that the calls do say.
+  if (outside === "places" && (aspect === "amount" || !aspect))
+    return [t("outsidePlaces")];
+  return aspect ? [t("outsideAspect", { aspect })] : [];
 }

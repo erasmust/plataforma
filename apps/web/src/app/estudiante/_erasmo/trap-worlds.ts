@@ -241,6 +241,54 @@ const inputEditionIds = mixed.map((c) => c.editionId);
 export const WORLDS = {
   /** Bolonia up to date, Brno to review, Łódź running, Dresde without any. */
   base,
+  /** With two of the five courses already in the proposal for Bolonia. */
+  started: {
+    ...base,
+    drafts: [
+      {
+        id: "dr",
+        destinationInstitutionId: "bo",
+        revision: 1,
+        title: "Bolonia",
+        updatedAt: new Date("2026-12-03T10:00:00Z"),
+        blocks: [
+          {
+            analysisId: null,
+            originItems: ["red", "so"].map((courseId) => ({
+              courseId,
+              editionId: `o-${courseId}`,
+              title: courseId,
+            })),
+            destinationItems: [],
+          },
+        ],
+      },
+    ] as unknown as World["drafts"],
+  },
+  /** Everything is joined, one of them with the guide of another year. */
+  oldGuide: {
+    ...base,
+    drafts: [
+      {
+        id: "dr",
+        destinationInstitutionId: "bo",
+        revision: 1,
+        title: "Bolonia",
+        updatedAt: new Date("2026-12-03T10:00:00Z"),
+        blocks: [
+          {
+            analysisId: null,
+            originItems: COURSES.map(({ courseId }, i) => ({
+              courseId,
+              editionId: i === 0 ? `old-${courseId}` : `o-${courseId}`,
+              title: courseId,
+            })),
+            destinationItems: [],
+          },
+        ],
+      },
+    ] as unknown as World["drafts"],
+  },
   /** The courses were chosen again after every analysis. */
   previous: {
     ...base,

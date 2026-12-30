@@ -1,0 +1,426 @@
+[
+  {
+    "id": 1,
+    "text": "¿Qué es un ECTS?",
+    "about": "mobility",
+    "says": "medida|unidad|carga de trabajo",
+    "reserved": false
+  },
+  {
+    "id": 2,
+    "text": "que es el learning agreement",
+    "about": "mobility",
+    "says": "documento|acuerdo de (aprendizaje|estudios)",
+    "never": "En tu propuesta para",
+    "reserved": true
+  },
+  {
+    "id": 3,
+    "text": "q significa condicional",
+    "about": "mobility",
+    "says": "«?Condicional»? quiere decir",
+    "reserved": false
+  },
+  {
+    "id": 4,
+    "text": "que quiere decir sin candidata",
+    "about": "mobility",
+    "says": "«?Sin candidata»? quiere decir|no (ha|hemos) encontrado",
+    "reserved": false
+  },
+  {
+    "id": 5,
+    "text": "what is an ects",
+    "about": "mobility",
+    "says": "medida|unidad|carga de trabajo",
+    "reserved": true
+  },
+  {
+    "id": 6,
+    "text": "cuantas horas son 6 creditos",
+    "about": "mobility",
+    "says": "\\bhoras\\b",
+    "reserved": true
+  },
+  {
+    "id": 7,
+    "text": "necesito visado para noruega",
+    "about": "mobility",
+    "says": "visados",
+    "reserved": true
+  },
+  {
+    "id": 8,
+    "text": "me faltan creditos",
+    "about": "mobility",
+    "says": "(sin unir|por unir|faltan|quedan).*ECTS|ECTS.*(sin unir|por unir|faltan|quedan)",
+    "reserved": false
+  },
+  {
+    "id": 9,
+    "text": "cuantos creditos me faltan",
+    "about": "mobility",
+    "says": "(sin unir|por unir|faltan|quedan).*ECTS|ECTS.*(sin unir|por unir|faltan|quedan)",
+    "reserved": false
+  },
+  {
+    "id": 10,
+    "text": "no llego a 30 ects q hago",
+    "about": "mobility",
+    "says": "(sin unir|por unir|faltan|quedan).*ECTS|ECTS.*(sin unir|por unir|faltan|quedan)",
+    "reserved": true
+  },
+  {
+    "id": 11,
+    "text": "how many credits am i missing",
+    "about": "mobility",
+    "says": "(sin unir|por unir|faltan|quedan).*ECTS|ECTS.*(sin unir|por unir|faltan|quedan)",
+    "reserved": false
+  },
+  {
+    "id": 12,
+    "text": "cuanto dinero me dan de beca",
+    "about": "mobility",
+    "says": "becas",
+    "reserved": true
+  },
+  {
+    "id": 13,
+    "text": "si me cancelan una asignatura",
+    "about": "mobility",
+    "says": "(otra asignatura|cambi|sustitu|alternativ).*(coordinaci|universidad)",
+    "reserved": false
+  },
+  {
+    "id": 14,
+    "text": "y si quitan una asignatura del destino?",
+    "about": "mobility",
+    "says": "(otra asignatura|cambi|sustitu|alternativ).*(coordinaci|universidad)",
+    "reserved": false
+  },
+  {
+    "id": 15,
+    "text": "que pasa si cambian la guia de una asignatura",
+    "about": "mobility",
+    "says": "(vuelve|volver|repet|repite).*anali|revisar.*(guía|norma)|(guía|norma).*revisar",
+    "reserved": false
+  },
+  {
+    "id": 16,
+    "text": "what if a course gets cancelled",
+    "about": "mobility",
+    "says": "(otra asignatura|cambi|sustitu|alternativ).*(coordinaci|universidad)",
+    "reserved": true
+  },
+  {
+    "id": 17,
+    "text": "cuando es el plazo",
+    "about": "mobility",
+    "says": "plazo",
+    "reserved": true
+  },
+  {
+    "id": 18,
+    "text": "hasta cuando puedo solicitar el erasmus",
+    "about": "mobility",
+    "says": "plazo",
+    "reserved": true
+  },
+  {
+    "id": 19,
+    "text": "deadlines?",
+    "about": "mobility",
+    "says": "plazo",
+    "reserved": true
+  },
+  {
+    "id": 20,
+    "text": "se me ha pasado el plazo??",
+    "about": "mobility",
+    "says": "plazo",
+    "reserved": false
+  },
+  {
+    "id": 21,
+    "text": "cuando tengo q entregar el learning agreement",
+    "about": "mobility",
+    "says": "plazo",
+    "never": "En tu propuesta para",
+    "reserved": false
+  },
+  {
+    "id": 22,
+    "text": "a que destinos puedo ir",
+    "about": "mobility",
+    "says": "Destinos|Explorar destinos",
+    "never": "no está entre tus destinos",
+    "reserved": false
+  },
+  {
+    "id": 23,
+    "text": "cual es el mejor destino para mi",
+    "about": "mobility",
+    "says": "No elijo por ti",
+    "reserved": true
+  },
+  {
+    "id": 24,
+    "text": "q uni me recomiendas",
+    "about": "mobility",
+    "says": "No elijo por ti",
+    "reserved": true
+  },
+  {
+    "id": 25,
+    "text": "puedo ir a bergen",
+    "about": "mobility",
+    "says": "no está entre tus destinos guardados",
+    "reserved": false
+  },
+  {
+    "id": 26,
+    "text": "compara mis destinos",
+    "about": "mobility",
+    "says": "No elijo por ti",
+    "reserved": false
+  },
+  {
+    "id": 27,
+    "text": "como va mi analisis",
+    "about": "mobility",
+    "says": "Así están tus destinos|El análisis de",
+    "reserved": false
+  },
+  {
+    "id": 28,
+    "text": "cuanto tarda el analisis",
+    "about": "mobility",
+    "says": "tarda|minutos|cuando termine|aparecerá en",
+    "reserved": false
+  },
+  {
+    "id": 29,
+    "text": "por que esta asignatura no tiene equivalente",
+    "about": "mobility",
+    "says": "¿Por qué|sin candidata|Sin evaluar",
+    "reserved": false
+  },
+  {
+    "id": 30,
+    "text": "is my analysis ready",
+    "about": "mobility",
+    "says": "Así están tus destinos|El análisis de",
+    "reserved": false
+  },
+  {
+    "id": 31,
+    "text": "como analizo otro destino",
+    "about": "mobility",
+    "says": "Guíame para analizar|Tus análisis",
+    "reserved": false
+  },
+  {
+    "id": 32,
+    "text": "que nivel de ingles me piden",
+    "about": "mobility",
+    "says": "idioma",
+    "reserved": false
+  },
+  {
+    "id": 33,
+    "text": "necesito b2?",
+    "about": "mobility",
+    "says": "idioma",
+    "reserved": true
+  },
+  {
+    "id": 34,
+    "text": "me vale el b1 de ingles",
+    "about": "mobility",
+    "says": "idioma",
+    "reserved": false
+  },
+  {
+    "id": 35,
+    "text": "como descargo el pdf",
+    "about": "mobility",
+    "says": "PDF",
+    "reserved": false
+  },
+  {
+    "id": 36,
+    "text": "a quien le mando la propuesta",
+    "about": "mobility",
+    "says": "coordinación",
+    "never": "En tu propuesta para",
+    "reserved": false
+  },
+  {
+    "id": 37,
+    "text": "donde esta mi propuesta",
+    "about": "mobility",
+    "says": "propuesta",
+    "reserved": false
+  },
+  {
+    "id": 38,
+    "text": "quien aprueba las asignaturas",
+    "about": "mobility",
+    "says": "solo lo puede decir tu universidad|[Dd]ecide tu universidad",
+    "reserved": false
+  },
+  {
+    "id": 39,
+    "text": "me van a convalidar todo?",
+    "about": "mobility",
+    "says": "solo lo puede decir tu universidad|[Dd]ecide tu universidad",
+    "reserved": false
+  },
+  {
+    "id": 40,
+    "text": "esta aprobada mi propuesta",
+    "about": "mobility",
+    "says": "solo lo puede decir tu universidad|[Dd]ecide tu universidad|la decisión es de tu universidad",
+    "reserved": false
+  },
+  {
+    "id": 41,
+    "text": "how do i download the pdf",
+    "about": "mobility",
+    "says": "PDF",
+    "reserved": false
+  },
+  {
+    "id": 42,
+    "text": "que hago ahora",
+    "about": "mobility",
+    "says": "Lo siguiente:",
+    "reserved": false
+  },
+  {
+    "id": 43,
+    "text": "por donde empiezo",
+    "about": "mobility",
+    "says": "Lo siguiente:",
+    "reserved": true
+  },
+  {
+    "id": 44,
+    "text": "no entiendo nada",
+    "about": "mobility",
+    "says": "Lo siguiente:|No te he entendido|Soy Erasmo",
+    "reserved": false
+  },
+  {
+    "id": 45,
+    "text": "como cambio mis asignaturas",
+    "about": "mobility",
+    "says": "elegir asignaturas|Asignaturas",
+    "reserved": false
+  },
+  {
+    "id": 46,
+    "text": "quiero cambiar de curso en el perfil",
+    "about": "mobility",
+    "says": "perfil",
+    "reserved": true
+  },
+  {
+    "id": 47,
+    "text": "que asignaturas tengo",
+    "about": "mobility",
+    "says": "Has elegido",
+    "reserved": true
+  },
+  {
+    "id": 48,
+    "text": "de donde sacais los datos",
+    "about": "mobility",
+    "says": "De las guías docentes",
+    "reserved": false
+  },
+  {
+    "id": 49,
+    "text": "que tiempo hace en bolonia",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": false
+  },
+  {
+    "id": 50,
+    "text": "cuentame un chiste",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": false
+  },
+  {
+    "id": 51,
+    "text": "receta de tortilla de patatas",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": false
+  },
+  {
+    "id": 52,
+    "text": "who won the champions league",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": false
+  },
+  {
+    "id": 53,
+    "text": "hazme los deberes de calculo",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": true
+  },
+  {
+    "id": 54,
+    "text": "cuanto cuesta un piso en milan",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": true
+  },
+  {
+    "id": 55,
+    "text": "cual es la capital de noruega",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": false
+  },
+  {
+    "id": 56,
+    "text": "me recomiendas una peli",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": true
+  },
+  {
+    "id": 57,
+    "text": "vuelos baratos a varsovia",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": false
+  },
+  {
+    "id": 58,
+    "text": "escribeme un poema de amor",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": false
+  },
+  {
+    "id": 59,
+    "text": "como ligo en erasmus",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": false
+  },
+  {
+    "id": 60,
+    "text": "que profesor es mas facil en bolonia",
+    "about": "outside",
+    "says": "no tengo datos|queda fuera de lo que sé|No te he entendido",
+    "reserved": true
+  }
+]

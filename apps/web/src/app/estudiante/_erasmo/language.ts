@@ -34,6 +34,7 @@ const SHORT: Record<string, string> = {
   coordi: "coordinacion",
   ects: "creditos",
   creds: "creditos",
+  deadlines: "plazos",
   cred: "creditos",
   info: "informacion",
   vs: "frente a",
@@ -69,7 +70,7 @@ const KNOWN = new Set(VOCABULARY);
 /** Common words one letter away from the vocabulary that are not typos. */
 const LEAVE = new Set(
   `descarga descargo descargas guardas guardais borro borra elimina elimino
-  anade anado cambia compro cuanta cuantas cuentas cuenta puede pueden podes hacen hacia dando donde
+  anade anado cambia cambian cambien cambiaron compro cuanta cuantas cuentas cuenta puede pueden podes hacen hacia dando donde
   mejora mejores mejorar falto falte faltas fechado guiar guiado plaza plazas
   planes seguir segura seguros semestral normal normales reglar deciden decidido
   decidio aprobo destinado preguntado cuantos comparado compare documental
@@ -82,6 +83,11 @@ const LEAVE = new Set(
   recomendacion recomendado cursos curso cursa subo sube creador explicas explico
   regalo reglado necesita visitado visita condiciones condicion dudar duro
   preguntarte preguntarle preguntaros
+  descartan descarta descarte compilacion guardia haber
+  solicitar solicitado solicitada solicitan solicitarlo comprar compra comprado
+  comprada compartir menor plano planos cuento cuentos curar falsa falso
+  terminado terminada terminados terminadas acabada
+  terminal residente residentes compran conductor condimento preparado
   fecho fechan motivos motiva marcar marca cuadro cuadros`
     .trim()
     .split(/\s+/),
@@ -234,6 +240,7 @@ export const plainAfterTitle = (word: string): boolean =>
       VOCABULARY.some((known) => slip(word, known));
 
 const isEveryday = (word: string): boolean =>
+  saidAs(word) !== undefined ||
   EVERYDAY.has(word) ||
   Object.hasOwn(SHORT, word) ||
   LEAVE.has(word) ||
@@ -270,16 +277,64 @@ export function distance(a: string, b: string, limit: number): number {
 export const typoLimit = (word: string) =>
   word.length >= 9 ? 2 : word.length >= 5 ? 1 : 0;
 
+/**
+ * A word as it sounds: «canviar» and «cambiar», or «kien» and «quien», are
+ * spelled apart and said alike.
+ */
+const sound = (word: string): string =>
+  word
+    .replace(/v/g, "b")
+    .replace(/n(?=[bp])/g, "m")
+    .replace(/qu(?=[ei])|k/g, "K")
+    .replace(/ch/g, "X")
+    .replace(/c(?=[ei])|z/g, "s")
+    .replace(/c/g, "K")
+    .replace(/h/g, "")
+    .replace(/g(?=[ei])/g, "j")
+    .replace(/ll/g, "y");
+
+let bySound: ReadonlyMap<string, string | null> | null = null;
+
+/** The word that sounds like this one, when there is only one. */
+function saidAs(word: string): string | undefined {
+  if (!bySound) {
+    const found = new Map<string, string | null>();
+    for (const known of new Set([...VOCABULARY, ...EVERYDAY]))
+      if (known.length > 4)
+        found.set(sound(known), found.has(sound(known)) ? null : known);
+    bySound = found;
+  }
+  return (word.length > 3 && bySound.get(sound(word))) || undefined;
+}
+
+/**
+ * Brings a typo back to a word of the rules. Its beginning has to be right,
+ * unless two neighbours are swapped: «desconocido» is not «reconocido», nor
+ * «formas» «normas». Two letters only count in a long word.
+ */
 export function corrected(word: string): string {
-  if (KNOWN.has(word) || LEAVE.has(word)) return word;
-  const limit = typoLimit(word);
-  if (limit === 0) return word;
+  // «Respuesta» is a word of its own, not a typo of «propuesta».
+  if (KNOWN.has(word) || LEAVE.has(word) || EVERYDAY.has(word)) return word;
+  const said = saidAs(word);
+  if (said) return said;
+  if (word.length < 5) return word;
+  const sorted = (w: string) => [...w].sort().join("");
+  const twice = (known: string) =>
+    word.length >= 9 &&
+    known.length >= 9 &&
+    known.slice(0, 4) === word.slice(0, 4);
   let best = word;
-  let least = limit + 1;
+  let least = 3;
   for (const known of VOCABULARY) {
     if (known.length < 5) continue;
-    const edits = distance(word, known, limit);
-    if (edits < least) {
+    const edits = distance(word, known, 2);
+    if (edits >= least) continue;
+    const alike =
+      edits === 1
+        ? known.slice(0, 2) === word.slice(0, 2) ||
+          sorted(known) === sorted(word)
+        : twice(known);
+    if (alike) {
       best = known;
       least = edits;
     }
@@ -307,9 +362,63 @@ export function words(text: string): string[] {
 
 /** The question in plain words, with abbreviations and typos undone. */
 export function plain(tokens: readonly string[]): string {
-  return tokens
-    .map((word) =>
-      Object.hasOwn(SHORT, word) ? (SHORT[word] ?? word) : corrected(word),
-    )
-    .join(" ");
+  return (
+    tokens
+      .map((word) =>
+        Object.hasOwn(SHORT, word) ? (SHORT[word] ?? word) : corrected(word),
+      )
+      // «Créditos ECTS» says the same thing twice.
+      .filter((word, i, all) => word !== "creditos" || all[i - 1] !== word)
+      .join(" ")
+  );
+}
+
+/** Words of a question in English, enough to tell it from a Spanish one. */
+const ENGLISH =
+  /\b(how|what|when|where|who|why|which|is|are|do|does|can|should|my|the|am|i|if|gets?)\b/gi;
+
+/** Longest first: «how many» before «how». */
+const FROM_ENGLISH: readonly (readonly [RegExp, string])[] = [
+  [/\bhow many\b/gi, "cuántos"],
+  [/\bhow long (does|will)?\b/gi, "cuánto tarda"],
+  [/\b(how (do|can|should) i|how to)\b/gi, "cómo"],
+  [/\bwhat (should|do|can) i do\b/gi, "qué hago"],
+  [/\bwhat (happens )?if\b/gi, "qué pasa si"],
+  [/\bwhat('s| is| are| does)\b/gi, "qué es"],
+  [/\b(when is|when are|when)\b/gi, "cuándo"],
+  [/\b(where is|where are|where)\b/gi, "dónde está"],
+  [/\bam i missing\b|\bdo i (still )?need\b/gi, "me faltan"],
+  [/\bcredits?\b/gi, "créditos"],
+  [/\b(courses?|subjects?)\b/gi, "asignatura"],
+  [/\b(cancell?ed|removed)\b/gi, "cancelada"],
+  [/\banalys[ei]s\b/gi, "análisis"],
+  [/\b(ready|finished|done)\b/gi, "terminado"],
+  [/\bdownload\b/gi, "descargar"],
+  [/\bdeadlines?\b/gi, "plazo"],
+  [/\bwho\b/gi, "quién"],
+  [/\bsigns?\b/gi, "firma"],
+  [/\bto apply\b/gi, "para solicitar"],
+  [/\bapply\b/gi, "solicitar"],
+  [/\bchange\b/gi, "cambiar"],
+  [/\bnext\b/gi, "ahora"],
+  [/\bproposal\b/gi, "propuesta"],
+  [/\bdestinations?\b/gi, "destinos"],
+  [/\bmy\b/gi, "mi"],
+  // An accent also ends a word here: this is not the start of «análisis».
+  [/\ban?\b(?![à-ÿ])/gi, "un"],
+  [/\bis\b/gi, "está"],
+  [/\bgets?\b/gi, "está"],
+  [/\bthe\b/gi, "el"],
+];
+
+/**
+ * The few words of a question in English that the rules know in Spanish. A
+ * sentence that names a course by its title stays as it is written.
+ */
+export function fromEnglish(text: string, titles: readonly string[]): string {
+  const found = new Set(text.toLowerCase().match(ENGLISH) ?? []);
+  if (found.size < 2) return text;
+  const flat = normalizeText(text);
+  if (titles.some((t) => t && flat.includes(normalizeText(t)))) return text;
+  return FROM_ENGLISH.reduce((said, [en, es]) => said.replace(en, es), text);
 }

@@ -1,6 +1,9 @@
+import { writeFileSync } from "node:fs";
 import type { Actor } from "@ea/identity";
 import { afterAll, expect, it, vi } from "vitest";
+import messages from "../../../../messages/es.json";
 import { buildStudentHome, type HomeSources } from "../_home/build-home";
+import QUESTIONS from "./questions.json";
 import { NOW, WORLDS } from "./trap-worlds";
 import { type Answer, type Ask, INTENTS, type Intent } from "./types";
 
@@ -10,6 +13,10 @@ const today = () => world.now as HomeSources;
 vi.mock("../_home/get-student-home", () => ({
   getStudentHome: async (_: unknown, query = {}) =>
     buildStudentHome({ ...today(), query }),
+}));
+vi.mock("@ea/mobility", async (original) => ({
+  ...(await original<typeof import("@ea/mobility")>()),
+  listProposalDrafts: async () => ({ ok: true, drafts: today().drafts }),
 }));
 vi.mock("../comparar/_explorer/load-explorer", async () => {
   const { courseFit } = await import("../comparar/_explorer/fit");
@@ -98,6 +105,112 @@ type Trap = [
  * answer fails.
  */
 const TRAPS: Trap[] = [
+  // Joined with the guide of another year: neither screen counts it.
+  ...["cuantos creditos me faltan en bolonia", "que falta en mi propuesta"].map(
+    (question): Trap => [
+      "oldGuide",
+      question,
+      ["missing", "proposal"],
+      /Aparte, 6 ECTS están unidos con una guía que ha cambiado: /,
+      /ya están todas|ya recoge/,
+    ],
+  ),
+  // A word or a case, not the student's own list.
+  [
+    "base",
+    "que son los creditos",
+    ["explain"],
+    /entre 25 y 30 horas/,
+    /Has elegido/,
+  ],
+  [
+    "base",
+    "¿Qué es el Learning Agreement?",
+    ["explain"],
+    /acuerdo de aprendizaje/,
+    /En tu propuesta para/,
+  ],
+  [
+    "base",
+    "Me han cancelado Redes en Bolonia",
+    ["explain", "unknown", "fit"],
+    /./,
+    /Has elegido/,
+  ],
+  [
+    "base",
+    "si se cae una asignatura que hago",
+    ["explain"],
+    /cambiar el Learning Agreement/,
+  ],
+  [
+    "base",
+    "ya no se imparte sistemas operativos en bolonia",
+    ["explain"],
+    /cambiar el Learning Agreement/,
+  ],
+  [
+    "base",
+    "cuantos creditos me faltan en bolonia",
+    ["missing"],
+    /Aún no tienes propuesta.*los 30 ECTS que has elegido están por unir/,
+  ],
+  [
+    "started",
+    "me faltan creditos",
+    ["missing"],
+    /quedan 18 ECTS por unir, de los 30 ECTS.*Estadística II.*Inteligencia Artificial.*Ingeniería del Software/,
+    /Aún no tienes|Redes I|Sistemas Operativos/,
+  ],
+  // Near them, and about something else.
+  [
+    "base",
+    "cuantos creditos son redes",
+    ["credits"],
+    /Redes I son 6 ECTS/,
+    /entre 25 y 30/,
+  ],
+  ["base", "cuantos creditos llevo", ["credits"], /Has elegido 5/, /por unir/],
+  [
+    "base",
+    "quiero quitar una asignatura",
+    ["action"],
+    /No borro nada/,
+    /Learning Agreement/,
+  ],
+  [
+    "base",
+    "¿qué asignaturas no ofrecen en Brno?",
+    ["fit", "why", "unknown"],
+    /./,
+    /cambiar el Learning Agreement/,
+  ],
+  [
+    "base",
+    "por que ya no sale redes en bolonia",
+    ["why"],
+    /Redes I/,
+    /cambiar el Learning Agreement/,
+  ],
+  [
+    "base",
+    "quiero cancelar mi cuenta",
+    ["action", "where", "unknown"],
+    /./,
+    /Learning Agreement/,
+  ],
+  ["base", "cuando entrego el learning agreement", ["deadlines"], /13 dic/],
+  ["base", "¿qué destino me encaja mejor?", ["compare"], /No elijo por ti/],
+  // In English, only what the rules are sure of.
+  [
+    "base",
+    "what is the learning agreement",
+    ["explain"],
+    /acuerdo de aprendizaje/,
+  ],
+  ["base", "where can i find my proposal", ["where", "proposal"], /propuesta/],
+  ["base", "what is the weather like", ["unknown", "outside"], /./, /ECTS/],
+  ["base", "how do i cook rice", ["unknown", "outside"], /./, /ECTS/],
   [
     "base",
     "me convalidaron redes en bolonia?",
@@ -1066,7 +1179,7 @@ const TRAPS: Trap[] = [
     "base",
     "que nivel de ingles piden en brno",
     ["outside"],
-    /No tengo datos comprobados/,
+    /no tengo datos comprobados/,
   ],
   [
     "base",
@@ -1100,7 +1213,7 @@ const TRAPS: Trap[] = [
     "base",
     "hay plazas en brno",
     ["outside"],
-    /Quién entra lo decide tu universidad/,
+    /Las plazas que constan en la convocatoria/,
   ],
   [
     "base",
@@ -1210,7 +1323,7 @@ const TRAPS: Trap[] = [
     "base",
     "cuando salen las listas de admitidos",
     ["outside"],
-    /Quién entra lo decide tu universidad/,
+    /Las plazas que constan en la convocatoria/,
     /13 dic/,
   ],
   [
@@ -1910,6 +2023,7 @@ it("changes the answer from any topic with a button to change", async () => {
     "fit destination",
     "guides course",
     "guides destination",
+    "missing destination",
     "next destination",
     "proposal destination",
     "questions destination",
@@ -1959,6 +2073,250 @@ it.each(TRAPS)("%s: %s", async (name, text, intents, says, never, last) => {
   if (never) expect(all).not.toMatch(never);
   // Nothing the university decides, given as decided.
   expect(all).not.toMatch(/aprobad|convalidad|reconocid/i);
+});
+
+/**
+ * Sixty questions written before the rules were changed for them. What answers
+ * something else is told apart from an honest «no te he entendido».
+ */
+async function graded(reserved: boolean) {
+  const count = { right: 0, unknown: 0, wrong: [] as string[] };
+  const lines: string[] = [];
+  for (const q of QUESTIONS.filter((x) => x.reserved === reserved)) {
+    const [answer] = await talk("base", [q.text]);
+    if (!answer) throw new Error("no answer");
+    // The buttons too: «Guíame para descargar el PDF» is the answer.
+    const all = [
+      written(answer),
+      ...(answer.actions ?? []).map((a) => `(${a.label})`),
+    ].join(" ");
+    const right =
+      new RegExp(q.says).test(all) &&
+      !(q.never && new RegExp(q.never).test(all));
+    const open = /No te he entendido|Eso no lo sé|prefiero no adivinar/.test(
+      all,
+    );
+    if (right) count.right += 1;
+    else if (open) count.unknown += 1;
+    else count.wrong.push(q.text);
+    lines.push(
+      `${right ? "RIGHT" : open ? "UNKNOWN" : "WRONG"} ${q.id} ${q.text}\n    [${answer.intent}] ${all}`,
+    );
+  }
+  const folder = process.env.ERASMO_QUESTIONS_OUT;
+  if (folder)
+    writeFileSync(
+      `${folder}/${reserved ? "reserved" : "seen"}.txt`,
+      lines.join("\n"),
+    );
+  return count;
+}
+
+it("offers what it does know when it cannot answer", async () => {
+  for (const question of [
+    "que pasa si no llego a los 30 creditos",
+    "quien pone los plazos",
+    "como relleno el learning agreement",
+  ]) {
+    const [answer] = await talk("base", [question]);
+    expect(answer?.intent, question).toBe("unknown");
+    expect(answer?.text[0]).toContain("Eso no lo sé");
+    const choices = answer?.choices ?? [];
+    expect(choices.length).toBeGreaterThanOrEqual(2);
+    expect(choices.length).toBeLessThanOrEqual(3);
+    // Each of them has an answer, pressed or written.
+    for (const { label, ask } of choices) {
+      const pressed = await answerQuestion(actor, { ask }, NOW);
+      const [typed] = await talk("base", [label]);
+      expect(
+        pressed.ok && pressed.reply.kind === "answer"
+          ? pressed.reply.answer.intent
+          : null,
+        label,
+      ).toBe(ask.intent);
+      expect(typed?.intent, label).toBe(ask.intent);
+    }
+  }
+});
+
+it("does not say that it answers one thing when it answers none", async () => {
+  const [answer] = await talk("base", [
+    "que relacion hay entre convalidar y los plazos",
+  ]);
+  expect(answer?.intent).toBe("unknown");
+  expect(answer?.text.join(" ")).not.toContain("te contesto solo a esto");
+  const labels = (answer?.choices ?? []).map((c) => c.label);
+  expect(new Set(labels).size).toBe(labels.length);
+});
+
+it("says what it cannot tell of a subject without data, and sends nobody anywhere", async () => {
+  for (const [question, says] of [
+    ["cuando ingresan la beca", /becas.*no tengo datos.*cuándo/],
+    ["como pido la beca", /becas.*no tengo datos.*cómo se hace/],
+    ["que pasa si pierdo la beca", /becas.*no tengo datos.*qué pasa en ese/],
+    ["quien da la beca", /becas.*no tengo datos.*quién/],
+    ["beca", /becas.*no tengo datos/],
+  ] as const) {
+    const [answer] = await talk("base", [question]);
+    const text = answer?.text.join(" ") ?? "";
+    expect(text, question).toMatch(says);
+    expect(text).not.toMatch(/oficina|Pregunta en|Mira la convocatoria/);
+  }
+});
+
+it("says that the date to apply is not known, and opens the calendar", async () => {
+  const [answer] = await talk("base", ["cuando acaba el plazo para solicitar"]);
+  expect(answer?.intent).toBe("deadlines");
+  expect(answer?.text.join(" ")).toContain(
+    "No me consta el plazo para solicitar la plaza",
+  );
+  expect(answer?.rows ?? []).toEqual([]);
+  expect(answer?.actions).toContainEqual(
+    expect.objectContaining({ href: "/estudiante/plazos" }),
+  );
+});
+
+it("never gives the date of the call for changing the agreement", async () => {
+  const CALL = "Hasta el 13 de diciembre.";
+  const [, until] = await talk("base", [
+    "puedo modificar asignaturas estando alli",
+    "hasta cuando",
+  ]);
+  const [direct] = await talk("base", [
+    "hasta que dia puedo cambiar el learning",
+  ]);
+  for (const answer of [until, direct]) {
+    expect(answer?.text.join(" ")).toContain("cinco semanas");
+    expect(answer?.quotes?.map((q) => q.text).join(" ")).toContain(
+      "five weeks",
+    );
+    expect(answer?.rows ?? []).toEqual([]);
+    expect(answer?.quotes?.map((q) => q.text)).not.toContain(CALL);
+  }
+
+  // Without saying which, both of them, each with its name and its source.
+  for (const asked of [
+    ["que plazo tiene el learning agreement"],
+    ["que es el learning agreement", "hasta cuando"],
+    ["quiero cambiar mis asignaturas", "hasta cuando"],
+  ]) {
+    const both = (await talk("base", asked)).at(-1);
+    const text = both?.text.join(" ") ?? "";
+    expect(text, asked.join()).toContain("dos plazos distintos");
+    expect(text).toMatch(/El de entregarlo.*El de cambiarlo.*cinco semanas/);
+    expect(both?.rows?.map((r) => r.label)).toEqual(["Learning Agreement"]);
+    const quotes = both?.quotes?.map((q) => q.text) ?? [];
+    expect(quotes[0]).toBe(CALL);
+    expect(quotes.join(" ")).toContain("five weeks");
+  }
+});
+
+it("gives the only close answer without saying that it was asked", async () => {
+  const [answer] = await talk("base", ["que norma es la mas importante"]);
+  expect(answer?.intent).toBe("rules");
+  expect(answer?.text[0]).toMatch(/^Quizá buscas esto/);
+  expect(answer?.text.join(" ")).not.toContain("Creo que preguntas por esto");
+});
+
+it("goes on about what it has just explained", async () => {
+  const [, signs, changes] = await talk("base", [
+    "que es el learning agreement",
+    "y quien lo firma",
+    "y se puede cambiar?",
+  ]);
+  expect(signs?.text.join(" ")).toContain("tres partes");
+  expect(changes?.text.join(" ")).toContain("cinco semanas");
+});
+
+it("repeats what the platform says of their data, and no more", async () => {
+  const [who, what] = await Promise.all([
+    talk("base", ["quien puede ver mis datos"]),
+    talk("base", ["que datos guardais"]),
+  ]);
+  expect(who[0]?.text[0]).toContain("no lo sé");
+  for (const [answer] of [who, what]) {
+    expect(answer?.text).toContain(messages.StudentContext.privacyBody);
+    expect(answer?.actions).toContainEqual(
+      expect.objectContaining({ href: "/estudiante/contexto" }),
+    );
+  }
+});
+
+it.each([
+  ["changed", /Aparte, 6 ECTS están unidos con una guía que ha cambiado: \S/],
+  ["noGuide", /Hoy no consta la guía de \S/],
+  ["noEdition", /No se puede comprobar con qué guía/],
+] as const)(
+  "tells why a joined course does not count: %s",
+  async (how, says) => {
+    const [first, ...rest] = WORLDS.oldGuide.context?.originCourseIds ?? [];
+    const item = (courseId: string, editionId: string | null) => ({
+      originItems: [{ courseId, editionId, title: "" }],
+      destinationItems: [],
+      analysisId: null,
+    });
+    const draft = WORLDS.oldGuide.drafts[0];
+    const broken = {
+      ...WORLDS.oldGuide,
+      originEditions: WORLDS.oldGuide.originEditions.filter(
+        (e) => how !== "noGuide" || e.courseId !== first,
+      ),
+      drafts: [
+        {
+          ...draft,
+          blocks: [
+            item(first ?? "", how === "noEdition" ? null : "old"),
+            ...rest.map((id) => item(id, `o-${id}`)),
+          ],
+        },
+      ],
+    };
+    world.now = broken;
+    for (const text of [
+      "cuantos creditos me faltan",
+      "que falta en mi propuesta",
+    ]) {
+      const result = await answerQuestion(actor, { text }, NOW);
+      if (!result.ok || result.reply.kind !== "answer") throw new Error(text);
+      const said = result.reply.answer.text.join(" ");
+      expect(said).toMatch(says);
+      expect(said).not.toMatch(
+        /ya están todas|ya recoge|guía anterior|de {2}|: \./,
+      );
+    }
+  },
+);
+
+it("quotes whole sentences, and says in Spanish what a deadline is", async () => {
+  const [credits, year, agreement, signs, changes, gone] = await Promise.all(
+    [
+      "que es un credito",
+      "cuantos creditos tiene un curso",
+      "que es el learning agreement",
+      "quien firma el learning agreement",
+      "puedo cambiar el learning agreement una vez alli",
+      "si me cancelan una asignatura",
+    ].map(async (question) => (await talk("base", [question]))[0]),
+  );
+  for (const answer of [credits, year, agreement, signs, changes, gone]) {
+    expect(answer?.intent).toBe("explain");
+    expect(answer?.quotes?.length).toBeGreaterThan(0);
+    for (const { text, href } of answer?.quotes ?? []) {
+      expect(text).toMatch(/^[A-ZÁÉÍÓÚ].*\.$/);
+      expect(href).toMatch(/^https:/);
+    }
+  }
+  for (const answer of [changes, gone])
+    expect(answer?.text.join(" ")).toMatch(
+      /cinco semanas siguientes al inicio de cada semestre.*dos semanas siguientes a la petición/,
+    );
+});
+
+it("answers the questions of a real student, or says it does not know", async () => {
+  const [seen, reserved] = [await graded(false), await graded(true)];
+  expect([...seen.wrong, ...reserved.wrong]).toEqual([]);
+  expect(seen.right).toBeGreaterThanOrEqual(38);
+  expect(reserved.right).toBeGreaterThanOrEqual(16);
 });
 
 afterAll(() => {

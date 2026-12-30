@@ -219,7 +219,12 @@ function lastAsk(before: number): Ask | undefined {
     last.page !== undefined &&
     last.page !== pageNow() &&
     (seen.destinationId !== undefined || OF_ONE.test(seen.path));
-  return { intent, ...(moved ? {} : subject) };
+  // What was explained is not of any page.
+  const { explanation } = subject ?? {};
+  return {
+    intent,
+    ...(moved ? (explanation ? { explanation } : {}) : subject),
+  };
 }
 
 async function resolve(turn: Turn) {

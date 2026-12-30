@@ -5,9 +5,23 @@ import { isSessionEnded, reportSessionEnded } from "../../../lib/session-ended";
 export const POLL_INTERVAL_MS = 4_000;
 /** Turns an answer may take before it is given up and asked for again. */
 const MAX_TURNS = 5;
+/** One lost answer is nothing; several in a row have to be said. */
+const MANY_FAILURES = 3;
 
 /** Asks for the analysis until it ends; returns how to stop asking. */
-export function watchAnalysis(url: string, onEnd: () => void): () => void {
+export function watchAnalysis(
+  url: string,
+  onEnd: () => void,
+  /** Whether the last answers have been failing; told when it changes. */
+  onTrouble: (trouble: boolean) => void = () => {},
+): () => void {
+  let failures = 0;
+  const answered = (ok: boolean) => {
+    const before = failures >= MANY_FAILURES;
+    failures = ok ? 0 : failures + 1;
+    if (failures >= MANY_FAILURES !== before) onTrouble(!before);
+  };
+  let stopped = false;
   let request: { control: AbortController; turns: number } | null = null;
 
   async function poll() {
@@ -24,6 +38,7 @@ export function watchAnalysis(url: string, onEnd: () => void): () => void {
         signal: control.signal,
       });
       if (control.signal.aborted || reportSessionEnded(response)) return;
+      answered(response.ok);
       if (!response.ok) return;
       const payload = (await response.json()) as {
         analysis?: { status?: AnalysisStatus };
@@ -33,7 +48,8 @@ export function watchAnalysis(url: string, onEnd: () => void): () => void {
       const status = payload?.analysis?.status;
       if (status && status !== "queued" && status !== "running") onEnd();
     } catch {
-      // Transient failures are ignored: the student can also refresh by hand.
+      // Given up by us or not, there was no answer; stopping is no failure.
+      if (!stopped) answered(false);
     } finally {
       if (request === current) request = null;
     }
@@ -41,6 +57,7 @@ export function watchAnalysis(url: string, onEnd: () => void): () => void {
 
   const timer = setInterval(poll, POLL_INTERVAL_MS);
   return () => {
+    stopped = true;
     clearInterval(timer);
     request?.control.abort();
   };

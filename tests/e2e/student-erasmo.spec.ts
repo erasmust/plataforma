@@ -137,7 +137,11 @@ test("the search passes a question on, and stays a search for the rest", async (
 }) => {
   await demoStudent(page);
   await page.goto("/estudiante");
-  await page.getByRole("button", { name: "Busca o pregunta a Erasmo" }).click();
+  await page
+    .getByRole("button", {
+      name: "Pregunta por asignaturas y plazos",
+    })
+    .click();
   const palette = page.getByRole("dialog", { name: "Buscar" });
   await page.keyboard.type("plazos");
   await expect(palette.getByRole("option").first()).toHaveText("Calendario");
@@ -660,4 +664,118 @@ test("is not in the welcome nor for visitors, and signing out forgets it", async
   expect(
     await page.evaluate(() => sessionStorage.getItem("erasmust-erasmo")),
   ).toBeNull();
+});
+
+test("explains a word with its official quote and says it when it does not know", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante/plazos");
+  await opener(page).click();
+  const ask = async (question: string) => {
+    await field(page).fill(question);
+    await page.keyboard.press("Enter");
+  };
+  await ask("¿Qué es un ECTS?");
+  await column(page)
+    .getByText(/^Ver l.*cita/)
+    .click();
+  await expect(
+    column(page)
+      .getByText(/Real Decreto 1125\/2003/)
+      .first(),
+  ).toBeVisible();
+  await accessible(page);
+
+  await ask("me faltan creditos");
+  await expect(
+    column(page)
+      .getByRole("link", { name: /Redes I/ })
+      .first(),
+  ).toBeVisible();
+
+  // Close to what it knows, but another thing: it never answers for it.
+  await ask("¿hay ascensor en la residencia?");
+  await expect(
+    column(page).getByText("¿hay ascensor en la residencia?"),
+  ).toBeVisible();
+  await expect(
+    column(page)
+      .getByRole("status")
+      .filter({ hasText: "prefiero decírtelo a inventar" }),
+  ).toHaveCount(1);
+  await accessible(page);
+});
+
+test("tells the date to change the agreement from the one to hand it in", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante/plazos");
+  await opener(page).click();
+  const ask = async (question: string) => {
+    await field(page).fill(question);
+    await page.keyboard.press("Enter");
+  };
+  await ask("¿Puedo cambiar asignaturas cuando esté allí?");
+  await expect(
+    column(page)
+      .getByText(/cinco semanas siguientes/)
+      .first(),
+  ).toBeVisible();
+  await ask("¿hasta cuándo?");
+  await expect(column(page).getByText("¿hasta cuándo?")).toBeVisible();
+  await expect(
+    column(page)
+      .getByRole("status")
+      .filter({ hasText: /cinco semanas siguientes/ }),
+  ).toHaveCount(1);
+  await expect(column(page).getByText(/^Este es el próximo plazo/)).toHaveCount(
+    0,
+  );
+
+  await ask("¿Qué plazo tiene el Learning Agreement?");
+  await expect(
+    column(page)
+      .getByText(/tiene dos plazos distintos/)
+      .first(),
+  ).toBeVisible();
+  await accessible(page);
+});
+
+test("goes on about what it explained and says what the platform says of their data", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante/plazos");
+  await opener(page).click();
+  const ask = async (question: string) => {
+    await field(page).fill(question);
+    await page.keyboard.press("Enter");
+  };
+  await ask("¿Qué es el Learning Agreement?");
+  await expect(
+    column(page)
+      .getByText(/es el documento que dice qué vas a estudiar/)
+      .first(),
+  ).toBeVisible();
+  await ask("¿y quién lo firma?");
+  await expect(
+    column(page)
+      .getByText(/necesita el visto bueno de tres partes/)
+      .first(),
+  ).toBeVisible();
+
+  await ask("¿quién puede ver mis datos?");
+  await expect(
+    column(page)
+      .getByText(/^Quién puede verlos no lo sé/)
+      .first(),
+  ).toBeVisible();
+  await accessible(page);
+  await column(page).getByRole("link", { name: "Ir a Mi perfil" }).click();
+  await expectPath(page, "/estudiante/contexto");
+  await expect(
+    page.getByRole("heading", { name: "Tus datos académicos mínimos" }),
+  ).toBeVisible();
 });

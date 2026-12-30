@@ -23,6 +23,8 @@ export const INTENTS = [
   "decision",
   "abilities",
   "action",
+  "missing",
+  "explain",
   "outside",
   "greeting",
   "unknown",
@@ -77,6 +79,23 @@ export const OUTSIDE = [
 ] as const;
 export type Outside = (typeof OUTSIDE)[number];
 
+/** Words and situations with one same answer for everybody. */
+export const EXPLANATIONS = [
+  "credits",
+  "agreement",
+  "agreementSigns",
+  "agreementChanges",
+  "yearCredits",
+  "uncovered",
+  "cancelled",
+  "guideChanged",
+  "analysisTime",
+  "destinations",
+  "privacy",
+  "privacyWho",
+] as const;
+export type Explanation = (typeof EXPLANATIONS)[number];
+
 /** Things a student asks Erasmo to do; it shows how, and never does them. */
 export const TASKS = [
   "account",
@@ -91,7 +110,25 @@ export const TASKS = [
 ] as const;
 export type Task = (typeof TASKS)[number];
 
-export type Subject = { destinationId?: string; courseId?: string };
+export type Subject = {
+  destinationId?: string;
+  courseId?: string;
+  /** What was being explained, for «¿y quién lo firma?». */
+  explanation?: Explanation;
+};
+
+/** What a question asks of its subject. */
+export const ASPECTS = [
+  "if",
+  "when",
+  "who",
+  "how",
+  "where",
+  "why",
+  "amount",
+  "may",
+] as const;
+export type Aspect = (typeof ASPECTS)[number];
 
 /** A question already understood: a button of a previous answer. */
 export type Ask = Subject & {
