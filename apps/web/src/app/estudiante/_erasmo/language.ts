@@ -83,6 +83,11 @@ const LEAVE = new Set(
   recomendacion recomendado cursos curso cursa subo sube creador explicas explico
   regalo reglado necesita visitado visita condiciones condicion dudar duro
   preguntarte preguntarle preguntaros
+  descartan descarta descarte compilacion guardia haber
+  solicitar solicitado solicitada solicitan solicitarlo comprar compra comprado
+  comprada compartir menor plano planos cuento cuentos curar falsa falso
+  terminado terminada terminados terminadas acabada
+  terminal residente residentes compran conductor condimento preparado
   fecho fechan motivos motiva marcar marca cuadro cuadros`
     .trim()
     .split(/\s+/),
@@ -235,6 +240,7 @@ export const plainAfterTitle = (word: string): boolean =>
       VOCABULARY.some((known) => slip(word, known));
 
 const isEveryday = (word: string): boolean =>
+  saidAs(word) !== undefined ||
   EVERYDAY.has(word) ||
   Object.hasOwn(SHORT, word) ||
   LEAVE.has(word) ||
@@ -271,17 +277,64 @@ export function distance(a: string, b: string, limit: number): number {
 export const typoLimit = (word: string) =>
   word.length >= 9 ? 2 : word.length >= 5 ? 1 : 0;
 
+/**
+ * A word as it sounds: «canviar» and «cambiar», or «kien» and «quien», are
+ * spelled apart and said alike.
+ */
+const sound = (word: string): string =>
+  word
+    .replace(/v/g, "b")
+    .replace(/n(?=[bp])/g, "m")
+    .replace(/qu(?=[ei])|k/g, "K")
+    .replace(/ch/g, "X")
+    .replace(/c(?=[ei])|z/g, "s")
+    .replace(/c/g, "K")
+    .replace(/h/g, "")
+    .replace(/g(?=[ei])/g, "j")
+    .replace(/ll/g, "y");
+
+let bySound: ReadonlyMap<string, string | null> | null = null;
+
+/** The word that sounds like this one, when there is only one. */
+function saidAs(word: string): string | undefined {
+  if (!bySound) {
+    const found = new Map<string, string | null>();
+    for (const known of new Set([...VOCABULARY, ...EVERYDAY]))
+      if (known.length > 4)
+        found.set(sound(known), found.has(sound(known)) ? null : known);
+    bySound = found;
+  }
+  return (word.length > 3 && bySound.get(sound(word))) || undefined;
+}
+
+/**
+ * Brings a typo back to a word of the rules. Its beginning has to be right,
+ * unless two neighbours are swapped: «desconocido» is not «reconocido», nor
+ * «formas» «normas». Two letters only count in a long word.
+ */
 export function corrected(word: string): string {
   // «Respuesta» is a word of its own, not a typo of «propuesta».
   if (KNOWN.has(word) || LEAVE.has(word) || EVERYDAY.has(word)) return word;
-  const limit = typoLimit(word);
-  if (limit === 0) return word;
+  const said = saidAs(word);
+  if (said) return said;
+  if (word.length < 5) return word;
+  const sorted = (w: string) => [...w].sort().join("");
+  const twice = (known: string) =>
+    word.length >= 9 &&
+    known.length >= 9 &&
+    known.slice(0, 4) === word.slice(0, 4);
   let best = word;
-  let least = limit + 1;
+  let least = 3;
   for (const known of VOCABULARY) {
     if (known.length < 5) continue;
-    const edits = distance(word, known, limit);
-    if (edits < least) {
+    const edits = distance(word, known, 2);
+    if (edits >= least) continue;
+    const alike =
+      edits === 1
+        ? known.slice(0, 2) === word.slice(0, 2) ||
+          sorted(known) === sorted(word)
+        : twice(known);
+    if (alike) {
       best = known;
       least = edits;
     }
@@ -342,10 +395,17 @@ const FROM_ENGLISH: readonly (readonly [RegExp, string])[] = [
   [/\b(ready|finished|done)\b/gi, "terminado"],
   [/\bdownload\b/gi, "descargar"],
   [/\bdeadlines?\b/gi, "plazo"],
+  [/\bwho\b/gi, "quién"],
+  [/\bsigns?\b/gi, "firma"],
+  [/\bto apply\b/gi, "para solicitar"],
+  [/\bapply\b/gi, "solicitar"],
+  [/\bchange\b/gi, "cambiar"],
+  [/\bnext\b/gi, "ahora"],
   [/\bproposal\b/gi, "propuesta"],
   [/\bdestinations?\b/gi, "destinos"],
   [/\bmy\b/gi, "mi"],
-  [/\ban?\b/gi, "un"],
+  // An accent also ends a word here: this is not the start of «análisis».
+  [/\ban?\b(?![à-ÿ])/gi, "un"],
   [/\bis\b/gi, "está"],
   [/\bgets?\b/gi, "está"],
   [/\bthe\b/gi, "el"],
