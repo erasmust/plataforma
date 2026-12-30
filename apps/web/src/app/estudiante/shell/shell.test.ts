@@ -146,6 +146,8 @@ describe("student navigation", () => {
   it("uses the full width on the redesigned pages only", () => {
     expect(isWideStudentPage("/estudiante")).toBe(true);
     expect(isWideStudentPage("/estudiante/plazos")).toBe(true);
+    expect(isWideStudentPage("/estudiante/plazos/llegada")).toBe(true);
+    expect(isEdgeToEdgePage("/estudiante/plazos/llegada")).toBe(false);
     expect(isWideStudentPage("/estudiante/documentos")).toBe(true);
     expect(isWideStudentPage("/estudiante/contexto")).toBe(true);
     expect(isWideStudentPage("/estudiante/asignaturas")).toBe(true);

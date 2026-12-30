@@ -14,6 +14,7 @@ describe("returnPath", () => {
     `/estudiante/analisis/${ID}?bloque=curso-${ID}`,
     `/estudiante/propuestas/${ID}`,
     `/estudiante/documentos?version=${ID}`,
+    `/estudiante/plazos/llegada?destino=${ID}&semestre=S2`,
     "/equipo/normas",
     "/cuenta/seguridad?motivo=equipo",
   ])("keeps %s", (path) => {

@@ -12,6 +12,7 @@ import {
 import { RememberDestination } from "../shell/remember-destination";
 import { type AgendaEvent, buildAgenda } from "./agenda";
 import { EventDetail, explorer, link } from "./event-detail";
+import { arrivalHref } from "./llegada/_arrival/path";
 import { loadAgenda } from "./load-agenda";
 import { Planner, type PlannerItem } from "./planner";
 import {
@@ -154,6 +155,39 @@ function Issues({
   );
 }
 
+/** One step after the deadlines: getting there, for each destination on view. */
+function ArrivalLinks({
+  destinations,
+}: {
+  destinations: readonly { id: string; name: string }[];
+}) {
+  const t = useTranslations("StudentArrival");
+  const deadlines = useTranslations("StudentDeadlines");
+  return (
+    <section aria-labelledby="llegada">
+      <h2 id="llegada" className="text-base font-semibold">
+        {t("entryTitle")}
+      </h2>
+      <p className="mt-0.5 max-w-[62ch] text-sm text-pretty text-muted-foreground">
+        {t("entryLead")}
+      </p>
+      <ul className="mt-2 divide-y border-y">
+        {destinations.map((d) => (
+          <li key={d.id}>
+            <Link
+              className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 font-medium [overflow-wrap:anywhere] hover:bg-stone focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              href={arrivalHref(d.id)}
+            >
+              {d.name || deadlines("unknown")}
+              <span aria-hidden="true">→</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 type Params = Promise<{ destino?: string | string[] }>;
 
 async function Deadlines({
@@ -244,6 +278,9 @@ async function Deadlines({
         />
       ) : null}
       <Issues issues={view.issues} />
+      <ArrivalLinks
+        destinations={view.selected ? [view.selected] : data.destinations}
+      />
     </Planner>
   );
 }

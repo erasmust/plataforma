@@ -1,0 +1,1286 @@
+{
+  "sources": {
+    "uib-dates": {
+      "url": "https://www.uib.no/en/studies/admission-and-application/semester-dates",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Fechas del semestre",
+      "scope": "Toda la UiB. Las clases dependen de cada facultad",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "uib-welcome-2027": {
+      "url": "https://www.uib.no/en/for-students/welcome-programme-january-2027",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Programa de bienvenida de enero de 2027",
+      "scope": "Estudiantes internacionales nuevos, primavera de 2027",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-02-01"
+    },
+    "uib-welcome-week": {
+      "url": "https://www.uib.no/en/for-students/start-of-semester/what-is-welcome-week-and-what-can-you-expect",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Qué es la semana de bienvenida",
+      "scope": "Agosto de 2026",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "uib-housing": {
+      "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Residencia para estudiantes internacionales",
+      "scope": "Estudiantes de intercambio en la UiB",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-05-01"
+    },
+    "sammen-guarantee": {
+      "url": "https://sammen.no/en/boligressurser/for-students-with-housing-guarantee",
+      "publisher": "Sammen, organización de bienestar estudiantil",
+      "title": "Estudiantes con garantía de alojamiento",
+      "scope": "Bergen, estudiantes con garantía de alojamiento",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-05-01"
+    },
+    "sammen-moving-in": {
+      "url": "https://sammen.no/en/boligressurser/moving-in",
+      "publisher": "Sammen, organización de bienestar estudiantil",
+      "title": "Entrada en la residencia",
+      "scope": "Residencias de Sammen",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-05-01"
+    },
+    "uib-registration": {
+      "url": "https://www.uib.no/en/for-students/start-of-semester/study-permit-and-police-registration-after-arrival",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Permiso de estudios y registro después de llegar",
+      "scope": "Estudiantes de la UiB",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "studyinnorway": {
+      "url": "https://studyinnorway.no/cost-and-requirements",
+      "publisher": "Study in Norway, portal oficial",
+      "title": "Costes y requisitos",
+      "scope": "Estudiantes internacionales en Noruega",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "uib-id-number": {
+      "url": "https://www.uib.no/en/for-students/start-of-semester/norwegian-id-number-for-uib-students",
+      "publisher": "Universidad de Bergen (UiB)",
+      "title": "Número de identidad noruego",
+      "scope": "Estudiantes de la UiB",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-15"
+    },
+    "skatteetaten": {
+      "url": "https://www.skatteetaten.no/en/person/national-registry/identitetsnummer-og-elektronisk-id/om-identitetsnummer/",
+      "publisher": "Skatteetaten, agencia tributaria noruega",
+      "title": "Sobre los números de identidad",
+      "scope": "Noruega",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "helsenorge": {
+      "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+      "publisher": "Helsenorge, sanidad pública noruega",
+      "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+      "scope": "Quien usa la tarjeta europea en Noruega, también estudiantes",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "sammen-esn": {
+      "url": "https://studentliv.sammen.no/en/associations/erasmus-student-network-bergen",
+      "publisher": "Sammen, organización de bienestar estudiantil",
+      "title": "ESN Bergen",
+      "scope": "Bergen",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "hybel": {
+      "url": "https://hybel.no/",
+      "publisher": "Hybel.no",
+      "title": "Portada del portal",
+      "scope": "Inquilinos",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "tse": {
+      "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
+      "publisher": "Seguridad Social",
+      "title": "Tarjeta Sanitaria Europea",
+      "scope": "Personas con cobertura de la Seguridad Social española",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "roaming": {
+      "url": "https://europa.eu/youreurope/citizens/consumers/internet-telecoms/mobile-roaming-costs/index_es.htm",
+      "publisher": "Tu Europa, Unión Europea",
+      "title": "Itinerancia: usar el móvil en la UE",
+      "scope": "UE, Islandia, Liechtenstein y Noruega",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "roaming-policy": {
+      "url": "https://digital-strategy.ec.europa.eu/en/policies/roaming",
+      "publisher": "Comisión Europea",
+      "title": "Itinerancia",
+      "scope": "UE, Islandia, Liechtenstein, Noruega, Ucrania y Moldavia",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "housing-checklist": {
+      "url": "https://education.ec.europa.eu/news/housing-checklist-tips-and-tenant-rights-when-studying-in-europe",
+      "publisher": "Comisión Europea",
+      "title": "Housing checklist: tips and tenant rights when studying in Europe",
+      "scope": "Estudiantes que se van a otro país",
+      "checkedAt": "2026-12-30",
+      "reviewBy": "2027-08-31"
+    },
+    "agh-calendar": {
+      "url": "https://www.agh.edu.pl/en/students/academic-year-schedule",
+      "publisher": "Universidad AGH de Cracovia",
+      "title": "Calendario académico 2026/27",
+      "scope": "Toda la AGH, estudios a tiempo completo",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-before": {
+      "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+      "publisher": "Universidad AGH de Cracovia",
+      "title": "Antes de la movilidad",
+      "scope": "Estudiantes de intercambio",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-useful": {
+      "url": "https://www.international.agh.edu.pl/en/useful-information",
+      "publisher": "Universidad AGH de Cracovia",
+      "title": "Información útil",
+      "scope": "Estudiantes internacionales de la AGH",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-schedule": {
+      "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+      "publisher": "Residencias de la AGH",
+      "title": "Calendario de solicitudes de intercambio",
+      "scope": "Estudiantes de intercambio sin nacionalidad polaca, curso 2026/27",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-rules": {
+      "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+      "publisher": "Residencias de la AGH",
+      "title": "Normas de entrada",
+      "scope": "Estudiantes de la AGH, curso 2026/27",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-faq": {
+      "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+      "publisher": "Residencias de la AGH",
+      "title": "Preguntas frecuentes",
+      "scope": "Quien pide plaza en una residencia de la AGH",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-home": {
+      "url": "https://akademik.agh.edu.pl/en/",
+      "publisher": "Residencias de la AGH",
+      "title": "Portada del sistema de plazas",
+      "scope": "Residentes del campus de la AGH",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "agh-dorm-price": {
+      "url": "https://www.miasteczko.agh.edu.pl/strefa-mieszkanca/cennik.html",
+      "publisher": "Residencias de la AGH",
+      "title": "Precios",
+      "scope": "Estudiantes de la AGH, desde el 1 de enero de 2027",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-09-30"
+    },
+    "gov-pl-registration": {
+      "url": "https://www.gov.pl/web/mswia-en/registration-of-residence",
+      "publisher": "Ministerio del Interior de Polonia",
+      "title": "Registro de residencia",
+      "scope": "Ciudadanos de la UE, el EEE y Suiza en Polonia",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "gov-pl-pesel": {
+      "url": "https://www.gov.pl/web/gov/uzyskaj-numer-pesel-dla-cudzoziemcow",
+      "publisher": "Gobierno de Polonia",
+      "title": "Número PESEL para extranjeros",
+      "scope": "Extranjeros que viven en Polonia",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    },
+    "sammen-hours": {
+      "url": "https://sammen.no/en/aapningstider",
+      "publisher": "Sammen, organización de bienestar estudiantil",
+      "title": "Opening Hours",
+      "scope": "Centro de atención del Studentsenteret, Bergen",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-01-31"
+    },
+    "helsenorge-students": {
+      "url": "https://www.helsenorge.no/en/foreigners-in-norway/students-from-the-eu-eea-or-switzerland/",
+      "publisher": "Helsenorge, sanidad pública noruega",
+      "title": "Students from the EU/EEA or Switzerland studying in Norway",
+      "scope": "Estudiantes de la UE, el EEE o Suiza en Noruega",
+      "checkedAt": "2026-12-29",
+      "reviewBy": "2027-06-30"
+    }
+  },
+  "common": {
+    "countries": [
+      "AT",
+      "BE",
+      "BG",
+      "HR",
+      "CY",
+      "CZ",
+      "DK",
+      "EE",
+      "FI",
+      "FR",
+      "DE",
+      "GR",
+      "HU",
+      "IE",
+      "IT",
+      "LV",
+      "LT",
+      "LU",
+      "MT",
+      "NL",
+      "PL",
+      "PT",
+      "RO",
+      "SK",
+      "SI",
+      "SE",
+      "IS",
+      "LI",
+      "NO"
+    ],
+    "health": [
+      {
+        "text": "Pide la Tarjeta Sanitaria Europea antes de salir y mira que no caduque antes de tu vuelta.",
+        "quote": "compruebe que dispone de TSE y que su periodo de validez comprende la fecha de regreso prevista",
+        "source": "tse"
+      },
+      {
+        "text": "Llega por correo a tu domicilio, en cinco días como mucho. Si viajas ya, pide el Certificado Provisional Sustitutorio.",
+        "quote": "se enviará, en un plazo no superior a 5 días, al domicilio",
+        "source": "tse",
+        "more": [
+          "Cuando no sea posible la emisión de la TSE, o si su desplazamiento es inminente podrá solicitar el Certificado Provisional Sustitutorio de la TSE."
+        ]
+      },
+      {
+        "text": "En algunos países pagas una parte de la atención, como quien vive allí. La Seguridad Social no te la devuelve.",
+        "quote": "En algunos casos, deberá asumir una cantidad fija o un porcentaje de los gastos derivados de la asistencia sanitaria, en igualdad de condiciones con los asegurados del Estado al que se desplaza. Estos importes no son reintegrables.",
+        "source": "tse"
+      }
+    ],
+    "phone": [
+      {
+        "text": "El uso sin recargo de tu tarifa española no es solo para la UE: también vale en Noruega, Islandia y Liechtenstein.",
+        "quote": "El régimen «en itinerancia como en casa» también está disponible en los países del Espacio Económico Europeo (Islandia, Liechtenstein y Noruega)",
+        "source": "roaming"
+      },
+      {
+        "text": "Si en cuatro meses pasas más tiempo fuera que en España y usas más el móvil allí, tu operador puede avisarte y cobrarte un recargo.",
+        "quote": "If you stay and use roaming services in another country within the EU longer than in your home country over a period of 4 months, the operator may contact you and may apply a surcharge.",
+        "source": "roaming-policy"
+      },
+      {
+        "text": "Si tu operador te pide que aclares por qué usas tanto el móvil fuera, tienes 14 días para contestar.",
+        "quote": "tu operador puede ponerse en contacto contigo y pedirte que aclares tu situación. Tienes catorce días para hacerlo.",
+        "source": "roaming"
+      }
+    ],
+    "fraud": [
+      {
+        "text": "Te piden dinero antes de firmar el contrato o de haber hablado directamente con quien alquila.",
+        "quote": "never send money until you’ve signed a rental contract and had direct exchanges with the property owner or agent",
+        "source": "housing-checklist"
+      },
+      {
+        "text": "No te dejan ver la vivienda antes de firmar.",
+        "quote": "always view the property before signing a contract",
+        "source": "housing-checklist"
+      }
+    ]
+  },
+  "countries": {
+    "NO": {
+      "formalities": [
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Un semestre",
+          "semesters": 1,
+          "due": {
+            "months": 3
+          },
+          "text": "Regístrate por internet en UDI, la oficina de inmigración. No hace falta cita.",
+          "quote": "You must register online at How to register as an EU/EEA national -UDI (external link). You do not need an appointment at the Service Centre for Foreign Workers (SUA). Online registration is sufficient.",
+          "source": "uib-registration",
+          "dueFact": {
+            "text": "El registro se hace en los tres primeros meses desde que llegas.",
+            "quote": "If you come from the EU/EEA or Switzerland, you must register with the local police within three months of your arrival.",
+            "source": "studyinnorway"
+          }
+        },
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Dos semestres o más",
+          "semesters": 2,
+          "due": {
+            "months": 3
+          },
+          "text": "Regístrate en UDI y ve después a la cita que te dará la UiB en la oficina SUA. No la pidas por tu cuenta.",
+          "quote": "Students staying in Norway for two semesters or more should not book an online appointment as an individual appointment with SUA will be allocated by UiB.",
+          "source": "uib-registration",
+          "dueFact": {
+            "text": "El registro se hace en los tres primeros meses desde que llegas.",
+            "quote": "If you come from the EU/EEA or Switzerland, you must register with the local police within three months of your arrival.",
+            "source": "studyinnorway"
+          }
+        },
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Para la cita en SUA",
+          "semesters": 2,
+          "text": "Rellena antes por internet el formulario «Move to Norway». Lleva el pasaporte o el DNI original donde conste tu sexo, la carta de admisión impresa, la tarjeta sanitaria u otro seguro y una declaración firmada de que tienes dinero para mantenerte.",
+          "quote": "Passport/National ID card (original). Gender must be stated in the passport/ID card",
+          "source": "uib-registration",
+          "more": [
+            "Letter of Acceptance (printed copy)",
+            "European Health Insurance Card (external link) or other health insurance documentation (original or printed copy)",
+            "Personal declaration of funds, stating that you have sufficient funds to support yourself (printed and signed copy)",
+            "the \"Move to Norway\" (external link) form must be completed online before the appointment"
+          ]
+        },
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Más de tres meses",
+          "text": "El registro se hace en los tres primeros meses desde que llegas.",
+          "quote": "If you come from the EU/EEA or Switzerland, you must register with the local police within three months of your arrival.",
+          "source": "studyinnorway"
+        },
+        {
+          "topic": "idNumber",
+          "audience": "eu",
+          "stay": "Más de dos semestres",
+          "semesters": 3,
+          "text": "Tendrás que registrarte también en la agencia tributaria, después de la cita en SUA.",
+          "quote": "If you are an EU/EFTA citizens and you are staying in Norway for more than 2 semesters, you must register at the Norwegian Tax Administration after completing the SUA registration.",
+          "source": "uib-id-number"
+        },
+        {
+          "topic": "idNumber",
+          "audience": "any",
+          "stay": "Cualquier duración",
+          "text": "El número noruego no se pide directamente: te lo asignan si cumples las condiciones.",
+          "quote": "You cannot apply for a D number or a national identity number. These numbers are issued pursuant to the regulations relating to the National Population Register, and they are issued when someone meets the criteria set out in the regulations.",
+          "source": "skatteetaten"
+        },
+        {
+          "topic": "visa",
+          "audience": "nonEu",
+          "stay": "Antes de viajar",
+          "text": "Necesitas pedir un permiso de estudios y pagar la tasa. También si tienes pasaporte británico.",
+          "quote": "If you come from a country outside the EU/EEA/Switzerland and wish to study in Norway, you must apply for a study permit and pay an application fee. This also applies to UK citizens.",
+          "source": "studyinnorway"
+        },
+        {
+          "topic": "registration",
+          "audience": "nonEu",
+          "stay": "Más de tres meses",
+          "text": "Al llegar, regístrate en la oficina de inmigración de Bergen y pide la tarjeta de residencia. Si pediste el permiso desde casa, la UiB te da la cita y te avisa por correo una semana antes. En febrero de 2027 son del 9 al 12.",
+          "quote": "Non-EU/EFTA citizens staying in Norway for more than 3 months must register with the Bergen Immigration Office and apply for a residence card after arrival in Norway.",
+          "source": "uib-registration",
+          "more": [
+            "you will be allocated an individual appointment with the local police between the 9 to 12 of February 2027. You will be notified by e-mail approximately a week before the appointment"
+          ]
+        },
+        {
+          "topic": "registration",
+          "audience": "nonEu",
+          "stay": "Hasta tener la tarjeta",
+          "text": "No reserves viajes fuera de Noruega hasta tener esa tarjeta.",
+          "quote": "Students should not leave Norway or book any trips abroad, until they have obtained a valid residence card.",
+          "source": "uib-registration"
+        }
+      ],
+      "health": [
+        {
+          "text": "Si tienes derecho a la tarjeta europea, llévala: con ella demuestras que te cubre la sanidad pública noruega.",
+          "quote": "If you are entitled to a European Health Insurance Card (EHIC) from your country of residence, you should bring the card with you. During your study stay, you should use the card as documentation of your entitlement to be covered for necessary health care at treatment centres that are part of the public health care service.",
+          "source": "helsenorge-students"
+        },
+        {
+          "text": "Helsenorge recomienda contratar además un seguro médico privado. Puede cubrir, por ejemplo, el traslado a casa si enfermas.",
+          "quote": "You should take out private health insurance. It can, for example, cover the costs of medical transport back to your home country if you fall ill or are not entitled to the European Health Insurance Card.",
+          "source": "helsenorge-students"
+        },
+        {
+          "text": "Tiene que ser la tarjeta física: en Noruega no aceptan la digital.",
+          "quote": "You must present a valid European Health Insurance Card in a physical format. A digital health insurance card cannot be accepted.",
+          "source": "helsenorge"
+        },
+        {
+          "text": "Con la tarjeta sueles pagar una parte de la consulta, y casi siempre el precio completo de las medicinas con receta y del dentista.",
+          "quote": "You will usually be charged a patient fee for the treatment.",
+          "source": "helsenorge",
+          "more": [
+            "You will usually have to pay full price for the medication.",
+            "You will usually have to pay the full cost of any dental treatment."
+          ]
+        },
+        {
+          "text": "Hasta el año en que cumples 24, en el dentista público pagas solo el 25 %.",
+          "quote": "Up to and including the year you turn 24, you only pay 25 per cent of the dental treatment cost in the public healthcare system.",
+          "source": "helsenorge"
+        },
+        {
+          "text": "No paga el viaje de vuelta a casa si enfermas o tienes un accidente.",
+          "quote": "The European Health Insurance Card does not cover expenses for travel home when you have become ill or have suffered an accident.",
+          "source": "helsenorge"
+        },
+        {
+          "text": "Con nacionalidad de fuera de la UE, el EEE o Suiza, puede que no te sirva en Noruega aunque la tengas. Hay excepciones, como ser cónyuge o hijo de alguien de la UE.",
+          "quote": "Not everyone who has a European Health Insurance Card can use it in Norway. This primarily applies to those who have citizenship from a country outside of the EU/EEA or Switzerland",
+          "source": "helsenorge",
+          "more": [
+            "The following persons can use the European Health Insurance Card in Norway regardless of citizenship: spouses or children of EU/EEA citizens"
+          ]
+        }
+      ],
+      "missing": []
+    },
+    "PL": {
+      "formalities": [
+        {
+          "topic": "registration",
+          "audience": "eu",
+          "stay": "Más de tres meses",
+          "due": {
+            "months": 3
+          },
+          "text": "Registra tu residencia en persona ante el gobernador de la provincia. El último día es el siguiente a cumplir tres meses en Polonia. No hacerlo se castiga con multa.",
+          "quote": "must be submitted in person (i.e. it is required to appear in person when submitting the application or at the request of the authority) to the competent province governor for the area where the EU citizen resides, no later than the next day after the end of the 3-month period following the date of entry into the territory of the Republic of Poland.",
+          "source": "gov-pl-registration",
+          "more": [
+            "Failure to comply with the obligation to register residence of an EU citizen in the territory of the Republic of Poland is punishable by a fine."
+          ]
+        },
+        {
+          "topic": "idNumber",
+          "audience": "any",
+          "stay": "Más de 30 días",
+          "text": "Si registras tu domicilio para más de 30 días, te dan el número PESEL sin pedirlo.",
+          "quote": "Dostaniesz numer PESEL z urzędu – jeśli zameldujesz się w Polsce na pobyt powyżej 30 dni.",
+          "source": "gov-pl-pesel"
+        },
+        {
+          "topic": "visa",
+          "audience": "nonEu",
+          "stay": "Antes de viajar",
+          "text": "Mira si necesitas visado, y cuál, en la web de la embajada o el consulado de Polonia que te toque.",
+          "quote": "Check details regarding visa requirements on the website of the Polish diplomatic mission in your country.",
+          "source": "agh-useful"
+        },
+        {
+          "topic": "registration",
+          "audience": "nonEu",
+          "stay": "Si vives en una residencia de la AGH",
+          "text": "Para registrar tu domicilio en la residencia te pedirán el visado o la tarjeta de residencia.",
+          "quote": "Persons who are not citizens of the European Union are required to present a visa or residence card when submitting their documents.",
+          "source": "agh-dorm-home"
+        }
+      ],
+      "health": [
+        {
+          "text": "Para la atención básica, ve a un médico que trabaje con el NFZ, la sanidad pública polaca, y enseña la tarjeta.",
+          "quote": "To obtain basic medical care, go to a doctor who has signed an agreement with the NFZ and show the European Health Insurance Card (EHIC), which you must take with you to Poland.",
+          "source": "agh-useful"
+        },
+        {
+          "text": "Sin nacionalidad de la UE, el seguro médico es obligatorio y la AGH pide contratarlo antes de viajar a Polonia. Los consulados polacos dan los detalles.",
+          "quote": "International students are required to purchase the appropriate insurance policy before coming to Poland.",
+          "source": "agh-before",
+          "more": [
+            "Non-EU citizens should purchase health insurance before coming to Poland. Detailed information is available from Polish diplomatic missions located in the student's country of residence."
+          ]
+        }
+      ],
+      "missing": [
+        "En cuántos días tienes que registrar tu domicilio en Polonia."
+      ]
+    }
+  },
+  "destinations": [
+    {
+      "id": "bergen-uib",
+      "city": "Bergen",
+      "country": "NO",
+      "match": {
+        "erasmusCodes": ["N BERGEN01"],
+        "hosts": ["uib.no"]
+      },
+      "semesters": [
+        {
+          "academicYear": "2026-27",
+          "period": "S1",
+          "milestones": [
+            {
+              "kind": "officialStart",
+              "from": null,
+              "text": "La UiB solo da la semana: la 32, a principios de agosto.",
+              "quote": "Starts in week 32 (external link) (early in August)",
+              "source": "uib-dates"
+            },
+            {
+              "kind": "welcome",
+              "from": "2026-08-10",
+              "attendance": "unknown",
+              "text": "Empieza la semana de bienvenida.",
+              "quote": "Welcome Week 2026 starts on Monday, August 10.",
+              "source": "uib-welcome-week"
+            },
+            {
+              "kind": "enrolment",
+              "from": "2026-09-01",
+              "text": "Último día para apuntarte a asignaturas y exámenes en Studentweb.",
+              "quote": "1 September: Deadline to register for courses and exams in Studentweb.",
+              "source": "uib-dates"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2026-12-20",
+              "text": "Fin oficial del semestre.",
+              "quote": "20 December: Official end of the autumn semester.",
+              "source": "uib-dates"
+            }
+          ]
+        },
+        {
+          "academicYear": "2026-27",
+          "period": "S2",
+          "milestones": [
+            {
+              "kind": "officialStart",
+              "from": null,
+              "text": "La UiB solo da la semana: la 1 o la 2, a principios de enero.",
+              "quote": "Starts normally in week 1 or 2 (external link)(early in January)",
+              "source": "uib-dates"
+            },
+            {
+              "kind": "welcome",
+              "from": "2027-01-06",
+              "to": "2027-01-07",
+              "time": "10:00",
+              "attendance": "optional",
+              "text": "Bienvenida. El 6 van Derecho, Medicina, Humanidades y Bellas Artes; el 7, Ciencias Sociales, Psicología y Ciencias y Tecnología.",
+              "quote": "Wednesday, 6 January, 10 am to 2:15 pm You meet on this date if you are going to study at one of the following faculties: Faculty of Law Faculty of Medicine Faculty of Humanities Faculty of Fine Art, Music and Design Thursday, 7 January, 10 am to 2:15 pm You meet on this date if you are going to study at one of the following faculties: Faculty of Social Sciences Faculty of Psychology Faculty of Science and Technology",
+              "source": "uib-welcome-2027",
+              "attendanceFact": {
+                "text": "La UiB la recomienda mucho, pero no obliga.",
+                "quote": "Attendance is not mandatory, but we highly encourage all new international students to participate.",
+                "source": "uib-welcome-2027"
+              }
+            },
+            {
+              "kind": "facultyMeeting",
+              "from": "2027-01-08",
+              "text": "Derecho y Humanidades, a las 10:00; Ciencias Sociales, a las 11:00; Bellas Artes, a las 12:00. Las demás facultades no han publicado el día.",
+              "quote": "The faculty meetings will be held after the Introductory meeting. The date and time will vary depending on which faculty you belong to.",
+              "source": "uib-welcome-2027",
+              "more": [
+                "Faculty of Social Sciences: 8 January,11:00.",
+                "Faculty of Law: 8 January,10:00.",
+                "Faculty of Humanities: 8 January,10:00.",
+                "Faculty of Fine Art, Music and Design, 8 January, 12:00."
+              ]
+            },
+            {
+              "kind": "enrolment",
+              "from": "2027-02-01",
+              "text": "Último día para apuntarte a asignaturas y exámenes en Studentweb.",
+              "quote": "1 February: Deadline to register for courses and exams in Studentweb.",
+              "source": "uib-dates"
+            },
+            {
+              "kind": "officialEnd",
+              "from": "2027-06-20",
+              "text": "Fin oficial del semestre.",
+              "quote": "20 June: Official end of the spring semester.",
+              "source": "uib-dates"
+            }
+          ]
+        }
+      ],
+      "missing": [
+        "El día en que empiezan tus clases: la UiB dice que cambia cada semestre y que preguntes a tu facultad."
+      ],
+      "housing": {
+        "name": "Sammen",
+        "url": "https://sammen.no/en/boligressurser/for-students-with-housing-guarantee",
+        "about": [
+          {
+            "text": "El contrato llega de notifications@egreement.com poco después del 15 de mayo o del 1 de noviembre. Mira el correo no deseado. Si la UiB ya ha rechazado tu admisión, no lo firmes.",
+            "quote": "The housing offer/contract will be sent by Sammen soon after the deadline expires (15 May/1 November). Make sure you to whitelist the e-mail notifications@egreement.com to receive the housing offer/contract, and not have it go to the spam folder in your inbox.",
+            "source": "uib-housing",
+            "more": [
+              "Students should not sign the tenancy agreement if their application for admission is rejected by UiB"
+            ]
+          },
+          {
+            "text": "Tienes que llegar a principio de semestre: el alquiler cuenta desde el 1 de agosto o el 1 de enero.",
+            "quote": "You must be arriving at the beginning of the semester (rent must be paid from 1 August/1 January).",
+            "source": "uib-housing"
+          },
+          {
+            "text": "En 2026, una plaza en Fantoft, la residencia más grande, cuesta entre 3800 NOK (habitación compartida) y 8800 NOK al mes. La luz se paga aparte.",
+            "quote": "Fantoft student hostel is the largest student housing complex in Bergen",
+            "source": "uib-housing",
+            "more": [
+              "As of 2026 the rent is between 3800 NOK (shared room) to 8800 NOK per month. The rent includes internet access, water, heating. Electricity must be paid separately."
+            ]
+          },
+          {
+            "text": "Si vas un semestre, cuenta con una habitación compartida aunque no la pidas.",
+            "quote": "Shared rooms will be allocated to short term students regardless of their application.",
+            "source": "uib-housing"
+          },
+          {
+            "text": "Una vez dentro, solo puedes rescindir después de tres meses y con otros tres de preaviso, que cuentan desde el día 1 del mes siguiente.",
+            "quote": "Students may only terminate the agreement after 3 months and with 3 months’ notice starting from the first day in the following month.",
+            "source": "uib-housing"
+          },
+          {
+            "text": "Renunciar por un motivo distinto de no ir a la UiB o no ser admitido cuenta como una de esas bajas.",
+            "quote": "Any other reason for cancellation will be treated as an ordinary termination period.",
+            "source": "uib-housing"
+          }
+        ],
+        "windows": [
+          {
+            "kind": "apply",
+            "period": "S1",
+            "open": {
+              "day": "04-01",
+              "year": 0
+            },
+            "close": {
+              "day": "05-15",
+              "year": 0
+            },
+            "text": "Plazo para pedir residencia de otoño.",
+            "quote": "Autumn semester (starting August): 1 April - 15 May",
+            "source": "uib-housing"
+          },
+          {
+            "kind": "apply",
+            "period": "S2",
+            "open": {
+              "day": "10-01",
+              "year": 0
+            },
+            "close": {
+              "day": "11-01",
+              "year": 0
+            },
+            "text": "Plazo para pedir residencia de primavera.",
+            "quote": "Spring semester (starting January): 1 October - 1 November",
+            "source": "uib-housing"
+          }
+        ],
+        "contracts": [
+          {
+            "period": "S1",
+            "start": {
+              "day": "08-01",
+              "year": 0
+            },
+            "end": {
+              "day": "12-31",
+              "year": 0
+            },
+            "text": "El contrato de otoño va del 1 de agosto al 31 de diciembre.",
+            "quote": "Autumn semester: 1 August - 31 December",
+            "source": "uib-housing"
+          },
+          {
+            "period": "S2",
+            "start": {
+              "day": "01-01",
+              "year": 1
+            },
+            "end": {
+              "day": "07-31",
+              "year": 1
+            },
+            "text": "El contrato de primavera va del 1 de enero al 31 de julio.",
+            "quote": "Spring semester: 1 January - 31 July",
+            "source": "uib-housing"
+          }
+        ],
+        "cancellation": [
+          {
+            "period": "S1",
+            "by": {
+              "day": "06-24",
+              "year": 0
+            },
+            "before": {
+              "text": "Solo si dejas el intercambio o la UiB no te admite, y la UiB tiene que confirmarlo.",
+              "quote": "You can cancel your housing offer if you withdraw from your exchange period at UiB.",
+              "more": [
+                "You can cancel your housing offer if you have not been admitted as a student by UiB.",
+                "UiB will have to confirm the withdrawal."
+              ],
+              "source": "uib-housing"
+            },
+            "steps": [
+              {
+                "text": "Avisa por correo a Sammen (bolig@sammen.no). Pide a la UiB (incoming@uib.no) el escrito que confirme tu renuncia.",
+                "quote": "Notify Sammen that you wish to cancel your housing offer by email: bolig@sammen.no and incoming@uib.no UiB will have to confirm the withdrawal.",
+                "source": "uib-housing"
+              },
+              {
+                "text": "El escrito tiene que llegar a Sammen, por su formulario de contacto, como tarde el 24 de junio. Si dudas de quién debe firmarlo, pregunta a Sammen.",
+                "quote": "A written statement from your place of Study must be presented to Sammen through our contact form here, no later than 24th of June and 30th of November.",
+                "source": "sammen-guarantee"
+              }
+            ],
+            "after": {
+              "text": "Si no anulas a tiempo, debes el alquiler hasta el 31 de diciembre: cinco meses.",
+              "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
+              "source": "uib-housing",
+              "more": [
+                "Students will be bound to pay rent for the whole allocation period.",
+                "Autumn semester: 1 August - 31 December"
+              ]
+            },
+            "afterWholeYear": {
+              "text": "Si no anulas a tiempo, debes el alquiler al menos cinco meses. No consta el contrato de curso completo.",
+              "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
+              "source": "uib-housing",
+              "more": [
+                "Students will be bound to pay rent for the whole allocation period."
+              ]
+            }
+          },
+          {
+            "period": "S2",
+            "by": {
+              "day": "11-30",
+              "year": 0
+            },
+            "before": {
+              "text": "Solo si dejas el intercambio o la UiB no te admite, y la UiB tiene que confirmarlo.",
+              "quote": "You can cancel your housing offer if you withdraw from your exchange period at UiB.",
+              "more": [
+                "You can cancel your housing offer if you have not been admitted as a student by UiB.",
+                "UiB will have to confirm the withdrawal."
+              ],
+              "source": "uib-housing"
+            },
+            "steps": [
+              {
+                "text": "Avisa por correo a Sammen (bolig@sammen.no). Pide a la UiB (incoming@uib.no) el escrito que confirme tu renuncia.",
+                "quote": "Notify Sammen that you wish to cancel your housing offer by email: bolig@sammen.no and incoming@uib.no UiB will have to confirm the withdrawal.",
+                "source": "uib-housing"
+              },
+              {
+                "text": "El escrito tiene que llegar a Sammen, por su formulario de contacto, como tarde el 30 de noviembre. Si dudas de quién debe firmarlo, pregunta a Sammen.",
+                "quote": "A written statement from your place of Study must be presented to Sammen through our contact form here, no later than 24th of June and 30th of November.",
+                "source": "sammen-guarantee"
+              }
+            ],
+            "after": {
+              "text": "Si no anulas a tiempo, debes el alquiler hasta el 31 de julio: siete meses.",
+              "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
+              "source": "uib-housing",
+              "more": [
+                "Students will be bound to pay rent for the whole allocation period.",
+                "Spring semester: 1 January - 31 July"
+              ]
+            }
+          }
+        ],
+        "commitments": [
+          {
+            "text": "Acepta el contrato en el plazo que marca, aunque la UiB no haya resuelto tu admisión. Si no, pierdes la oferta y la garantía de plaza.",
+            "quote": "Exchange students must accept the housing offer, even if their admission at UiB is still under consideration. Otherwise the housing application will be cancelled.",
+            "source": "uib-housing",
+            "more": [
+              "Students will lose the housing offer and guarantee if the contract is not accepted within the deadline stated in the contract."
+            ]
+          },
+          {
+            "text": "Si la UiB no te admite, también tienes que anular: como tarde el 24 de junio (otoño) o el 30 de noviembre (primavera). No hay prórroga y después debes el alquiler.",
+            "quote": "Sammen's cancellation policies and deadlines apply to students that withdraw from exchange, have not been granted admission or are planning to find alternative accommodation in Bergen.",
+            "source": "uib-housing",
+            "more": [
+              "The cancellation deadline for the autumn semester is 24 June and 30 November for the spring semester. No extension will be given beyond this date*.",
+              "Students will be bound to pay rent for the whole allocation period."
+            ]
+          }
+        ],
+        "arrival": [
+          {
+            "text": "La llave se recoge en el centro de atención de Sammen, en el Studentsenteret, con un documento de identidad y en horario de apertura.",
+            "quote": "Pick up your key at the Service Centre at Studentsenteret during our opening hours. Remember to bring valid ID.",
+            "source": "sammen-moving-in"
+          },
+          {
+            "text": "Cada vez más residencias tienen llave digital en el móvil: con ella vas directo a tu habitación. El primer día de contrato no abre hasta las 15:00.",
+            "quote": "More and more of our student residences now use digital keys.",
+            "source": "sammen-moving-in",
+            "more": [
+              "Your key will only work from 15:00 on the day your contract starts. With a digital key on your phone, you can go straight to your student room."
+            ]
+          },
+          {
+            "text": "El centro de atención abre de lunes a viernes de 7:00 a 22:00, los sábados de 9:00 a 20:00 y los domingos de 10:00 a 20:00. Del 1 al 3 de enero de 2027, de 9:00 a 19:30.",
+            "quote": "Monday 07:00 - 22:00 Tuesday 07:00 - 22:00 Wednesday 07:00 - 22:00 Thursday 07:00 - 22:00 Friday 07:00 - 22:00 Saturday 09:00 - 20:00 Sunday 10:00 - 20:00 Other opening hours Opening hours over Christmas 2026: 21–22 Dec: 08:00–20:00 23 Dec: 08:00–15:30 24–25 Dec: Closed 26–31 Dec: 09:00–16:30 1–3 Jan: 09:00–19:30 From 4 January: Normal opening hours.",
+            "source": "sammen-hours"
+          }
+        ],
+        "missing": [
+          "Si vas todo el curso, qué contrato te dan y hasta cuándo pagas. La UiB solo publica el de otoño y el de primavera."
+        ],
+        "desk": {
+          "source": "sammen-hours",
+          "hours": [
+            {
+              "days": [1, 2, 3, 4, 5],
+              "open": "07:00",
+              "close": "22:00"
+            },
+            {
+              "days": [6],
+              "open": "09:00",
+              "close": "20:00"
+            },
+            {
+              "days": [7],
+              "open": "10:00",
+              "close": "20:00"
+            }
+          ],
+          "except": [
+            {
+              "from": "2026-12-21",
+              "to": "2026-12-22",
+              "open": "08:00",
+              "close": "20:00"
+            },
+            {
+              "from": "2026-12-23",
+              "to": "2026-12-23",
+              "open": "08:00",
+              "close": "15:30"
+            },
+            {
+              "from": "2026-12-24",
+              "to": "2026-12-25",
+              "closed": true
+            },
+            {
+              "from": "2026-12-26",
+              "to": "2026-12-31",
+              "open": "09:00",
+              "close": "16:30"
+            },
+            {
+              "from": "2027-01-01",
+              "to": "2027-01-03",
+              "open": "09:00",
+              "close": "19:30"
+            }
+          ]
+        }
+      },
+      "portals": [
+        {
+          "name": "FINN.no",
+          "url": "https://www.finn.no/realestate/lettings/search.html",
+          "listed": {
+            "text": "La UiB lo incluye en su lista de portales. Elige Bergen al buscar.",
+            "quote": "Finn.no (select Bergen)",
+            "source": "uib-housing"
+          },
+          "cost": null
+        },
+        {
+          "name": "Hybel.no",
+          "url": "https://hybel.no/bolig-til-leie/Bergen--Norge/",
+          "listed": {
+            "text": "La UiB lo incluye en su lista de portales.",
+            "quote": "Hybel. no (select Bergen)",
+            "source": "uib-housing"
+          },
+          "cost": {
+            "text": "Crear un perfil de inquilino es gratis. No hemos comprobado otros cobros.",
+            "quote": "Det er gratis å opprette leietakerprofil.",
+            "source": "hybel"
+          }
+        },
+        {
+          "name": "Housingtarget.com",
+          "url": "https://www.housingtarget.com/norway/housing-rentals",
+          "listed": {
+            "text": "La UiB lo incluye en su lista de portales. Elige Bergen al buscar.",
+            "quote": "Housingtarget.com (select Bergen)",
+            "source": "uib-housing"
+          },
+          "cost": null
+        }
+      ],
+      "community": [
+        {
+          "kind": "esn",
+          "name": "ESN Bergen",
+          "url": "https://studentliv.sammen.no/en/associations/erasmus-student-network-bergen",
+          "text": "Reúne a estudiantes locales e internacionales. Enlazamos su ficha en Sammen porque su web estaba suspendida cuando la miramos.",
+          "quote": "The aim of this association is to bring together both local and international students so that they can build strong networks together.",
+          "source": "sammen-esn"
+        },
+        {
+          "kind": "welcome",
+          "name": "Bienvenida de la UiB",
+          "url": "https://www.uib.no/en/studies/admission-and-application/semester-dates",
+          "text": "La universidad organiza una cada semestre.",
+          "quote": "Each semester the University of Bergen offers a Welcome Programme for all new international students.",
+          "source": "uib-dates"
+        }
+      ]
+    },
+    {
+      "id": "krakow-agh",
+      "city": "Cracovia",
+      "country": "PL",
+      "match": {
+        "erasmusCodes": ["PL KRAKOW02"],
+        "hosts": ["agh.edu.pl"]
+      },
+      "semesters": [
+        {
+          "academicYear": "2026-27",
+          "period": "S1",
+          "milestones": [
+            {
+              "kind": "officialStart",
+              "from": "2026-10-01",
+              "text": "Empieza el semestre de invierno.",
+              "quote": "Winter semester 1 October to 28 February",
+              "source": "agh-calendar"
+            },
+            {
+              "kind": "welcome",
+              "attendance": "unknown",
+              "from": null,
+              "text": "ESN organiza una semana de orientación. La AGH no dice qué días.",
+              "quote": "For exchange students ESN organizes an Orientation Week.",
+              "source": "agh-before"
+            },
+            {
+              "kind": "lectures",
+              "to": "2027-01-28",
+              "from": "2026-10-01",
+              "text": "Clases.",
+              "quote": "1 October to 28 January – winter semester classes",
+              "source": "agh-calendar"
+            },
+            {
+              "kind": "exams",
+              "to": "2027-02-12",
+              "from": "2027-01-29",
+              "text": "Exámenes ordinarios.",
+              "quote": "29 January to 12 February – winter examination session",
+              "source": "agh-calendar"
+            }
+          ]
+        },
+        {
+          "academicYear": "2026-27",
+          "period": "S2",
+          "milestones": [
+            {
+              "kind": "officialStart",
+              "from": "2027-03-01",
+              "text": "Empieza el semestre de verano.",
+              "quote": "Summer semester 1 March to 30 September",
+              "source": "agh-calendar"
+            },
+            {
+              "kind": "welcome",
+              "attendance": "unknown",
+              "from": null,
+              "text": "ESN organiza una semana de orientación. La AGH no dice qué días.",
+              "quote": "For exchange students ESN organizes an Orientation Week.",
+              "source": "agh-before"
+            },
+            {
+              "kind": "lectures",
+              "to": "2027-06-22",
+              "from": "2027-03-01",
+              "text": "Clases, con descanso de primavera del 25 al 30 de marzo.",
+              "quote": "1 March to 22 June – summer semester classes",
+              "source": "agh-calendar",
+              "more": ["25 March to 30 March – spring break"]
+            },
+            {
+              "kind": "exams",
+              "to": "2027-07-06",
+              "from": "2027-06-23",
+              "text": "Exámenes ordinarios.",
+              "quote": "23 June to 6 July – summer examination session",
+              "source": "agh-calendar"
+            }
+          ]
+        }
+      ],
+      "missing": [
+        "Los días de la semana de orientación. Si cae antes de las clases, tendrás que llegar antes."
+      ],
+      "housing": {
+        "name": "Campus de residencias de la AGH",
+        "url": "https://akademik.agh.edu.pl/en/",
+        "about": [
+          {
+            "text": "Puedes pedir plaza cuando tu universidad te haya nominado.",
+            "quote": "In case you are nominated at the AGH University as an exchange student, you can apply for a place at the AGH University Student Campus.",
+            "source": "agh-before"
+          },
+          {
+            "text": "Desde enero de 2027 pagas 580 o 690 PLN al mes, según la residencia, y 30 PLN más IVA cada vez que entras o cambias de residencia.",
+            "quote": "Podstawowy DS3, DS14 580,00 zł",
+            "source": "agh-dorm-price",
+            "more": [
+              "Komfort DS ALFA, DS1, DS2, DS4, DS5, DS7, DS8, DS10, DS11, DS12, DS13, DS15 690,00 zł",
+              "Za każde zakwaterowanie oraz przekwaterowanie pobierana jest dodatkowa opłata w wysokości 30 zł (netto) dla wszystkich domów studenckich."
+            ]
+          },
+          {
+            "text": "No hay habitaciones individuales.",
+            "quote": "Miasteczko Studenckie AGH nie dysponuje pokojami jednoosobowymi.",
+            "source": "agh-dorm-price"
+          },
+          {
+            "text": "Al pedir plaza no eliges ni residencia ni compañero de habitación.",
+            "quote": "It is not possible to choose a dormitory or roommate during the application process.",
+            "source": "agh-dorm-faq"
+          },
+          {
+            "text": "Con el curso empezado se puede pedir una plaza, si queda alguna libre.",
+            "quote": "Yes, by submitting free sale applications.",
+            "source": "agh-dorm-faq",
+            "more": [
+              "Places become available because of resignations or students moving out."
+            ]
+          },
+          {
+            "text": "Puedes entrar después de la fecha límite si lo avisas en el sistema, pero pagas desde esa fecha.",
+            "quote": "Yes, if you declare later accommodation in the system. Please note that the accommodation fee will still be charged starting from the accommodation deadline date.",
+            "source": "agh-dorm-faq"
+          }
+        ],
+        "windows": [
+          {
+            "kind": "apply",
+            "academicYear": "2026-27",
+            "period": "S1",
+            "open": {
+              "day": "05-31",
+              "year": 0
+            },
+            "close": {
+              "day": "09-16",
+              "year": 0
+            },
+            "text": "Solicitud de residencia para intercambio, curso 2026/27. El último día, hasta las 15:00.",
+            "quote": "31 May (Sunday) Beginning of submitting electronic applications in the system for a place in a student dormitory. 16 September (Wednesday) until 15:00 (CEST) Final deadline for submitting electronic applications in the system.",
+            "source": "agh-dorm-schedule"
+          },
+          {
+            "kind": "confirm",
+            "academicYear": "2026-27",
+            "period": "S1",
+            "open": {
+              "day": "08-15",
+              "year": 0
+            },
+            "close": {
+              "day": "09-09",
+              "year": 0
+            },
+            "text": "Cuando te den la plaza tienes que declarar en el sistema que irás, o la pierdes. El último día, hasta las 12:00. Si te la dan después, no hace falta.",
+            "quote": "15 August - 9 September until 12:00 (CEST) Deadline for submitting the accommodation declaration in the system under penalty of losing the place.",
+            "source": "agh-dorm-schedule",
+            "more": [
+              "Applications approved after 9 September after 12:00 (CEST) do not require submission of the accomodation declaration."
+            ]
+          }
+        ],
+        "contracts": [
+          {
+            "academicYear": "2026-27",
+            "period": "S1",
+            "start": {
+              "day": "09-24",
+              "year": 0
+            },
+            "text": "En 2026 se pudo entrar en la residencia desde el 24 de septiembre.",
+            "quote": "24.09 (Thursday) – 8:00 AM – 4:00 PM",
+            "source": "agh-dorm-rules"
+          }
+        ],
+        "cancellation": [],
+        "commitments": [
+          {
+            "period": "S1",
+            "text": "En 2026, si no entrabas ni avisabas de que llegarías más tarde antes del 1 de octubre a las 12:00, perdías la plaza.",
+            "quote": "On October 1st (Thursday) at 12.00 noon the system of room allocation will be blocked (room allocations of students who did not check in will no longer be valid). Students who have declared earlier in the CRM system their wish to check in at a later date will not lose their allocated place.",
+            "source": "agh-dorm-rules"
+          },
+          {
+            "text": "La AGH no confirma tu residencia hasta que tu acuerdo de estudios esté firmado y te haya enviado la carta de admisión. No des la plaza por segura antes.",
+            "quote": "we will accept your application if your LA is signed and we have sent you the Letter of Acceptance.",
+            "source": "agh-before"
+          }
+        ],
+        "arrival": [
+          {
+            "text": "Avisa en el sistema del día y la hora a los que llegas.",
+            "quote": "The checking-in procedure will be possible after prior notification in the central dorm placement system the day and predicted time of checking-in.",
+            "source": "agh-dorm-rules"
+          },
+          {
+            "period": "S1",
+            "text": "Las llaves se dan de día. En 2026 no hubo entradas el sábado 26 de septiembre; el domingo 27, de 12:00 a 19:00.",
+            "quote": "24.09 (Thursday) – 8:00 AM – 4:00 PM",
+            "more": [
+              "26.09 (Saturday) – break in checking-in procedure 27.09 (Sunday) – 12:00 PM – 7:00 PM"
+            ],
+            "source": "agh-dorm-rules"
+          },
+          {
+            "period": "S2",
+            "text": "La AGH no publica el horario de entrada de febrero. Con las plazas que da ya empezado el curso, las llaves son en días laborables de 8:00 a 15:00: no consta entrega en fin de semana.",
+            "quote": "As for students who get allocated a place from 'free sale' on 1st October, they will be able to complete their check-in procedure on the following days: 2nd October (Friday) 12:00 PM – 5:00 PM starting from 5th October (Monday) - in working days 8:00 AM – 3:00 PM",
+            "source": "agh-dorm-rules"
+          },
+          {
+            "text": "Lleva el pasaporte o el DNI y una foto de 3,5 × 4,5 cm.",
+            "quote": "students will be requested to produce a student ID card (does not apply to first-year students), ID or passport and a photo (3.5 x 4.5 cm) for issuing Dormitory Resident’s ID.",
+            "source": "agh-dorm-rules"
+          }
+        ],
+        "missing": [
+          "Qué pagas si dejas la residencia a mitad de semestre.",
+          "El plazo de residencia para quien llega en febrero.",
+          "Dónde alquilar si no hay plaza: la AGH no enlaza portales en las páginas suyas que hemos podido leer."
+        ],
+        "desk": {
+          "source": "agh-dorm-rules",
+          "since": "2026-10-05",
+          "hours": [
+            {
+              "days": [1, 2, 3, 4, 5],
+              "open": "08:00",
+              "close": "15:00"
+            }
+          ],
+          "except": [
+            {
+              "from": "2026-09-24",
+              "to": "2026-09-24",
+              "open": "08:00",
+              "close": "16:00"
+            },
+            {
+              "from": "2026-09-25",
+              "to": "2026-09-25",
+              "open": "09:00",
+              "close": "17:00"
+            },
+            {
+              "from": "2026-09-26",
+              "to": "2026-09-26",
+              "closed": true
+            },
+            {
+              "from": "2026-09-27",
+              "to": "2026-09-27",
+              "open": "12:00",
+              "close": "19:00"
+            },
+            {
+              "from": "2026-09-29",
+              "to": "2026-09-29",
+              "open": "08:00",
+              "close": "16:00"
+            },
+            {
+              "from": "2026-09-30",
+              "to": "2026-09-30",
+              "open": "09:00",
+              "close": "17:00"
+            },
+            {
+              "from": "2026-10-01",
+              "to": "2026-10-01",
+              "open": "08:00",
+              "close": "12:00"
+            },
+            {
+              "from": "2026-10-02",
+              "to": "2026-10-02",
+              "open": "12:00",
+              "close": "17:00"
+            }
+          ]
+        }
+      },
+      "portals": [],
+      "community": [
+        {
+          "kind": "esn",
+          "name": "ESN AGH",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "text": "Si lo necesitas, ESN te busca un mentor para los primeros días, incluida la recogida en el aeropuerto. Enlazamos la página de la AGH porque la web de la sección no abría cuando la miramos.",
+          "quote": "If necessary, ESN will find a mentor/tutor who will help you during your stay in Poland, especially in the first days (including pickup from the airport",
+          "source": "agh-before"
+        },
+        {
+          "kind": "welcome",
+          "name": "Departamento de Estudiantes Internacionales",
+          "url": "https://www.international.agh.edu.pl/en/exchange/during-mobility",
+          "text": "Tienes que pasar por allí. Si tu universidad pide un certificado de llegada, envíales antes el modelo y te lo firman.",
+          "quote": "A visit to the Department for International Students is obligatory.",
+          "source": "agh-before",
+          "more": [
+            "If yes, please send a sample document from your university to us exchange(at)agh.edu.pl. And when you come to Department for International Students we will sign it"
+          ]
+        }
+      ],
+      "mandatory": {
+        "text": "La visita al Departamento de Estudiantes Internacionales. La AGH no dice qué día.",
+        "quote": "A visit to the Department for International Students is obligatory.",
+        "source": "agh-before"
+      }
+    }
+  ]
+}

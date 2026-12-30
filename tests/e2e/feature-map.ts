@@ -304,6 +304,14 @@ export const FEATURE_MAP: readonly FeatureMapEntry[] = [
       "one call across four destinations, full dates, evidence, filtering and keyboard access",
   },
   {
+    route: "/estudiante/plazos/llegada",
+    actor: "student",
+    status: "covered",
+    spec: "student-arrival.spec.ts",
+    testName:
+      "a destination in study leads from its deadlines to a cited arrival",
+  },
+  {
     route: "/estudiante/propuestas",
     actor: "student",
     status: "covered",

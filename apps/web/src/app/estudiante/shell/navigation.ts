@@ -204,7 +204,7 @@ export function isWideStudentPage(pathname: string): boolean {
   const path = normalize(pathname);
   return (
     path === STUDENT_HOME_PATH ||
-    path === STUDENT_DEADLINES_PATH ||
+    isNavItemActive(path, STUDENT_DEADLINES_PATH) ||
     path === STUDENT_DOCUMENTS_PATH ||
     path === STUDENT_CONTEXT_PATH ||
     path === ACCOUNT_SECURITY_PATH ||
