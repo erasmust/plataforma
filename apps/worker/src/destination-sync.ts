@@ -1,8 +1,4 @@
 import {
-  listInstitutionsByIds,
-  listPublicInstitutions,
-} from "@ea/institutions";
-import {
   AGH_CONNECTOR_ID,
   AGH_DEFAULT_BASE_URL,
   AGH_LEGAL_NOTICE_URL,
@@ -24,15 +20,15 @@ import {
   failPilotBatch,
   findDuplicates,
   type ManifestGuideRef,
-  normalizeRegistrableDomain,
   type PilotBatchConnectorSpec,
-  type ResolvedInstitution,
 } from "./pilot-batch-core.ts";
 
 type DestinationConnector = {
   spec: PilotBatchConnectorSpec;
   baseUrl: string;
-  /** Default and highest number of guides downloaded per run. */
+  /** Its domain identifies the registered university that owns the guides. */
+  website: string;
+  /** Default and highest number of guides that its server gets per run. */
   maxFetchesPerRun: number;
   /** Address of one edition, or null if it is not from that academic year. */
   guideUrl(input: {
@@ -51,15 +47,21 @@ const UUID_PATTERN =
 const STAFF_LABEL_LEAK = {
   name: "destination_staff_label",
   pattern:
-    /(?:^|\n)\s*(?:course\s+(?:coordinator|administrator|instructors?)|lecturers?|contact\s+information)\s*(?:[:：]|$|\n)/i,
+    /(?:^|\n)\s*(?:(?:course\s+)?(?:coordinator|administrator|instructor|lecturer|teacher)(?:s|\(s\))?|contact\s+information)\s*(?:[:：]|$|\n)/i,
 };
 
 const cadenceAuditNote =
   "The host rate limiter spaces HTTP request starts; fetch_attempt.attemptedAt records PostgreSQL insertion after response completion.";
 
 /**
- * What each approved reader needs. The university, the academic year and its
- * courses come with the target.
+ * Destination guides wait behind the rest of the queue, also behind the origin
+ * batches (-10), so a slow server abroad never holds back the others.
+ */
+export const DESTINATION_JOB_PRIORITY = -20;
+
+/**
+ * What each approved reader needs. The academic year and its courses come with
+ * the target.
  */
 export const DESTINATION_CONNECTORS = {
   [BERGEN_CONNECTOR_ID]: {
@@ -84,7 +86,8 @@ export const DESTINATION_CONNECTORS = {
       cadenceAuditNote,
     },
     baseUrl: BERGEN_DEFAULT_BASE_URL,
-    maxFetchesPerRun: 20,
+    website: "https://www.uib.no",
+    maxFetchesPerRun: 10,
     // The edition is the semester, such as 2026H or 2027V.
     guideUrl: ({ baseUrl, code, edition, academicYear }) =>
       parseBergenSemesterCode(edition)?.academicYear === academicYear
@@ -111,7 +114,8 @@ export const DESTINATION_CONNECTORS = {
       cadenceAuditNote,
     },
     baseUrl: AGH_DEFAULT_BASE_URL,
-    maxFetchesPerRun: 30,
+    website: "https://www.agh.edu.pl",
+    maxFetchesPerRun: 15,
     // The edition is the document identifier. The code ends in the first year
     // of its cycle: `.26` is 2026/27.
     guideUrl: ({ baseUrl, code, edition, academicYear }) =>
@@ -127,7 +131,7 @@ export type DestinationSyncConnectorId = keyof typeof DESTINATION_CONNECTORS;
 export type DestinationSourceSyncTarget = {
   connector: DestinationSyncConnectorId;
   academicYear: string;
-  erasmusCode: string;
+  institutionId?: string;
   /** Edition that the portal publishes for each course code. */
   courses: Record<string, string>;
   maxNewFetchesPerRun: number;
@@ -188,46 +192,11 @@ export function destinationGuides(
   if (guides.length < 1 || guides.length > 200) {
     failPilotBatch("courses in SOURCE_SYNC_TARGETS must list 1..200 courses");
   }
-  if (findDuplicates(guides.map((guide) => guide.guideUrl)).length > 0) {
-    failPilotBatch("Two courses in SOURCE_SYNC_TARGETS share one guide");
+  if (
+    findDuplicates(guides.map(({ guideUrl }) => guideUrl)).length > 0 ||
+    findDuplicates(guides.map(({ code }) => code.toUpperCase())).length > 0
+  ) {
+    failPilotBatch("Two courses in SOURCE_SYNC_TARGETS are the same");
   }
   return guides;
-}
-
-/**
- * Finds the registered university with that Erasmus code. The official host of
- * the guides must belong to its website, so that a wrong code cannot assign
- * them to another one.
- */
-export async function resolveDestinationInstitution(
-  target: Pick<DestinationSourceSyncTarget, "connector" | "erasmusCode">,
-): Promise<ResolvedInstitution> {
-  const key = (code: string | null) => code?.trim().replace(/\s+/g, " ");
-  const all = await listInstitutionsByIds(
-    (await listPublicInstitutions()).map(({ id }) => id),
-  );
-  const matches = all.filter(
-    (row) => key(row.erasmusCode) === key(target.erasmusCode),
-  );
-  const [found] = matches;
-  if (!found || matches.length > 1) {
-    failPilotBatch(
-      `Expected one institution with Erasmus code ${target.erasmusCode}, found ${matches.length}`,
-    );
-  }
-  const { hostname } = new URL(
-    DESTINATION_CONNECTORS[target.connector].baseUrl,
-  );
-  const domain = found.website && normalizeRegistrableDomain(found.website);
-  if (!domain || !`.${hostname}`.endsWith(`.${domain}`)) {
-    failPilotBatch(
-      `The website of ${target.erasmusCode} does not match ${hostname}`,
-    );
-  }
-  return {
-    id: found.id,
-    code: found.code,
-    name: found.name,
-    website: found.website ?? "",
-  };
 }

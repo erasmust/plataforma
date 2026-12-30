@@ -15,6 +15,8 @@ import {
   mobilityValueIndicatorsReportJob,
 } from "@ea/mobility";
 import { sourcePurgeOriginalsJob } from "@ea/sources";
+import { drainWithDestinationLimit } from "./destination-drain.ts";
+import { isDestinationTarget } from "./destination-sync.ts";
 import { createHandlers } from "./handlers.ts";
 import { log } from "./log.ts";
 import { parseWorkerArgs } from "./options.ts";
@@ -91,12 +93,17 @@ const logJobDone: DrainOptions["onJobDone"] = (event) =>
     error: event.error ?? null,
   });
 
-async function drainOnce(): Promise<void> {
+/** `destinationsUntil` limits the time of the destination guides, if any. */
+async function drainOnce(destinationsUntil?: number): Promise<void> {
   await analysesCheck.close();
-  const result = await drain(jobHandlers, {
-    signal: stopping.signal,
-    onJobDone: logJobDone,
-  });
+  const options = { signal: stopping.signal, onJobDone: logJobDone };
+  const result =
+    destinationsUntil === undefined
+      ? await drain(jobHandlers, options)
+      : await drainWithDestinationLimit(jobHandlers, {
+          ...options,
+          latestAt: destinationsUntil,
+        });
   log("info", "queues drained", result);
 }
 
@@ -135,6 +142,7 @@ async function run(): Promise<void> {
     });
 
     const syncedSourceTargets: SyncedSourceTarget[] = [];
+    let destinationsUntil: number | undefined;
     const rawSyncTargets = process.env.SOURCE_SYNC_TARGETS;
     if (rawSyncTargets && rawSyncTargets.trim().length > 0) {
       let targets: ReturnType<typeof parseSourceSyncTargets> = [];
@@ -145,6 +153,9 @@ async function run(): Promise<void> {
         log("error", "sources.sync_targets.parse_failed", {
           error: error instanceof Error ? error.name : "unknown",
         });
+      }
+      if (targets.some(isDestinationTarget)) {
+        destinationsUntil = startedAt + RETRY_CUTOFF_MS;
       }
       for (const target of targets) {
         try {
@@ -164,7 +175,7 @@ async function run(): Promise<void> {
       }
     }
 
-    await drainOnce();
+    await drainOnce(destinationsUntil);
 
     for (const item of syncedSourceTargets) {
       try {

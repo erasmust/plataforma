@@ -17,13 +17,11 @@ const UUID = "00000000-0000-4000-8000-000000000001";
 const bergen = {
   connector: BERGEN_CONNECTOR_ID,
   academicYear: "2026-27",
-  erasmusCode: "N BERGEN01",
   courses: { FIC101: "2026H", FIC102: "2027V" },
 };
 const agh = {
   connector: AGH_CONNECTOR_ID,
   academicYear: "2026-27",
-  erasmusCode: "PL KRAKOW02",
   courses: { "FIC.A1.00001.26": UUID },
 };
 const parse = (...targets: object[]) =>
@@ -35,11 +33,11 @@ describe("destination targets", () => {
     if (!first || !second) throw new Error("targets");
     expect(first).toEqual({
       ...bergen,
-      maxNewFetchesPerRun: 20,
+      maxNewFetchesPerRun: 10,
       retryFailed: true,
       retryUnavailable: false,
     });
-    expect(second.maxNewFetchesPerRun).toBe(30);
+    expect(second.maxNewFetchesPerRun).toBe(15);
     expect(destinationGuides(first).map((guide) => guide.guideUrl)).toEqual([
       "https://www.uib.no/en/studies/courses/fic101?start_semester=2026H",
       "https://www.uib.no/en/studies/courses/fic102?start_semester=2027V",
@@ -54,7 +52,11 @@ describe("destination targets", () => {
     ["an unknown key", { ...agh, planCode: "147" }],
     ["another reader", { ...agh, connector: "lodz-sylabus-html" }],
     ["an inherited name as reader", { ...agh, connector: "toString" }],
-    ["no university", { ...bergen, erasmusCode: undefined }],
+    ["a malformed university", { ...bergen, institutionId: "uib" }],
+    [
+      "two codes that only differ in case",
+      { ...bergen, courses: { FIC101: "2026H", fic101: "2027V" } },
+    ],
     ["a list of courses", { ...bergen, courses: ["FIC101"] }],
     ["no courses", { ...bergen, courses: {} }],
     ["a path as course", { ...bergen, courses: { "../admin": "2026H" } }],
@@ -70,10 +72,19 @@ describe("destination targets", () => {
       { ...agh, courses: { "FIC.A.26": UUID, "FIC.B.26": UUID } },
     ],
     ["one year only", { ...bergen, academicYear: "2026" }],
-    ["too many downloads", { ...bergen, maxNewFetchesPerRun: 21 }],
+    ["too many downloads", { ...bergen, maxNewFetchesPerRun: 11 }],
     ["a recheck every day", { ...agh, recheckAfterDays: 1 }],
   ])("rejects %s", (_case, target) => {
     expect(() => parse(target)).toThrow(PilotBatchError);
+  });
+
+  it("applies the limit to the server and not to each entry", () => {
+    const entry = { ...bergen, maxNewFetchesPerRun: 5 };
+    expect(parse(entry, entry, agh)).toHaveLength(3);
+    expect(() => parse(entry, { ...entry, maxNewFetchesPerRun: 6 })).toThrow(
+      PilotBatchError,
+    );
+    expect(() => parse(bergen, bergen)).toThrow(PilotBatchError);
   });
 
   it("keeps the pending targets of the operations guide valid and inactive", () => {
@@ -89,8 +100,8 @@ describe("destination targets", () => {
         target.maxNewFetchesPerRun,
       ]),
     ).toEqual([
-      [BERGEN_CONNECTOR_ID, 40, 20],
-      [AGH_CONNECTOR_ID, 59, 30],
+      [BERGEN_CONNECTOR_ID, 40, 10],
+      [AGH_CONNECTOR_ID, 59, 15],
     ]);
 
     const active = JSON.parse(infra("worker.parameters.json")).parameters
@@ -109,8 +120,18 @@ describe("destination targets", () => {
             spec.piiLeakChecks,
           ).length,
       );
-    expect(leaks("Course coordinator: Persona Ficticia")).toEqual([1, 1]);
-    expect(leaks("Lecturer\nPersona Ficticia")).toEqual([1, 1]);
+    for (const label of [
+      "Course coordinator",
+      "Course coordinators",
+      "Coordinator",
+      "Lecturer(s)",
+      "Course lecturers",
+      "Instructor",
+      "Course administrator",
+    ]) {
+      expect(leaks(`${label}: Persona Ficticia`), label).toEqual([1, 1]);
+      expect(leaks(`${label}\nPersona Ficticia`), label).toEqual([1, 1]);
+    }
     expect(leaks("The lecturer presents each algorithm.")).toEqual([0, 0]);
   });
 });

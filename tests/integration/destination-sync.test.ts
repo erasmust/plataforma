@@ -6,16 +6,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeDb } from "@ea/db";
 import { localFileStore } from "@ea/files";
-import { closeJobs, drain } from "@ea/jobs";
+import { closeJobs, enqueue } from "@ea/jobs";
 import {
   AGH_CONNECTOR_ID,
   BERGEN_CONNECTOR_ID,
   HostRateLimiter,
   RobotsCache,
+  registerSource,
   sourceExtractJob,
   sourceFetchJob,
+  UAM_CONNECTOR_ID,
 } from "@ea/sources";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { drainWithDestinationLimit } from "../../apps/worker/src/destination-drain.ts";
 import {
   type DestinationSourceSyncTarget,
   isDestinationTarget,
@@ -49,6 +52,7 @@ let tempDir = "";
 let bergen: Portal;
 let agh: Portal;
 const institutionIds: string[] = [];
+const owners = { [BERGEN_CONNECTOR_ID]: "", [AGH_CONNECTOR_ID]: "" };
 const logs: { message: string; fields?: LogFields }[] = [];
 
 /** AGH addresses carry a document identifier, so the page needs its code. */
@@ -133,14 +137,16 @@ const target = (
 ) => ({
   connector,
   academicYear: "2026-27",
-  erasmusCode:
-    connector === BERGEN_CONNECTOR_ID ? "N FICTICIA01" : "PL FICTICIA02",
+  institutionId: owners[connector],
   courses,
   ...options,
 });
 
 /** One night of the worker: every target on its own, one queue, one summary. */
-async function night(targets: object[]) {
+async function night(
+  targets: object[],
+  { fetchFn, before }: { fetchFn?: typeof fetch; before?: () => unknown } = {},
+) {
   const startedAt = clockMs;
   const seen = [bergen.requests.length, agh.requests.length];
   const now = () => clockMs;
@@ -154,6 +160,7 @@ async function night(targets: object[]) {
     rateLimiter: new VirtualRateLimiter({ now, sleep }),
     robotsCache: new RobotsCache({ now }),
     allowPrivateAddresses: true,
+    ...(fetchFn ? { fetchFn } : {}),
   };
   const log = (_level: string, message: string, fields?: LogFields) => {
     logs.push({ message, fields });
@@ -170,13 +177,15 @@ async function night(targets: object[]) {
       },
     },
   );
-  await drain(
+  await before?.();
+  const drained = await drainWithDestinationLimit(
     createHandlers({
       sourceFetch: { ...deps, files },
       sourceExtract: { files },
     }).filter(({ job }) =>
       [sourceFetchJob.name, sourceExtractJob.name].includes(job.name),
     ),
+    { latestAt: startedAt + 20 * 60_000, now },
   );
   const manifests = (await verifyConfiguredSourceTargets(synced, {
     now,
@@ -184,6 +193,7 @@ async function night(targets: object[]) {
   })) as DestinationVerificationManifest[];
   return {
     manifests,
+    cut: drained.destinationsCut,
     planned: synced.map(({ counts }: { counts?: unknown }) => counts),
     seconds: (clockMs - startedAt) / 1000,
     asked: [bergen, agh].map((portal, index) =>
@@ -206,20 +216,20 @@ beforeAll(async () => {
   tempDir = await mkdtemp(join(tmpdir(), "ea-destination-sync-it-"));
   bergen = await startPortal(BERGEN_CONNECTOR_ID);
   agh = await startPortal(AGH_CONNECTOR_ID);
-  for (const [erasmusCode, website] of [
-    ["N FICTICIA01", "https://www.uib.no/en"],
-    ["PL FICTICIA02", "https://www.agh.edu.pl"],
-    ["ES FICTICIA03", "https://www.example.test"],
-  ]) {
-    const id = randomUUID();
-    institutionIds.push(id);
-    await sql().query(
-      `INSERT INTO institutions.institution (id, code, erasmus_code, name, country, website, source_url, source_quote)
-       VALUES ($1, $2, $3, $4, 'País ficticio', $5, $5, $4)`,
-      [id, `IT-${id}`, erasmusCode, `Universidad ficticia ${id}`, website],
-    );
-  }
+  owners[BERGEN_CONNECTOR_ID] = await addInstitution("https://www.uib.no/en");
+  owners[AGH_CONNECTOR_ID] = await addInstitution("https://www.agh.edu.pl");
 });
+
+async function addInstitution(website: string): Promise<string> {
+  const id = randomUUID();
+  institutionIds.push(id);
+  await sql().query(
+    `INSERT INTO institutions.institution (id, code, name, country, website, source_url, source_quote)
+     VALUES ($1, $2, $3, 'País ficticio', $4, $4, $3)`,
+    [id, `IT-${id}`, `Universidad ficticia ${id}`, website],
+  );
+  return id;
+}
 
 beforeEach(async () => {
   await sql().query("DELETE FROM jobs.job WHERE name LIKE 'sources.%'");
@@ -306,7 +316,7 @@ describe("destinations in SOURCE_SYNC_TARGETS (FU-05, FU-07)", () => {
       "SELECT DISTINCT priority FROM jobs.job WHERE name = $1",
       [sourceFetchJob.name],
     );
-    expect(priorities.rows).toEqual([{ priority: -1 }]);
+    expect(priorities.rows).toEqual([{ priority: -20 }]);
     const written = JSON.stringify(logs);
     expect(written).toContain("sources.destination_batch.sync_planned");
     expect(written).toContain("sources.destination_batch.verified");
@@ -356,18 +366,105 @@ describe("destinations in SOURCE_SYNC_TARGETS (FU-05, FU-07)", () => {
     expect(next.manifests[0]?.counts.readyForReview).toBe(1);
   });
 
-  it("rejects a university that is missing or does not own the guides", async () => {
+  it("rejects a university that does not own the guides", async () => {
     const wrong = target(BERGEN_CONNECTOR_ID, { AJENA1: "2026H" });
+    for (const website of ["https://no", "https://notuib.no"]) {
+      const institutionId = await addInstitution(website);
+      await expect(night([{ ...wrong, institutionId }])).rejects.toThrow(
+        "does not match uib.no",
+      );
+    }
     await expect(
-      night([{ ...wrong, erasmusCode: "N FICTICIA99" }]),
-    ).rejects.toThrow("found 0");
-    await expect(
-      night([{ ...wrong, erasmusCode: "ES FICTICIA03" }]),
-    ).rejects.toThrow("does not match www.uib.no");
+      night([{ ...wrong, institutionId: randomUUID() }]),
+    ).rejects.toThrow("does not exist");
     expect(bergen.requests).toEqual([]);
   });
 
-  it("reads the prepared lists in two nights, within the time of the worker", async () => {
+  it.each([
+    ["the guides do not answer", 30_000, 200, undefined],
+    ["the server asks to wait", RESPONSE_MS, 200, 503],
+    ["the server is down", 30_000, undefined, undefined],
+  ])("ends in time when %s", async (_case, answerMs, robots, status) => {
+    const slug = randomUUID().slice(0, 6).toUpperCase();
+    const targets = [
+      target(
+        BERGEN_CONNECTOR_ID,
+        Object.fromEntries(
+          Array.from({ length: 12 }, (_, i) => [`T${slug}${i}`, "2026H"]),
+        ),
+      ),
+      target(
+        AGH_CONNECTOR_ID,
+        Object.fromEntries(
+          Array.from({ length: 20 }, (_, i) => [
+            `T${slug}.${i}.26`,
+            randomUUID(),
+          ]),
+        ),
+      ),
+    ];
+    const asked: string[] = [];
+    const fetchFn = (async (input: string | URL) => {
+      const url = new URL(input);
+      if (url.hostname === "secretaria-virtual.uam.es") {
+        clockMs += RESPONSE_MS;
+        if (url.pathname !== "/robots.txt") asked.push("origin");
+        return new Response("", { status: 404 });
+      }
+      if (url.pathname === "/robots.txt") {
+        clockMs += robots ? RESPONSE_MS : 15_000;
+        if (robots) return new Response("", { status: 404 });
+        throw new TypeError("fetch failed");
+      }
+      asked.push(url.href);
+      clockMs += answerMs;
+      if (!status) throw new TypeError("fetch failed");
+      return new Response("", { status, headers: { "retry-after": "60" } });
+    }) as typeof fetch;
+
+    // An origin guide goes first even if it arrives last.
+    const origin = await registerSource({
+      institutionId: owners[BERGEN_CONNECTOR_ID],
+      url: `https://secretaria-virtual.uam.es/ficticia/${slug}`,
+      kind: "html",
+      connector: UAM_CONNECTOR_ID,
+      minIntervalSeconds: 5,
+    });
+    const first = await night(targets, {
+      fetchFn,
+      before: () => enqueue(sourceFetchJob, { sourceId: origin.id }),
+    });
+    expect(asked[0]).toBe("origin");
+    // Five minutes and the guide in progress: below the 10 minutes that a
+    // deployment waits and the 30 of the worker.
+    expect(first.cut).toBe(true);
+    expect(first.seconds).toBeLessThan(8 * 60);
+    expect(first.manifests).toHaveLength(2);
+    expect(
+      logs.filter(({ message }) => message.endsWith("_batch.verified")),
+    ).toHaveLength(2);
+
+    // What was left in the queue is part of the limit of the next night.
+    const waiting = async () =>
+      (
+        await sql().query(
+          "SELECT 1 FROM jobs.job WHERE name = $1 AND state = 'created'",
+          [sourceFetchJob.name],
+        )
+      ).rowCount ?? 0;
+    expect(await waiting()).toBeGreaterThan(0);
+    let queued = 0;
+    const second = await night(targets, {
+      fetchFn,
+      before: async () => {
+        queued = await waiting();
+      },
+    });
+    expect(queued).toBeLessThanOrEqual(25);
+    expect(second.seconds).toBeLessThan(8 * 60);
+  });
+
+  it("reads the prepared lists in four nights, within the time of a deployment", async () => {
     const readme = await readFile(
       join(import.meta.dirname, "../../infra/README.md"),
       "utf8",
@@ -378,33 +475,27 @@ describe("destinations in SOURCE_SYNC_TARGETS (FU-05, FU-07)", () => {
       )?.[1];
     const targets = parseSourceSyncTargets(block)
       .filter(isDestinationTarget)
-      .map((item) => ({
-        ...item,
-        erasmusCode: item.erasmusCode.startsWith("N ")
-          ? "N FICTICIA01"
-          : "PL FICTICIA02",
-      }));
+      .map((item) => ({ ...item, institutionId: owners[item.connector] }));
     for (const [code, id] of Object.entries(targets[1]?.courses ?? {}))
       aghCodes.set(id, code);
 
-    const first = await night(targets);
-    expect(first.asked.map((paths) => paths.length)).toEqual([20, 30]);
-    const second = await night(targets);
-    expect(second.asked.map((paths) => paths.length)).toEqual([20, 29]);
-    expect(second.manifests.map((manifest) => manifest.allCleanReady)).toEqual([
-      true,
-      true,
+    const nights = [];
+    for (let i = 0; i < 5; i++) nights.push(await night(targets));
+    expect(
+      nights.map(({ asked }) => asked.map((paths) => paths.length)),
+    ).toEqual([
+      [10, 15],
+      [10, 15],
+      [10, 15],
+      [10, 14],
+      [0, 0],
     ]);
-    expect((await night(targets)).asked).toEqual([[], []]);
-
-    // With answers of one second: 21 + 31 requests and then 21 + 30, counting
-    // robots.txt. The current targets need about 11 minutes and the retries of
-    // student analyses stop at minute 20, so both must fit in the other 9.
-    expect([first.seconds, second.seconds]).toEqual([
-      21 * 11 + 31 * 6,
-      21 * 11 + 30 * 6,
-    ]);
-    expect(first.seconds).toBeLessThan(9 * 60);
+    expect(nights.some(({ cut }) => cut)).toBe(false);
+    expect(
+      nights[3]?.manifests.map((manifest) => manifest.allCleanReady),
+    ).toEqual([true, true]);
+    // Answers of one second: 11 and 16 requests, counting robots.txt.
+    expect(nights[0]?.seconds).toBe(11 * 11 + 16 * 6);
     expectCadence(bergen, 10_000);
     expectCadence(agh, 5_000);
   }, 90_000);

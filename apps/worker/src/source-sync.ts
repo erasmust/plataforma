@@ -6,11 +6,11 @@ import {
 } from "@ea/sources";
 import {
   DESTINATION_CONNECTORS,
+  DESTINATION_JOB_PRIORITY,
   type DestinationSourceSyncTarget,
   destinationGuides,
   isDestinationConnector,
   isDestinationTarget,
-  resolveDestinationInstitution,
 } from "./destination-sync.ts";
 import type { LogFields, Logger } from "./log.ts";
 import {
@@ -25,6 +25,7 @@ import {
   type ManifestGuideRef,
   type PilotBatchDependencies,
   type ResolvedInstitution,
+  resolveInstitutionByDomain,
   summarizeEnqueueCounts,
   type ValidatedDatabaseEnv,
   validateBatchDatabaseUrl,
@@ -111,19 +112,13 @@ const URJC_SYNC_ALLOWED_KEYS = new Set([
 const DESTINATION_SYNC_ALLOWED_KEYS = new Set([
   "connector",
   "academicYear",
-  "erasmusCode",
+  "institutionId",
   "courses",
   "maxNewFetchesPerRun",
   "recheckAfterDays",
   "retryFailed",
   "retryUnavailable",
 ]);
-
-/**
- * Destination guides wait behind the rest of the queue, so a slow server abroad
- * never holds back the universities of origin.
- */
-const DESTINATION_JOB_PRIORITY = -1;
 
 const SYNC_YEAR_RANGE_RE = /^(\d{4})-(\d{2})$/;
 const SYNC_YEAR_SINGLE_RE = /^(\d{4})$/;
@@ -257,11 +252,6 @@ function parseDestinationSyncTarget(
       failPilotBatch(`Unsupported key "${key}" in SOURCE_SYNC_TARGETS`);
     }
   }
-  const erasmusCode =
-    typeof obj.erasmusCode === "string" ? obj.erasmusCode.trim() : "";
-  if (!/^[A-Z]{1,3} +[A-Z-]+\d{2,3}$/.test(erasmusCode)) {
-    failPilotBatch("Invalid erasmusCode in SOURCE_SYNC_TARGETS");
-  }
   const { courses } = obj;
   if (!courses || typeof courses !== "object" || Array.isArray(courses)) {
     failPilotBatch("courses in SOURCE_SYNC_TARGETS must be a JSON object");
@@ -278,12 +268,12 @@ function parseDestinationSyncTarget(
       `maxNewFetchesPerRun for ${connector} must be an integer 1..${maxFetchesPerRun}`,
     );
   }
-  const { recheckAfterDays, retryFailed, retryUnavailable } =
+  const { institutionId, recheckAfterDays, retryFailed, retryUnavailable } =
     validateCommonSyncFields(obj);
   const target: DestinationSourceSyncTarget = {
     connector,
     academicYear: parseSyncAcademicYear(obj.academicYear, false),
-    erasmusCode,
+    ...(institutionId === undefined ? {} : { institutionId }),
     courses: courses as Record<string, string>,
     maxNewFetchesPerRun,
     ...(recheckAfterDays === undefined ? {} : { recheckAfterDays }),
@@ -292,6 +282,22 @@ function parseDestinationSyncTarget(
   };
   destinationGuides(target); // Rejects an unknown course or edition.
   return target;
+}
+
+/** Several entries may share a server, but not add up to more than its limit. */
+function checkDestinationLimits(targets: readonly SourceSyncTarget[]): void {
+  const totals = new Map<string, number>();
+  for (const target of targets.filter(isDestinationTarget)) {
+    const { connector, maxNewFetchesPerRun } = target;
+    const total = (totals.get(connector) ?? 0) + maxNewFetchesPerRun;
+    const { maxFetchesPerRun } = DESTINATION_CONNECTORS[connector];
+    if (total > maxFetchesPerRun) {
+      failPilotBatch(
+        `The entries of ${connector} add up to more than ${maxFetchesPerRun} fetches per run`,
+      );
+    }
+    totals.set(connector, total);
+  }
 }
 
 /**
@@ -418,6 +424,7 @@ export function parseSourceSyncTargets(
       `Unsupported connector in SOURCE_SYNC_TARGETS (expected ${[UAM_CONNECTOR_ID, URJC_CONNECTOR_ID, UAM_EPS_OFFER_CONNECTOR_ID, ...Object.keys(DESTINATION_CONNECTORS)].join(", ")})`,
     );
   }
+  checkDestinationLimits(targets);
   return targets;
 }
 
@@ -459,10 +466,7 @@ export type SyncedSourceTarget =
 export type DestinationVerificationManifest = Awaited<
   ReturnType<typeof inspectBatchGuides>
 > & {
-  scope: Pick<
-    DestinationSourceSyncTarget,
-    "connector" | "academicYear" | "erasmusCode"
-  >;
+  scope: Pick<DestinationSourceSyncTarget, "connector" | "academicYear">;
 };
 
 export type VerifiedSourceTargetManifest =
@@ -496,7 +500,7 @@ export function sourceTargetLogScope(target: SourceSyncTarget): {
     default:
       return {
         prefix: "sources.destination_batch",
-        fields: { connector, erasmusCode: target.erasmusCode, academicYear },
+        fields: { connector, academicYear },
       };
   }
 }
@@ -698,7 +702,10 @@ export async function syncConfiguredSourceTargets(
     }
 
     if (isDestinationTarget(target)) {
-      const institution = await resolveDestinationInstitution(target);
+      const institution = await resolveInstitutionByDomain(
+        DESTINATION_CONNECTORS[target.connector].website,
+        target.institutionId,
+      );
       const enqueueResults = await enqueueBatchGuides({
         spec: DESTINATION_CONNECTORS[target.connector].spec,
         guides: destinationGuides(
@@ -713,6 +720,7 @@ export async function syncConfiguredSourceTargets(
           allowPrivateAddresses,
           maxNewFetchesPerRun: target.maxNewFetchesPerRun,
           recheck: guideRecheck(target.recheckAfterDays, now()),
+          limitIncludesQueued: true,
           jobPriority: DESTINATION_JOB_PRIORITY,
         },
       });
@@ -868,7 +876,6 @@ export async function verifyConfiguredSourceTargets(
         scope: {
           connector: target.connector,
           academicYear: target.academicYear,
-          erasmusCode: target.erasmusCode,
         },
         ...(await inspectBatchGuides({
           spec,
@@ -887,7 +894,7 @@ export async function verifyConfiguredSourceTargets(
       emitGuideVerificationLogs(
         deps.log,
         `${prefix}.guide`,
-        { erasmusCode: target.erasmusCode },
+        { connector: target.connector },
         manifest.guides,
       );
       manifests.push(manifest);
