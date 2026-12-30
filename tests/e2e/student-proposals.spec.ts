@@ -837,7 +837,7 @@ test("a stored source date that is not a date does not break the proposal (M6-25
   ).toBeVisible();
 });
 
-test("the state says what is missing and saving is at hand on a phone, with the same facts in the PDF", async ({
+test("the state says what is missing and saving is at hand on a phone, and nothing of the profile gets to the PDF", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -908,28 +908,31 @@ test("the state says what is missing and saving is at hand on a phone, with the 
   ).toBe(true);
 
   await page.reload();
+  // With the keyboard, the focus stays where it was: when the network fails,
+  // so that it can be tried again, and once the version is saved.
+  await page.route(`**${VERSIONS_API}`, (route) => route.abort(), { times: 1 });
   await save.focus();
   await page.keyboard.press("Enter");
+  await expect(summary).toContainText("No se pudo confirmar el guardado");
+  await expect(save).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(summary).toContainText("Guardada la versión 2.");
+  await expect(save).toBeFocused();
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveAccessibleDescription("Sin cambios desde la v2.");
+  // There is nothing new to save: pressing it again makes no other version.
+  await page.keyboard.press("Enter");
   const {
     versions: [last],
   } = await (await page.request.get(VERSIONS_API)).json();
+  expect(last.versionNumber).toBe(2);
   const pdf = await page.request.post(`${VERSIONS_API}/${last.id}/exportar`);
   const text = readText(await pdf.body());
-  expect(text).toContain(`Estado al guardarla: Con dudas abiertas. ${says}`);
-  expect(text).toContain("Créditos: 6 ECTS en destino por 6 ECTS en origen.");
-  // With what only the profile knows, saved with the version.
-  expect(text).toMatch(/Titulación: Grado en Ingeniería Informática/);
-  const left = text.split("quedan fuera: ")[1]?.split("Institución de")[0];
-  for (const course of [
-    "Estadística II",
-    "Redes I",
-    "Ingeniería del Software",
-    "Inteligencia Artificial",
-  ])
-    expect(left).toContain(`${course} (`);
-  expect(left).not.toContain("Sistemas Operativos");
-  expect(text).not.toMatch(/@example\.test/);
+  expect(text).toContain("Equivalencia 1 · Sin evaluar");
+  // Nothing that only the profile knows: the degree and what is left out.
+  expect(text).not.toMatch(
+    /@example\.test|Grado en Ingeniería Informática|Estadística II|Redes I|Ingeniería del Software|Inteligencia Artificial/,
+  );
   // The brief and the tables of the agreement say the same.
   await page.getByText("Tablas A y B para el acuerdo").click();
   await expect(

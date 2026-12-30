@@ -159,18 +159,19 @@ export function SaveVersionButton({
     ["error", "conflict", "gone", "too_large", "forbidden_wording"].includes(
       current.kind,
     );
+  // Not `disabled`: who presses it with the keyboard would lose their place.
+  const unavailable =
+    pending || conflict || current?.kind === "saved" || reason !== null;
   return (
     <div className="flex flex-col gap-2">
       <Button
         type="button"
         data-erasmo="version"
-        onClick={save}
-        disabled={
-          pending || conflict || current?.kind === "saved" || reason !== null
-        }
+        onClick={unavailable ? undefined : save}
+        aria-disabled={unavailable}
         aria-busy={pending}
         aria-describedby={reason ? "save-version-reason" : undefined}
-        className="min-h-11 w-full px-4 md:pointer-fine:min-h-10"
+        className="min-h-11 w-full px-4 aria-disabled:pointer-events-none aria-disabled:opacity-50 md:pointer-fine:min-h-10"
       >
         {pending ? t("saving") : t("saveVersion")}
       </Button>
