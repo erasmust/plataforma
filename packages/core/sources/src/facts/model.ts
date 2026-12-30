@@ -60,6 +60,20 @@ function isReviewedGrantDocument(url: string): boolean {
   return ids.length === 1 && REVIEWED_GRANT_DOCUMENTS.includes(ids[0] ?? "");
 }
 
+/**
+ * Words of an address that announces who got a place or a grant. A page that
+ * only links to such a list does not say so in its address: the guide of the
+ * contributor asks to look.
+ */
+const PEOPLE_LIST =
+  /resoluci[oó]n|adjudica|admitid|graduatori|ranking|listado/i;
+
+function listsPeople(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const { pathname, search } = new URL(url);
+  return PEOPLE_LIST.test(decoded(pathname + search));
+}
+
 const DAY_MS = 86_400_000;
 
 export const addDays = (day: string, days: number) =>
@@ -77,10 +91,12 @@ export function defaultReviewDay(checkedOn: string): string {
 
 export const isoDay = z.iso.date("no es una fecha AAAA-MM-DD");
 const filled = z.string().trim().min(1, "está vacío");
-const linkUrl = z.url({
-  protocol: /^https$/,
-  error: "no es una dirección https",
-});
+const linkUrl = z
+  .url({ protocol: /^https$/, error: "no es una dirección https" })
+  .refine(
+    (url) => !listsPeople(url),
+    "parece llevar a una lista de personas: cita las bases o la guía",
+  );
 const httpsUrl = linkUrl
   .refine(
     (url) => !isHostBlocked(url, FORBIDDEN_HOSTS),

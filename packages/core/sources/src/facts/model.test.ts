@@ -3,6 +3,7 @@ import { base, DATASET, fact, plainFact, quote, TODAY } from "./fixture.ts";
 import {
   type Fact,
   factBaseProblems,
+  factFileSchema,
   gapProblems,
   parseFact,
 } from "./model.ts";
@@ -234,6 +235,34 @@ describe("a document of the grants register", () => {
       "convocatoria/1",
     ])
       expect(at(path)).toContain("nunca resoluciones ni anexos");
+  });
+});
+
+describe("an address that announces a list of people", () => {
+  it("is neither a source nor a link", () => {
+    for (const path of [
+      "doc/resolucion-ayudas.pdf",
+      "doc/resoluci%C3%B3n.pdf",
+      "adjudicados-26-27",
+      "bandi/graduatorie",
+      "download?file=listado.pdf",
+    ]) {
+      const url = `https://www.example.edu/${path}`;
+      expect(problems(quoted({ url }))).toContain("lista de personas");
+      const gap = {
+        question: "food",
+        asked: { es: "¿Cuánto?" },
+        lookedAt: { es: "example.edu" },
+        blockedUrl: url,
+      };
+      const file = { scope: "city:alfa", facts: [], unchecked: [gap] };
+      expect(factFileSchema.safeParse(file).error?.message).toContain(
+        "lista de personas",
+      );
+    }
+    expect(problems(quoted({ url: "https://www.example.edu/bases.pdf" }))).toBe(
+      "",
+    );
   });
 });
 
