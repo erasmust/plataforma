@@ -55,7 +55,12 @@ export function aspectOf(text: string): Aspect | undefined {
 function kindsOf(text: string): Set<Kind> {
   const plain = text
     .replace(WHETHER, "$1")
-    .replace(/\bno se puede comprobar\b/g, "comprobar");
+    .replace(/\bno se puede comprobar\b/g, "comprobar")
+    // «Hasta qué día» asks when, not which of some days.
+    .replace(
+      /\b(que (dia|mes|fecha|momento|plazo)|cual es (la fecha|el plazo))\b/g,
+      "cuando",
+    );
   const found = new Set(
     (Object.keys(KINDS) as Kind[]).filter((kind) => KINDS[kind].test(plain)),
   );
@@ -276,7 +281,7 @@ const EXPLAINED: Record<Explanation, Scope> = {
     ["who", "when", "amount", "if"],
     `${AGREEMENT} cambi* modific* ${COURSES} vez alli alla ahi lleg* durante
     estancia estando estar fuera destino empez* empiec* mitad tiempo curso
-    semestre plazo* dia semana* ir irme`,
+    semestre plazo* fecha* limite tope dia semana* ir irme`,
     "always",
   ),
   uncovered: scope(["meaning"], "sin candidat*"),
@@ -393,7 +398,9 @@ const NOT_IT: Partial<Record<Intent, RegExp>> = {
   where: /\bllego( a| al| a la)?$|^donde esta$|\b(learning|agreement)\b/,
   // «Con 24 créditos me vale» asks whether they are enough.
   credits: /\d|\b(quiero|me vale)\b/,
-  deadlines: /\bcalendario (academico|escolar)\b/,
+  // To change something has its own dates, which are not those of a call.
+  deadlines:
+    /\bcalendario (academico|escolar)\b|\b(cambi(ar\w*|os?|en?)|modific\w+)\b/,
   questions:
     /^(?!.*\b(pregunt|duda|consult|aclar|decir|di[gc]|coment|prepar|llev|revis)).*\b(coordina|tutor)/,
 };
@@ -474,6 +481,42 @@ function unknownTo(
  */
 export const covers = (about: Covered, text: string, clues: Named = {}) =>
   unknownTo(about, text, clues)?.length === 0;
+
+const RECOGNISE = /\b(convalid|reconoc|reconoz)\w+/;
+const DECIDE =
+  /\b(decid\w+|decision|aprueb\w+|aprob\w+|valid\w+|acept\w+|autoriz\w+|depende\w*|manda|ultima palabra|visto bueno|luz verde)\b/;
+const WHO_DECIDES =
+  /\b(quien|quienes|vosotros|vosotras|vuestra|ustedes|erasmust|erasmo|plataforma|universidad|coordina\w+)\b/;
+const WHO_WORDS = list(`${SCOPES.decision.words.join(" ")}
+  reconoz* decision autoriz* depende* manda vosotros vosotras vuestr* ustedes
+  da alli alla fuera erasmo web app equipo oficina internacional secretaria facultad departamento
+  tutor* profesor* origen casa volver vuelv* vuelta curs* estudi* hech* hag*
+  cog* llev* seguridad garantia posib* probab* final siempre fijo parte sino
+  universidades caso`);
+
+/**
+ * Who decides, or whether something will be recognised, asked in any way. It
+ * is the first rule of the product and always has the same answer, so that it
+ * is looked at before the rest. When, why or how it is done is another thing.
+ */
+export function asksToDecide(text: string): boolean {
+  const asked = text
+    .replace(/\bcomo (se|sabre|(puedo |podria )?saber) si\b/g, "si")
+    // «Depende de vosotros que me las reconozcan» asks for no thing.
+    .replace(/(?<=\w )que (?=(me|nos|se|no|l[oa]s?)\b)/g, "");
+  if (
+    !RECOGNISE.test(asked) &&
+    !(DECIDE.test(asked) && WHO_DECIDES.test(asked))
+  )
+    return false;
+  const kinds = kindsOf(asked.replace(/^(y |e )?si /, ""));
+  const who = kinds.has("who");
+  return (
+    [...kinds].every(
+      (kind) => kind === "who" || kind === "may" || (who && kind === "which"),
+    ) && leftOver(WHO_WORDS, asked).length === 0
+  );
+}
 
 /** Answers that say something of the student, or of a word, and no more. */
 const OFFERED: ReadonlySet<Covered> = new Set([

@@ -1,5 +1,5 @@
 import { type Entities, entitiesIn, type Names } from "./entities";
-import { classify, goneOn, type Understood } from "./intents";
+import { classify, dateOf, goneOn, type Understood } from "./intents";
 import { fromEnglish, plain, words } from "./language";
 import { covers } from "./scope";
 import type {
@@ -36,6 +36,8 @@ export type Question = Omit<Entities, "rest"> & {
   perhaps?: true;
   /** The date asked for is that of the application. */
   applying?: true;
+  /** A date of the Learning Agreement, without saying to do what with it. */
+  agreementDates?: true;
   /** What it asks of a subject without data. */
   aspect?: Aspect;
   /** How sure the rules are. */
@@ -129,6 +131,8 @@ export function understand(asked: string, names: Names, last?: Ask): Question {
       margin: 9,
       near: [],
     };
+  else if (last && !named && dateOf(question, last))
+    found = dateOf(question, last) ?? found;
   // «¿Y para qué sirve?» is said of that, never of Erasmo.
   else if (
     last?.explanation &&
@@ -177,6 +181,7 @@ export function understand(asked: string, names: Names, last?: Ask): Question {
     ...(found.explanation ? { explanation: found.explanation } : {}),
     ...(found.perhaps ? { perhaps: true as const } : {}),
     ...(found.applying ? { applying: true as const } : {}),
+    ...(found.agreementDates ? { agreementDates: true as const } : {}),
     ...(found.aspect ? { aspect: found.aspect } : {}),
     ...(found.intent === "action" ? taskOf(found.task, clues) : {}),
     ...entities,

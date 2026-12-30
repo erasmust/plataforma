@@ -21,6 +21,7 @@ import type { loadOwnGuides, loadRules } from "../fuentes/_sources/load";
 import { buildAgenda } from "../plazos/agenda";
 import type { loadAgenda } from "../plazos/load-agenda";
 import { type Copy, eventLabel, timing, when } from "../plazos/wording";
+import { normalizeText } from "../shell/commands";
 import {
   ACCOUNT_SECURITY_PATH,
   STUDENT_CONTEXT_PATH,
@@ -31,7 +32,7 @@ import {
   studentNavigation,
 } from "../shell/navigation";
 import type { JoinedApart } from "./draft-today";
-import { explain } from "./explain";
+import { CHANGED, explain } from "./explain";
 import { guideOfStep } from "./guides";
 import { say } from "./say";
 import { afterwards, ask, askWhy, closeTo } from "./suggestions";
@@ -93,6 +94,8 @@ export type Topic = {
   joined?: JoinedApart;
   /** The date asked for is that of the application. */
   applying?: true;
+  /** Both dates of the Learning Agreement: to hand it in and to change it. */
+  agreementDates?: true;
   /** What is asked of a subject without data. */
   aspect?: Aspect;
 };
@@ -1065,7 +1068,11 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
   // The next date of the call is no answer to when a place is asked for.
   const asked = topic.applying
     ? upcoming.filter((e) => e.application)
-    : upcoming;
+    : topic.agreementDates
+      ? upcoming.filter((e) =>
+          /\b(learning|agreement|acuerdo)\b/.test(normalizeText(e.label)),
+        )
+      : upcoming;
   const soon = asked.slice(0, 3);
   const wording = say.deadlines as unknown as Copy;
   return {
@@ -1076,10 +1083,16 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
     // The dates come from the calls, not from any analysis.
     from: "record",
     text: [
-      soon.length > 0
-        ? t("deadlinesNext", { count: soon.length, scope })
-        : t(topic.applying ? "applyingNone" : "deadlinesNone", { scope }),
-      ...(pending.length > 0 && !topic.applying
+      ...(topic.agreementDates
+        ? [
+            t("agreementDates", { count: soon.length, scope }),
+            t("explain", { about: "agreementChanges" }),
+            t("explainMore", { about: "agreementChanges" }),
+          ]
+        : soon.length > 0
+          ? [t("deadlinesNext", { count: soon.length, scope })]
+          : [t(topic.applying ? "applyingNone" : "deadlinesNone", { scope })]),
+      ...(pending.length > 0 && !topic.applying && !topic.agreementDates
         ? [t("deadlinesPending", { count: pending.length })]
         : []),
     ],
@@ -1090,16 +1103,28 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
         ...new Set(e.scope.map((s) => s.destination)),
       ])}`,
     })),
-    quotes: soon.flatMap((e) =>
-      e.evidence.slice(0, 1).map((source) => ({
-        text: source.sourceQuote,
-        from: t("quoteCall", { call: e.call.callTitle }),
-        href: httpUrl(source.sourceUrl),
-      })),
-    ),
+    quotes: [
+      ...soon.flatMap((e) =>
+        e.evidence.slice(0, 1).map((source) => ({
+          text: source.sourceQuote,
+          from: t("quoteCall", { call: e.call.callTitle }),
+          href: httpUrl(source.sourceUrl),
+        })),
+      ),
+      ...(topic.agreementDates ? CHANGED : []),
+    ],
     actions: [link(t("openCalendar"), STUDENT_DEADLINES_PATH)],
     choices: afterwards(home, ["next", "proposal"]),
-    ...(only ? { subject: { destinationId: only.institutionId } } : {}),
+    ...(only || topic.agreementDates
+      ? {
+          subject: {
+            ...(only ? { destinationId: only.institutionId } : {}),
+            ...(topic.agreementDates
+              ? { explanation: "agreement" as const }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -1382,7 +1407,15 @@ function action({ home, task }: Topic): Answer {
         actions: (["save", "analyse", "proposal", "pdf"] as const).map(guide),
       };
     default:
-      return { intent, text: [t("actionIntro")], actions: [guide(task)] };
+      return {
+        intent,
+        text: [t("actionIntro")],
+        actions: [guide(task)],
+        // «¿Hasta cuándo?», after it, is about the document of those courses.
+        ...(task === "courses" || task === "proposal"
+          ? { subject: { explanation: "agreement" as const } }
+          : {}),
+      };
   }
 }
 

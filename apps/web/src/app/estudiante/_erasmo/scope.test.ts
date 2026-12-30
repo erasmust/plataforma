@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Names } from "./entities";
 import { corrected } from "./language";
-import type { Explanation, Intent } from "./types";
+import type { Ask, Explanation, Intent } from "./types";
 import { understand } from "./understand";
 
 /**
@@ -351,5 +351,102 @@ describe("who sees their data", () => {
       intent: "explain",
       explanation: "privacy",
     });
+  });
+});
+
+describe("to hand in and to change are two dates", () => {
+  const after = (text: string, last: Ask) => understand(text, NAMES, last);
+  const changes = { intent: "explain", explanation: "agreementChanges" };
+  const both = { intent: "deadlines", agreementDates: true };
+
+  it.each([
+    "hasta que dia puedo cambiar el learning agreement",
+    "que plazo hay para modificar el learning",
+    "cual es la fecha limite para hacer cambios",
+    "hasta cuando puedo cambiar de asignatura",
+    "cuantas semanas tengo para cambiar asignaturas",
+    "fecha tope para cambios en el acuerdo de estudios",
+  ])("to change it: %s", (question) => {
+    expect(read(question)).toMatchObject(changes);
+  });
+
+  it.each([
+    "hasta cuando",
+    "y hasta que dia",
+    "y que plazo tengo",
+    "cuanto tiempo tengo",
+  ])("after its changes: %s", (question) => {
+    for (const explanation of ["agreementChanges", "cancelled"] as const)
+      expect(after(question, { intent: "explain", explanation })).toMatchObject(
+        changes,
+      );
+  });
+
+  it("gives both when it does not say which", () => {
+    for (const question of [
+      "que plazo tiene el learning agreement",
+      "hasta cuando tengo con el learning",
+    ])
+      expect(read(question), question).toMatchObject(both);
+    expect(
+      after("hasta cuando", { intent: "explain", explanation: "agreement" }),
+    ).toMatchObject(both);
+  });
+
+  it("keeps the one of the call when it is handed in", () => {
+    const found = read("cuando tengo que presentar el learning agreement");
+    expect(found.intent).toBe("deadlines");
+    expect(found.agreementDates).toBeUndefined();
+  });
+
+  it("gives no date of a call for something else", () => {
+    for (const question of [
+      "hasta cuando puedo cambiar de destino",
+      "plazo para cambiar de carrera",
+      "que dia puedo cambiar el perfil",
+    ]) {
+      expect(read(question).intent, question).not.toBe("deadlines");
+      expect(read(question).explanation, question).toBeUndefined();
+    }
+    expect(after("hasta cuando", { intent: "outside" }).intent).toBe("unknown");
+    expect(after("y hasta cuando", { intent: "deadlines" }).intent).toBe(
+      "deadlines",
+    );
+  });
+});
+
+describe("who decides always gets its answer", () => {
+  it.each([
+    "quien decide si me convalidan las materias, vosotros o la facultad",
+    "lo decidis vosotros o mi universidad",
+    "la decision es vuestra o de la universidad",
+    "depende de vosotros que me las reconozcan?",
+    "de quien depende que me reconozcan los creditos",
+    "como puedo saber si me van a reconocer las asignaturas",
+    "me las van a reconocer al volver",
+    "me reconoceran lo que estudie fuera",
+    "es seguro que me convalidan todo",
+    "quien tiene la ultima palabra",
+    "quien da el visto bueno a las equivalencias",
+    "y si me las reconocen o no",
+    "el coordinador es quien aprueba las asignaturas?",
+    "erasmust me garantiza que me convaliden redes",
+    "kien reconoze las asignaturas",
+  ])("%s", (question) => {
+    expect(read(question).intent).toBe("decision");
+  });
+
+  it.each([
+    "quien decide el menu del comedor",
+    "quien decide las fechas de los examenes",
+    "quien aprueba la hipoteca",
+    "me reconocen por la calle",
+    "me van a reconocer en el medico",
+    "que pasa si no me las reconocen",
+    "cuando me las reconocen",
+    "quien manda en mi casa del pueblo",
+    "que es reconocer",
+  ])("and nothing else does: %s", (question) => {
+    expect(read(question).intent).not.toBe("decision");
   });
 });

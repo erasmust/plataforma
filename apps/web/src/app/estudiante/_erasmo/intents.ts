@@ -1,5 +1,13 @@
-import { aspectOf, type Covered, covers, isClose, isOnly } from "./scope";
+import {
+  asksToDecide,
+  aspectOf,
+  type Covered,
+  covers,
+  isClose,
+  isOnly,
+} from "./scope";
 import type {
+  Ask,
   Aspect,
   Explanation,
   Intent,
@@ -406,6 +414,14 @@ const AGREEMENT =
   /\b(learning|agreement|acuerdo( de (estudios|aprendizaje)| academico)?)\b/;
 const SIGNS = /\b(firm\w+|aprueban?|aprobar(lo)?|autoriz\w+|visto bueno)\b/;
 const CHANGES = /\b(cambi(ar|arlo|o|os|arla|arlas)|modific\w+)\b/;
+const CHANGES_ANOTHER =
+  /\bcambi\w+ (de|el|la|mi) (destino|universidad|ciudad|idioma|carrera|grado|plan|pais)\b/;
+const ENDS_CHANGING =
+  /\b(cambiar|cambios?|modificar|modificaciones)( (algo|cosas|alli|una vez alli))?$/;
+const A_DATE =
+  /\b(cuando|que (dia|mes|fecha|plazo)|plazo|fecha (limite|tope)|cuanto tiempo|cuant[oa]s (dias|semanas|meses))\b/;
+const HANDS_IN = /\b(entreg|present|envi|mand)\w*/;
+
 /** Already at the destination, or on the way. */
 const AWAY =
   /\b(una vez|cuando (llegue|este|empiece)|durante|estancia|estando|alli|alla|a mitad)\b/;
@@ -440,6 +456,50 @@ export function goneOn(
   const about = explanationIn(whole, clues);
   return about && covers({ explain: about }, whole, clues) ? about : undefined;
 }
+
+const AGREEMENT_DATES: Understood = {
+  intent: "deadlines",
+  agreementDates: true,
+  score: 9,
+  margin: 9,
+  near: [],
+};
+const ONLY_A_DATE =
+  /^((y|e|o|pero|vale) )?(eso )?(hasta )?(cuando|que (dia|mes|fecha|plazo)|(el |cual es el )?plazo|cuanto tiempo)( (es|eso|tengo|hay))?$/;
+
+/**
+ * «¿Hasta cuándo?» is about what came before: the dates of a call are no
+ * answer when that was changing the Learning Agreement, or a grant.
+ */
+export function dateOf(text: string, last: Ask): Understood | undefined {
+  const about = last.explanation;
+  if (
+    !A_DATE.test(text) ||
+    NAMES_ITS_OWN.test(text.replace(/\b(plazo|fecha)\b/g, "")) ||
+    !covers(
+      { explain: "agreementChanges" },
+      text.replace(/\bque plazo\b/, "plazo"),
+    )
+  )
+    return undefined;
+  if (about === "agreementChanges" || about === "cancelled")
+    return {
+      intent: "explain",
+      explanation: "agreementChanges",
+      score: 9,
+      margin: 9,
+      near: [],
+    };
+  if (about === "agreement" || about === "agreementSigns")
+    return AGREEMENT_DATES;
+  if (!ONLY_A_DATE.test(text) || HAS_DATES.has(last.intent)) return undefined;
+  return { intent: "unknown", score: 0, margin: 0, near: ["deadlines"] };
+}
+const HAS_DATES: ReadonlySet<Intent> = new Set([
+  "deadlines",
+  "next",
+  "proposal",
+]);
 
 const NAMES_ITS_OWN =
   /\b(propuestas?|borrador|creditos?|plazos?|fechas?|guias?|normas?|analisis|asignaturas?|materias?|destinos?|dudas?|learning|agreement|notas?|becas?|perfil|cuenta)\b/;
@@ -478,7 +538,10 @@ function explanationIn(text: string, clues: Clues): Explanation | undefined {
   const agreement = AGREEMENT.test(text);
   if (
     CHANGES.test(text) &&
-    (agreement || (A_COURSE.test(text) && AWAY.test(text)))
+    !CHANGES_ANOTHER.test(text) &&
+    (agreement ||
+      (A_COURSE.test(text) && (AWAY.test(text) || A_DATE.test(text))) ||
+      (A_DATE.test(text) && ENDS_CHANGING.test(text)))
   )
     return "agreementChanges";
   if (
@@ -609,6 +672,8 @@ export type Understood = {
   perhaps?: true;
   /** The date asked for is that of the application. */
   applying?: true;
+  /** A date of the Learning Agreement, without saying to do what with it. */
+  agreementDates?: true;
   /** What it asks of a subject without data. */
   aspect?: Aspect;
 };
@@ -641,6 +706,18 @@ export function classify(text: string, clues: Clues): Understood {
   const explanation = explanationIn(text, clues);
   if (explanation && covers({ explain: explanation }, text, clues))
     return { intent: "explain", explanation, score: 9, margin: 9, near: [] };
+
+  if (asksToDecide(text))
+    return { intent: "decision", score: 9, margin: 9, near: [] };
+  // To hand it in and to change it have different dates.
+  if (
+    AGREEMENT.test(text) &&
+    A_DATE.test(text) &&
+    !HANDS_IN.test(text) &&
+    !SIGNS.test(text) &&
+    covers("deadlines", text, clues)
+  )
+    return AGREEMENT_DATES;
 
   const topics = topicsIn(text);
   if (

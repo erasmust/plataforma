@@ -39,7 +39,7 @@ const GUIDELINES = "/studies-agreement-guidelines-ka131";
 const APPROVED = EUROPE(
   "It must be approved by the student, the sending and the receiving institution, organisation or enterprise before the start of the exchange.",
 );
-const CHANGED = [
+export const CHANGED = [
   EUROPE(
     "Any party can signal the need for changes to the study programme and the student can initiate the changes within five weeks after the start of each semester.",
     GUIDELINES,

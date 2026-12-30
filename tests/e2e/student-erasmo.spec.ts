@@ -137,7 +137,11 @@ test("the search passes a question on, and stays a search for the rest", async (
 }) => {
   await demoStudent(page);
   await page.goto("/estudiante");
-  await page.getByRole("button", { name: "Pregunta por asignaturas y plazos" }).click();
+  await page
+    .getByRole("button", {
+      name: "Pregunta por asignaturas y plazos",
+    })
+    .click();
   const palette = page.getByRole("dialog", { name: "Buscar" });
   await page.keyboard.type("plazos");
   await expect(palette.getByRole("option").first()).toHaveText("Calendario");
@@ -700,6 +704,42 @@ test("explains a word with its official quote and says it when it does not know"
       .getByRole("status")
       .filter({ hasText: "prefiero decírtelo a inventar" }),
   ).toHaveCount(1);
+  await accessible(page);
+});
+
+test("tells the date to change the agreement from the one to hand it in", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante/plazos");
+  await opener(page).click();
+  const ask = async (question: string) => {
+    await field(page).fill(question);
+    await page.keyboard.press("Enter");
+  };
+  await ask("¿Puedo cambiar asignaturas cuando esté allí?");
+  await expect(
+    column(page)
+      .getByText(/cinco semanas siguientes/)
+      .first(),
+  ).toBeVisible();
+  await ask("¿hasta cuándo?");
+  await expect(column(page).getByText("¿hasta cuándo?")).toBeVisible();
+  await expect(
+    column(page)
+      .getByRole("status")
+      .filter({ hasText: /cinco semanas siguientes/ }),
+  ).toHaveCount(1);
+  await expect(column(page).getByText(/^Este es el próximo plazo/)).toHaveCount(
+    0,
+  );
+
+  await ask("¿Qué plazo tiene el Learning Agreement?");
+  await expect(
+    column(page)
+      .getByText(/tiene dos plazos distintos/)
+      .first(),
+  ).toBeVisible();
   await accessible(page);
 });
 

@@ -545,6 +545,7 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
       near: question.near,
       joined,
       ...(question.applying ? { applying: true as const } : {}),
+      ...(question.agreementDates ? { agreementDates: true as const } : {}),
       ...(question.aspect ? { aspect: question.aspect } : {}),
     },
     sources,

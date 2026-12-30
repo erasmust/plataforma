@@ -2176,6 +2176,41 @@ it("says that the date to apply is not known, and opens the calendar", async () 
   );
 });
 
+it("never gives the date of the call for changing the agreement", async () => {
+  const CALL = "Hasta el 13 de diciembre.";
+  const [, until] = await talk("base", [
+    "puedo modificar asignaturas estando alli",
+    "hasta cuando",
+  ]);
+  const [direct] = await talk("base", [
+    "hasta que dia puedo cambiar el learning",
+  ]);
+  for (const answer of [until, direct]) {
+    expect(answer?.text.join(" ")).toContain("cinco semanas");
+    expect(answer?.quotes?.map((q) => q.text).join(" ")).toContain(
+      "five weeks",
+    );
+    expect(answer?.rows ?? []).toEqual([]);
+    expect(answer?.quotes?.map((q) => q.text)).not.toContain(CALL);
+  }
+
+  // Without saying which, both of them, each with its name and its source.
+  for (const asked of [
+    ["que plazo tiene el learning agreement"],
+    ["que es el learning agreement", "hasta cuando"],
+    ["quiero cambiar mis asignaturas", "hasta cuando"],
+  ]) {
+    const both = (await talk("base", asked)).at(-1);
+    const text = both?.text.join(" ") ?? "";
+    expect(text, asked.join()).toContain("dos plazos distintos");
+    expect(text).toMatch(/El de entregarlo.*El de cambiarlo.*cinco semanas/);
+    expect(both?.rows?.map((r) => r.label)).toEqual(["Learning Agreement"]);
+    const quotes = both?.quotes?.map((q) => q.text) ?? [];
+    expect(quotes[0]).toBe(CALL);
+    expect(quotes.join(" ")).toContain("five weeks");
+  }
+});
+
 it("gives the only close answer without saying that it was asked", async () => {
   const [answer] = await talk("base", ["que norma es la mas importante"]);
   expect(answer?.intent).toBe("rules");

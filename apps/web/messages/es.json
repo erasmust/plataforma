@@ -2750,6 +2750,7 @@
     "outsideAspect": "Así que no puedo decirte {aspect, select, if {qué pasa en ese caso} when {cuándo es} who {quién lo hace} how {cómo se hace} where {dónde} why {por qué} amount {cuánto} other {si se puede o si hace falta}}.",
     "outsidePlaces": "Las plazas que constan en la convocatoria están en cada destino, en el Explorador.",
     "perhaps": "Quizá buscas esto. No sé si es justo lo que preguntas:",
+    "agreementDates": "El Learning Agreement tiene dos plazos distintos. {count, plural, =0 {El de entregarlo no me consta en {scope}.} other {El de entregarlo lo pone la convocatoria: es la fecha que ves abajo.}} El de cambiarlo es otro:",
     "applyingNone": "No me consta el plazo para solicitar la plaza en {scope}. En el calendario están las fechas que sí tienen fuente.",
     "greeting": "Aquí me tienes. Pregúntame por tus asignaturas, tus destinos o tu propuesta.",
     "unknown": "No te he entendido, y prefiero decírtelo a inventar. Prueba con otras palabras o con una de estas:",
