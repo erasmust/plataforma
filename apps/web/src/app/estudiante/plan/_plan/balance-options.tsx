@@ -26,16 +26,21 @@ export function BalanceOptions({
   asked,
   label,
   searching,
+  failed,
+  again,
   children,
 }: {
   /** The page was drawn with them. */
   asked: boolean;
   label: string;
   searching: string;
+  failed: string;
+  again: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(asked);
   const [arrived, setArrived] = useState("");
+  const [lost, setLost] = useState(false);
   const details = useRef<HTMLDetailsElement>(null);
   const [, ask] = useTransition();
   const router = useRouter();
@@ -46,11 +51,19 @@ export function BalanceOptions({
     if (details.current?.open) setOpen(true);
   }, []);
   useEffect(() => {
-    if (!open || asked) return;
+    if (!open || asked || lost) return;
+    let left = false;
     const next = new URLSearchParams(params);
     next.set(OPTIONS_PARAM, "1");
-    ask(() => router.replace(`${path}?${next}`, { scroll: false }));
-  }, [open, asked, params, path, router]);
+    void isReachable().then((ok) => {
+      if (left) return;
+      if (ok) ask(() => router.replace(`${path}?${next}`, { scroll: false }));
+      else setLost(true);
+    });
+    return () => {
+      left = true;
+    };
+  }, [open, asked, lost, params, path, router]);
   return (
     <SayContext value={setArrived}>
       <details
@@ -64,7 +77,17 @@ export function BalanceOptions({
         >
           {label}
         </summary>
-        {children}
+        <IfItFails key={String(asked)} message={failed} again={again}>
+          {lost ? (
+            <Failed
+              message={failed}
+              again={again}
+              onRetry={() => setLost(false)}
+            />
+          ) : (
+            children
+          )}
+        </IfItFails>
       </details>
       <span aria-live="polite" className="sr-only">
         {open ? arrived || searching : null}
@@ -83,11 +106,22 @@ export function Arrived({ text }: { text: string }) {
   return null;
 }
 
-/** Only what was looked for is lost, not the semester. */
-export const IfItFails = catchError(function SearchFailed(
-  { message, retry: label }: { message: string; retry: string },
-  { retry },
-) {
+/** Without an answer the router would leave the page to ask again. */
+const isReachable = () =>
+  fetch("/api/health", { cache: "no-store" }).then(
+    (response) => response.ok,
+    () => false,
+  );
+
+function Failed({
+  message,
+  again,
+  onRetry,
+}: {
+  message: string;
+  again: string;
+  onRetry: () => void;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-2">
       <p>{message}</p>
@@ -101,12 +135,25 @@ export const IfItFails = catchError(function SearchFailed(
             .closest("details")
             ?.querySelector("summary")
             ?.focus();
-          retry();
+          onRetry();
         }}
         className="h-auto min-h-11 md:pointer-fine:min-h-9"
       >
-        {label}
+        {again}
       </Button>
     </div>
+  );
+}
+
+/** Only what was looked for is lost, not the semester. */
+const IfItFails = catchError(function SearchFailed(
+  texts: { message: string; again: string },
+  { retry },
+) {
+  return (
+    <Failed
+      {...texts}
+      onRetry={() => void isReachable().then((ok) => ok && retry())}
+    />
   );
 });

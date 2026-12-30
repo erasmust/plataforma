@@ -8,7 +8,7 @@ import { joinCourses } from "../../analisis/_motor/motor-header";
 import { minimumVerdict } from "../imprevistos/_fallback/copy";
 import { DoubtText, Quote } from "../imprevistos/_fallback/fallback-screen";
 import { changeText, fitsOf, titles, wordText } from "./balance-copy";
-import { Arrived, BalanceOptions, IfItFails } from "./balance-options";
+import { Arrived, BalanceOptions } from "./balance-options";
 import type { LoadedBalance } from "./load-balance";
 import { ChangeButton } from "./plan-actions";
 
@@ -99,13 +99,13 @@ export async function BalanceStrip({
               asked={showOptions}
               label={t("options")}
               searching={t("searching")}
+              failed={t("searchFailed")}
+              again={t("searchAgain")}
             >
               {showOptions ? (
-                <IfItFails message={t("searchFailed")} retry={t("searchAgain")}>
-                  <Suspense fallback={searching}>
-                    <Proposals balance={balance} />
-                  </Suspense>
-                </IfItFails>
+                <Suspense fallback={searching}>
+                  <Proposals balance={balance} />
+                </Suspense>
               ) : (
                 searching
               )}
