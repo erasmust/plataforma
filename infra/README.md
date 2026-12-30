@@ -166,6 +166,132 @@ El parámetro opcional `sourceSyncTargetsJson` de `infra/worker.bicep` (configur
   - Si la visita falla, se conserva la lectura anterior y se repite cuando vuelve a pasar el plazo. Si el original ya se borró y el fallo es transitorio, se reintenta en la siguiente ejecución. El resumen `verified` cuenta en `lastVisitFailed` las guías ya leídas cuya última visita acabó en `failed`, también si fue en una ejecución anterior. El detalle por guía da el resultado y el código de cualquier visita. Si la cifra crece mucho, el portal puede haber cambiado.
 - Si una guía que aún no se ha leído falla por error transitorio (`5xx`/red), la siguiente ejecución del worker reintenta solo esa guía sin redescargar las ya capturadas y extraídas. Si alguna devuelve `404` o queda bloqueada por `robots.txt`/TDM, no se reintenta en bucle.
 
+### Destinos preparados sin activar (`SOURCE_SYNC_TARGETS`, FU-05 y FU-07)
+
+El worker admite también destinos como objetivos. Hoy **ninguno está activo**: `infra/worker.parameters.json` sigue con los tres objetivos de arriba. Activar uno exige la decisión explícita de Fernán o Juan.
+
+Un objetivo de destino declara el conector, el curso, el código Erasmus de la institución y una lista cerrada de asignaturas. En `courses`, cada código lleva la edición que publica el portal: el semestre en Bergen (`2026H` o `2027V`) y el identificador del documento en AGH. No se consulta ningún índice. El worker rechaza direcciones, claves desconocidas y ediciones de otro curso.
+
+Se comporta como los demás objetivos: registra lo que falta, reanuda, respeta `recheckAfterDays` y el tope por ejecución, y deja todo en `/equipo/revision` sin publicar nada. Sus descargas esperan detrás de las de UAM y URJC en la cola.
+
+| Destino | Ritmo | Guías | Tope por ejecución | Noches | Tiempo por noche |
+| --- | --- | --- | --- | --- | --- |
+| Bergen (`FU-05`) | 10 s | 40 | 20 | 2 | ~4 min |
+| AGH (`FU-07`) | 5 s | 59 | 30 | 2 | ~3 min |
+
+Con los tres objetivos actuales en frío (~11 min), la ejecución más larga rondaría los 18 min de los 30 disponibles (`replicaTimeout: 1800 s`). El cálculo supone servidores que responden. Si uno acepta la conexión y deja de contestar, cada guía puede agotar tres intentos de 30 s y el proceso podría cortarse antes del resumen. Lo pendiente sigue en la ejecución siguiente.
+
+**Antes de activar:**
+
+1. Confirma que la institución existe en el entorno, con su `erasmusCode` y una web del mismo dominio que las guías (`uib.no`, `agh.edu.pl`). Si falta, el objetivo falla con `sources.destination_batch.sync_failed` y los demás continúan.
+2. **AGH necesita una decisión añadida.** Estas 59 guías son del catálogo en inglés para intercambio (`UBPO`, «AGH University Database of Electives»). La condición aprobada en FU-07 cita la facultad `63`, que es otra unidad.
+3. Añade los objetos elegidos al final de la lista de `sourceSyncTargetsJson.value`, que es una cadena JSON, y actualiza la prueba que fija su contenido en `apps/worker/src/uam-pilot-batch.test.ts`. Un error en cualquier objetivo anula la lista completa (`sources.sync_targets.parse_failed`).
+
+<!-- destination-targets: apps/worker/src/destination-sync.test.ts reads this block -->
+```json
+[
+  {
+    "connector": "bergen-uib-html",
+    "academicYear": "2026-27",
+    "erasmusCode": "N BERGEN01",
+    "maxNewFetchesPerRun": 20,
+    "recheckAfterDays": 30,
+    "retryFailed": true,
+    "retryUnavailable": false,
+    "courses": {
+      "AIKI100": "2026H", "AIKI110": "2027V", "AIKI200": "2027V", "AIKI210": "2026H",
+      "INF100": "2027V", "INF100-KI": "2027V", "INF101": "2027V", "INF102": "2026H",
+      "INF105": "2026H", "INF112": "2027V", "INF113": "2026H", "INF115": "2027V",
+      "INF122": "2026H", "INF140": "2026H", "INF141": "2027V", "INF142": "2027V",
+      "INF143A": "2027V", "INF161": "2026H", "INF170": "2026H", "INF207": "2027V",
+      "INF210": "2027V", "INF214": "2026H", "INF218": "2027V", "INF219": "2027V",
+      "INF220": "2026H", "INF221": "2027V", "INF222": "2027V", "INF223": "2027V",
+      "INF224": "2027V", "INF225": "2026H", "INF226": "2026H", "INF227": "2027V",
+      "INF234": "2026H", "INF235": "2026H", "INF236": "2027V", "INF237": "2027V",
+      "INF240A": "2026H", "INF241": "2027V", "INF242": "2026H", "INF243": "2027V"
+    }
+  },
+  {
+    "connector": "agh-sylabus-html",
+    "academicYear": "2026-27",
+    "erasmusCode": "PL KRAKOW02",
+    "maxNewFetchesPerRun": 30,
+    "recheckAfterDays": 30,
+    "retryFailed": true,
+    "retryUnavailable": false,
+    "courses": {
+      "UBPOJOS.A100000.03170.26": "4d1d3af5-31eb-45b5-9b3e-a979bdb8bd2c",
+      "UBPOJOS.A100000.03175.26": "2805bb68-defd-4ef4-bd48-3970f2a2c721",
+      "UBPOJOS.A100000.03177.26": "278d24fb-1ccf-4ef4-a50c-af030c1516fb",
+      "UBPOJOS.A100000.04256.26": "1447bcd5-032a-4a49-90f4-6a0c53849557",
+      "UBPOJOS.A100000.04789.26": "ba918946-0d8e-4457-b208-ebfa6302ba8c",
+      "UBPOJOS.A100000.04819.26": "0d12783c-dc2d-46d0-aaf4-424241b47112",
+      "UBPOJOS.A100000.04869.26": "e8efa4de-aa5e-496e-8910-3896147feb31",
+      "UBPOJOS.A100000.05813.26": "4c3c0095-4e8a-4875-8708-835886879f2b",
+      "UBPOJOS.A100000.05910.26": "c7e33e4a-9c1b-4bc0-81f3-2805331a3729",
+      "UBPOJOS.A100000.06500.26": "34ff0f58-e1c1-4063-831f-ed20c8a6fa00",
+      "UBPOJOS.A100000.06833.26": "c2244141-3c3c-46ee-928f-d6b80836a12c",
+      "UBPOJOS.A100000.07163.26": "5cb2abbc-2c1b-46d1-886d-de01d6338edc",
+      "UBPOJOS.A100000.08968.26": "d8b53b06-52d5-4160-b949-ee03bec7b106",
+      "UBPOJOS.A100000.12643.26": "736c5d18-ebe2-456d-9323-fde1d73d7cd7",
+      "UBPOJOS.A100000.13970.26": "b8eb8be9-7009-4d24-a5d5-1fd6bea57d2b",
+      "UBPOJOS.A100000.14698.26": "fe1b25f0-ae44-48e3-9831-8b6349b0171b",
+      "UBPOJOS.A100000.16504.26": "4a8c71ec-b526-471a-9a8b-c5da593e2d21",
+      "UBPOJOS.A100000.17126.26": "e8341caa-1fe0-4a69-a9da-17fdf017f0e0",
+      "UBPOJOS.A100000.17133.26": "0ca5c234-9bfe-4d64-a19c-8f14b3079767",
+      "UBPOJOS.A100000.18719.26": "990de10a-b9b7-4a4a-b230-a91b5ea5a1f2",
+      "UBPOJOS.A100000.18724.26": "678f1686-e6a2-4748-9dd4-14c135e6517a",
+      "UBPOJOS.A100000.19080.26": "ea618f8b-6806-47cd-9942-b0953a1a0587",
+      "UBPOJOS.A100000.19086.26": "0573e95f-dad8-4e47-aa51-c22cf5c9dbb2",
+      "UBPOJOS.A100000.19843.26": "bdfe697c-58c5-4448-acf2-d41ec42968bd",
+      "UBPOJOS.A200000.03175.26": "97fd93a6-8cc3-44f1-83f5-a1c6118652a0",
+      "UBPOJOS.A200000.04261.26": "c81fbb93-930f-4203-9052-d74cb05f8d8b",
+      "UBPOJOS.A200000.04281.26": "734d3423-3c40-4f6d-a57a-a81e231df62f",
+      "UBPOJOS.A200000.04820.26": "1f2da804-ccd3-487d-a9c1-d7630867c092",
+      "UBPOJOS.A200000.05079.26": "92e164f4-98c9-4146-9ae3-a2fd561f82fa",
+      "UBPOJOS.A200000.05088.26": "0e4ac252-7263-48d2-9ddb-459f1b11f40d",
+      "UBPOJOS.A200000.06511.26": "be783af8-0ee5-4311-9b5b-f61ccb253914",
+      "UBPOJOS.A200000.06571.26": "6856f89b-6c8b-4187-a840-d554b22c4555",
+      "UBPOJOS.A200000.07042.26": "d9c143aa-8fcd-4ae8-9864-b7d1df049a0e",
+      "UBPOJOS.A200000.07196.26": "a64b2fc9-5aa1-4c13-a8c8-0d7cd90eac6a",
+      "UBPOJOS.A200000.08866.26": "808e0738-4c59-4f8c-9fb7-967f8673e164",
+      "UBPOJOS.A200000.13372.26": "e2668b69-8068-4b8d-bf16-f7f2236fe600",
+      "UBPOJOS.A200000.13905.26": "6990081c-d79d-453f-a34d-c5ddf1a09613",
+      "UBPOJOS.A200000.15057.26": "20bc5205-9f08-4fe6-9670-ce7d6b929e09",
+      "UBPOJOS.A200000.15971.26": "b3d1601e-858c-4b54-a8c4-c94d933e901c",
+      "UBPOJOS.A200000.15973.26": "1cf71652-b6df-49d5-b644-cdcf130d5a79",
+      "UBPOJOS.A200000.17119.26": "d8a9dade-62ed-483e-a508-aada6abbb9ae",
+      "UBPOJOS.A200000.17130.26": "817ae326-7805-4d2b-a871-09261d526096",
+      "UBPOJOS.A200000.17131.26": "851090c1-74f3-4f19-9a41-3f2d447fa2f8",
+      "UBPOJOS.A200000.18723.26": "ddd9b340-6dd7-442e-bcbc-e6302a8b2d34",
+      "UBPOJOS.A200000.18726.26": "24645012-99a4-42bd-9e6b-52408c0c54a7",
+      "UBPOJOS.A200000.19083.26": "9ef9470d-a8b2-41ea-8e82-1bcab9a93284",
+      "UBPOJOS.A200000.19084.26": "45104684-0fd0-4f70-aa04-b0f00e8df56f",
+      "UBPOJOS.A200000.19085.26": "45c7a09a-7d19-413a-ab25-96111690b05e",
+      "UBPOJOS.A200000.19845.26": "c5c159b7-a00c-4762-ab16-eb3d56c9d39b",
+      "UBPOJOS.A200000.20185.26": "7805b708-77d0-41bc-a10a-1b5ccd41d3c0",
+      "UBPOJOS.A200040.05817.26": "1a8216eb-97c3-4c97-ae43-3a11f10f709f",
+      "UBPOJOS.A300000.04272.26": "c1d212de-329b-421a-8caf-0dcf17e4bd67",
+      "UBPOJOS.A300000.04288.26": "b9029168-fb57-486d-af87-3cf8c9f4d1c6",
+      "UBPOJOS.A300000.04406.26": "81941e02-0249-4a84-a182-9ee51f25d638",
+      "UBPOJOS.A300000.05093.26": "6d37c5e2-9c06-4c8a-9e28-781733411fb0",
+      "UBPOJOS.A300000.12714.26": "26a51d8c-4d03-49dc-9499-e31e14b8811f",
+      "UBPOJOS.A300000.15589.26": "2c376edd-a457-4cdb-a925-eb1aa221f45a",
+      "UBPOJOS.A300000.17118.26": "a61fdb8f-f49a-432b-bf9c-9206fc91a2f5",
+      "UBPOJOS.A300000.17120.26": "1d9ba182-fe42-46d6-9dea-3f92aeaff0c2"
+    }
+  }
+]
+```
+
+**Después de cada ejecución, en Log Analytics:**
+
+- `sources.destination_batch.sync_planned`: la primera noche, `enqueuedFetch` es 20 en Bergen y 30 en AGH, y `deferredByLimit` es 20 y 29. La segunda, `deferredByLimit` es 0.
+- `sources.destination_batch.verified`: tras la segunda noche, `captured` es 40 y 59, `totalPiiLeaks` es 0 e `inReviewQueue` coincide con las capturas sin decidir. `extractionInvalid` y `absent` deberían ser 0. El detalle por código está en `sources.destination_batch.guide`.
+- `worker finished` antes de 1.800 s. En `/equipo/revision`, coteja una muestra con el original antes de publicar.
+
+Para desactivar un destino, quita su objeto. Las capturas y sus revisiones se conservan.
+
 ### Ejecución manual puntual en `ea-pruebas-worker` (sin abrir el cortafuegos)
 
 La imagen desplegada `ghcr.io/erasmust/plataforma-worker:<sha>` incluye `dist/uam-pilot-batch.js` y ya recibe por secreto `DATABASE_URL` (`ea_app`), `FILES_DRIVER=azure` y `AZURE_STORAGE_CONNECTION_STRING` (contenedor privado `files`). Una persona autorizada sobre el grupo de recursos `ea-pruebas` puede lanzar una ejecución del lote reutilizando exactamente esa identidad y la duración configurada (`replicaTimeout: 1800 s`, frente a ~4–6 min para 40 guías a 5 s):
