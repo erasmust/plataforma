@@ -506,9 +506,14 @@ function nodesOf(input: CreditBalanceInput, read: SubjectReader) {
     hasRepresentableCredits(e) &&
     e.creditsSystem.trim() === rule.system;
   const languages = languagesOf(blocks, (key) => away.get(key));
+  const { mobilityPeriod: mobility } = input;
+  /** Known to be taught when the student is at home. */
+  const isAtHome = ({ periodNormalized: period }: AnalysisEditionInput) =>
+    (mobility === "S1" && period === "S2") ||
+    (mobility === "S2" && period === "S1");
   const free = {
     origin: [...own.values()]
-      .filter((e) => isFree("origin", e))
+      .filter((e) => isFree("origin", e) && !isAtHome(e))
       .map((e) => nodeOf("origin", toItem(e))),
     destination: applyGuideRules(input)
       .candidates.filter(
@@ -906,6 +911,7 @@ function doubtsOf(
       | "sale_tuya"
       | "no_elegida"
       | "pierde_evaluacion"
+      | "periodo_desconocido"
       | "anual"
       | "comun_en_parte",
     items: readonly SemesterCourse[],
@@ -958,11 +964,16 @@ function doubtsOf(
   for (const load of minimum)
     if (load.verdict !== "cumple")
       doubts.push({ code: "minimo", load, before });
-  if (input.mobilityPeriod.startsWith("S"))
+  if (input.mobilityPeriod.startsWith("S")) {
+    named(
+      "periodo_desconocido",
+      own.filter((c) => c.period === "desconocido"),
+    );
     named(
       "anual",
       own.filter((c) => c.period === "anual"),
     );
+  }
   const added = new Set(
     changes.flatMap((c) => c.in.destination.map((d) => d.key)),
   );

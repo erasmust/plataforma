@@ -562,6 +562,42 @@ describe("combinations that bring the totals closer", () => {
     expect(found).toContainEqual(["cambiar o2>o3"]);
   });
 
+  it("an own course of the other semester is not offered", () => {
+    const proposed = (
+      mobilityPeriod: "S1" | "S2" | "anual",
+      period: Guide["period"],
+    ) =>
+      propose(
+        semester(
+          {
+            o1: { about: ["graphs"] },
+            o2: { credits: "4", about: ["graphs"], period },
+          },
+          { d1: { credits: "10", about: ["graphs"], period: "desconocido" } },
+          [[["o1"], ["d1"]]],
+          { mobilityPeriod },
+        ),
+      );
+    expect(proposed("S1", "S2")).toEqual([]);
+    expect(proposed("S2", "S1")).toEqual([]);
+    for (const [when, period] of [
+      ["S1", "S1"],
+      ["S2", "S2"],
+      ["anual", "S2"],
+    ] as const) {
+      const [only] = proposed(when, period);
+      expect(names(only)).toEqual(["anadir o2"]);
+      expect(codes(only)).not.toContain("periodo_desconocido");
+    }
+    // Nobody knows when it is taught: it is offered, and said.
+    const [unknown] = proposed("S1", "desconocido");
+    expect(names(unknown)).toEqual(["anadir o2"]);
+    expect(unknown?.doubts).toContainEqual({
+      code: "periodo_desconocido",
+      courses: ["Unidad o2"],
+    });
+  });
+
   it("never takes out a lot of the student's to win a little", () => {
     const pairs = { o1: "graphs", o2: "networks", o3: "ethics" } as const;
     const input = semester(
