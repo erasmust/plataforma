@@ -649,6 +649,10 @@ export function Fraud({ today }: { today: string }) {
         {t("fraudLead")}
       </p>
       <FactList facts={arrivalData.common.fraud} today={today} />
+      {/* It may be linked, and not copied. */}
+      <Outside href="https://www.incibe.es/ciudadania/estafas-alquileres">
+        {t("fraudMore")}
+      </Outside>
     </div>
   );
 }

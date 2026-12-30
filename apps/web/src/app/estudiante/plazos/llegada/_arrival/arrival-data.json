@@ -128,13 +128,13 @@
       "checkedAt": "2026-12-29",
       "reviewBy": "2027-06-30"
     },
-    "incibe": {
-      "url": "https://www.incibe.es/ciudadania/estafas-alquileres",
-      "publisher": "INCIBE",
-      "title": "Estafas en alquileres",
-      "scope": "Alquileres anunciados en internet",
-      "checkedAt": "2026-12-29",
-      "reviewBy": "2027-12-31"
+    "housing-checklist": {
+      "url": "https://education.ec.europa.eu/news/housing-checklist-tips-and-tenant-rights-when-studying-in-europe",
+      "publisher": "Comisión Europea",
+      "title": "Housing checklist: tips and tenant rights when studying in Europe",
+      "scope": "Estudiantes que se van a otro país",
+      "checkedAt": "2026-12-30",
+      "reviewBy": "2027-08-31"
     },
     "agh-calendar": {
       "url": "https://www.agh.edu.pl/en/students/academic-year-schedule",
@@ -304,34 +304,14 @@
     ],
     "fraud": [
       {
-        "text": "El precio está muy por debajo de lo normal en esa ciudad.",
-        "quote": "Sé precavido ante alquileres a precios muy bajos. Si te interesa una ubicación concreta, haz una comparativa con el resto de alquileres de la zona.",
-        "source": "incibe"
+        "text": "Te piden dinero antes de firmar el contrato o de haber hablado directamente con quien alquila.",
+        "quote": "never send money until you’ve signed a rental contract and had direct exchanges with the property owner or agent",
+        "source": "housing-checklist"
       },
       {
-        "text": "Quien alquila dice que vive fuera y que no puede enseñarte el piso.",
-        "quote": "No te fíes de propietarios que residen en el extranjero y por algún motivo no pueden enseñarte el piso en persona.",
-        "source": "incibe"
-      },
-      {
-        "text": "Las fotos llevan marcas de agua o aparecen en otros anuncios.",
-        "quote": "Sospecha si detectas que las fotos de la vivienda son copiadas de otra web (contienen marcas de agua) o si son las mismas que las vistas en otros anuncios.",
-        "source": "incibe"
-      },
-      {
-        "text": "Te proponen que un intermediario entregue las llaves o el contrato.",
-        "quote": "Desconfía si te sugieren hacer uso de intermediarios para la entrega de las llaves o el contrato.",
-        "source": "incibe"
-      },
-      {
-        "text": "Te meten prisa para pagar.",
-        "quote": "Las prisas deben ponerte en alerta.",
-        "source": "incibe"
-      },
-      {
-        "text": "Te piden el dinero por MoneyGram o Western Union. No sigas.",
-        "quote": "Si te solicitan pagos a través de servicios de envío de dinero de forma anónima como MoneyGram o Western Union, no continúes con el proceso.",
-        "source": "incibe"
+        "text": "No te dejan ver la vivienda antes de firmar.",
+        "quote": "always view the property before signing a contract",
+        "source": "housing-checklist"
       }
     ]
   },

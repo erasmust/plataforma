@@ -2302,6 +2302,7 @@
     "goPortal": "Buscar en {name}",
     "fraud": "Señales de estafa",
     "fraudLead": "Que un anuncio no tenga ninguna no significa que sea de fiar.",
+    "fraudMore": "Cómo reconocer una estafa, en la web de INCIBE",
     "paperwork": "Trámites",
     "paperworkLead": "Dependen de tu nacionalidad y de cuánto te quedes.",
     "dueLine": "Con nacionalidad de la UE, regístrate en {count} {unit, select, days {{count, plural, one {día} other {días}}} other {{count, plural, one {mes} other {meses}}}}.",
