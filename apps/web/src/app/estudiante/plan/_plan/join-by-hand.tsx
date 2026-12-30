@@ -45,9 +45,8 @@ export function JoinByHand({
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs for each course
   useEffect(() => {
-    return request.listen(() => {
+    return request.listen(originKey, () => {
       setOpen(true);
       setAsked((n) => n + 1);
     });

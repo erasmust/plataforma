@@ -5,40 +5,48 @@ describe("request to join by hand", () => {
   it("opens the panel that is already on screen, once", () => {
     const request = createJoinRequest();
     const open = vi.fn();
-    request.listen(open);
-    request.ask(true);
+    const stop = request.listen("a", open);
+    request.ask("a");
     expect(open).toHaveBeenCalledTimes(1);
-
-    const next = vi.fn();
-    request.listen(next);
-    expect(next).not.toHaveBeenCalled();
+    stop();
+    const again = vi.fn();
+    request.listen("a", again);
+    expect(again).not.toHaveBeenCalled();
   });
 
   it("waits for a panel that has not loaded yet", () => {
     const request = createJoinRequest();
-    request.ask(true);
+    request.ask("a");
     const open = vi.fn();
-    request.listen(open);
+    request.listen("a", open);
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves the panel of another course closed until the new one arrives", () => {
+  it("is not answered by the panel of another course that loads in between", () => {
     const request = createJoinRequest();
-    const other = vi.fn();
-    const stop = request.listen(other);
-    request.ask(false);
-    expect(other).not.toHaveBeenCalled();
-    stop();
+    request.ask("b");
+    const before = vi.fn();
+    request.listen("a", before)();
+    expect(before).not.toHaveBeenCalled();
     const open = vi.fn();
-    request.listen(open);
+    request.listen("b", open);
     expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps only the last request", () => {
+    const request = createJoinRequest();
+    request.ask("a");
+    request.ask("b");
+    const first = vi.fn();
+    request.listen("a", first);
+    expect(first).not.toHaveBeenCalled();
   });
 
   it("does not call a panel that is gone", () => {
     const request = createJoinRequest();
     const gone = vi.fn();
-    request.listen(gone)();
-    request.ask(true);
+    request.listen("a", gone)();
+    request.ask("a");
     expect(gone).not.toHaveBeenCalled();
   });
 });

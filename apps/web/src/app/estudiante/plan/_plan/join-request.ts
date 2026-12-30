@@ -1,27 +1,28 @@
 /**
  * A press on the port of a course opens «Unir con otra», which is another
- * component. The request waits if the panel is not on screen yet: after a
- * reload, a quick press arrives before the panel has loaded.
+ * component. The request names its course and waits for that panel: after a
+ * reload, a quick press arrives before the panel has loaded, and the panel of
+ * the course that was open before may load in between.
  */
 export function createJoinRequest() {
-  let pending = false;
-  const listeners = new Set<() => void>();
-  const answer = () => {
-    if (!pending || listeners.size === 0) return;
-    pending = false;
-    for (const open of listeners) open();
+  let pending: string | null = null;
+  const panels = new Map<string, () => void>();
+  const answer = (course: string) => {
+    const open = panels.get(course);
+    if (!open || pending !== course) return;
+    pending = null;
+    open();
   };
   return {
-    /** `selected`: the panel on screen, if any, is the one of this course. */
-    ask(selected: boolean) {
-      pending = true;
-      if (selected) answer();
+    ask(course: string) {
+      pending = course;
+      answer(course);
     },
-    listen(open: () => void) {
-      listeners.add(open);
-      answer();
+    listen(course: string, open: () => void) {
+      panels.set(course, open);
+      answer(course);
       return () => {
-        listeners.delete(open);
+        if (panels.get(course) === open) panels.delete(course);
       };
     },
   };
