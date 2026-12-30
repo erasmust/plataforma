@@ -1563,7 +1563,7 @@
     "group": "{key, select, saved {Tus destinos guardados} offered {Con oferta publicada para tu titulación} other {Otras universidades}}",
     "noCountry": "{name} (no consta su país)",
     "sameCountry": "{name} (en tu país, sin oferta conocida)",
-    "sameCountryNote": "{names} {count, plural, one {está} other {están}} en tu mismo país, y no nos consta ninguna oferta para tu titulación que lleve allí. Puedes ver qué asignaturas encajarían, pero antes pregunta en tu universidad si puedes ir.",
+    "sameCountryNote": "{names} {count, plural, one {está} other {están}} en tu mismo país, y no nos consta ninguna oferta vigente para tu curso y tu titulación que lleve allí. Puedes ver qué asignaturas encajarían, pero antes pregunta en tu universidad si puedes ir.",
     "leftOut": "{some, select, yes {De las universidades de {country} solo salen las que tienen oferta para tu titulación o ya has elegido tú: aquí preparas una estancia en otro país.} other {No salen las universidades de {country}: aquí preparas una estancia en otro país.}}",
     "originUnknown": "No consta el país de tu universidad, así que puede haber alguna de tu mismo país."
   },

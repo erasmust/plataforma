@@ -160,7 +160,9 @@ test("offers to analyse only universities of another country, the saved ones fir
   await page.reload(SOON);
   await expect(offered(home)).toHaveText(/en tu país, sin oferta conocida/);
   await expect(
-    page.getByText("no nos consta ninguna oferta para tu titulación"),
+    page.getByText(
+      "no nos consta ninguna oferta vigente para tu curso y tu titulación",
+    ),
   ).toBeVisible();
   await accessible(page);
 
