@@ -483,7 +483,7 @@
       "id": "es-beca-general-residencia",
       "question": "grant_amount",
       "text": {
-        "es": "2.700 € por curso con matrícula completa, sin pasar de lo que te cueste el alojamiento. Con 48 a 59 créditos, 350 € como máximo; con menos de 48, nada. Hay excepciones si tu universidad limita los créditos, estás acabando la carrera o tienes una discapacidad reconocida."
+        "es": "2.700 € por curso con matrícula completa, sin pasar de lo que te cueste el alojamiento. Con 48 a 59 créditos, 350 € como máximo; con menos de 48, nada, salvo excepciones."
       },
       "value": {
         "min": 2700,
@@ -502,7 +502,7 @@
         "es": "¿Y la ligada a la residencia?"
       },
       "notes": {
-        "es": "Artículos 23 y 28. Si tu universidad limita los créditos y te matriculas de todos, puedes cobrarla entera, o la mitad si son de un solo semestre. Si te quedan menos créditos para acabar que el mínimo, no te lo exigen, una sola vez."
+        "es": "Artículos 23 y 28. Excepciones: tu universidad limita los créditos y te matriculas de todos (la cobras entera, o la mitad si son de un semestre), te quedan menos para acabar que el mínimo (una sola vez) o tienes una discapacidad reconocida."
       },
       "evidence": [
         {
@@ -674,7 +674,7 @@
       "id": "es-beca-general-variable",
       "question": "grant_amount",
       "text": {
-        "es": "Al menos 60 €; depende de la renta y la nota. Con menos de 60 créditos, solo ese mínimo. Hay excepciones si tu universidad limita los créditos, estás acabando la carrera o tienes una discapacidad reconocida."
+        "es": "Depende de la renta y la nota, con un mínimo de 60 €. Si superas el umbral 2 de renta, no la cobras. Con menos de 60 créditos, o si solo haces el TFG o el TFM, cobras únicamente el mínimo."
       },
       "value": {
         "min": 60,
@@ -693,7 +693,7 @@
         "es": "¿Y la cuantía variable?"
       },
       "notes": {
-        "es": "Artículos 23 y 28. Si tu universidad limita los créditos y te matriculas de todos, puedes cobrarla entera; si son de un solo semestre, la mitad, aunque el mínimo no se reduce. Si te quedan menos créditos para acabar que el mínimo, no te lo exigen, una sola vez."
+        "es": "Artículos 10, 23 y 28. Los 60 créditos tienen excepciones: tu universidad los limita y te matriculas de todos (si son de un semestre, la mitad, salvo el mínimo), te quedan menos para acabar (una sola vez) o tienes una discapacidad reconocida."
       },
       "evidence": [
         {
@@ -753,6 +753,15 @@
         {
           "kind": "quote",
           "quote": "podrán reducir la carga lectiva necesaria para cumplir el requisito de matriculación",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "quienes únicamente realicen el trabajo de fin de grado o máster, o titulaciones de planes a extinguir sin docencia presencial recibirán la cuantía variable mínima. 3. Para la concesión de la cuantía variable, la renta del solicitante no podrá superar el umbral 2 de renta familiar establecido en esta Resolución.",
           "lang": "es",
           "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
           "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",

@@ -1105,7 +1105,7 @@
       "id": "uam-pago-1",
       "question": "grant_payment",
       "text": {
-        "es": "La ayuda de viaje entera y el 70 % de la mensual, cuando la UAM recibe tu certificado de llegada firmado. Si llega después del 15 de octubre (primer semestre o curso) o del 15 de marzo (segundo), cobras todo al final y pierdes la ayuda de la Comunidad de Madrid."
+        "es": "La ayuda de viaje entera y el 70 % de la mensual, cuando la UAM recibe tu certificado de llegada firmado. Si lo envías tarde, cobras todo al final y pierdes la ayuda de la Comunidad de Madrid."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -1117,7 +1117,7 @@
         "es": "¿Cuánto llega en el primer pago?"
       },
       "notes": {
-        "es": "Página 19 del PDF."
+        "es": "Página 19 del PDF. En 2026/27 el límite es el 15 de octubre (primer semestre o curso completo) o el 15 de marzo (segundo semestre)."
       },
       "evidence": [
         {
@@ -1779,7 +1779,7 @@
       "id": "uam-cm-pago",
       "question": "grant_payment",
       "text": {
-        "es": "Al comienzo de la estancia, cuando la UAM tenga los fondos y tu certificado de llegada: hasta el 15/10/2026 (primer semestre o curso) o el 15/03/2027 (segundo). Si no lo envías, renuncias a la ayuda. Al volver justificas la estancia con otro certificado; si no, te la reclaman."
+        "es": "Al comienzo de la estancia, cuando la UAM tenga los fondos y tu certificado de llegada. Si lo envías tarde, la pierdes. Si al volver no entregas el certificado de estancia, la UAM te la reclama."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -1791,7 +1791,7 @@
         "es": "¿Cuándo se cobra?"
       },
       "notes": {
-        "es": "Página 2 del PDF. La convocatoria no da una fecha."
+        "es": "Páginas 2 y 3 del PDF. El certificado de llegada se envía hasta el 15/10/2026 (primer semestre o curso completo) o el 15/03/2027 (segundo semestre). La convocatoria no da fecha de pago."
       },
       "evidence": [
         {

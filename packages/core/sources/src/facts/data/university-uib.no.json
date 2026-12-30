@@ -40,7 +40,7 @@
       "id": "no-tramite-2",
       "question": "registration",
       "text": {
-        "es": "Tienes tres meses desde que llegas para registrarte: primero por internet en UDI y después en la cita que te dará la UiB en la oficina SUA. No la pidas por tu cuenta."
+        "es": "Tienes tres meses desde que llegas para registrarte: primero por internet en UDI y después en la cita que te dará la UiB en la oficina SUA. No la pidas por tu cuenta. Si se acerca el tercer mes sin cita, escribe a la UiB."
       },
       "freshness": "undated",
       "audience": "eu",
@@ -627,7 +627,7 @@
       "id": "bergen-pasos-6",
       "question": "official_residence",
       "text": {
-        "es": "No lo firmes si la UiB ya te ha rechazado o si vas a buscar piso por tu cuenta: una vez firmado, buscar otro sitio no sirve para anular sin pagar y puedes deber el alquiler de todo el periodo."
+        "es": "No lo firmes si la UiB ya te ha rechazado o si vas a buscar piso por tu cuenta. Sammen da 14 días desde la firma para desistir gratis. Después, encontrar otro sitio no te libra: puedes deber el alquiler de todo el periodo."
       },
       "freshness": "current",
       "audience": "any",
@@ -635,7 +635,7 @@
         "es": "Pasos"
       },
       "notes": {
-        "es": "Según la fuente: todos los años (la página no nombra curso; actualizada el 08/07/2026)."
+        "es": "Los 14 días los publica Sammen; la página de la UiB no los menciona. Pide a Sammen que te lo confirme por escrito."
       },
       "evidence": [
         {
@@ -653,6 +653,15 @@
           "lang": "en",
           "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
           "title": "Student housing for international students | UiB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "You have a right of withdrawal for 14 days from the date of signing. This means you can cancel your contract free of charge and without any reason within 14 days after signing it.",
+          "lang": "en",
+          "url": "https://sammen.no/en/hjelp-og-dialog/ofte-stilte-sporsmal",
+          "title": "Sammen",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
