@@ -205,7 +205,22 @@ describe("the level a guide asks for", () => {
     [
       ["English C1"],
       ["B1 en inglés, nativo en español"],
-      "En inglés C1; tu perfil no dice qué nivel tienes",
+      "En inglés C1; tu perfil dice B1",
+    ],
+    [
+      ["English C1"],
+      ["Inglés B2, Francés A1"],
+      "En inglés C1; tu perfil dice B2",
+    ],
+    [
+      ["English B2"],
+      ["Inglés A2 y Español nativo"],
+      "En inglés B2; tu perfil dice A2",
+    ],
+    [
+      ["English B2"],
+      ["Inglés, Francés C1"],
+      "En inglés B2; tu perfil no dice qué nivel tienes",
     ],
     [["B2 English"], ["Inglés B1"], "En inglés B2; tu perfil dice B1"],
     [["English B2/C1"], ["Inglés B2"], "En inglés B2/C1; tu perfil dice B2"],
@@ -222,6 +237,7 @@ describe("the level a guide asks for", () => {
     [["English B2"], ["Inglés B2"], "En inglés B2"],
     [["English B2"], ["Inglés A2", "Inglés C1"], "En inglés B2"],
     [["English C1"], ["Inglés nativo"], "En inglés C1"],
+    [["English B2"], ["Inglés B2, Francés A1"], "En inglés B2"],
     [["English"], ["Inglés A1"], "En inglés"],
     [
       ["English C1", "Norwegian"],
@@ -240,6 +256,32 @@ describe("the level a guide asks for", () => {
     expect(
       read(["English", "Spanish"], ["Español"], "Spanish. English B2"),
     ).toEqual(["encaja", "En inglés B2, español: hablas al menos uno"]);
+  });
+
+  it.each([
+    "English. B2 recommended",
+    "English\nLevel: B2",
+    "Language of instruction: English; minimum B2",
+    "Minimum level: B2",
+    "English, group C1. Level B2",
+    "English, group C1 and level B2",
+  ])("does not drop the level of «%s»", (quote) => {
+    expect(read(["English"], ["Inglés B1"], quote)).toEqual([
+      "no_consta",
+      "En inglés B2; tu perfil dice B1",
+    ]);
+  });
+
+  it.each([
+    "English, group C1",
+    "Taught in English. Group C1",
+    "English, groups B2 and C1",
+    "Inglés, aula C1",
+  ])("does not read a level in «%s»", (quote) => {
+    expect(read(["English"], ["Inglés B1"], quote)).toEqual([
+      "encaja",
+      "En inglés",
+    ]);
   });
 
   it("does not hide another language behind its level", () => {
