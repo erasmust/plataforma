@@ -1,12 +1,12 @@
 import type { FactBase } from "./model.ts";
-import { scopeChain } from "./sheet.ts";
+import { scopeChain, scopeOfSite } from "./sheet.ts";
 
 /**
  * Two researches came with their own shape: prices by city (`ciudades`) and
  * student housing (`destinos`). Both become files of the common format, one
- * per scope, and go through the same check as any other. Neither says which
- * university it speaks of in a way we can follow, so whoever imports them does
- * it: `{ bergen: "university:uib.no" }`.
+ * per scope, and go through the same check as any other. Their names are not
+ * ours: when one is not a city of places.json, whoever imports says who it is,
+ * `{ agh: "university:agh.edu.pl" }`.
  */
 type Raw = Record<string, unknown>;
 const isRaw = (value: unknown): value is Raw =>
@@ -32,20 +32,33 @@ class Files {
     this.as = as;
   }
 
-  at(key: string, kind: string) {
+  /** Where to put an item of `key`; null when it could be of several. */
+  at(key: string, kind: string, url?: unknown) {
     let chain = this.chains.get(key);
     if (!chain) {
-      chain = scopeChain(this.base, this.as[key] ?? null);
+      chain = scopeChain(this.base, this.as[key] ?? `city:${key}`);
       if (!chain.length)
         throw new ImportFormatError(
-          `Di de quién habla «${key}»: --as ${key}=university:<dominio>, ya en places.json`,
+          `Di de quién habla «${key}»: --as ${key}=<ámbito de places.json>`,
         );
       this.chains.set(key, chain);
     }
-    const scope = chain.find((id) => id.startsWith(`${kind}:`)) ?? "";
+    const scope =
+      chain.find((id) => id.startsWith(`${kind}:`)) ??
+      (kind === "university" ? this.universityOf(chain, text(url)) : null);
+    if (!scope) return null;
     const file = this.files.get(scope) ?? { datos: [], huecos: [] };
     this.files.set(scope, file);
     return file;
+  }
+
+  /**
+   * Only the one whose own page says it. That a city has a single one here is
+   * no proof: the price may be of another that nobody has added yet.
+   */
+  private universityOf(chain: string[], url: string): string | null {
+    const own = scopeOfSite(this.base, "university", url);
+    return own && this.base.places[own]?.parent === chain.at(-1) ? own : null;
   }
 
   all(): Raw[] {
@@ -122,7 +135,15 @@ function readCosts(cities: Raw[], files: Files): Raw[] {
         continue;
       }
       const place = text(item.lugar);
-      files.at(key, kind).datos.push({
+      const file = files.at(key, kind, item.url);
+      if (!file) {
+        left.push({
+          id,
+          motivo: "no se sabe de qué universidad de la ciudad es",
+        });
+        continue;
+      }
+      file.datos.push({
         id,
         tema: "coste",
         pregunta: target.clave,
@@ -155,7 +176,10 @@ function readCosts(cities: Raw[], files: Files): Raw[] {
     for (const gap of listOf(city.falta)) {
       const target = COST_ITEMS[text(gap.partida)];
       if (!target) continue;
-      files.at(key, COST_SCOPES[text(gap.ambito)] ?? "city").huecos.push({
+      (
+        files.at(key, COST_SCOPES[text(gap.ambito)] ?? "city") ??
+        files.at(key, "city")
+      )?.huecos.push({
         tema: "coste",
         clave: target.clave,
         pregunta: target.sobre ?? text(gap.partida),
@@ -214,6 +238,10 @@ function readHousing(input: Raw, files: Files): void {
     const { residencia, ...rest } = destination;
     const parts = { ...(isRaw(residencia) ? residencia : {}), ...rest };
     const file = files.at(key, "university");
+    if (!file)
+      throw new ImportFormatError(
+        `Di de qué universidad habla «${key}»: --as ${key}=university:<dominio>`,
+      );
     for (const [part, { clave, sobre }] of Object.entries(HOUSING_PARTS))
       for (const [i, item] of listOf(parts[part]).entries()) {
         const semester = text(item.semestre).toLowerCase();

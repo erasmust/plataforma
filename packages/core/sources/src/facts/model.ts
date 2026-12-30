@@ -189,6 +189,8 @@ export const placeSchema = z.strictObject({
   name: localized(100),
   /** The next wider scope. Absent only in `eu` and in the home countries. */
   parent: scopeId.optional(),
+  /** Other hosts of the same university, when its own is not the only one. */
+  sites: z.array(z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/)).optional(),
 });
 
 export type Fact = z.infer<typeof factSchema>;

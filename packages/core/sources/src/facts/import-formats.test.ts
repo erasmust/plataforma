@@ -4,7 +4,6 @@ import { importResearch } from "./import.ts";
 import { researchFiles } from "./import-formats.ts";
 import type { FactBase } from "./model.ts";
 
-const as = { alfa: "university:uni.test" };
 const page = {
   url: "https://www.uni.test/rooms",
   titulo: "Rooms",
@@ -26,7 +25,7 @@ const cost = (patch: Record<string, unknown>) => ({
   ...patch,
 });
 
-function load(input: unknown) {
+function load(input: unknown, as: Record<string, string> = {}) {
   const { files, left } = researchFiles(input, base({}), as);
   let stored: FactBase = base({});
   const refused = [];
@@ -92,35 +91,52 @@ describe("the research of prices", () => {
 
   it("asks who it speaks of instead of guessing it", () => {
     expect(() =>
-      load({ ciudades: [{ id: "beta", partidas: [cost({})] }] }),
-    ).toThrow("--as beta=");
+      load({ ciudades: [{ id: "gamma", partidas: [cost({})] }] }),
+    ).toThrow("--as gamma=");
+    // Its page is of a university of Alfa, not of Beta.
+    const residence = cost({ partida: "residencia", ambito: "universidad" });
+    const { all, left } = load({
+      ciudades: [
+        { id: "beta", partidas: [residence] },
+        {
+          id: "alfa",
+          partidas: [residence, { ...residence, url: "https://other.test/" }],
+        },
+      ],
+    });
+    expect(left).toHaveLength(2);
+    expect(left[0]?.motivo).toContain("de qué universidad");
+    expect(all.map(({ scope }) => scope)).toEqual(["university:uni.test"]);
   });
 });
 
 describe("the research of housing", () => {
   it("keeps every quote of a page, the semester and the gaps", () => {
-    const { all, left, refused, stored } = load({
-      consultado: "2027-01-02",
-      destinos: {
-        alfa: {
-          residencia: {
-            fianza: null,
-            plazos: [
-              {
-                valor: "Otoño: del 1 de abril al 15 de mayo.",
-                cita: "Autumn semester: 1 April - 15 May",
-                mas_citas: ["The deadline is final for all of you"],
-                curso: "no indica curso",
-                semestre: "otoño 2027",
-                ...page,
-              },
-            ],
+    const { all, left, refused, stored } = load(
+      {
+        consultado: "2027-01-02",
+        destinos: {
+          alfa: {
+            residencia: {
+              fianza: null,
+              plazos: [
+                {
+                  valor: "Otoño: del 1 de abril al 15 de mayo.",
+                  cita: "Autumn semester: 1 April - 15 May",
+                  mas_citas: ["The deadline is final for all of you"],
+                  curso: "no indica curso",
+                  semestre: "otoño 2027",
+                  ...page,
+                },
+              ],
+            },
           },
         },
+        portales: [{ id: "portal" }],
+        sin_comprobar: { alfa: ["Si hay fianza."] },
       },
-      portales: [{ id: "portal" }],
-      sin_comprobar: { alfa: ["Si hay fianza."] },
-    });
+      { alfa: "university:uni.test" },
+    );
     expect(refused).toEqual([]);
     expect(all).toHaveLength(1);
     expect(all[0]).toMatchObject({

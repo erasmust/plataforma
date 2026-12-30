@@ -121,7 +121,7 @@ function hostOf(website: string | null | undefined): string | null {
 }
 
 /** `university:unibo.it` for «https://www.unibo.it/en», the longest that fits. */
-function scopeOfSite(
+export function scopeOfSite(
   base: FactBase,
   kind: "university" | "origin",
   website: string | null | undefined,
@@ -132,6 +132,12 @@ function scopeOfSite(
   for (let i = 0; i < labels.length - 1; i++) {
     const scope = `${kind}:${labels.slice(i).join(".")}`;
     if (Object.hasOwn(base.places, scope)) return scope;
+    const known = Object.keys(base.places).find(
+      (id) =>
+        scopeKind(id) === kind &&
+        base.places[id]?.sites?.includes(labels.slice(i).join(".")),
+    );
+    if (known) return known;
   }
   return null;
 }

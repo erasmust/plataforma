@@ -65,6 +65,14 @@ describe("inheritance", () => {
     expect(result.places.at(-1)?.scope).toBe("country:XA");
   });
 
+  it("knows a university by any of its hosts", () => {
+    const own = base({});
+    const place = own.places["university:uni.test"];
+    if (place) place.sites = ["alfa-uni.test"];
+    const website = "https://www.alfa-uni.test";
+    expect(sheet(own, { destination: { website } }).places).toHaveLength(4);
+  });
+
   it("does not take a host that only ends alike", () => {
     const result = sheet(facts, { destination: { website: "notuni.test" } });
     expect(result.places).toEqual([]);

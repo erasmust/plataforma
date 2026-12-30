@@ -16,7 +16,7 @@ import {
 
 const HELP = `Fichas de destino. Guion completo en CONTRIBUTING.md.
   pnpm facts:import <archivo.json...> [--write]   comprueba, y con --write guarda
-      --as bergen=university:uib.no               de quién habla una investigación sin ámbito
+      --as agh=university:agh.edu.pl             de quién habla una investigación sin ámbito
   pnpm facts:check [--scope city:bolonia] [--json] abre las fuentes y busca las citas
       --renew                                     pone fecha de hoy a las que siguen igual
   pnpm facts:coverage [--course 2027-28] [--json]  qué hay, qué falta y qué caduca
