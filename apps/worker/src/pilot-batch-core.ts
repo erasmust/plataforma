@@ -367,7 +367,7 @@ export type PilotBatchDependencies = {
 };
 
 export type PilotBatchConnectorSpec = {
-  policyId: "FU-01" | "FU-02";
+  policyId: "FU-01" | "FU-02" | "FU-05" | "FU-07";
   connectorId: ConnectorId;
   sourceKind: SourceKind;
   extractorVersion: string;
@@ -1741,6 +1741,8 @@ export async function enqueueBatchGuides(input: {
     allowPrivateAddresses: boolean;
     recoverAttemptId?: string;
     maxNewFetchesPerRun?: number;
+    /** Downloads still queued from an earlier run use up the limit too. */
+    limitIncludesQueued?: boolean;
     recheck?: GuideRecheck;
     signal?: AbortSignal;
     jobPriority?: number;
@@ -1979,7 +1981,7 @@ export async function enqueueBatchGuides(input: {
       },
       { priority: input.options.jobPriority },
     );
-    if (queued.enqueued) {
+    if (queued.enqueued || input.options.limitIncludesQueued) {
       newFetchBudgetUsed += 1;
     }
     const hadPriorAttempt = state.attemptCount > 0 || state.captureCount > 0;

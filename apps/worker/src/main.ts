@@ -14,11 +14,8 @@ import {
   buildValueIndicatorsJobPayload,
   mobilityValueIndicatorsReportJob,
 } from "@ea/mobility";
-import {
-  sourcePurgeOriginalsJob,
-  UAM_CONNECTOR_ID,
-  UAM_EPS_OFFER_CONNECTOR_ID,
-} from "@ea/sources";
+import { sourcePurgeOriginalsJob } from "@ea/sources";
+import { drainWithDestinationLimit } from "./destination-drain.ts";
 import { createHandlers } from "./handlers.ts";
 import { log } from "./log.ts";
 import { parseWorkerArgs } from "./options.ts";
@@ -28,6 +25,7 @@ import { createShutdownHandler } from "./shutdown.ts";
 import {
   parseSourceSyncTargets,
   type SyncedSourceTarget,
+  sourceTargetLogScope,
   syncConfiguredSourceTargets,
   verifyConfiguredSourceTargets,
 } from "./source-sync.ts";
@@ -94,12 +92,17 @@ const logJobDone: DrainOptions["onJobDone"] = (event) =>
     error: event.error ?? null,
   });
 
-async function drainOnce(): Promise<void> {
+/** `destinationsUntil` limits the time of the destination guides in the queue. */
+async function drainOnce(destinationsUntil?: number): Promise<void> {
   await analysesCheck.close();
-  const result = await drain(jobHandlers, {
-    signal: stopping.signal,
-    onJobDone: logJobDone,
-  });
+  const options = { signal: stopping.signal, onJobDone: logJobDone };
+  const result =
+    destinationsUntil === undefined
+      ? await drain(jobHandlers, options)
+      : await drainWithDestinationLimit(jobHandlers, {
+          ...options,
+          latestAt: destinationsUntil,
+        });
   log("info", "queues drained", result);
 }
 
@@ -158,43 +161,27 @@ async function run(): Promise<void> {
           syncedSourceTargets.push(...synced);
         } catch (error) {
           reporter?.capture(error);
-          const failureEvent =
-            target.connector === UAM_CONNECTOR_ID
-              ? "sources.uam_batch.sync_failed"
-              : target.connector === UAM_EPS_OFFER_CONNECTOR_ID
-                ? "sources.uam_offer.sync_failed"
-                : "sources.urjc_batch.sync_failed";
-          log("error", failureEvent, {
-            connector: target.connector,
-            ...(target.connector === UAM_EPS_OFFER_CONNECTOR_ID
-              ? { sheetName: target.sheetName }
-              : { planCode: target.planCode }),
-            academicYear: target.academicYear,
+          const { prefix, fields } = sourceTargetLogScope(target);
+          log("error", `${prefix}.sync_failed`, {
+            ...fields,
             error: error instanceof Error ? error.name : "unknown",
           });
         }
       }
     }
 
-    await drainOnce();
+    // Also without destination targets: one that was withdrawn, or a list that
+    // cannot be read, may have left downloads in the queue.
+    await drainOnce(startedAt + RETRY_CUTOFF_MS);
 
     for (const item of syncedSourceTargets) {
       try {
         await verifyConfiguredSourceTargets([item], { log });
       } catch (error) {
         reporter?.capture(error);
-        const failureEvent =
-          item.target.connector === UAM_CONNECTOR_ID
-            ? "sources.uam_batch.verify_failed"
-            : item.target.connector === UAM_EPS_OFFER_CONNECTOR_ID
-              ? "sources.uam_offer.verify_failed"
-              : "sources.urjc_batch.verify_failed";
-        log("error", failureEvent, {
-          connector: item.target.connector,
-          ...(item.target.connector === UAM_EPS_OFFER_CONNECTOR_ID
-            ? { sheetName: item.target.sheetName }
-            : { planCode: item.target.planCode }),
-          academicYear: item.target.academicYear,
+        const { prefix, fields } = sourceTargetLogScope(item.target);
+        log("error", `${prefix}.verify_failed`, {
+          ...fields,
           error: error instanceof Error ? error.name : "unknown",
         });
       }

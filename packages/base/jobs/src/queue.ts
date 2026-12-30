@@ -311,6 +311,23 @@ export async function nextRetryAt(
   );
 }
 
+/** Jobs of a queue that have not started, or that wait for a retry. */
+export async function waitingJobs(
+  job: JobDefinition<JobPayload>,
+): Promise<{ priority: number; due: boolean }[]> {
+  const instance = await getBoss();
+  await ensureQueue(instance, job);
+  const found = await Promise.all(
+    (["created", "retry"] as const).map((state) =>
+      instance.findJobs(job.name, { where: { state } }),
+    ),
+  );
+  return found.flat().map(({ priority, startAfter }) => ({
+    priority,
+    due: startAfter <= new Date(),
+  }));
+}
+
 export type JobInfo = {
   id: string;
   status: JobStatus;
@@ -343,6 +360,8 @@ export type DrainOptions = {
   maxJobs?: number;
   /** Restricts a scoped drain to jobs enqueued with this exact priority. */
   priority?: number;
+  /** Leaves the jobs with a lower priority in the queue. */
+  minPriority?: number;
   /** Lets a shutdown stop the loop between jobs. */
   signal?: AbortSignal;
   /** A synchronous throw rejects drain without changing the recorded outcome. */
@@ -365,7 +384,13 @@ export async function drain(
   handlers: readonly JobHandler[],
   options: DrainOptions = {},
 ): Promise<DrainResult> {
-  const { maxJobs = 1000, priority, signal, onJobDone } = options;
+  const {
+    maxJobs = 1000,
+    priority,
+    minPriority = priority,
+    signal,
+    onJobDone,
+  } = options;
   const instance = await getBoss();
   for (const handler of handlers) await ensureQueue(instance, handler.job);
 
@@ -377,7 +402,7 @@ export async function drain(
       if (signal?.aborted) return result;
       const [fetched] = await instance.fetch<JobPayload>(handler.job.name, {
         batchSize: 1,
-        minPriority: priority,
+        minPriority,
         maxPriority: priority,
       });
       if (!fetched) continue;
