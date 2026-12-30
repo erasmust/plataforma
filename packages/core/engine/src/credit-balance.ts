@@ -236,6 +236,9 @@ const roomFor = (own: bigint, away: bigint, among: number) =>
 const roomOf = (o: SemesterCourse, d: SemesterCourse, among: number) =>
   roomFor(hasUnits([o]), hasUnits([d]), among);
 
+/** What it took, which does not depend on how busy the machine is. */
+export type BalanceWork = { steps: number; combinations: number };
+
 /**
  * Up to three combinations of up to three changes, the best first. A change
  * that a combination could do without is never in it. Empty when the totals
@@ -244,6 +247,7 @@ const roomOf = (o: SemesterCourse, d: SemesterCourse, among: number) =>
 export function balanceProposals(
   input: CreditBalanceInput,
   read: SubjectReader,
+  work: BalanceWork = { steps: 0, combinations: 0 },
 ): BalanceProposal[] {
   const { balance: rule } = input;
   const now = semesterTotals(input.blocks, rule);
@@ -254,10 +258,13 @@ export function balanceProposals(
   const before = minimumLoad(input, now.load);
   const falls = belowMinimum(input, before);
 
-  const found = combinationsOf(poolOf(stepsOf(input, read), start), {
+  const steps = stepsOf(input, read);
+  work.steps += steps.length;
+  const found = combinationsOf(poolOf(steps, start), {
     start,
     own,
     maximum,
+    work,
   })
     .map(({ steps, left }) => {
       const difference = absolute(left);
@@ -355,7 +362,12 @@ type Combination = { steps: readonly Step[]; left: bigint };
  */
 function combinationsOf(
   pool: readonly Step[],
-  { start, own, maximum }: { start: bigint; own: bigint; maximum: bigint },
+  {
+    start,
+    own,
+    maximum,
+    work,
+  }: { start: bigint; own: bigint; maximum: bigint; work: BalanceWork },
 ): Combination[] {
   const inside: Combination[] = [];
   // Leaving out half a semester to win three credits is not balancing it.
@@ -367,6 +379,7 @@ function combinationsOf(
     left: bigint,
     parts: readonly bigint[],
   ) => {
+    work.combinations++;
     const difference = absolute(left);
     if (
       difference >= absolute(start) ||

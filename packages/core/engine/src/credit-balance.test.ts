@@ -11,6 +11,7 @@ import {
 import {
   type BalanceChange,
   type BalanceProposal,
+  type BalanceWork,
   balanceProposals,
   type CreditBalanceInput,
   MAX_PROPOSALS,
@@ -951,7 +952,7 @@ describe("generated semesters", { timeout: 20_000 }, () => {
   });
 });
 
-it("40 own courses and 1.000 guides take less than 300 ms", () => {
+it("the work grows with the guides, and what is combined does not", () => {
   const r = random(7);
   const names = Object.values(glossary).map((n) =>
     [Object.values(n)[0] ?? ""].flat().join(""),
@@ -965,29 +966,49 @@ it("40 own courses and 1.000 guides take less than 300 ms", () => {
       contents: Array.from({ length: 25 }, () => r.of(names)).join(". "),
     }));
   const originEditions = list("o", 40, ["6"]);
-  const destinationEditions = list("d", 1000, sizes);
-  const large = destinationEditions.filter((e) => e.creditsValue === "10");
-  const input: CreditBalanceInput = {
-    ...empty,
-    originEditions,
-    destinationEditions,
-    chosen: new Set(["o0", "o1", "o2", "o3", "o4"]),
-    blocks: originEditions.slice(0, 3).map((o, i) => ({
-      id: `b${i}`,
-      origin: [item(o)],
-      destination: large.slice(i, i + 1).map(item),
-      evaluated: false,
-    })),
+  const guides = list("d", 1000, sizes);
+  const large = guides.filter((e) => e.creditsValue === "10").slice(0, 3);
+  // Counted, not timed: the clock says how busy the machine is.
+  const workWith = (destinationEditions: AnalysisEditionInput[]) => {
+    const input: CreditBalanceInput = {
+      ...empty,
+      originEditions,
+      destinationEditions,
+      chosen: new Set(["o0", "o1", "o2", "o3", "o4"]),
+      blocks: originEditions.slice(0, 3).map((o, i) => ({
+        id: `b${i}`,
+        origin: [item(o)],
+        destination: large.slice(i, i + 1).map(item),
+        evaluated: false,
+      })),
+    };
+    let looked = 0;
+    // Every comparison of two guides asks here for what was read of them.
+    class Reads extends Map {
+      override get(key: unknown) {
+        looked++;
+        return super.get(key);
+      }
+    }
+    const read = subjectReader(destinationEditions, new Reads());
+    looked = 0;
+    const work: BalanceWork = { steps: 0, combinations: 0 };
+    expect(balanceProposals(input, read, work)).toHaveLength(MAX_PROPOSALS);
+    return { looked, ...work };
   };
-  // The texts are read apart, in parts, and stay in memory.
-  const read = subjectReader(input.destinationEditions);
-  const times = Array.from({ length: 5 }, () => {
-    const from = performance.now();
-    expect(balanceProposals(input, read)).toHaveLength(MAX_PROPOSALS);
-    return performance.now() - from;
-  });
-  // The best of five: what it takes, not how busy the machine is.
-  expect(Math.min(...times)).toBeLessThan(300);
+  const half = workWith(guides.slice(0, 500));
+  const whole = workWith(guides);
+  // Twice the guides, about twice the pairs. Looking at every one would ask
+  // 80.000 times.
+  expect(whole.looked).toBeLessThan(12_000);
+  expect(whole.looked / half.looked).toBeGreaterThan(1.5);
+  expect(whole.looked / half.looked).toBeLessThan(2.5);
+  expect(whole.steps).toBeLessThan(5000);
+  expect(whole.steps / half.steps).toBeLessThan(2.5);
+  // One, two or three of the 60 that are combined, whatever the catalogue.
+  expect(whole.combinations).toBeLessThanOrEqual(60 + 1770 + 34_220);
+  expect(whole.combinations / half.combinations).toBeLessThan(1.25);
+  // Only against a loop that does not end.
 }, 20_000);
 
 it("reading a catalogue by subject finds the same as pair by pair", () => {
