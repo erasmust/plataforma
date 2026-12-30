@@ -222,15 +222,16 @@ async function NextStep({
     : {};
   // It can name a destination: long names take more lines, never a cut.
   return (
-    <div className="relative mt-4 rounded-[8px] bg-soft p-3.5 transition-colors hover:bg-tint">
+    <div className="relative mt-4 flex flex-col rounded-[8px] bg-soft p-3.5 transition-colors hover:bg-tint @max-[600px]/home:mt-3 @max-[600px]/home:p-3">
       <p className="text-xs font-semibold text-accent-text">{t("label")}</p>
       <h2 className="mt-0.5 text-body leading-[1.45] font-semibold wrap-break-word text-foreground">
         {t(`${view.rule}Title`, view.values)}
       </h2>
-      <p className="mt-1 text-sm text-pretty text-muted-foreground">
+      {/* After the button on phones: whole, without pushing it off the screen. */}
+      <p className="mt-1 text-sm text-pretty text-muted-foreground @max-[600px]/home:order-last @max-[600px]/home:mt-2.5">
         {t(`${view.rule}Body`, view.values)}
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2 @max-[600px]/home:mt-2">
         <Button
           asChild
           className={`h-auto max-w-full py-1.5 text-center whitespace-normal wrap-anywhere after:absolute after:inset-0 after:rounded-[8px] ${BUTTON}`}
@@ -282,7 +283,7 @@ export async function HomeHero({ home }: { home: StudentHome }) {
       className={`flex flex-col overflow-hidden ${CARD}`}
     >
       <div className="grid min-h-[264px] @max-[600px]/home:min-h-0 @min-[600px]/home:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] @min-[1000px]/home:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="min-w-0 self-center px-7 py-[26px] @max-[1000px]/home:px-5 @max-[600px]/home:px-[18px] @max-[600px]/home:py-5">
+        <div className="min-w-0 self-center px-7 py-[26px] @max-[1000px]/home:px-5 @max-[600px]/home:px-[18px] @max-[600px]/home:py-4">
           {home.focusReason ? (
             <p className="mb-1.5 text-xs font-semibold text-accent-text">
               {t(`focus_${home.focusReason}`)}
