@@ -1,16 +1,20 @@
+import { covers } from "./scope";
 import type { Explanation, Intent, Outside, Place, Task } from "./types";
 
 /**
  * What a question is about, by rules. Each rule reads the question in plain
  * words (`language.ts`) and without the names of courses and destinations. The
- * intent with most weight wins; below `ENOUGH` nobody does. A rule that is
- * wrong is worse than one that is missing: «no te he entendido» is honest.
+ * intent with most weight wins; below `ENOUGH` nobody does. They only find the
+ * subject: `scope.ts` says whether its answer covers what is asked of it. A
+ * rule that is wrong is worse than one that is missing.
  */
 
 export type Clues = {
   course: boolean;
   /** How many of the student's destinations it names. */
   destinations: number;
+  /** It carries a name that is nobody's: the answer says it on its own. */
+  named?: boolean;
 };
 
 type Rule = [pattern: RegExp, weight: number];
@@ -22,6 +26,7 @@ const RULES: Record<
   readonly Rule[]
 > = {
   next: [
+    [/^no entiendo( nada)?$/, 8],
     [
       /\bque (me )?(necesito|hace falta|hay que hacer)( hacer| saber)? para (ir|irme|irse|salir|hacer)( un| el)?( de| al| fuera)?( erasmus| intercambio| movilidad)?$/,
       6,
@@ -220,6 +225,11 @@ const RULES: Record<
     [/\bque (le )?(pregunto|digo|consulto|comento) (a|al)\b/, 2],
   ],
   rules: [
+    // What the student has chosen says nothing of what has to be taken.
+    [
+      /\bcuantos creditos (me )?(tengo que|hay que|debo|deberia|puedo|se pueden?|necesito|dejan|permiten)\b/,
+      7,
+    ],
     [/\b(norma|normas|normativa|normativas|reglamento|regla|reglas)\b/, 3.5],
     [/\b(requisito|requisitos)\b/, 2.5],
     [
@@ -259,6 +269,10 @@ const RULES: Record<
     [/\b(ha terminado|termino|acabo|acabado|sigue|esta) (de )?analiz/, 3],
   ],
   sources: [
+    [
+      /\b(que (mira|comprueba|compara|tiene en cuenta)|como (se hace|haceis|funciona)) (el|un|los) analisis\b/,
+      8,
+    ],
     [
       /\bcomo (se |lo )?(calcul\w+|sac\w+|obt\w+|gener\w+|elabor\w+|funciona\w*|haces|haceis|hacen)( \w+)? (recomendaci\w+|equivalencias?|encajes?|candidatas?)\b/,
       7,
@@ -306,7 +320,7 @@ const RULES: Record<
     [/\bpuedes ayudar\w*$/, 4],
     [/\b(guardas|guardais|privad\w+|privacidad|mis datos|quien (lee|ve))\b/, 3],
     [
-      /\bque (hace|ofrece|es) (esta |la |esto|erasmust)(plataforma|web|pagina|app)?/,
+      /\bque (hace|ofrece|es) ((esta |la )(plataforma|web|pagina|app)|esto|erasmust?)$/,
       4,
     ],
     [/\bque no (puedes|sabes)\b/, 4],
@@ -348,7 +362,7 @@ const OUTSIDE_RULES: Record<Outside, RegExp> = {
   housing:
     /\b(piso|pisos|alojamiento|residencia|residencias|alquiler|alquilar|habitacion|habitaciones|vivir|compartir piso|donde duermo|casa)\b/,
   papers:
-    /\b(visado|visa|pasaporte|dni|nie|seguro medico|tarjeta sanitaria|seguro de|sanidad|medico|vacunas?|permiso de residencia|certificado de estancia|vuelo|vuelos|billete|billetes|avion|tren)\b/,
+    /\b(visado|visa|pasaporte|dni|nie|seguro medico|tarjeta sanitaria|seguro de (viaje|salud|accidentes)|sanidad|medico|vacunas?|permiso de residencia|certificado de estancia|vuelo|vuelos|billete|billetes|avion|tren)\b/,
   language:
     /\b(b1|b2|c1|c2|toefl|ielts|cambridge|certificado de idioma|nivel de (idioma|ingles|italiano|frances|aleman|portugues|polaco)|curso de idiomas?|examen de (idioma|ingles)|traduce|traducir|nivel de idioma)\b/,
   grades:
@@ -372,6 +386,14 @@ const GONE =
 const ASKS_WHICH = /^(que|cuales) (asignaturas|materias)\b|\bpor que\b/;
 const A_COURSE = /\b(asignaturas?|materias?|curso)\b/;
 
+const AGREEMENT =
+  /\b(learning|agreement|acuerdo( de (estudios|aprendizaje)| academico)?)\b/;
+const SIGNS = /\b(firm\w+|aprueban?|aprobar(lo)?|autoriz\w+|visto bueno)\b/;
+const CHANGES = /\b(cambi(ar|arlo|o|os|arla|arlas)|modific\w+)\b/;
+/** Already at the destination, or on the way. */
+const AWAY =
+  /\b(una vez|cuando (llegue|este|empiece)|durante|estancia|estando|alli|alla|a mitad)\b/;
+
 /**
  * What is asked about a word or a situation, not about the student's data:
  * «¿qué es un ECTS?» is not «¿cuántos ECTS llevo?».
@@ -384,6 +406,24 @@ function explanationIn(text: string, clues: Clues): Explanation | undefined {
   )
     return "cancelled";
   if (clues.course) return undefined;
+  const agreement = AGREEMENT.test(text);
+  if (
+    CHANGES.test(text) &&
+    (agreement || (A_COURSE.test(text) && AWAY.test(text)))
+  )
+    return "agreementChanges";
+  if (
+    (agreement && SIGNS.test(text) && !/\bmi\b/.test(text)) ||
+    /^quien(es)? (lo |tiene que |tienen que )?firman?r?$/.test(text)
+  )
+    return "agreementSigns";
+  if (
+    clues.destinations === 0 &&
+    /\bcuantos creditos (son|tiene|hay en|lleva|vale)( por)?( un| el| cada)? (curso|ano)\b/.test(
+      text,
+    )
+  )
+    return "yearCredits";
   if (
     /\b(cambi(a|an|e|en|ara|aran|aron)|actualiz(a|an|en|aran)|modific(a|an|en|aran))\b.*\b(guias?|temarios?)\b/.test(
       text,
@@ -393,12 +433,17 @@ function explanationIn(text: string, clues: Clues): Explanation | undefined {
   if (/\bcuanto (tiempo )?(tard\w+|dura)\b.*\banali[sz]/.test(text))
     return "analysisTime";
   if (
+    clues.destinations === 0 &&
     /\b(que|cuales) (destinos|universidades|ciudades|paises|sitios) (puedo|podria|hay|existen|tengo disponibles)\b(?!.*\b(mejor|mas|guardad\w+)\b)/.test(
       text,
     )
   )
     return "destinations";
-  if (/^(a )?cuantas horas (son|es|tiene|vale)n? (\w+ )?creditos?$/.test(text))
+  if (
+    /^((a )?cuantas horas (son|es|tiene|vale)n? (\w+ )?creditos?|(que|cuanto) vale un creditos?)$/.test(
+      text,
+    )
+  )
     return "credits";
   if (!WHAT_IS.test(text)) return undefined;
   if (/\bsin candidat[oa]s?$/.test(text)) return "uncovered";
@@ -489,6 +534,8 @@ export type Understood = {
   /** Of the winner and the next one, to know how sure it is. */
   score: number;
   margin: number;
+  /** Subjects it names, for when there is no answer to what it asks of them. */
+  near: Intent[];
 };
 
 export const placeIn = (text: string): Place | undefined =>
@@ -504,11 +551,11 @@ export function classify(text: string, clues: Clues): Understood {
   // «Bolonia, ¿qué tal?» is no greeting.
   const named = clues.course || clues.destinations > 0;
   if (GREETING.test(text) && !(named && /\bque tal\b/.test(text)))
-    return { intent: "greeting", score: 5, margin: 5 };
+    return { intent: "greeting", score: 5, margin: 5, near: [] };
 
   const explanation = explanationIn(text, clues);
-  if (explanation)
-    return { intent: "explain", explanation, score: 9, margin: 9 };
+  if (explanation && covers({ explain: explanation }, text, clues))
+    return { intent: "explain", explanation, score: 9, margin: 9, near: [] };
 
   const scores = new Map<Intent, number>();
   const add = (intent: Intent, weight: number) =>
@@ -568,9 +615,20 @@ export function classify(text: string, clues: Clues): Understood {
 
   const task = taskIn(text);
   const ranked = [...scores.entries()].sort((a, b) => b[1] - a[1]);
-  const [best, second] = ranked;
-  if (!best || best[1] < ENOUGH)
-    return { intent: "unknown", score: 0, margin: 0 };
+  const near = ranked.map(([intent]) => intent);
+  // The subject is not the question: whoever cannot answer it stands aside,
+  // and what the platform has no data of is said before anything else.
+  const able = ranked.filter(
+    ([intent, weight]) =>
+      weight >= ENOUGH && covers(intent, text, clues) && intent !== "outside",
+  );
+  const [first] = ranked;
+  const best =
+    outside && first?.[0] !== able[0]?.[0]
+      ? (["outside", scores.get("outside") ?? 0] as const)
+      : able[0];
+  if (!best) return { intent: "unknown", score: 0, margin: 0, near };
+  const second = ranked.find(([intent]) => intent !== best[0]);
   return {
     intent: best[0],
     ...(best[0] === "where" && place ? { place } : {}),
@@ -578,5 +636,6 @@ export function classify(text: string, clues: Clues): Understood {
     ...(best[0] === "outside" && outside ? { outside } : {}),
     score: best[1],
     margin: best[1] - (second?.[1] ?? 0),
+    near,
   };
 }

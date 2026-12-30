@@ -33,7 +33,7 @@ import {
 import { explain } from "./explain";
 import { guideOfStep } from "./guides";
 import { say } from "./say";
-import { afterwards, ask, askWhy } from "./suggestions";
+import { afterwards, ask, askWhy, closeTo } from "./suggestions";
 import type {
   About,
   Answer,
@@ -85,6 +85,10 @@ export type Topic = {
   outside?: Outside;
   task?: Task;
   explanation?: Explanation;
+  /** What an «unknown» question was close to. */
+  near?: readonly Intent[];
+  /** Courses in the proposal with an earlier guide, which do not count. */
+  outdated?: readonly string[];
 };
 
 /**
@@ -327,7 +331,26 @@ function cellsOf(home: StudentHome, destinationId: string) {
   });
 }
 
-function proposal(home: StudentHome, destination: HomeDestination): Written {
+/** Why a course that is in the proposal is still to be joined. */
+function joinedBefore(home: StudentHome, outdated: readonly string[] = []) {
+  const titles = (home.origin?.courses ?? [])
+    .filter((c) => outdated.includes(c.courseId))
+    .map((c) => c.title);
+  return titles.length > 0
+    ? [
+        t("proposalOldGuide", {
+          courses: formatCourseList(titles),
+          count: titles.length,
+        }),
+      ]
+    : [];
+}
+
+function proposal(
+  home: StudentHome,
+  destination: HomeDestination,
+  outdated?: readonly string[],
+): Written {
   const { institutionId, name } = destination;
   const base = {
     intent: "proposal" as const,
@@ -361,6 +384,7 @@ function proposal(home: StudentHome, destination: HomeDestination): Written {
             inside: total - left.length,
             total,
           }),
+      ...joinedBefore(home, outdated),
       draft.hasUnversionedChanges || !last
         ? t("proposalUnsaved", { version: last?.versionNumber ?? 0 })
         : t("proposalSaved", {
@@ -904,6 +928,7 @@ function missing(
   home: StudentHome,
   destination: HomeDestination,
   origin: NonNullable<StudentHome["origin"]>,
+  outdated?: readonly string[],
 ): Written {
   const { institutionId, name } = destination;
   const inside = new Set(home.proposal?.courseIds);
@@ -932,6 +957,7 @@ function missing(
               total: amount(origin.creditsTotal, system ?? ""),
             })
           : t("missingCourses", { destination: name, count: left.length }),
+      ...joinedBefore(home, outdated),
       t("missingScope"),
       ...(left.length > 0 ? [t("missingRows")] : []),
     ],
@@ -1385,17 +1411,17 @@ async function write(
     case "unknown":
       return plainly({
         intent,
-        text: [t("unknown")],
-        choices: afterwards(home, ["next", "proposal", "abilities"], 3),
+        text: [t(topic.near?.length ? "unknownNear" : "unknown")],
+        choices: closeTo(home, topic.near ?? []),
       });
   }
   if (!destination) return plainly(lacks.destinations(intent));
   switch (intent) {
     case "proposal":
-      return proposal(home, destination);
+      return proposal(home, destination, topic.outdated);
     case "missing":
       return home.origin
-        ? missing(home, destination, home.origin)
+        ? missing(home, destination, home.origin, topic.outdated)
         : plainly(lacks.courses(intent));
     case "why":
       return why(home, destination, courseId);

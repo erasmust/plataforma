@@ -9,6 +9,7 @@ import { EXPLORER_PATH } from "../comparar/_explorer/paths";
 import { loadOwnGuides, loadRules } from "../fuentes/_sources/load";
 import { loadAgenda } from "../plazos/load-agenda";
 import { answerFor, nextTitle, type Sources } from "./answers";
+import { withDraftToday } from "./draft-today";
 import type { Names } from "./entities";
 import { guideFor } from "./guides";
 import { type IntentModel, intentModel } from "./model";
@@ -19,6 +20,7 @@ import {
   type Ask,
   type ErasmoReply,
   type ErasmoRequest,
+  EXPLANATIONS,
   GUIDES,
   type Hello,
   INTENTS,
@@ -45,6 +47,7 @@ const askInput = z.strictObject({
   otherId: id.optional(),
   place: z.enum(PLACES).optional(),
   change: z.enum(["course", "destination"]).optional(),
+  explanation: z.enum(EXPLANATIONS).optional(),
 });
 const erasmoInput = z
   .strictObject({
@@ -439,6 +442,9 @@ async function aboutTheirs(
   };
 }
 
+/** They count what the draft covers. */
+const PROPOSAL: ReadonlySet<Intent> = new Set(["proposal", "missing"]);
+
 async function answer(question: Question, asked: Asked): Promise<Answer> {
   const { actor, now, home, here, last } = asked;
   const { courses, destinations } = question;
@@ -490,7 +496,7 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
   const focusedAlready =
     (destinationId === null || destinationId === home.focus.destinationId) &&
     (courseId === null || courseId === home.focus.courseId);
-  const focused = focusedAlready
+  const focusedHome = focusedAlready
     ? home
     : await getStudentHome(
         actor,
@@ -500,6 +506,9 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
         },
         now,
       );
+  const { home: focused, outdated } = PROPOSAL.has(intent)
+    ? await withDraftToday(actor, focusedHome)
+    : { home: focusedHome, outdated: [] };
   const sources: Sources = {
     explorer: () => loadExplorer(actor),
     agenda: () => loadAgenda(actor, now),
@@ -533,6 +542,8 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
       ...(question.outside ? { outside: question.outside } : {}),
       ...(question.task ? { task: question.task } : {}),
       ...(question.explanation ? { explanation: question.explanation } : {}),
+      near: question.near,
+      outdated,
     },
     sources,
   );
@@ -598,10 +609,13 @@ function greet(home: StudentHome, here: Here, path: string): Hello {
 /** A button carries the question already understood; its ids are checked. */
 function fromAsk(home: StudentHome, wanted: Ask): Question {
   const { intent, place, destinationId, courseId, otherId, change } = wanted;
+  const { explanation } = wanted;
   return {
     intent,
     ...(place ? { place } : {}),
     ...(change ? { change } : {}),
+    ...(explanation ? { explanation } : {}),
+    near: [],
     goesOn: false,
     sameCourse: false,
     courses: (home.origin?.courses ?? [])
@@ -673,7 +687,10 @@ export async function answerQuestion(
     return {
       ok: true,
       reply: guide
-        ? { kind: "guide", guide: guideFor(guide, home) }
+        ? {
+            kind: "guide",
+            guide: guideFor(guide, (await withDraftToday(actor, home)).home),
+          }
         : { kind: "hello", hello: greet(home, here, at?.path ?? "") },
     };
   }

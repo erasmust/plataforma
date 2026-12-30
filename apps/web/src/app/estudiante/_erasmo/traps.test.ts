@@ -13,6 +13,10 @@ vi.mock("../_home/get-student-home", () => ({
   getStudentHome: async (_: unknown, query = {}) =>
     buildStudentHome({ ...today(), query }),
 }));
+vi.mock("@ea/mobility", async (original) => ({
+  ...(await original<typeof import("@ea/mobility")>()),
+  listProposalDrafts: async () => ({ ok: true, drafts: today().drafts }),
+}));
 vi.mock("../comparar/_explorer/load-explorer", async () => {
   const { courseFit } = await import("../comparar/_explorer/fit");
   const { latestByDestination } = await import("../analisis/_motor/list");
@@ -100,6 +104,16 @@ type Trap = [
  * answer fails.
  */
 const TRAPS: Trap[] = [
+  // Joined with the guide of another year: neither screen counts it.
+  ...["cuantos creditos me faltan en bolonia", "que falta en mi propuesta"].map(
+    (question): Trap => [
+      "oldGuide",
+      question,
+      ["missing", "proposal"],
+      /con una guía anterior/,
+      /ya están todas|ya recoge/,
+    ],
+  ),
   // A word or a case, not the student's own list.
   [
     "base",
@@ -2078,7 +2092,9 @@ async function graded(reserved: boolean) {
     const right =
       new RegExp(q.says).test(all) &&
       !(q.never && new RegExp(q.never).test(all));
-    const open = /No te he entendido|prefiero no adivinar/.test(all);
+    const open = /No te he entendido|Eso no lo sé|prefiero no adivinar/.test(
+      all,
+    );
     if (right) count.right += 1;
     else if (open) count.unknown += 1;
     else count.wrong.push(q.text);
@@ -2094,6 +2110,58 @@ async function graded(reserved: boolean) {
     );
   return count;
 }
+
+it("offers what it does know when it cannot answer", async () => {
+  for (const question of [
+    "que pasa si no llego a los 30 creditos",
+    "quien pone los plazos",
+    "como relleno el learning agreement",
+  ]) {
+    const [answer] = await talk("base", [question]);
+    expect(answer?.intent, question).toBe("unknown");
+    expect(answer?.text[0]).toContain("Eso no lo sé");
+    const choices = answer?.choices ?? [];
+    expect(choices.length).toBeGreaterThanOrEqual(2);
+    expect(choices.length).toBeLessThanOrEqual(3);
+    // Each of them has an answer, pressed or written.
+    for (const { label, ask } of choices) {
+      const pressed = await answerQuestion(actor, { ask }, NOW);
+      const [typed] = await talk("base", [label]);
+      expect(
+        pressed.ok && pressed.reply.kind === "answer"
+          ? pressed.reply.answer.intent
+          : null,
+        label,
+      ).toBe(ask.intent);
+      expect(typed?.intent, label).toBe(ask.intent);
+    }
+  }
+});
+
+it("quotes whole sentences, and says in Spanish what a deadline is", async () => {
+  const [credits, year, agreement, signs, changes, gone] = await Promise.all(
+    [
+      "que es un credito",
+      "cuantos creditos tiene un curso",
+      "que es el learning agreement",
+      "quien firma el learning agreement",
+      "puedo cambiar el learning agreement una vez alli",
+      "si me cancelan una asignatura",
+    ].map(async (question) => (await talk("base", [question]))[0]),
+  );
+  for (const answer of [credits, year, agreement, signs, changes, gone]) {
+    expect(answer?.intent).toBe("explain");
+    expect(answer?.quotes?.length).toBeGreaterThan(0);
+    for (const { text, href } of answer?.quotes ?? []) {
+      expect(text).toMatch(/^[A-ZÁÉÍÓÚ].*\.$/);
+      expect(href).toMatch(/^https:/);
+    }
+  }
+  for (const answer of [changes, gone])
+    expect(answer?.text.join(" ")).toMatch(
+      /cinco semanas siguientes al inicio de cada semestre.*dos semanas siguientes a la petición/,
+    );
+});
 
 it("answers the questions of a real student, or says it does not know", async () => {
   const [seen, reserved] = [await graded(false), await graded(true)];

@@ -256,7 +256,31 @@ export const WORLDS = {
             analysisId: null,
             originItems: ["red", "so"].map((courseId) => ({
               courseId,
-              courseEditionId: `o-${courseId}`,
+              editionId: `o-${courseId}`,
+              title: courseId,
+            })),
+            destinationItems: [],
+          },
+        ],
+      },
+    ] as unknown as World["drafts"],
+  },
+  /** Everything is joined, one of them with the guide of another year. */
+  oldGuide: {
+    ...base,
+    drafts: [
+      {
+        id: "dr",
+        destinationInstitutionId: "bo",
+        revision: 1,
+        title: "Bolonia",
+        updatedAt: new Date("2026-12-03T10:00:00Z"),
+        blocks: [
+          {
+            analysisId: null,
+            originItems: COURSES.map(({ courseId }, i) => ({
+              courseId,
+              editionId: i === 0 ? `old-${courseId}` : `o-${courseId}`,
               title: courseId,
             })),
             destinationItems: [],

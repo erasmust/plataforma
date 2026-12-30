@@ -3,7 +3,7 @@ import { hasMissingGuides } from "../_home/missing-guides";
 import { pendingCourses } from "../_home/pending";
 import type { StudentHome } from "../_home/types";
 import { say } from "./say";
-import type { Ask, Intent, Suggestion } from "./types";
+import type { Ask, Explanation, Intent, Suggestion } from "./types";
 
 /**
  * Questions worth asking now, from the student's own situation. None is
@@ -125,4 +125,31 @@ export function screenSuggestions(
   return order
     ? afterwards(home, [...order, "next", "abilities"], 3)
     : homeSuggestions(home);
+}
+
+/** Beside a question without an answer: what is known of the same subject. */
+export function closeTo(
+  home: StudentHome,
+  near: readonly Intent[],
+): Suggestion[] {
+  const explained = (explanation: Explanation) =>
+    ask("explain", t("askExplain", { about: explanation }), { explanation });
+  const about: Partial<Record<Intent, Suggestion[]>> = {
+    proposal: [explained("agreementSigns"), explained("agreementChanges")],
+    credits: [explained("credits")],
+    missing: [explained("credits")],
+    fit: [explained("uncovered")],
+    guides: [explained("guideChanged")],
+  };
+  const of = near.flatMap((intent) => [
+    ...afterwards(home, [intent], 1),
+    ...(about[intent] ?? []),
+  ]);
+  const all = [
+    ...of,
+    ...afterwards(home, ["next", "proposal", "abilities"], 3),
+  ];
+  return all
+    .filter((s, i) => all.findIndex((x) => x.label === s.label) === i)
+    .slice(0, 3);
 }

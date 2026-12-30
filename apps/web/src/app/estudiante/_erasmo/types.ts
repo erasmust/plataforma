@@ -83,6 +83,9 @@ export type Outside = (typeof OUTSIDE)[number];
 export const EXPLANATIONS = [
   "credits",
   "agreement",
+  "agreementSigns",
+  "agreementChanges",
+  "yearCredits",
   "uncovered",
   "cancelled",
   "guideChanged",
@@ -115,6 +118,7 @@ export type Ask = Subject & {
   otherId?: string;
   /** The course or the destination was another one: ask which. */
   change?: "course" | "destination";
+  explanation?: Explanation;
 };
 
 export type ErasmoRequest = {

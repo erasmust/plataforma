@@ -272,7 +272,8 @@ export const typoLimit = (word: string) =>
   word.length >= 9 ? 2 : word.length >= 5 ? 1 : 0;
 
 export function corrected(word: string): string {
-  if (KNOWN.has(word) || LEAVE.has(word)) return word;
+  // «Respuesta» is a word of its own, not a typo of «propuesta».
+  if (KNOWN.has(word) || LEAVE.has(word) || EVERYDAY.has(word)) return word;
   const limit = typoLimit(word);
   if (limit === 0) return word;
   let best = word;
@@ -341,6 +342,8 @@ const FROM_ENGLISH: readonly (readonly [RegExp, string])[] = [
   [/\bdestinations?\b/gi, "destinos"],
   [/\bmy\b/gi, "mi"],
   [/\ban?\b/gi, "un"],
+  [/\bis\b/gi, "está"],
+  [/\bgets?\b/gi, "está"],
   [/\bthe\b/gi, "el"],
 ];
 

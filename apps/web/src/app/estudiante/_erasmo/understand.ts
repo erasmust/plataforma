@@ -1,6 +1,7 @@
 import { type Entities, entitiesIn, type Names } from "./entities";
 import { classify, type Understood } from "./intents";
 import { fromEnglish, plain, words } from "./language";
+import { covers } from "./scope";
 import type { Ask, Explanation, Intent, Outside, Place, Task } from "./types";
 
 export type Question = Omit<Entities, "rest"> & {
@@ -21,6 +22,8 @@ export type Question = Omit<Entities, "rest"> & {
   sameCourse: boolean;
   /** A button of the line that says what it is about. */
   change?: Ask["change"];
+  /** Subjects it names, for when it is «unknown». */
+  near: Intent[];
   /** How sure the rules are. */
   sure: boolean;
 };
@@ -91,6 +94,7 @@ export function understand(asked: string, names: Names, last?: Ask): Question {
       destinations.length +
       Math.min(1, maybe.destinations.length) +
       (elsewhere ? 1 : 0),
+    named: entities.stranger,
   };
   let found: Understood = classify(question, clues);
 
@@ -103,19 +107,25 @@ export function understand(asked: string, names: Names, last?: Ask): Question {
       ((last.intent === "next" || last.intent === "deadlines") &&
         !clues.course)) &&
     named &&
+    covers(last.intent, question, clues) &&
     (found.intent === "unknown" ||
       (found.intent === "fit" && found.score < 3)) &&
     (AROUND_A_NAME.test(question) ||
       (short && (FOLLOW_UP.test(plain(words(text))) || rest.length <= 2)))
   )
-    found = { intent: last.intent, score: 3, margin: 3 };
+    found = { intent: last.intent, score: 3, margin: 3, near: [] };
   // Only a name: what the platform knows best about it.
-  else if (found.intent === "unknown" && named && rest.length <= 3)
-    found = {
-      intent: clues.destinations >= 2 ? "compare" : "fit",
-      score: 2,
-      margin: 2,
-    };
+  else if (
+    found.intent === "unknown" &&
+    named &&
+    rest.length <= 3 &&
+    // «¿Qué hacer en Brno?» is about the city.
+    !/\b(hacer|hago|hay|ver|veo)\b/.test(question)
+  ) {
+    const intent = clues.destinations >= 2 ? "compare" : "fit";
+    if (covers(intent, question, clues))
+      found = { intent, score: 2, margin: 2, near: [] };
+  }
 
   // «¿Cuántos créditos tiene Bolonia?» is about Bolonia.
   const same =
@@ -134,6 +144,7 @@ export function understand(asked: string, names: Names, last?: Ask): Question {
     onlyNames: AROUND_A_NAME.test(question),
     asksForAll: ASKS_FOR_ALL.test(plain(words(text))),
     sameCourse: same,
+    near: found.near,
     also: partsOf(text, names).find((i) => i !== found.intent) ?? null,
     // «¿Bolonia o Brno?» can only be one thing; in a longer question, two
     // names alone do not say that they are to be compared.
