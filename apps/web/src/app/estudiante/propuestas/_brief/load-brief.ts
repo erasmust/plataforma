@@ -197,6 +197,9 @@ export async function loadBrief(
     editionLanguages: new Map(
       snapshot.editions.map((e) => [e.editionId, e.languages]),
     ),
+    editionCourses: new Map(
+      snapshot.editions.map((e) => [e.editionId, e.courseId]),
+    ),
     // What stays out of the proposal is for the student, not for this sheet.
     selection: [],
   });

@@ -349,6 +349,7 @@ describe("planView, what no longer holds", () => {
       asOf: "2026-12-28",
       declaredLanguages: [],
       editionLanguages: new Map(),
+      editionCourses: new Map(),
       selection: [
         { ...a, editionId: "e-a2", credits: "9" },
         ...rest.map((c) => ({ ...c, editionId: `e-${c.courseId}` })),

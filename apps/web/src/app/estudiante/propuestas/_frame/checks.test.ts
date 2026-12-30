@@ -65,6 +65,10 @@ function input(over: Partial<DraftChecksInput> = {}): DraftChecksInput {
       ["e-adp", ["Italiano"]],
       ["e-reti", ["Inglés"]],
     ]),
+    editionCourses: new Map([
+      ["e-est", "est"],
+      ["e-red", "red"],
+    ]),
     selection: [
       {
         courseId: "est",
@@ -198,9 +202,33 @@ describe("coverage of today's selection (M6-11)", () => {
       missing: [],
       changed: null,
     });
-    // An item that names neither a guide of today nor its course may be it.
+  });
+
+  // The items of the demo, and maybe old ones, only name their edition.
+  it("takes the course from the edition when the item does not name it", () => {
+    const nameless = [
+      item("est", "6", { courseId: null }),
+      item("red", "6", { courseId: null }),
+    ];
+    // «Redes I» is joined but no longer chosen: nothing to say about it.
+    expect(coverage([est, ia], nameless)).toMatchObject({
+      verdict: "no_cumple",
+      inBlocks: "6",
+      total: "12",
+      missing: [ia.title],
+      changed: null,
+    });
     expect(
-      coverage([newer], [item("est", "6", { courseId: null })]),
+      coverage([{ ...est, editionId: "new" }, ia], nameless),
+    ).toMatchObject({
+      inBlocks: "0",
+      total: "12",
+      missing: [ia.title],
+      changed: { credits: "6", titles: [est.title] },
+    });
+    // One of an edition that nobody knows may be any of them.
+    expect(
+      coverage([est], [item("zzz", "6", { courseId: null })]),
     ).toMatchObject(unknown);
   });
 

@@ -172,6 +172,7 @@ async function Proposal({
     asOf: madridDate(new Date()),
     declaredLanguages: sameOrigin ? context.languages : [],
     editionLanguages: new Map(snapshots.map((e) => [e.editionId, e.languages])),
+    editionCourses: new Map(snapshots.map((e) => [e.editionId, e.courseId])),
     selection: sameOrigin
       ? context.originCourseIds.map((courseId) => {
           const e = selection?.selected.find((x) => x.courseId === courseId);

@@ -213,5 +213,8 @@ export const realChecks = (
     editionLanguages: new Map(
       snapshot.editions.map((e) => [e.editionId, e.languages]),
     ),
+    editionCourses: new Map(
+      snapshot.editions.map((e) => [e.editionId, e.courseId]),
+    ),
     selection: [],
   });

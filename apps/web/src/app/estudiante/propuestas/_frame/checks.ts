@@ -84,6 +84,8 @@ export type DraftChecksInput = {
   declaredLanguages: readonly string[];
   /** Teaching languages of destination editions, by edition id. */
   editionLanguages: ReadonlyMap<string, readonly string[]>;
+  /** Course of each cited edition: a block item may name only the edition. */
+  editionCourses: ReadonlyMap<string, string>;
   /** Today's selection: one current edition per chosen course. */
   selection: readonly {
     courseId: string;
@@ -165,6 +167,7 @@ function currentEditions(
 function selectionCheck({
   selection,
   blocks,
+  editionCourses,
 }: DraftChecksInput): SelectionCheck {
   const unknown: SelectionCheck = {
     kind: "seleccion",
@@ -194,8 +197,9 @@ function selectionCheck({
     }
     const selected = current.byEdition.get(item.editionId);
     if (!selected) {
-      if (!item.courseId) return unknown;
-      joined.add(item.courseId);
+      const courseId = item.courseId ?? editionCourses.get(item.editionId);
+      if (!courseId) return unknown;
+      joined.add(courseId);
       continue;
     }
     if (
