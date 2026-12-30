@@ -335,6 +335,78 @@ test.describe("credits that match (M6-36)", () => {
     expect(await matches()).toEqual(after);
   });
 
+  test("opened before the page is ready, it still looks for the changes", async ({
+    page,
+  }) => {
+    await openSemester(page, EPS);
+    let release = () => {};
+    const ready = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/_next/static/**/*.js*", async (route) => {
+      await ready;
+      await route.continue();
+    });
+    await page.goto(PATH, { waitUntil: "commit" });
+    const strip = credits(page);
+    await strip.getByText(OPTIONS).click();
+    await expect(strip.locator("details[open]")).toContainText(
+      "Buscando qué puedes cambiar",
+    );
+    release();
+    await expect(
+      strip.getByRole("heading", { name: "Une Estadística con Statistics." }),
+    ).toBeVisible();
+  });
+
+  test("what arrives is announced", async ({ page }) => {
+    await openSemester(page, EPS);
+    await page.goto(PATH);
+    const strip = credits(page);
+    const live = strip.locator("[aria-live=polite]");
+    await expect(live).toHaveText("");
+    await strip.getByText(OPTIONS).click();
+    await expect(live).toHaveText(/^(Una|\d) formas? de [a-z ]+$/);
+  });
+
+  test("a search that fails is said and can be repeated, and the semester stays", async ({
+    page,
+  }) => {
+    await openSemester(page, EPS);
+    // What the server sends when it fails halfway: an error for that part.
+    let broken = 0;
+    await page.route(/cuadrar=1/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      const part = /^([0-9a-f]+):.*formas? de (?:cuadr|acerc)arlos.*$/m;
+      if (broken > 0 || !part.test(body)) return route.fulfill({ response });
+      broken++;
+      await route.fulfill({
+        response,
+        body: body.replace(part, '$1:E{"digest":"1"}'),
+      });
+    });
+    await page.goto(PATH);
+    const strip = credits(page);
+    await strip.getByText(OPTIONS).click();
+    await expect(
+      strip.getByText("No hemos podido buscarlo.").first(),
+    ).toBeVisible();
+    expect(broken).toBe(1);
+    await expect(strip.locator("[aria-live=polite]")).toHaveText(
+      "No hemos podido buscarlo.",
+    );
+    await expect(strip).toContainText("3 ECTS de diferencia");
+    await expect(
+      page.getByRole("link", { name: /Aprendizaje automático/ }).first(),
+    ).toBeVisible();
+    await strip.getByRole("button", { name: "Volver a intentarlo" }).click();
+    await expect(
+      strip.getByRole("heading", { name: "Une Estadística con Statistics." }),
+    ).toBeVisible();
+    await expect(strip.getByText("No hemos podido buscarlo.")).toHaveCount(0);
+  });
+
   test("a match of several counts whole, and can be split into the smallest ones", async ({
     page,
   }) => {
