@@ -12,6 +12,7 @@ import {
 } from "../languages";
 import type {
   Clash,
+  Compared,
   CourseFit,
   FitState,
   LanguageFit,
@@ -45,8 +46,28 @@ export type FitStudent = {
   languages: readonly string[];
   academicYear: string | null;
   /** Whose the stay is, only when the profile and the proposal differ. */
-  stayOf?: CourseFit["stayOf"];
+  compared?: Compared | null;
 };
+
+type Stay = Pick<FitStudent, "period" | "academicYear">;
+
+/**
+ * «Tu análisis» compares with the stay of the profile and «Tu semestre» with
+ * the one of the proposal: where they differ, each says which one it is.
+ */
+export function comparedWith(
+  of: Compared["of"],
+  mine: Stay,
+  other: Stay | null,
+): Compared | null {
+  if (!other) return null;
+  const period = mine.period !== other.period;
+  const year =
+    mine.academicYear && mine.academicYear !== other.academicYear
+      ? formatAcademicYear(mine.academicYear)
+      : null;
+  return period || year ? { of, period, year } : null;
+}
 
 /** What a rule of the university admits, by its quotes: none, no claim. */
 export type Admitted = Partial<Record<Clash, readonly RuleQuote[]>>;
@@ -221,7 +242,7 @@ export function courseFit(
     period,
     language,
     requirements: own.flatMap(requirementOf),
-    stayOf: student.stayOf ?? null,
+    compared: student.compared ?? null,
     otherYear:
       !student.academicYear || edition.academicYear === student.academicYear
         ? null

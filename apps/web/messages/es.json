@@ -2329,7 +2329,7 @@
     "language_sin_idiomas": "En {names}; no nos has dicho qué idiomas hablas",
     "language_sin_comparar": "En {names}; no podemos compararlo con tu perfil",
     "language_no_indica": "No consta el idioma",
-    "compared": "Comparado con tu {of, select, perfil {perfil} other {propuesta}}: {stay, select, s1 {primer semestre} s2 {segundo semestre} anual {curso completo} other {sin semestre indicado}}",
+    "compared": "Comparado con tu {of, select, perfil {perfil} other {propuesta}}: {stay, select, s1 {primer semestre} s2 {segundo semestre} anual {curso completo} igual {curso {year}} other {sin semestre indicado}}{stay, select, igual {} other {{year, select, no {} other {, curso {year}}}}}",
     "otherYear": "La guía es del curso {year}",
     "requirement_obligatorio": "Pide conocimientos previos",
     "requirement_recomendado": "Recomienda conocimientos previos",

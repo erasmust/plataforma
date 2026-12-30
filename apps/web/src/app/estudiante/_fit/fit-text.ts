@@ -63,6 +63,14 @@ export type Requirement = {
   quote: string;
 };
 
+/** Whose the stay is, and what of it the other one says in another way. */
+export type Compared = {
+  of: "perfil" | "propuesta";
+  period: boolean;
+  /** As it is read, «2026/27». */
+  year: string | null;
+};
+
 export type CourseFit = {
   /** The weakest of semester and language; requirements only inform (D49). */
   state: FitState;
@@ -70,7 +78,7 @@ export type CourseFit = {
   language: LanguageFit;
   requirements: Requirement[];
   /** With whose stay it was compared, when they are not the same. */
-  stayOf: "perfil" | "propuesta" | null;
+  compared: Compared | null;
   /** The academic year of the guide, when it is not the student's. */
   otherYear: string | null;
   href: string | null;
@@ -108,11 +116,14 @@ export function fitText(fit: CourseFit, t: Translate): string[] {
       names: language.names,
       level: language.level ?? "no",
     }),
-    ...(fit.stayOf
+    ...(fit.compared
       ? [
           t("compared", {
-            of: fit.stayOf,
-            stay: (period.stay ?? "").toLowerCase(),
+            of: fit.compared.of,
+            stay: fit.compared.period
+              ? (period.stay ?? "").toLowerCase()
+              : "igual",
+            year: fit.compared.year ?? "no",
           }),
         ]
       : []),

@@ -14,6 +14,7 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { pageAddress } from "../../../../lib/return-path";
+import { comparedWith } from "../../_fit/fit";
 import { clashes } from "../../_fit/fit-text";
 import { loadFits, loadStudentRules } from "../../_fit/load";
 import { isOutdated, stillHolds } from "../../_home/course-result";
@@ -234,7 +235,7 @@ async function AnalysisDetail({
       ? await loadFits(
           {
             ...context,
-            stayOf: draft && draft.period !== context.period ? "perfil" : null,
+            compared: comparedWith("perfil", context, draft),
           },
           rules,
           blockEditions.filter((e) => suggested.has(e.editionId)),

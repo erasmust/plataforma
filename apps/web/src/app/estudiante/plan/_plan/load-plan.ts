@@ -15,6 +15,7 @@ import {
   listDestinationInterests,
   listProposalDrafts,
 } from "@ea/mobility";
+import { comparedWith } from "../../_fit/fit";
 import { loadFits, loadStudentRules } from "../../_fit/load";
 import {
   editionsInUse,
@@ -136,9 +137,7 @@ export async function loadPlan(
     period: draft?.period ?? context.period,
     languages: context.languages,
     academicYear: draft?.academicYear ?? context.academicYear,
-    // «Tu análisis» compares with the profile: if they differ, each says so.
-    stayOf:
-      draft && draft.period !== context.period ? ("propuesta" as const) : null,
+    compared: draft && comparedWith("propuesta", draft, context),
   };
   const cited = new Set([
     ...(analysis?.blocks ?? []).flatMap((b) => b.destinationCourseEditionIds),

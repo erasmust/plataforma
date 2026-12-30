@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import messages from "../../../../messages/es.json";
 import {
+  comparedWith,
   courseFit,
   type FitEdition,
   type FitStudent,
@@ -334,17 +335,37 @@ describe("what a guide is compared with", () => {
     expect(said(guide(), [], student())).toHaveLength(2);
   });
 
+  const stay = (period: FitStudent["period"], academicYear = "2026-27") => ({
+    period,
+    academicYear,
+  });
   it.each([
-    ["perfil", "S1", "Comparado con tu perfil: primer semestre"],
-    ["propuesta", "S2", "Comparado con tu propuesta: segundo semestre"],
-    ["propuesta", "anual", "Comparado con tu propuesta: curso completo"],
-    ["perfil", "desconocido", "Comparado con tu perfil: sin semestre indicado"],
+    ["perfil", stay("S1"), stay("S2"), "primer semestre"],
+    ["propuesta", stay("S2"), stay("S1"), "segundo semestre"],
+    ["propuesta", stay("anual"), stay("S1"), "curso completo"],
+    ["perfil", stay("desconocido"), stay("S1"), "sin semestre indicado"],
+    ["perfil", stay("S1"), stay("S1", "2027-28"), "curso 2026/27"],
+    ["propuesta", stay("S1", "2027-28"), stay("S1"), "curso 2027/28"],
+    [
+      "propuesta",
+      stay("S2", "2027-28"),
+      stay("S1"),
+      "segundo semestre, curso 2027/28",
+    ],
   ] as const)(
-    "names the stay of the %s when both differ: %s",
-    (stayOf, period, text) => {
-      expect(said(guide(), [], student({ stayOf, period }))).toContain(text);
+    "names what only the %s says when both differ: %j",
+    (of, mine, other, text) => {
+      const compared = comparedWith(of, mine, other);
+      expect(said(guide(), [], student({ ...mine, compared }))).toContain(
+        `Comparado con tu ${of}: ${text}`,
+      );
     },
   );
+
+  it("does not name the stay when both are the same or there is only one", () => {
+    expect(comparedWith("perfil", stay("S1"), stay("S1"))).toBeNull();
+    expect(comparedWith("perfil", stay("S1"), null)).toBeNull();
+  });
 });
 
 describe("previous knowledge", () => {
