@@ -7,17 +7,14 @@ import { formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { normalizeSearchText } from "../../asignaturas/courses-model";
 import { itemKey } from "./join";
+import { createJoinRequest } from "./join-request";
 import { usePlan } from "./plan-actions";
 
 const SHOWN = 8;
-const OPEN_EVENT = "plan:join-by-hand";
-let openOnRender = false;
+const request = createJoinRequest();
 
 /** The port of a course opens this panel, now or after it is selected. */
-export function requestJoinByHand(selected: boolean) {
-  if (selected) window.dispatchEvent(new Event(OPEN_EVENT));
-  else openOnRender = true;
-}
+export const requestJoinByHand = request.ask;
 
 /**
  * «Unir con otra»: any course of the destination with a published guide, by
@@ -48,16 +45,11 @@ export function JoinByHand({
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs for each course
   useEffect(() => {
-    const show = () => {
-      openOnRender = false;
+    return request.listen(originKey, () => {
       setOpen(true);
       setAsked((n) => n + 1);
-    };
-    if (openOnRender) show();
-    window.addEventListener(OPEN_EVENT, show);
-    return () => window.removeEventListener(OPEN_EVENT, show);
+    });
   }, [originKey]);
   useEffect(() => {
     if (asked > 0) input.current?.focus();
