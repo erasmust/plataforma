@@ -598,6 +598,136 @@ describe("combinations that bring the totals closer", () => {
     });
   });
 
+  it("changes one course and adds another in the same match", () => {
+    const found = propose(
+      semester(
+        {
+          o1: { about: ["graphs"] },
+          o2: { about: ["graphs"] },
+          o4: { about: ["networks"] },
+        },
+        {
+          d1: { credits: "10", about: ["graphs"] },
+          d3: { credits: "12", about: ["graphs"] },
+          d4: { about: ["networks"] },
+        },
+        [
+          [["o1"], ["d1"]],
+          [["o4"], ["d4"]],
+        ],
+      ),
+    );
+    expect(found.map(names)).toEqual([["rehacer d1>o2:d3"]]);
+    expect(figures(found[0])).toEqual(["18", "18", "igual"]);
+    expect(codes(found[0])).toEqual(["sin_evaluar", "va_entera"]);
+  });
+
+  it("takes one out and changes the other in the same match", () => {
+    const found = propose(
+      semester(
+        { o1: { about: ["graphs"] } },
+        {
+          d1: { credits: "10", about: ["graphs"] },
+          d2: { credits: "10", about: ["graphs"] },
+          d3: { about: ["graphs"] },
+        },
+        [[["o1"], ["d1", "d2"]]],
+      ),
+    );
+    expect(names(found[0])).toEqual(["rehacer d1+d2>d3"]);
+    expect(figures(found[0])).toEqual(["6", "6", "igual"]);
+  });
+
+  it("three changes in the same match before taking out a chosen one", () => {
+    const found = propose(
+      semester(
+        {
+          o1: { credits: "3", about: ["networks"] },
+          o2: { about: ["kernels"] },
+          o3: { credits: "4", about: ["kernels"] },
+          o4: { credits: "4", about: ["kernels"] },
+        },
+        {
+          d1: { credits: "10", about: ["networks"] },
+          d2: { about: ["kernels"] },
+          d3: { about: ["kernels"] },
+        },
+        [
+          [["o1"], ["d1"]],
+          [["o2"], ["d2", "d3"]],
+        ],
+      ),
+    );
+    expect(figures(found[0])).toEqual(["16", "17", "excepcion"]);
+    expect(names(found[0])).toEqual(["rehacer d2>o3+o4"]);
+    expect(found.flatMap(codes)).not.toContain("sale_tuya");
+  });
+
+  it("joins three own courses with a large one", () => {
+    const found = propose(
+      semester(
+        {
+          o1: { about: ["networks"] },
+          o2: { credits: "3", about: ["graphs"] },
+          o3: { about: ["graphs"] },
+          o4: { credits: "5", about: ["graphs"] },
+        },
+        {
+          d1: { credits: "10", about: ["graphs"] },
+          d2: { credits: "10", about: ["networks"] },
+        },
+        [[["o1"], ["d2"]]],
+      ),
+    );
+    expect(names(found[0])).toEqual(["unir o2+o3+o4:d1"]);
+    expect(figures(found[0])).toEqual(["20", "20", "igual"]);
+  });
+
+  it("joins a large own course with three", () => {
+    const found = propose(
+      semester(
+        {
+          o1: { credits: "12", about: ["kernels"] },
+          o2: { about: ["graphs"] },
+        },
+        {
+          d1: { credits: "5", about: ["kernels"] },
+          d2: { credits: "3", about: ["graphs"] },
+          d3: { about: ["kernels"] },
+          d4: { credits: "3", about: ["kernels"] },
+        },
+        [[["o2"], ["d2"]]],
+      ),
+    );
+    expect(found.map(names)).toEqual([["unir o1:d1+d3+d4"]]);
+    expect(figures(found[0])).toEqual(["17", "18", "excepcion"]);
+  });
+
+  it("does not take out a chosen one from what the rule already admits", () => {
+    const own: Record<string, Guide> = {
+      o1: { credits: "5", about: ["graphs"] },
+      o2: { about: ["graphs"] },
+    };
+    // 6 for 5: changing o1 for o2 would be exact, and leave out o1.
+    expect(
+      propose(semester(own, { d1: { about: ["graphs"] } }, [[["o1"], ["d1"]]])),
+    ).toEqual([]);
+  });
+
+  it("brings an own course that only goes with what replaces the other", () => {
+    const found = propose(
+      semester(
+        { o1: { about: ["networks"] }, o2: { about: ["kernels"] } },
+        {
+          d1: { credits: "10", about: ["networks"] },
+          d2: { credits: "12", about: ["networks", "kernels"] },
+        },
+        [[["o1"], ["d1"]]],
+      ),
+    );
+    expect(found.map(names)).toEqual([["rehacer d1>o2:d2"]]);
+  });
+
   it("never takes out a lot of the student's to win a little", () => {
     const pairs = { o1: "graphs", o2: "networks", o3: "ethics" } as const;
     const input = semester(
@@ -1041,8 +1171,11 @@ it("the work grows with the guides, and what is combined does not", () => {
   expect(whole.looked / half.looked).toBeLessThan(2.5);
   expect(whole.steps).toBeLessThan(5000);
   expect(whole.steps / half.steps).toBeLessThan(2.5);
-  // One, two or three of the 60 that are combined, whatever the catalogue.
-  expect(whole.combinations).toBeLessThanOrEqual(60 + 1770 + 34_220);
+  // One, two or three of the 60 that are combined, and each of the 40 that do
+  // two things in one match, alone or with one of the 60.
+  expect(whole.combinations).toBeLessThanOrEqual(
+    60 + 1770 + 34_220 + 40 + 40 * 60,
+  );
   expect(whole.combinations / half.combinations).toBeLessThan(1.25);
   // Only against a loop that does not end.
 }, 20_000);

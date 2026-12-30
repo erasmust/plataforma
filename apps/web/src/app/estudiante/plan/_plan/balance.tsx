@@ -160,7 +160,7 @@ async function Proposal({
     state: balance.state,
   };
   const sentence = changes
-    .map(changeText)
+    .flatMap(changeText)
     .map(({ key, values }) => t(key, values))
     .join(" ");
   const words = changes.flatMap((c) => c.words).slice(0, WORDS);

@@ -115,8 +115,8 @@ const SIDES = ["origin", "destination"] as const;
 
 /** One step of a combination, on one match. */
 export type BalanceChange = {
-  /** `separar`: the whole match goes. */
-  kind: "unir" | "anadir" | "quitar" | "cambiar" | "separar";
+  /** `separar`: the whole match goes. `rehacer`: several changes in one. */
+  kind: "unir" | "anadir" | "quitar" | "cambiar" | "rehacer" | "separar";
   /** Null for a new match. */
   blockId: string | null;
   in: Sides;
@@ -161,6 +161,8 @@ const PREFERRED = 1_000_000;
 /** Changes that are combined, and those of each kind with the same effect. */
 const POOL = 60;
 const POOL_ALIKE = 4;
+/** Those of two changes in one match, combined with one of the others. */
+const POOL_DOUBLE = 40;
 /** Free origin courses tried together with one of the destination. */
 const PARTNERS = 4;
 /** The same limit as a stored match. */
@@ -184,11 +186,18 @@ type Node = {
 type Step = {
   id: string;
   kind: BalanceChange["kind"];
+  /** Changes it counts as: two when it does two things in one match, or
+   * joins three courses with one. */
+  moves: number;
+  /** What each of the two would add alone, if it can be done alone. */
+  alone: readonly bigint[];
   /** The same for the steps that do the same with other courses. */
   way: string;
   block: BalanceBlock | null;
   in: readonly Node[];
   out: readonly Node[];
+  /** The courses of the match once it is done. */
+  after: readonly Node[];
   evaluated: EvaluatedBlock | null;
   /** What it adds to «destination less origin», in exact units. */
   delta: bigint;
@@ -258,9 +267,12 @@ export function balanceProposals(
   const before = minimumLoad(input, now.load);
   const falls = belowMinimum(input, before);
 
-  const steps = stepsOf(input, read);
+  const steps = stepsOf(input, read, start);
   work.steps += steps.length;
-  const found = combinationsOf(poolOf(steps, start), {
+  const doubles = steps.filter((s) => s.moves > 1);
+  const singles = steps.filter((s) => s.moves === 1);
+  const found = combinationsOf(poolOf(singles, start, POOL), {
+    doubles: poolOf(doubles, start, POOL_DOUBLE),
     start,
     own,
     maximum,
@@ -288,7 +300,7 @@ export function balanceProposals(
           drops,
           sum((s) => s.partly),
           sum((s) => s.unasked),
-          steps.length,
+          sum((s) => s.moves),
           -sum((s) => s.covers),
           sum((s) => s.open),
           sum((s) => s.size),
@@ -299,8 +311,12 @@ export function balanceProposals(
     })
     .sort((a, b) => byCost(a.cost, b.cost) || byText(a.id, b.id));
 
-  // What the student chose is only taken out when nothing else is enough.
-  const whole = found.some((x) => x.meets && x.drops === 0)
+  // What the student chose is only taken out when nothing else is enough, and
+  // the semester as it is may already be.
+  const whole = [
+    { meets: absolute(start) <= maximum, drops: 0 },
+    ...found,
+  ].some((x) => x.meets && x.drops === 0)
     ? found.filter((x) => x.drops === 0)
     : found;
 
@@ -355,7 +371,7 @@ function belowMinimum(
 type Combination = { steps: readonly Step[]; left: bigint };
 
 /**
- * Every combination of one to three steps that comes closer, without a step
+ * Every combination of one to three changes that comes closer, without one
  * to spare nor taking out more of the student's than twice what is missing.
  * Those inside what the rule admits and, only if there is none, the closest
  * of each size.
@@ -363,11 +379,18 @@ type Combination = { steps: readonly Step[]; left: bigint };
 function combinationsOf(
   pool: readonly Step[],
   {
+    doubles,
     start,
     own,
     maximum,
     work,
-  }: { start: bigint; own: bigint; maximum: bigint; work: BalanceWork },
+  }: {
+    doubles: readonly Step[];
+    start: bigint;
+    own: bigint;
+    maximum: bigint;
+    work: BalanceWork;
+  },
 ): Combination[] {
   const inside: Combination[] = [];
   // Leaving out half a semester to win three credits is not balancing it.
@@ -394,9 +417,10 @@ function combinationsOf(
       inside.push({ steps, left });
       return;
     }
-    const known = outside.get(steps.length);
+    const moves = count(steps, (s) => s.moves);
+    const known = outside.get(moves);
     if (!known || difference < known.best)
-      outside.set(steps.length, { best: difference, list: [{ steps, left }] });
+      outside.set(moves, { best: difference, list: [{ steps, left }] });
     else if (difference === known.best) known.list.push({ steps, left });
   };
   for (const [i, a] of pool.entries()) {
@@ -419,6 +443,19 @@ function combinationsOf(
           ]);
     }
   }
+  for (const a of doubles) {
+    const onlyA = start + a.delta;
+    const parts = a.alone.map((delta) => start + delta);
+    consider([a], onlyA, parts);
+    for (const b of pool)
+      if (compatible(a, b))
+        consider([a, b], onlyA + b.delta, [
+          onlyA,
+          start + b.delta,
+          ...parts,
+          ...parts.map((part) => part + b.delta),
+        ]);
+  }
   return inside.length > 0
     ? inside
     : [...outside.values()].flatMap(({ list }) => list);
@@ -434,11 +471,15 @@ function byCost(a: readonly Cost[], b: readonly Cost[]): number {
   return 0;
 }
 
-/** Two steps on one match only go together when both add to it. */
+/** Two steps on one match only go together when both add to it, or one adds
+ * something that also goes with what the other leaves there. */
 const compatible = (a: Step, b: Step) =>
   (a.block === null ||
     a.block !== b.block ||
-    (a.kind === "anadir" && b.kind === "anadir")) &&
+    (b.kind === "anadir" &&
+      (a.kind === "anadir" ||
+        (a.kind === "rehacer" &&
+          b.in.every((n) => a.after.some((o) => n.shares.has(o.id))))))) &&
   ![a.in, a.out].some((mine) =>
     mine.some((n) => b.in.includes(n) || b.out.includes(n)),
   );
@@ -559,8 +600,21 @@ function nodesOf(input: CreditBalanceInput, read: SubjectReader) {
   return { free, inBlock };
 }
 
-/** Every single change that makes sense by its subjects. */
-function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
+/** One change in a match, and whether it makes sense without another. */
+type Move = {
+  side: BalanceSide;
+  in: readonly Node[];
+  out: readonly Node[];
+  delta: bigint;
+  stands: boolean;
+};
+
+/** Every change that makes sense by its subjects, one or two in each match. */
+function stepsOf(
+  input: CreditBalanceInput,
+  read: SubjectReader,
+  start: bigint,
+): Step[] {
   const { free, inBlock } = nodesOf(input, read);
   const sharedWith = (node: Node, others: readonly Node[]) =>
     count(others, (o) => node.shares.get(o.id) ?? 0);
@@ -580,7 +634,12 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
     kind: Step["kind"],
     block: BalanceBlock | null,
     moved: { in?: readonly Node[]; out?: readonly Node[] },
-    more: { size?: number; weight?: number; evaluated?: EvaluatedBlock } = {},
+    more: {
+      size?: number;
+      weight?: number;
+      evaluated?: EvaluatedBlock;
+      alone?: readonly bigint[];
+    } = {},
   ) => {
     const { in: brought = [], out = [] } = moved;
     const at = (nodes: readonly Node[], side: BalanceSide) =>
@@ -607,10 +666,16 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
     steps.push({
       id: `${kind} ${block?.id ?? "nueva"} ${name(brought)} ${name(out)}`,
       kind,
+      moves:
+        kind === "rehacer" || (!block && !evaluated && brought.length > 3)
+          ? 2
+          : 1,
+      alone: more.alone ?? [],
       way: `${kind} ${ownIn.length}${brought.length} ${ownOut.length}${out.length}`,
       block,
       in: brought,
       out,
+      after,
       evaluated,
       delta: away - own,
       own,
@@ -626,6 +691,140 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
       size: more.size ?? 0,
       weight: more.weight ?? 0,
     });
+  };
+
+  const ranked = (nodes: readonly Node[], facing: readonly Node[]) =>
+    nodes
+      .map((node) => ({
+        node,
+        alike: count(facing, (o) => Number(isAlike(node, o, 1))),
+        weight: sharedWith(node, facing),
+      }))
+      .filter(({ weight }) => weight > 0)
+      .sort(
+        (a, b) =>
+          b.alike - a.alike ||
+          Number(b.node.chosen) - Number(a.node.chosen) ||
+          a.node.open - b.node.open ||
+          b.weight - a.weight ||
+          byText(a.node.id, b.node.id),
+      )
+      .map(({ node }) => node);
+  const best = (nodes: readonly Node[], of: Node) => ranked(nodes, [of]);
+  const setOf = (nodes: readonly Node[]) =>
+    nodes
+      .map((n) => n.id)
+      .sort(byText)
+      .join(" ");
+  /** The best few of each size: the others would do the same, but worse. */
+  const fewOf = (nodes: readonly Node[], facing: readonly Node[]) => {
+    const bySize = new Map<bigint, number>();
+    return ranked(nodes, facing).filter(({ units }) => {
+      const n = bySize.get(units) ?? 0;
+      bySize.set(units, n + 1);
+      return n < POOL_ALIKE;
+    });
+  };
+  /**
+   * Two changes in one match that are not two additions: what is brought may
+   * only go with what the other change brings.
+   */
+  const twoIn = (block: BalanceBlock) => {
+    const inside = inBlock(block);
+    const away = fewOf(free.destination, inside.origin);
+    const own = [
+      ...new Set([
+        ...fewOf(free.origin, inside.destination),
+        ...away.flatMap((d) => best(free.origin, d).slice(0, PARTNERS)),
+      ]),
+    ];
+    const facingOf = (side: BalanceSide) =>
+      inside[side === "origin" ? "destination" : "origin"];
+    /** What stays is still covered, and what enters has something with it. */
+    const holds = (enter: readonly Node[], leave: readonly Node[]) => {
+      const now = {
+        origin: [...inside.origin, ...enter.filter((n) => n.side === "origin")],
+        destination: [
+          ...inside.destination,
+          ...enter.filter((n) => n.side === "destination"),
+        ],
+      };
+      for (const side of SIDES)
+        now[side] = now[side].filter((n) => !leave.includes(n));
+      if (SIDES.some((s) => !now[s].length || now[s].length > MAX_COURSES))
+        return false;
+      const before = inside.origin.length;
+      // Adding is not what stops the others from being covered.
+      const among = Math.min(before, now.origin.length);
+      return SIDES.every((side) => {
+        const facing = now[side === "origin" ? "destination" : "origin"];
+        return now[side].every((n) =>
+          enter.includes(n)
+            ? facing.some((o) => n.shares.has(o.id))
+            : coverage(n, facing, among) >= coverage(n, facingOf(side), before),
+        );
+      });
+    };
+    const moves = SIDES.flatMap((side): Move[] => {
+      const sign = side === "origin" ? -1n : 1n;
+      const move = (enter: readonly Node[], leave: readonly Node[]) => ({
+        side,
+        in: enter,
+        out: leave,
+        delta: sign * (unitsOf(enter) - unitsOf(leave)),
+        stands: holds(enter, leave),
+      });
+      const free = side === "origin" ? own : away;
+      return [
+        ...free.map((n) => move([n], [])),
+        ...inside[side].flatMap((out) => [
+          move([], [out]),
+          ...free.map((n) => move([n], [out])),
+        ]),
+      ];
+    });
+    // The same result can be reached by two pairs of changes.
+    const found = new Map<
+      string,
+      { enter: Node[]; leave: Node[]; alone: Set<bigint> }
+    >();
+    for (const [i, a] of moves.entries())
+      for (const b of moves.slice(i + 1)) {
+        const left = absolute(start + a.delta + b.delta);
+        if (left >= absolute(start)) continue;
+        const enter = [...a.in, ...b.in];
+        const leave = [...a.out, ...b.out];
+        if (
+          // One of each on the same side is a single change.
+          (a.side === b.side && enter.length < 2 && leave.length < 2) ||
+          (a.in[0] && a.in[0] === b.in[0]) ||
+          (a.out[0] && a.out[0] === b.out[0]) ||
+          (leave.length === 0 && a.stands && b.stands)
+        )
+          continue;
+        const key = `${setOf(enter)}>${setOf(leave)}`;
+        const known = found.get(key);
+        if (!known && !holds(enter, leave)) continue;
+        const { alone } = known ?? { alone: new Set<bigint>() };
+        for (const m of [a, b]) if (m.stands) alone.add(m.delta);
+        found.set(key, { enter, leave, alone });
+      }
+    for (const { enter, leave, alone } of found.values())
+      add(
+        "rehacer",
+        block,
+        { in: enter, out: leave },
+        {
+          size:
+            inside.origin.length +
+            inside.destination.length -
+            2 +
+            enter.length -
+            leave.length,
+          weight: count(enter, (n) => sharedWith(n, facingOf(n.side))),
+          alone: [...alone],
+        },
+      );
   };
 
   for (const block of input.blocks) {
@@ -672,11 +871,8 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
       });
   }
 
-  const setOf = (nodes: readonly Node[]) =>
-    nodes
-      .map((n) => n.id)
-      .sort(byText)
-      .join(" ");
+  for (const block of input.blocks) twoIn(block);
+
   const seen = new Set<string>();
   const join = (
     own: readonly Node[],
@@ -708,23 +904,6 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
     const known = (n: Node | undefined): n is Node => n?.chosen === true;
     if (own.every(known) && away.every(known)) join(own, away, e);
   }
-  const best = (nodes: readonly Node[], of: Node) =>
-    nodes
-      .flatMap((node) => {
-        const weight = node.shares.get(of.id);
-        return weight === undefined
-          ? []
-          : [{ node, weight, alike: Number(isAlike(node, of, 1)) }];
-      })
-      .sort(
-        (a, b) =>
-          b.alike - a.alike ||
-          Number(b.node.chosen) - Number(a.node.chosen) ||
-          a.node.open - b.node.open ||
-          b.weight - a.weight ||
-          byText(a.node.id, b.node.id),
-      )
-      .map(({ node }) => node);
   // For each own course, the best ones of each size: the rest of the
   // catalogue would only repeat the same with something worse.
   const answers = free.origin.map((o) => {
@@ -740,13 +919,23 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
     const partners = best(free.origin, d).slice(0, PARTNERS);
     for (const [i, o] of partners.entries()) {
       join([o], [d]);
-      for (const second of partners.slice(i + 1)) join([o, second], [d]);
+      for (const [j, second] of partners.entries()) {
+        if (j <= i) continue;
+        join([o, second], [d]);
+        for (const third of partners.slice(j + 1))
+          join([o, second, third], [d]);
+      }
     }
   }
   for (const { o, all } of answers) {
     const partners = all.slice(0, 2 * PARTNERS);
     for (const [i, d] of partners.entries())
-      for (const second of partners.slice(i + 1)) join([o], [d, second]);
+      for (const [j, second] of partners.entries()) {
+        if (j <= i) continue;
+        join([o], [d, second]);
+        for (const third of partners.slice(j + 1, PARTNERS))
+          join([o], [d, second, third]);
+      }
   }
   return steps;
 }
@@ -755,7 +944,7 @@ function stepsOf(input: CreditBalanceInput, read: SubjectReader): Step[] {
  * The steps that are combined: the closest effects first, and inside each one
  * the best, with other courses while there are any.
  */
-function poolOf(steps: readonly Step[], start: bigint): Step[] {
+function poolOf(steps: readonly Step[], start: bigint, limit: number): Step[] {
   const alike = new Map<string, Step[]>();
   for (const step of steps) {
     const key = `${step.way} ${step.delta}`;
@@ -786,7 +975,7 @@ function poolOf(steps: readonly Step[], start: bigint): Step[] {
   for (let round = 0; round < POOL_ALIKE; round++)
     for (const { list } of groups) {
       const step = list[round];
-      if (step && pool.length < POOL) pool.push(step);
+      if (step && pool.length < limit) pool.push(step);
     }
   return pool;
 }
@@ -808,7 +997,10 @@ function changesOf(
   return groups.flatMap((group) => {
     const [first] = group;
     if (!first) return [];
-    const { kind, block, evaluated } = first;
+    const { block, evaluated } = first;
+    const kind = group.every((s) => s.kind === first.kind)
+      ? first.kind
+      : "rehacer";
     const sides = (of: (side: BalanceSide) => readonly SemesterCourse[]) => ({
       origin: of("origin").toSorted(byKey),
       destination: of("destination").toSorted(byKey),
@@ -953,7 +1145,7 @@ function doubtsOf(
       doubts.push({ code: "analisis", ...d });
   for (const { kind, after } of changes)
     if (
-      (kind === "unir" || kind === "anadir") &&
+      (kind === "unir" || kind === "anadir" || kind === "rehacer") &&
       after.origin.length + after.destination.length > 2
     )
       doubts.push({

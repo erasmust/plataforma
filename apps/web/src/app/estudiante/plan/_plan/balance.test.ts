@@ -172,8 +172,8 @@ describe("what a combination says", () => {
   const say = (
     kind: BalanceChange["kind"],
     over: Partial<Pick<BalanceChange, "in" | "out" | "after">>,
-  ) => {
-    const { key, values } = changeText({
+  ) =>
+    changeText({
       kind,
       blockId: null,
       in: none,
@@ -182,9 +182,9 @@ describe("what a combination says", () => {
       evaluated: null,
       words: [],
       ...over,
-    });
-    return t(key, values);
-  };
+    })
+      .map(({ key, values }) => t(key, values))
+      .join(" ");
 
   it("names what enters, what leaves and the match it is in", () => {
     const pair = sides(["a", "b"], ["x"]);
@@ -202,6 +202,20 @@ describe("what a combination says", () => {
     expect(
       say("cambiar", { in: sides([], ["y"]), out: sides([], ["z"]), after }),
     ).toBe("Cambia Z por Y.");
+  });
+
+  it("says what each side changes when several do in one match", () => {
+    const after = sides(["a", "b"], ["y"]);
+    expect(
+      say("rehacer", { in: sides(["b"], ["y"]), out: sides([], ["x"]), after }),
+    ).toBe("Cambia X por Y. Añade B a la unión de A.");
+    expect(
+      say("rehacer", {
+        in: sides([], ["y"]),
+        out: sides([], ["x", "z"]),
+        after: sides(["a"], ["y"]),
+      }),
+    ).toBe("Cambia X y Z por Y.");
   });
 
   it("without a rule it does not say what is admitted", () => {
