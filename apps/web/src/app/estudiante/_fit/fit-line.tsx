@@ -32,7 +32,7 @@ export function FitLine({
   fit: CourseFit;
   /** Names it for whoever reaches the line out of its place. */
   course: string;
-  /** In a list: only what does not fit or is not known, when there is any. */
+  /** In a list: the state, and only what does not fit or is not known. */
   brief?: boolean;
 }) {
   const t = useTranslations("StudentFit");
@@ -64,8 +64,8 @@ export function FitLine({
         <span className={`mt-[0.25em] shrink-0 ${mark.text}`}>{mark.icon}</span>
         <span className="min-w-0 wrap-break-word">
           <span className="sr-only">{course}: </span>
-          <span className={brief ? "sr-only" : `font-medium ${mark.text}`}>
-            {t("state", { value: fit.state })}.
+          <span className={`font-medium ${mark.text}`}>
+            {t(brief ? "stateShort" : "state", { value: fit.state })}.
           </span>{" "}
           <span className={brief ? "text-muted-foreground" : "text-foreground"}>
             {said.join(". ")}.

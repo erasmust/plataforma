@@ -1,4 +1,5 @@
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
+import type { CourseFit, FitState } from "../../_fit/fit-text";
 
 /** What the browser also needs of the plan: no server module here. */
 
@@ -155,3 +156,19 @@ export const planHref = (destinationId: string, courseKey?: string | null) =>
     destino: destinationId,
     ...(courseKey ? { asignatura: courseKey } : {}),
   })}`;
+
+const FIT_ORDER: Record<FitState, number> = {
+  encaja: 0,
+  no_consta: 1,
+  choca: 2,
+};
+
+/** To join by hand: what fits, what is not known, what clashes; taken, last. */
+export function byHandOrder<
+  C extends { item: ProposalBlockItem; fit: Pick<CourseFit, "state"> | null },
+>(courses: readonly C[], taken: readonly string[]): C[] {
+  const rank = ({ item, fit }: C) =>
+    (taken.includes(itemKey(item)) ? 3 : 0) +
+    FIT_ORDER[fit?.state ?? "no_consta"];
+  return courses.toSorted((a, b) => rank(a) - rank(b));
+}

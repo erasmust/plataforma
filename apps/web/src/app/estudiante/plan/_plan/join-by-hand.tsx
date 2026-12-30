@@ -4,11 +4,11 @@ import type { ProposalBlockItem } from "@ea/mobility";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { FitLine } from "../../_fit/fit-line";
-import { type CourseFit, clashes } from "../../_fit/fit-text";
+import type { CourseFit } from "../../_fit/fit-text";
 import { formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { normalizeSearchText } from "../../asignaturas/courses-model";
-import { itemKey, PLAN_BY_HAND_ID } from "./join";
+import { byHandOrder, itemKey, PLAN_BY_HAND_ID } from "./join";
 import { usePlan } from "./plan-actions";
 
 /** A course to join, with its guide against what the student told us. */
@@ -74,11 +74,7 @@ export function JoinByHand({
     const text = normalizeSearchText(`${c.item.code} ${c.item.title}`);
     return words.every((word) => text.includes(word));
   });
-  const busy = (c: HandCourse) => taken.includes(itemKey(c.item));
-  // What is free and does not clash with semester or language comes first.
-  const rank = (c: HandCourse) =>
-    (busy(c) ? 2 : 0) + (c.fit && clashes(c.fit).length > 0 ? 1 : 0);
-  const found = matches.toSorted((a, b) => rank(a) - rank(b));
+  const found = byHandOrder(matches, taken);
 
   return (
     <details

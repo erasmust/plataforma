@@ -2308,6 +2308,7 @@
   },
   "StudentFit": {
     "state": "{value, select, encaja {Encaja con lo que nos dijiste} choca {No encaja con lo que nos dijiste} other {Falta un dato por confirmar}}",
+    "stateShort": "{value, select, encaja {Encaja} choca {No encaja} other {Falta un dato}}",
     "taught": "{value, select, s1 {Se da en el primer semestre} s2 {Se da en el segundo semestre} other {Dura todo el curso}}",
     "period_coincide": "{taught}",
     "period_dentro": "{taught}, dentro de tu curso",
@@ -2340,7 +2341,7 @@
     "guide": "Ver la guía",
     "newTab": "(se abre en una pestaña nueva)",
     "clash": "{value, select, period {no cabe en el {stay, select, s1 {primer} other {segundo}} semestre} other {otro idioma}}",
-    "others": "Ver las que encajan"
+    "others": "Ver otras asignaturas"
   },
   "StudentPlan": {
     "metaTitle": "Tu semestre",
@@ -2380,6 +2381,7 @@
     "destinationRepeated": "Los créditos de destino no se pueden sumar: hay una asignatura en dos uniones.",
     "destinationSum": "En destino sumas {credits} {system}.",
     "complete": "Completar con lo que encaja",
+    "leftOut": "{button, select, true {«Completar con lo que encaja» deja fuera} other {No hay nada más que unir de un toque. Queda fuera}} {courses}. Puedes {count, plural, one {unirla desde su asignatura} other {unirlas desde sus asignaturas}}.",
     "seeProposal": "Ver mi propuesta",
     "asideLabel": "Asignatura elegida",
     "reason_sin_guia": "No hay una guía publicada de esta asignatura, así que no se puede comprobar con qué encaja.",

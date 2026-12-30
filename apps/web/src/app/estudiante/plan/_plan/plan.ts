@@ -1,6 +1,11 @@
 import { type AnalysisDetailRecord, sumExactCredits } from "@ea/engine";
 import type { MobilityPeriod, ProposalBlock } from "@ea/mobility";
-import { type CourseFit, clashes } from "../../_fit/fit-text";
+import {
+  type Clash,
+  type CourseFit,
+  clashes,
+  type Taught,
+} from "../../_fit/fit-text";
 import {
   courseResult,
   type SavedSelection,
@@ -149,6 +154,13 @@ export type PlanView = {
    * clashes with the semester or the languages is joined on its own (M6-38).
    */
   completion: string[];
+  /** What could be added but clashes: the one-tap button does not take it. */
+  leftOut: {
+    key: string;
+    titles: string[];
+    clashes: Clash[];
+    stay: Taught | null;
+  }[];
   /** Blocks of the draft whose evaluation no longer holds. */
   outdated: string[];
 };
@@ -354,6 +366,10 @@ export function planView(input: PlanInput): PlanView {
   );
   const titles = (ids: readonly string[]) =>
     ids.map((id) => editionById.get(id)?.title ?? "");
+  type Block = (typeof free)[number];
+  const fitsOf = (b: Block) =>
+    b.destinationCourseEditionIds.flatMap((id) => input.fits?.get(id) ?? []);
+  const clashesOf = (b: Block) => [...new Set(fitsOf(b).flatMap(clashes))];
 
   const base = [
     ...input.courses.map((c) => ({
@@ -563,14 +579,17 @@ export function planView(input: PlanInput): PlanView {
       ? "repetida"
       : destinationCreditsOf(blocks),
     loose: origins.filter((o) => !o.outside && !o.blockId).length,
-    completion: together(
-      free.filter((b) =>
-        b.destinationCourseEditionIds.every((id) => {
-          const fit = input.fits?.get(id);
-          return !fit || clashes(fit).length === 0;
-        }),
-      ),
-    ).map((b) => b.id),
+    completion: together(free.filter((b) => clashesOf(b).length === 0)).map(
+      (b) => b.id,
+    ),
+    leftOut: free
+      .filter((b) => clashesOf(b).length > 0)
+      .map((b) => ({
+        key: b.id,
+        titles: titles(b.destinationCourseEditionIds),
+        clashes: clashesOf(b),
+        stay: fitsOf(b)[0]?.period.stay ?? null,
+      })),
     outdated,
   };
 }
