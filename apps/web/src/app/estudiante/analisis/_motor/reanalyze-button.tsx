@@ -21,15 +21,18 @@ export function ReanalyzeButton({
   destination,
   main = false,
   short = false,
+  listed = false,
 }: {
   destinationId: string;
   currentId: string | null;
-  /** Name of the destination, for «Analizar {destino}», or to say it. */
+  /** Name of the destination, for «Analizar {destino}». */
   destination?: string;
   /** The main action of its page: a filled button. */
   main?: boolean;
   /** In a list whose row already names the destination. */
   short?: boolean;
+  /** One of several on the page: «Volver a analizar» says which one. */
+  listed?: boolean;
 }) {
   const t = useTranslations("StudentMotor");
   const ta = useTranslations("StudentAnalysis");
@@ -37,6 +40,9 @@ export function ReanalyzeButton({
   const [state, setState] = useState<
     "idle" | "pending" | "same" | "capacity" | "courses" | "error"
   >("idle");
+
+  // The guide of Erasmo points at what is still to analyse, not at these.
+  const again = listed && currentId !== null;
 
   async function request() {
     setState("pending");
@@ -86,7 +92,7 @@ export function ReanalyzeButton({
     <>
       <Button
         type="button"
-        data-erasmo="analyse"
+        data-erasmo={again ? undefined : "analyse"}
         variant={main ? "default" : "outline"}
         onClick={request}
         disabled={state === "pending"}
@@ -94,8 +100,8 @@ export function ReanalyzeButton({
         aria-label={
           state === "pending"
             ? undefined
-            : currentId !== null && destination
-              ? t("reanalyzeNamed", { destination })
+            : again
+              ? t("reanalyzeNamed", { destination: destination ?? "" })
               : short
                 ? t("analyze", { destination: destination ?? "" })
                 : undefined

@@ -121,6 +121,7 @@ async function Row({ row, now }: { row: AnalysisListRow; now: Date }) {
             destinationId={row.destinationId}
             currentId={row.analysisId}
             destination={row.name}
+            listed
           />
         </span>
       ) : null}

@@ -351,7 +351,10 @@ test("an analysis does not bring back a student who has gone elsewhere", async (
     (r) =>
       r.method() === "POST" && r.url().endsWith("/api/estudiante/analisis"),
   );
-  await page.getByRole("button", { name: "Volver a analizar" }).click();
+  // Exact: the list has one for each destination, with its name.
+  await page
+    .getByRole("button", { name: "Volver a analizar", exact: true })
+    .click();
   await asked;
   await menu(page).getByRole("link", { name: "Calendario" }).click();
   await expectPath(page, "/estudiante/plazos");
