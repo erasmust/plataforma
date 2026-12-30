@@ -126,11 +126,11 @@ test.describe("study plan (M6-25)", () => {
 
     // All that fits at once.
     await page
-      .getByRole("button", { name: "Completar con lo que encaja" })
+      .getByRole("button", { name: "Completar con lo que no choca" })
       .click();
     await expect(total(page)).toHaveText("24 de 30 ECTS");
     await expect(
-      page.getByRole("button", { name: "Completar con lo que encaja" }),
+      page.getByRole("button", { name: "Completar con lo que no choca" }),
     ).toHaveCount(0);
 
     // By hand: the port of a course without an offer opens the search.
@@ -253,7 +253,7 @@ test.describe("study plan (M6-25)", () => {
     const other = await context.newPage();
     await other.goto("/estudiante/plan");
     await other
-      .getByRole("button", { name: "Completar con lo que encaja" })
+      .getByRole("button", { name: "Completar con lo que no choca" })
       .click();
     await expect(total(other)).toHaveText("24 de 30 ECTS");
     await other.close();
@@ -493,7 +493,7 @@ test.describe("study plan (M6-25)", () => {
     await expect(total(page)).toHaveText("18 de 30 ECTS");
     await expect(page.getByText("18 desactualizados")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Completar con lo que encaja" }),
+      page.getByRole("button", { name: "Completar con lo que no choca" }),
     ).toHaveCount(0);
     await expect(
       aside(page).getByText(/^Has guardado tu selección después/),

@@ -114,7 +114,7 @@ test("what clashes is joined one by one, never as something that fits", async ({
     aside.getByRole("button", { name: "Unir con Computer Networks" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Completar con lo que encaja" }),
+    page.getByRole("button", { name: "Completar con lo que no choca" }),
   ).toHaveCount(0);
 
   // The rows keep their own height, however much the panel beside them grows.
@@ -132,7 +132,7 @@ test("what clashes is joined one by one, never as something that fits", async ({
   // The button is gone, and the screen says what it left out and why.
   await expect(
     page.getByText(
-      "«Completar con lo que encaja» no tiene nada que añadir: no encajan Databases (no cabe en el primer semestre) y Computer Networks (no cabe en el primer semestre, otro idioma).",
+      "«Completar con lo que no choca» no tiene nada que añadir: no encajan Databases (no cabe en el primer semestre) y Computer Networks (no cabe en el primer semestre, otro idioma).",
     ),
   ).toBeVisible();
 
