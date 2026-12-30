@@ -12,6 +12,7 @@ import {
   useTransition,
 } from "react";
 import { Button } from "../../../../components/ui/button";
+import { accountFetch } from "../../../../lib/account-fetch";
 import { SUMMARY } from "../../propuestas/proposal-ui";
 import { OPTIONS_PARAM } from "./join";
 
@@ -108,7 +109,7 @@ export function Arrived({ text }: { text: string }) {
 
 /** Without an answer the router would leave the page to ask again. */
 const isReachable = () =>
-  fetch("/api/health", { cache: "no-store" }).then(
+  accountFetch("/api/health", { cache: "no-store" }).then(
     (response) => response.ok,
     () => false,
   );
