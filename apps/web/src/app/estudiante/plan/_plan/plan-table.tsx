@@ -8,8 +8,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { clashes, clashText } from "../../_fit/fit-text";
 import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
+import { languageNames } from "../../languages";
 import { STATUS_BAR } from "./join";
 import { requestJoinByHand } from "./join-by-hand";
 import type { PlanCopy, PlanDestination, PlanOrigin, PlanView } from "./plan";
@@ -51,6 +53,7 @@ export function PlanTable({
   destination: string;
 }) {
   const t = useTranslations("StudentPlan");
+  const tf = useTranslations("StudentFit");
   const plan = usePlan();
   const table = useRef<HTMLDivElement>(null);
   const [bands, setBands] = useState<Band[]>([]);
@@ -144,7 +147,8 @@ export function PlanTable({
       `${formatCredits(d.credits)} ${d.system}`,
       d.languages === null || d.languages.length === 0
         ? t("languageUnknown")
-        : d.languages.join(", ").toLocaleLowerCase("es"),
+        : languageNames(d.languages),
+      ...(d.fit ? clashText(clashes(d.fit), d.fit.period.stay, tf) : []),
       d.copy ? copyFacts(d.copy, t) : null,
     ]
       .filter(Boolean)
@@ -204,7 +208,7 @@ export function PlanTable({
     <>
       <div
         ref={table}
-        className="relative hidden min-h-[430px] flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[clamp(64px,16cqi,190px)] @min-[620px]/plan:grid"
+        className="relative hidden grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[clamp(64px,16cqi,190px)] @min-[620px]/plan:grid"
       >
         <div className="flex min-w-0 flex-col gap-[9px]">
           <h2 className="font-sans text-sm font-normal text-muted-foreground">

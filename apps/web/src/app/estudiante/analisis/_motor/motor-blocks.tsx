@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { FitLine } from "../../_fit/fit-line";
+import { syllabusText } from "../../_fit/fit-text";
 import { AddToProposal } from "../../_home/add-to-proposal";
 import { DestinationArt } from "../../_home/destination-art";
 import { formatCredits as credits } from "../../_home/hero";
 import { HomeInteractions } from "../../_home/home-interactions";
 import { Icon } from "../../_home/icons";
 import { VERDICT_TEXT, VerdictIcon } from "../../_home/status-icon";
+import { languageNames } from "../../languages";
 import { DETAIL_HEADING_ID, DetailFocus } from "./block-list-keys";
 import {
   type MotorBlocks,
@@ -126,10 +129,13 @@ async function Guide({
   side,
   institution,
   rationales,
+  told,
 }: {
   side: MotorSide;
   institution: string;
   rationales: ReadonlyMap<number, string>;
+  /** Courses whose semester and language are already said in the answer. */
+  told: ReadonlySet<string>;
 }) {
   const t = await getTranslations("StudentMotorBlocks");
   return (
@@ -183,25 +189,25 @@ async function Guide({
           return (
             <li
               key={course.editionId}
-              className="flex flex-wrap items-center gap-x-5"
+              className="flex min-h-8 flex-wrap items-center gap-x-5"
             >
               {side.courses.length > 1 ? (
                 <span className="basis-full pt-1 text-xs text-muted-foreground">
                   {course.title}
                 </span>
               ) : null}
-              <Datum known={course.languages.length > 0}>
-                {course.languages.length
-                  ? course.languages.join(", ")
-                  : t("languageUnknown")}
-              </Datum>
-              <Datum
-                known={
-                  course.period !== null && course.period !== "desconocido"
-                }
-              >
-                {t("period", { value: course.period ?? "desconocido" })}
-              </Datum>
+              {told.has(course.editionId) ? null : (
+                <>
+                  <Datum known={course.languages.length > 0}>
+                    {course.languages.length
+                      ? languageNames(course.languages)
+                      : t("languageUnknown")}
+                  </Datum>
+                  <Datum known={course.period !== "desconocido"}>
+                    {t("period", { value: course.period })}
+                  </Datum>
+                </>
+              )}
               {guide?.href ? (
                 <span className="sm:ml-auto">
                   <ExternalLink href={guide.href}>
@@ -237,6 +243,7 @@ async function FaceToFace({
   const t = await getTranslations("StudentMotorBlocks");
   const { reading } = detail;
   const rationales = rationalesOf(detail);
+  const told = new Set(detail.fits.map((f) => f.editionId));
   return (
     <section aria-label={t("guidesLabel")} className="flex flex-col gap-3">
       <div className="@container -mx-4 bg-background p-3.5 sm:mx-0 sm:rounded-xl sm:px-7 sm:py-[26px]">
@@ -247,6 +254,7 @@ async function FaceToFace({
               side={side}
               institution={institutions[side.side]}
               rationales={rationales}
+              told={told}
             />
           ))}
           <CitationThreads />
@@ -370,11 +378,26 @@ export async function DoubtList({
  */
 const DETAIL_STATUS_ID = "detalle-estado";
 
-async function Answer({ detail }: { detail: MotorDetail }) {
+async function Answer({
+  detail,
+  othersHref,
+}: {
+  detail: MotorDetail;
+  othersHref: string | null;
+}) {
   const t = await getTranslations("StudentMotorBlocks");
+  const tf = await getTranslations("StudentFit");
   const block = detail.kind === "bloque" ? detail : null;
   const v = block?.verdict;
   const status = shownStatus(detail);
+  // Without a reading nothing is said of the topics, so there is no «but».
+  const topics =
+    block && (status === "recomendada" || status === "condicional")
+      ? syllabusText(
+          block.fits.map(({ fit }) => fit),
+          tf,
+        )
+      : null;
   return (
     <div className="flex min-w-0 flex-[1_1_420px] flex-col">
       <p
@@ -420,11 +443,29 @@ async function Answer({ detail }: { detail: MotorDetail }) {
                 warnings: "warnings" in v ? v.warnings : 0,
               })
             : null}
+        {topics ? ` ${topics}` : null}
       </p>
       {block?.cannotAdd ? (
         <p className="mt-1.5 max-w-[62ch] text-sm text-pretty text-muted-foreground">
           {t(`cannotAdd_${block.cannotAdd}`)}
         </p>
+      ) : null}
+      {block && block.fits.length > 0 ? (
+        <div className="mt-2 flex max-w-[100ch] flex-col">
+          {block.fits.map(({ editionId, title, fit }) => (
+            <div key={editionId}>
+              {block.fits.length > 1 ? (
+                <p className="text-sm font-semibold wrap-break-word">{title}</p>
+              ) : null}
+              <FitLine fit={fit} course={title} />
+            </div>
+          ))}
+          {othersHref ? (
+            <Link href={othersHref} className={`self-start ${lineLinkClass}`}>
+              {tf("others")}
+            </Link>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
@@ -482,6 +523,7 @@ export async function MotorBlocksView({
   headline,
   destinations,
   elsewhere,
+  othersHref,
   notice,
 }: {
   view: MotorBlocks;
@@ -490,6 +532,8 @@ export async function MotorBlocksView({
   headline: Parameters<typeof MotorQuestion>[0]["headline"];
   destinations: MotorDestination[];
   elsewhere: MotorElsewhere[];
+  /** Where to choose another by hand. Null when nothing clashes. */
+  othersHref: string | null;
   /** What changed since the analysis, between the question and its answer. */
   notice?: React.ReactNode;
 }) {
@@ -516,7 +560,7 @@ export async function MotorBlocksView({
           className="home-evidence flex flex-col gap-[26px]"
         >
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-            <Answer detail={d} />
+            <Answer detail={d} othersHref={othersHref} />
             <div className="flex flex-wrap items-end gap-2">
               {block ? (
                 <AddToProposal
@@ -584,9 +628,14 @@ export async function MotorBlocksView({
                     <h3 id="dudas" className={sectionTitle}>
                       {te("doubtsTitle")}
                     </h3>
+                    {block.missing ? (
+                      <p className="text-sm text-pretty text-muted-foreground">
+                        {t("missing", { value: block.missing })}
+                      </p>
+                    ) : null}
                     {block.doubts.length > 0 ? (
                       <DoubtList doubts={block.doubts} />
-                    ) : (
+                    ) : block.missing ? null : (
                       <p className="py-2.5 text-muted-foreground">
                         {t("noDoubts")}
                       </p>

@@ -2,8 +2,9 @@ import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import messages from "../../../../../messages/es.json";
+import { courseFit } from "../../_fit/fit";
 import { draftChecks } from "../../propuestas/_frame/checks";
-import { joinByHand, withCourseIds } from "./join";
+import { byHandOrder, joinByHand, withCourseIds } from "./join";
 import {
   creditsUnknownReason,
   outdatedBlocks,
@@ -98,6 +99,81 @@ const input = (over: Partial<PlanInput> = {}): PlanInput => ({
   selected: null,
   hrefOf: (key) => `?asignatura=${key}`,
   ...over,
+});
+
+describe("what the student told us (M6-38)", () => {
+  const fit = (period: "S1" | "S2" | "desconocido") =>
+    courseFit(
+      {
+        extractionId: "x",
+        periodNormalized: period,
+        languages: ["English"],
+        sourceUrl: null,
+        academicYear: "2026-27",
+      },
+      [],
+      { period: "S1", languages: ["Inglés"], academicYear: "2026-27" },
+    );
+  const view = planView(
+    input({
+      fits: new Map([
+        ["e-x", fit("S2")],
+        ["e-y", fit("desconocido")],
+      ]),
+    }),
+  );
+
+  it("does not complete the semester with a course of the other one", () => {
+    // What is unknown is not left out.
+    expect(view.completion).toEqual(["2"]);
+  });
+
+  it("says what the one-tap button leaves out, and why", () => {
+    expect(view.leftOut).toMatchObject([
+      { key: "1", clashes: ["period"], stay: "S1" },
+    ]);
+    // Also when nothing is left for the button.
+    const both = planView(
+      input({
+        fits: new Map([
+          ["e-x", fit("S2")],
+          ["e-y", fit("S2")],
+        ]),
+      }),
+    );
+    expect(both.completion).toEqual([]);
+    expect(both.leftOut.map((b) => b.key)).toEqual(["1", "2"]);
+    expect(planView(input()).leftOut).toEqual([]);
+  });
+
+  it("lists by hand what fits, then what is not known, then what clashes", () => {
+    const course = (key: string, of: ReturnType<typeof fit> | null) => ({
+      item: { courseId: key, title: key } as ProposalBlockItem,
+      fit: of,
+    });
+    const all = [
+      course("choca", fit("S2")),
+      course("no consta", fit("desconocido")),
+      course("sin guía", null),
+      course("unida", fit("S1")),
+      course("encaja", fit("S1")),
+    ];
+    expect(byHandOrder(all, ["unida"]).map((c) => c.item.title)).toEqual([
+      "encaja",
+      "no consta",
+      "sin guía",
+      "choca",
+      "unida",
+    ]);
+  });
+
+  it("still offers it on its own, with what clashes", () => {
+    expect(view.origins[0]?.suggestion?.analysisBlockId).toBe("1");
+    expect(view.destinations.map((d) => d.fit?.state)).toEqual([
+      "choca",
+      "no_consta",
+    ]);
+  });
 });
 
 describe("planView", () => {

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Button } from "../../../../components/ui/button";
+import { clashText } from "../../_fit/fit-text";
 import { DestinationArt } from "../../_home/destination-art";
 import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { BlockList } from "../../analisis/_motor/block-list-keys";
-import { Option } from "../../analisis/_motor/motor-header";
+import { joinCourses, Option } from "../../analisis/_motor/motor-header";
 import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
 import { SentencePart } from "../../shell/sentence-part";
 import { STATUS_BAR } from "./join";
@@ -31,6 +32,7 @@ export async function PlanScreen({
   defaultTitle: string;
 }) {
   const t = await getTranslations("StudentPlan");
+  const tf = await getTranslations("StudentFit");
   const { view, draft, context, destination } = plan;
   const year = draft?.academicYear ?? context.academicYear;
   const open = (draft?.blocks ?? []).filter(
@@ -191,6 +193,20 @@ export async function PlanScreen({
                   .filter(Boolean)
                   .join(" ")}
               </p>
+              {view.leftOut.length > 0 ? (
+                <p className="basis-full text-sm text-pretty wrap-break-word">
+                  {t("leftOut", {
+                    button: String(view.completion.length > 0),
+                    count: view.leftOut.length,
+                    courses: joinCourses(
+                      view.leftOut.map(
+                        (b) =>
+                          `${joinCourses(b.titles)} (${clashText(b.clashes, b.stay, tf).join(", ")})`,
+                      ),
+                    ),
+                  })}
+                </p>
+              ) : null}
               {view.completion.length > 0 ? (
                 <JoinButton
                   blockIds={view.completion}

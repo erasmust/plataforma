@@ -14,6 +14,9 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { pageAddress } from "../../../../lib/return-path";
+import { comparedWith } from "../../_fit/fit";
+import { clashes } from "../../_fit/fit-text";
+import { loadFits, loadStudentRules } from "../../_fit/load";
 import { isOutdated, stillHolds } from "../../_home/course-result";
 import { HomeNotice } from "../../_home/home-proposal";
 import { parseExplorerQuery } from "../../comparar/_explorer/explorer";
@@ -22,6 +25,7 @@ import {
   loadExplorer,
 } from "../../comparar/_explorer/load-explorer";
 import { PAGE } from "../../comparar/_explorer/page-class";
+import { PLAN_BY_HAND_ID, planHref } from "../../plan/_plan/join";
 import { RememberDestination } from "../../shell/remember-destination";
 import {
   motorBlocks,
@@ -219,7 +223,24 @@ async function AnalysisDetail({
   const originRecord = institutions.find(
     (entry) => entry.id === analysis.originInstitutionId,
   );
-  const inUse = await analysisEditionsInUse(analysis, context, blockEditions);
+  const suggested = new Set(
+    analysis.blocks.flatMap((b) => b.destinationCourseEditionIds),
+  );
+  const [inUse, rules] = await Promise.all([
+    analysisEditionsInUse(analysis, context, blockEditions),
+    context ? loadStudentRules(context) : null,
+  ]);
+  const fits =
+    context && rules
+      ? await loadFits(
+          {
+            ...context,
+            compared: comparedWith("perfil", context, draft),
+          },
+          rules,
+          blockEditions.filter((e) => suggested.has(e.editionId)),
+        )
+      : new Map();
   const blocks = motorBlocks({
     analysis,
     destination: {
@@ -236,9 +257,16 @@ async function AnalysisDetail({
     originTotal:
       header.headline.kind === "resultado" ? header.headline.total : null,
     drafts,
+    fits,
     stillHolds: (ids) => stillHolds(analysis, context, ids, inUse),
     selected: typeof bloque === "string" ? bloque : null,
   });
+
+  // Only when the suggestion in view clashes, for a course still chosen.
+  const shown = blocks?.detail?.kind === "bloque" ? blocks.detail : null;
+  const clashing = shown?.fits.some(({ fit }) => clashes(fit).length > 0)
+    ? shown.courseIds.find((id) => context?.originCourseIds.includes(id))
+    : undefined;
 
   const review = motorReview({ analysis, editions }) ?? [];
   const outdated = context !== null && isOutdated(analysis, context);
@@ -296,6 +324,11 @@ async function AnalysisDetail({
             },
             ...others.map((d) => ({ ...d, current: false })),
           ]}
+          othersHref={
+            clashing
+              ? `${planHref(analysis.destinationInstitutionId, clashing)}#${PLAN_BY_HAND_ID}`
+              : null
+          }
           // Only when this one has nothing firm to offer.
           elsewhere={
             status === "recomendada"

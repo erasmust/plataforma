@@ -4,6 +4,7 @@ import type {
   AnalysisRuleVerdict,
 } from "@ea/engine";
 import { describe, expect, it } from "vitest";
+import { courseFit } from "../../_fit/fit";
 import {
   type MotorBlocksInput,
   motorBlocks,
@@ -512,5 +513,83 @@ describe("weakestStatus", () => {
     }
     expect(weakestStatus(["recomendada", "recomendada"])).toBe("recomendada");
     expect(weakestStatus([])).toBe("sin_analisis");
+  });
+});
+
+describe("whether a suggestion really fits (M6-38)", () => {
+  const student = {
+    period: "S1" as const,
+    languages: ["Inglés"],
+    academicYear: "2026-27",
+  };
+  const fits = new Map(
+    [
+      ["adp", "S2"],
+      ["isw", "S1"],
+      ["lab", "S2"],
+    ].map(([id, periodNormalized]) => [
+      `e-${id}`,
+      courseFit(
+        {
+          extractionId: `x-${id}`,
+          periodNormalized: periodNormalized as "S1" | "S2",
+          languages: ["English"],
+          sourceUrl: null,
+          academicYear: "2026-27",
+        },
+        [],
+        student,
+      ),
+    ]),
+  );
+
+  it("says it beside the block, without moving it or hiding it", () => {
+    const plain = motorBlocks(input({ selected: "b2" }));
+    const view = motorBlocks(input({ selected: "b2", fits }));
+    expect(view?.rows.map((r) => r.key)).toEqual(plain?.rows.map((r) => r.key));
+    expect(
+      view?.rows.map((r) => (r.kind === "bloque" ? r.clashes : null)),
+    ).toEqual([["period"], [], ["period"], null]);
+    if (view?.detail?.kind !== "bloque") throw new Error("expected a block");
+    expect(view.detail.fits.map((f) => [f.title, f.fit.state])).toEqual([
+      ["Ingegneria del Software", "encaja"],
+      ["Laboratorio di Progettazione", "choca"],
+    ]);
+  });
+
+  it("says nothing of a course whose guide was not read", () => {
+    const view = motorBlocks(input({ selected: "b1", fits }));
+    expect(view?.detail).toMatchObject({ fits: [] });
+  });
+});
+
+describe("what a block without evaluation lacks", () => {
+  const missing = (over: Partial<AnalysisDetailRecord>) => {
+    const detail = motorBlocks(input({ analysis: analysis(over) }))?.detail;
+    return detail?.kind === "bloque" ? detail.missing : undefined;
+  };
+  const gap = {
+    id: "d",
+    analysisId: "a1",
+    blockId: "b0",
+    code: "missing_guide_content",
+    message: "Falta contenido",
+    sourceUrl: null,
+  };
+  const only = (over: Partial<AnalysisBlockRecord>) => [
+    block(0, ["e-est"], ["e-adp"], over),
+  ];
+
+  it("names it instead of saying that no doubt was left", () => {
+    expect(missing({ isPartial: true, blocks: only({}) })).toBe("lectura");
+    expect(missing({ isPartial: true, blocks: only({ doubts: [gap] }) })).toBe(
+      "temario",
+    );
+    expect(missing({ blocks: only({ status: "sin_evaluar" }) })).toBe("cita");
+  });
+
+  it("lacks nothing once evaluated", () => {
+    expect(missing({ blocks: only({}) })).toBeNull();
+    expect(missing({ blocks: only({ status: "condicional" }) })).toBeNull();
   });
 });

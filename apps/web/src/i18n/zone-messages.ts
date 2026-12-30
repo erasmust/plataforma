@@ -76,6 +76,7 @@ export const ZONE_NAMESPACES = {
     "StudentDeadlines",
     "StudentDocuments",
     "StudentError",
+    "StudentFit",
     "StudentHome",
     "StudentHomeAddToProposal",
     "StudentHomeEvidence",

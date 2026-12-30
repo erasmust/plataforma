@@ -3,9 +3,12 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Button } from "../../../../components/ui/button";
+import { FitLine } from "../../_fit/fit-line";
+import { syllabusText } from "../../_fit/fit-text";
 import { formatCredits } from "../../_home/hero";
 import { joinCourses, StatusDot } from "../../analisis/_motor/motor-header";
 import { ReanalyzeButton } from "../../analisis/_motor/reanalyze-button";
+import { languageNames } from "../../languages";
 import { itemFromCurrentEdition } from "../../propuestas/proposal-seed";
 import { safeSourceHref } from "../../propuestas/proposal-ui";
 import { itemKey, PLAN_COURSE_ID } from "./join";
@@ -32,6 +35,16 @@ const ANSWERED: ReadonlySet<LooseReason> = new Set<LooseReason>([
   "parcial",
 ]);
 
+/** What an analysis says of a combination when its topics may fit. */
+const MAY_FIT: ReadonlySet<string> = new Set(["recomendada", "condicional"]);
+
+/** Its answer is only of the topics when the stay does not fit. */
+async function onlyTopics(answer: string | null, courses: PlanCourse[]) {
+  if (!answer || !MAY_FIT.has(answer)) return null;
+  const fits = courses.flatMap((c) => c.fit ?? []);
+  return syllabusText(fits, await getTranslations("StudentFit"));
+}
+
 const analysisHref = (analysisId: string, bloque: string) =>
   `/estudiante/analisis/${analysisId}?${new URLSearchParams({ bloque })}`;
 
@@ -51,6 +64,7 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
     ? analysisHref(analysis.id, `curso-${course.courseId}`)
     : null;
   const { reason } = course;
+  const topics = await onlyTopics(reason, offered);
   const reanalyze = (
     <ReanalyzeButton
       destinationId={destination.id}
@@ -98,9 +112,10 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
           <p className="text-sm text-muted-foreground">{t("loose")}</p>
           <Title>{course.title}</Title>
           <p className="mt-2 text-pretty text-muted-foreground">
-            {t(`reason_${reason ?? "sin_analisis"}`, {
-              destination: destination.name,
-            })}
+            {topics ??
+              t(`reason_${reason ?? "sin_analisis"}`, {
+                destination: destination.name,
+              })}
           </p>
           {offered.length > 0 ? (
             <ul className="mt-3.5 flex flex-col border-t">
@@ -113,6 +128,24 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
                 </li>
               ))}
             </ul>
+          ) : null}
+          {offered.length === 0 && plan.likeness.length > 0 ? (
+            <section
+              aria-label={t("likeness")}
+              className="mt-3.5 border-t pt-2.5"
+            >
+              <p className="text-sm text-muted-foreground">{t("likeness")}</p>
+              <ul>
+                {plan.likeness.map((c) => (
+                  <li key={c.key}>
+                    <span className="font-semibold wrap-break-word">
+                      {c.title}
+                    </span>
+                    <FitLine fit={c.fit} course={c.title} />
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
           {course.suggestion && course.suggestion.origin.length > 1 ? (
             <p className="mt-1 text-sm text-pretty text-muted-foreground">
@@ -159,7 +192,10 @@ export async function PlanAside({ plan }: { plan: LoadedPlan }) {
           <JoinByHand
             key={course.key}
             originKey={course.key}
-            courses={plan.destinationEditions.map(itemFromCurrentEdition)}
+            courses={plan.destinationEditions.map((edition) => ({
+              item: itemFromCurrentEdition(edition),
+              fit: plan.fits.get(edition.editionId) ?? null,
+            }))}
             used={(block?.destinationItems ?? []).map(itemKey)}
             joined={block !== null}
             taken={view.destinations
@@ -189,12 +225,20 @@ function Title({ children }: { children: ReactNode }) {
 
 async function CourseFacts({ course }: { course: PlanCourse }) {
   const t = await getTranslations("StudentPlan");
+  const credits = `${formatCredits(course.credits)} ${course.system}`;
+  if (course.fit)
+    return (
+      <>
+        <span className="text-sm text-muted-foreground">{credits}</span>
+        <FitLine fit={course.fit} course={course.title} />
+      </>
+    );
   return (
     <span className="text-sm text-muted-foreground">
       {[
-        `${formatCredits(course.credits)} ${course.system}`,
+        credits,
         course.languages?.length
-          ? course.languages.join(", ").toLocaleLowerCase("es")
+          ? languageNames(course.languages)
           : t("languageUnknown"),
         t("period", { value: course.period }),
       ].join(", ")}
@@ -225,6 +269,7 @@ async function Joined({
   const format = await getFormatter();
   const origin = joinCourses(block.originItems.map((i) => i.title));
   const quotes = block.citations.filter((c) => safeSourceHref(c.sourceUrl));
+  const topics = await onlyTopics(block.status, courses);
   return (
     <>
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -243,11 +288,12 @@ async function Joined({
               status: t("status", { value: block.status }),
               reason: outdated.answer?.reason ?? "",
             })
-          : t(
+          : (topics ??
+            t(
               block.status === "sin_evaluar" && !block.analysisId
                 ? "byHand"
                 : `joined_${block.status}`,
-            )}
+            ))}
         {course.outside ? ` ${t("outsideNote")}` : null}
       </p>
       {outdated?.action ? (

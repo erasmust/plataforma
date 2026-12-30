@@ -3,11 +3,16 @@
 import type { ProposalBlockItem } from "@ea/mobility";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
+import { FitLine } from "../../_fit/fit-line";
+import type { CourseFit } from "../../_fit/fit-text";
 import { formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { normalizeSearchText } from "../../asignaturas/courses-model";
-import { itemKey } from "./join";
+import { byHandOrder, itemKey, PLAN_BY_HAND_ID } from "./join";
 import { usePlan } from "./plan-actions";
+
+/** A course to join, with its guide against what the student told us. */
+export type HandCourse = { item: ProposalBlockItem; fit: CourseFit | null };
 
 const SHOWN = 8;
 const OPEN_EVENT = "plan:join-by-hand";
@@ -31,7 +36,7 @@ export function JoinByHand({
   taken,
 }: {
   originKey: string;
-  courses: readonly ProposalBlockItem[];
+  courses: readonly HandCourse[];
   /** Already joined to this course. */
   used: readonly string[];
   /** It has a block, which changes if another course is added. */
@@ -55,7 +60,7 @@ export function JoinByHand({
       setOpen(true);
       setAsked((n) => n + 1);
     };
-    if (openOnRender) show();
+    if (openOnRender || window.location.hash === `#${PLAN_BY_HAND_ID}`) show();
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
   }, [originKey]);
@@ -65,16 +70,15 @@ export function JoinByHand({
 
   const words = normalizeSearchText(query).split(" ").filter(Boolean);
   const matches = courses.filter((c) => {
-    if (used.includes(itemKey(c))) return false;
-    const text = normalizeSearchText(`${c.code} ${c.title}`);
+    if (used.includes(itemKey(c.item))) return false;
+    const text = normalizeSearchText(`${c.item.code} ${c.item.title}`);
     return words.every((word) => text.includes(word));
   });
-  const busy = (c: ProposalBlockItem) => taken.includes(itemKey(c));
-  // What is free comes first.
-  const found = [...matches.filter((c) => !busy(c)), ...matches.filter(busy)];
+  const found = byHandOrder(matches, taken);
 
   return (
     <details
+      id={PLAN_BY_HAND_ID}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       className="group/hand border-t"
@@ -110,13 +114,14 @@ export function JoinByHand({
           })}
         </p>
         <ul className="flex flex-col">
-          {found.slice(0, SHOWN).map((course) => (
-            <li key={itemKey(course)}>
+          {/* The draft stores the course alone: it refuses anything else. */}
+          {found.slice(0, SHOWN).map(({ item: course, fit }) => (
+            <li key={itemKey(course)} className="py-1">
               <button
                 type="button"
                 aria-disabled={plan.busy || undefined}
                 onClick={() => plan.joinCourses(originKey, course)}
-                className="flex min-h-12 w-full items-center justify-between gap-3 rounded-sm py-1.5 text-left hover:bg-stone focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-60"
+                className="flex min-h-11 w-full items-center justify-between gap-3 rounded-sm text-left hover:bg-stone focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-60"
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="font-medium wrap-break-word">
@@ -128,13 +133,14 @@ export function JoinByHand({
                       system: course.creditsSystem,
                       code: course.code,
                     })}
-                    {busy(course) ? (
+                    {taken.includes(itemKey(course)) ? (
                       <span className="block">{t("courseTaken")}</span>
                     ) : null}
                   </span>
                 </span>
                 <Icon name="plus" size={18} className="shrink-0" />
               </button>
+              {fit ? <FitLine fit={fit} course={course.title} brief /> : null}
             </li>
           ))}
         </ul>

@@ -8,6 +8,12 @@ import {
 } from "@ea/engine";
 import type { ProposalBlock } from "@ea/mobility";
 import type { FragmentSnapshotRecord } from "@ea/sources";
+import {
+  type Clash,
+  type CourseFit,
+  clashes,
+  type Taught,
+} from "../../_fit/fit-text";
 import { httpUrl } from "../../_home/alerts";
 import { isOpenQuestion } from "../../_home/build-home";
 import {
@@ -73,6 +79,8 @@ export type MotorBlocksInput = {
   /** Total origin credits of the student's context (header), if known. */
   originTotal: { credits: string; system: string } | null;
   drafts: readonly Draft[];
+  /** Whether each destination guide fits the student, by edition (M6-38). */
+  fits?: ReadonlyMap<string, CourseFit>;
   /** It is still of today for these guides: only then can it be added. */
   stillHolds: (editionIds: readonly string[]) => boolean;
   /**
@@ -106,6 +114,10 @@ export type MotorRow =
       inProposal: boolean;
       /** A guide or rule of this block changed since the analysis. */
       review: boolean;
+      /** What of its destination does not fit what the student told us. */
+      clashes: Clash[];
+      /** The stay it was compared with, to name it. */
+      stay: Taught | null;
       href: string;
       selected: boolean;
     }
@@ -206,6 +218,10 @@ export type MotorDetail =
         | { kind: "activa"; items: { n: number; rationale: string }[] }
         | { kind: "apagada" };
       verdict: MotorVerdict;
+      /** Each destination course against what the student told us. */
+      fits: { editionId: string; title: string; fit: CourseFit }[];
+      /** What a block without evaluation lacks, instead of «no doubts». */
+      missing: "temario" | "lectura" | "cita" | null;
       review: boolean;
       timeline: TimelineEntry[];
       doubts: { key: string; message: string; href: string | null }[];
@@ -284,6 +300,12 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
     a.status === "needs_review" && blockChanges(b, a.changes ?? []).length > 0;
   const titles = (ids: readonly string[]) =>
     ids.map((id) => editionById.get(id)?.title ?? "");
+  const fitsOf = (b: AnalysisBlockRecord) =>
+    b.destinationCourseEditionIds.flatMap((id) => {
+      const fit = input.fits?.get(id);
+      const title = editionById.get(id)?.title ?? "";
+      return fit ? [{ editionId: id, title, fit }] : [];
+    });
   const courseIds = (b: AnalysisBlockRecord) =>
     b.originCourseEditionIds
       .map((id) => editionById.get(id)?.courseId)
@@ -340,6 +362,8 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
         },
         inProposal: inProposal(b),
         review: reviewed(b),
+        stay: fitsOf(b)[0]?.fit.period.stay ?? null,
+        clashes: [...new Set(fitsOf(b).flatMap(({ fit }) => clashes(fit)))],
         href: href(b.id),
         selected: b.id === selected,
       }),
@@ -518,6 +542,15 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
             })),
           },
       verdict: verdictOf(b, status, a.isPartial),
+      fits: fitsOf(b),
+      missing:
+        status !== "sin_evaluar"
+          ? null
+          : b.doubts.some((d) => d.code === "missing_guide_content")
+            ? "temario"
+            : a.isPartial
+              ? "lectura"
+              : "cita",
       review: reviewed(b),
       timeline: blockTimeline({
         analysis: a,

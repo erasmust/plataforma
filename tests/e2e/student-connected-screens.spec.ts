@@ -546,7 +546,7 @@ test("an answer that comes late does not bring the student back", async ({
   const sent = page.waitForRequest("**/api/estudiante/propuestas/**");
   const answered = page.waitForResponse("**/api/estudiante/propuestas/**");
   await page
-    .getByRole("button", { name: "Completar con lo que encaja" })
+    .getByRole("button", { name: "Completar con lo que no choca" })
     .click();
   await sent;
   await menu(page).getByRole("link", { name: "Inicio" }).click();

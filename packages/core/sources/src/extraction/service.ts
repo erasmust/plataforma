@@ -1,7 +1,7 @@
 import { recordAuditEvent } from "@ea/audit";
 import { type Db, type DbTransaction, getDb } from "@ea/db";
 import { type FileStore, getFileStore } from "@ea/files";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { lockCaptureOriginal } from "../capture-lock.ts";
 import { guideExtraction } from "../guide-provenance.ts";
 import {
@@ -365,4 +365,55 @@ export async function listFragmentsForExtractions(
       asc(fragment.orderIndex),
       asc(fragment.id),
     );
+}
+
+export type GuideFactFragment = Pick<
+  FragmentSnapshotRecord,
+  "id" | "extractionId" | "text"
+> & {
+  field: "period" | "languages" | "section";
+  /** Heading the text was read under. */
+  section: string | null;
+};
+
+/**
+ * Citable fragments of a set of readings about when a course is taught, in
+ * which language and under a heading of previous knowledge (M6-38). It leaves
+ * out the syllabus, which is most of the text, so a whole catalogue can be
+ * read at once. Whoever uses a section decides if its heading is clear enough.
+ */
+export async function listGuideFactFragments(
+  extractionIds: readonly string[],
+  executor: Executor = getDb(),
+): Promise<GuideFactFragment[]> {
+  const uniqueIds = [...new Set(extractionIds)];
+  if (uniqueIds.length === 0) return [];
+  const heading = sql<string | null>`${fragment.locator}->>'section'`;
+  const rows = await executor
+    .select({
+      id: fragment.id,
+      extractionId: fragment.extractionId,
+      field: fragment.field,
+      section: heading,
+      text: fragment.text,
+    })
+    .from(fragment)
+    .where(
+      and(
+        inArray(fragment.extractionId, uniqueIds),
+        or(
+          inArray(fragment.field, ["period", "languages"]),
+          and(
+            eq(fragment.field, "section"),
+            sql`${heading} ~* '(prerequisites|previous\\s+knowledge|requisitos\\s+previos)'`,
+          ),
+        ),
+      ),
+    )
+    .orderBy(
+      asc(fragment.extractionId),
+      asc(fragment.orderIndex),
+      asc(fragment.id),
+    );
+  return rows as GuideFactFragment[];
 }
