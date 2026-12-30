@@ -58,4 +58,25 @@ describe("the stored facts", () => {
         expect(answer?.basis, `${city} ${country}`).toBe("published");
       }
   });
+
+  it("never show the id of a fact on screen", () => {
+    const ids = FACT_BASE.files.flatMap(({ facts }) =>
+      facts.map(({ id }) => id),
+    );
+    // Any id inside the sentence counts, also after a prefix of its scope.
+    const shown = (said: string) => ids.filter((id) => said.includes(id));
+    expect(shown(`Ver universidad-${ids[0]}.`)).toContain(ids[0]);
+    for (const { scope, facts, unchecked } of FACT_BASE.files) {
+      for (const { id, text, about, audienceNote, notes, evidence } of facts) {
+        const said = [text, about, audienceNote, notes].map((t) => t?.es ?? "");
+        const titles = evidence.map((e) => (e.kind === "quote" ? e.title : ""));
+        expect(shown([...said, ...titles].join(" · ")), id).toEqual([]);
+      }
+      for (const { question, asked, lookedAt } of unchecked)
+        expect(
+          shown(`${asked.es} · ${lookedAt.es}`),
+          `${scope} ${question}`,
+        ).toEqual([]);
+    }
+  });
 });

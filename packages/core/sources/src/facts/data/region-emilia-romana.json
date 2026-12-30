@@ -5,7 +5,7 @@
       "id": "bolonia-alojamiento-borsino",
       "question": "official_residence",
       "text": {
-        "es": "Sí, si se liberan plazas durante el curso. Se reservan como huésped temporal en el «Borsino Alloggi» de ER.GO, y hay que pagar una señal en 48 horas."
+        "es": "Sí, si se liberan plazas durante el curso. Se reservan como huésped temporal en el «Borsino Alloggi» de ER.GO, con una señal en 48 horas. Si anulas al menos diez días antes te devuelven el 70 %; después, nada."
       },
       "freshness": "current",
       "audience": "any",
@@ -36,6 +36,15 @@
           "title": "Regolamento generale delle residenze universitarie 2026/2027",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "La restituzione del 70% della caparra confirmatoria è prevista solo nel caso in cui la rinuncia venga formalizzata almeno 10 giorni prima della data prevista per l’arrivo.",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/utilita/prenotare-un-posto-letto-tramite-borsino-alloggi/regolamento-residenze-2026-it.pdf/@@display-file/file/regolamento-residenze-2026-it.pdf",
+          "title": "Regolamento generale delle residenze universitarie 2026/2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -43,7 +52,7 @@
       "id": "bolonia-alojamiento-borsino-senal",
       "question": "official_residence",
       "text": {
-        "es": "Una señal en 48 horas, que cuenta como parte del precio. Sin ella no hay reserva."
+        "es": "Una señal en 48 horas, que cuenta como parte del precio. Sin ella no hay reserva. Si anulas al menos diez días antes de llegar te devuelven el 70 %; después, nada."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -58,6 +67,15 @@
         {
           "kind": "quote",
           "quote": "La prenotazione è confermata solo a seguito del pagamento della caparra confirmatoria, quale anticipo della tariffa dovuta, da versare ad ER.GO entro 48 ore dalla prenotazione stessa.",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/utilita/prenotare-un-posto-letto-tramite-borsino-alloggi/regolamento-residenze-2026-it.pdf/@@display-file/file/regolamento-residenze-2026-it.pdf",
+          "title": "Regolamento generale delle residenze universitarie 2026/2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "La restituzione del 70% della caparra confirmatoria è prevista solo nel caso in cui la rinuncia venga formalizzata almeno 10 giorni prima della data prevista per l’arrivo.",
           "lang": "it",
           "url": "https://www.er-go.it/cosa-fare-per/utilita/prenotare-un-posto-letto-tramite-borsino-alloggi/regolamento-residenze-2026-it.pdf/@@display-file/file/regolamento-residenze-2026-it.pdf",
           "title": "Regolamento generale delle residenze universitarie 2026/2027",

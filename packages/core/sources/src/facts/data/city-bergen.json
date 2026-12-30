@@ -124,7 +124,7 @@
       "id": "bergen-fianza-privado-8",
       "question": "deposit",
       "text": {
-        "es": "De 2 a 3 mensualidades en un solo pago. Alquiler privado."
+        "es": "De 2 a 3 mensualidades en un solo pago. Alquiler privado. Nunca en efectivo ni a la cuenta del casero: va a una cuenta bloqueada a tu nombre."
       },
       "value": {
         "min": 2,
@@ -144,6 +144,24 @@
         {
           "kind": "quote",
           "quote": "A standard deposit is usually 2-3 months rent.",
+          "lang": "en",
+          "url": "https://www.studybergen.com/guide-to-bergen/just-arrived/accommodation-in-bergen",
+          "title": "Student Accommodation in Bergen: A Complete Guide to Student Housing & Private Rentals - Study Bergen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Never transfer money to landlord’s personal bank account, or pay the deposit in cash.",
+          "lang": "en",
+          "url": "https://www.studybergen.com/guide-to-bergen/just-arrived/accommodation-in-bergen",
+          "title": "Student Accommodation in Bergen: A Complete Guide to Student Housing & Private Rentals - Study Bergen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "By Norwegian Law this money must be held in a locked, official deposit account (depositumskonto) opened at a Norwegian bank. This account is in your name",
           "lang": "en",
           "url": "https://www.studybergen.com/guide-to-bergen/just-arrived/accommodation-in-bergen",
           "title": "Student Accommodation in Bergen: A Complete Guide to Student Housing & Private Rentals - Study Bergen",

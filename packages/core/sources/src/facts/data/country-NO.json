@@ -80,7 +80,7 @@
       "id": "no-salud-1",
       "question": "health_coverage",
       "text": {
-        "es": "Si tienes derecho a la tarjeta europea, llévala: con ella demuestras que te cubre la sanidad pública noruega."
+        "es": "Si tienes derecho a la tarjeta europea, llévala: con ella demuestras que te cubre la sanidad pública noruega. Tiene que ser la física, no la digital."
       },
       "freshness": "undated",
       "audience": "any",
@@ -91,6 +91,15 @@
           "lang": "en",
           "url": "https://www.helsenorge.no/en/foreigners-in-norway/students-from-the-eu-eea-or-switzerland/",
           "title": "Students from the EU/EEA or Switzerland studying in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        },
+        {
+          "kind": "quote",
+          "quote": "You must present a valid European Health Insurance Card in a physical format. A digital health insurance card cannot be accepted.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
           "checkedOn": "2026-12-29",
           "reviewBy": "2027-06-30"
         }

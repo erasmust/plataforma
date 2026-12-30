@@ -677,7 +677,7 @@
       "id": "agh-pago-2",
       "question": "official_residence",
       "text": {
-        "es": "Si avisas de que llegas más tarde, pagas igualmente desde la fecha límite de entrada."
+        "es": "Si avisas de que llegas más tarde, pagas igualmente desde la fecha límite de entrada. Si no avisas, pierdes la plaza."
       },
       "freshness": "undated",
       "audience": "any",
@@ -694,6 +694,15 @@
           "lang": "en",
           "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
           "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(room allocations of students who did not check in will no longer be valid)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+          "title": "Dorm applications Rules of accomodation for AGH University students",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
@@ -949,7 +958,7 @@
       "id": "agh-plazos-1",
       "question": "residence_deadline",
       "text": {
-        "es": "Para 2026/27, del 31 de mayo al 16 de septiembre de 2026 a las 15:00."
+        "es": "Para 2026/27, del 31 de mayo al 16 de septiembre de 2026 a las 15:00. Si te la daban antes del 9 de septiembre a las 12:00, había que presentar una declaración hasta ese momento o perdías la plaza."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -997,6 +1006,24 @@
           "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "15 August - 9 September until 12:00 (CEST)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "under penalty of losing the place.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1004,7 +1031,7 @@
       "id": "agh-plazos-2",
       "question": "residence_deadline",
       "text": {
-        "es": "En 2026 las decisiones se daban según llegaban las solicitudes, como tarde el 17 de septiembre."
+        "es": "En 2026 las decisiones se daban según llegaban las solicitudes, como tarde el 17 de septiembre. Con un sí anterior al 9 de septiembre a las 12:00, había que presentar una declaración hasta ese momento o perdías la plaza."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -1028,6 +1055,24 @@
         {
           "kind": "quote",
           "quote": "till 17 September (Thursday)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "15 August - 9 September until 12:00 (CEST)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "under penalty of losing the place.",
           "lang": "en",
           "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
           "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",

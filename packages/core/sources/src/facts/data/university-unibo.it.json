@@ -756,7 +756,7 @@
       "id": "unibo-alojamiento-borsino",
       "question": "official_residence",
       "text": {
-        "es": "ER.GO ofrece las plazas libres de sus residencias a tarifa completa."
+        "es": "ER.GO ofrece las plazas libres de sus residencias a tarifa completa. Se reservan con una señal en 48 horas."
       },
       "freshness": "undated",
       "audience": "any",
@@ -776,6 +776,15 @@
           "lang": "en",
           "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/housing-and-residences/housing",
           "title": "Housing",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "La prenotazione è confermata solo a seguito del pagamento della caparra confirmatoria, quale anticipo della tariffa dovuta, da versare ad ER.GO entro 48 ore dalla prenotazione stessa.",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/utilita/prenotare-un-posto-letto-tramite-borsino-alloggi/regolamento-residenze-2026-it.pdf/@@display-file/file/regolamento-residenze-2026-it.pdf",
+          "title": "Regolamento generale delle residenze universitarie 2026/2027",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
@@ -978,7 +987,7 @@
       "id": "unibo-tramites-anagrafe",
       "question": "registration",
       "text": {
-        "es": "Después de tres meses puedes inscribirte en el registro del municipio donde vives."
+        "es": "Después de tres meses puedes inscribirte en el registro del municipio donde vives. La policía italiana dice que tienes que pedirlo si te quedas más de ese tiempo."
       },
       "freshness": "undated",
       "audience": "eu",
@@ -989,7 +998,7 @@
         "es": "Más de tres meses"
       },
       "notes": {
-        "es": "Lo plantea como posibilidad. La policía italiana lo describe como obligación: it-tramites-anagrafe."
+        "es": "La UniBo lo plantea como posibilidad y la policía italiana como obligación: cuenta con hacerlo."
       },
       "disagreesWith": ["it-tramites-anagrafe"],
       "evidence": [
@@ -999,6 +1008,15 @@
           "lang": "it",
           "url": "https://unibo.it/it/didattica/iscrizioni-trasferimenti-e-laurea/regole-ingresso-soggiorno-in-italia",
           "title": "Visto e regole per il soggiorno in Italia di studentesse e studenti di scambio",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "I cittadini dell'Unione che intendono soggiornare in Italia per un periodo superiore a tre mesi devono chiedere l'iscrizione anagrafica al comune di residenza.",
+          "lang": "it",
+          "url": "https://www.poliziadistato.it/articolo/17985b2d0db2288ab785808552",
+          "title": "Cittadini dell'Unione Europea",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }

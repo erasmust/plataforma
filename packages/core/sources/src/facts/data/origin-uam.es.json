@@ -714,7 +714,7 @@
       "id": "uam-viaje-ecologico",
       "question": "grant_requirements",
       "text": {
-        "es": "El hecho en un medio sostenible, como autobús, tren o coche compartido, en más de la mitad del trayecto, a la ida y a la vuelta."
+        "es": "El hecho en un medio sostenible, como autobús, tren o coche compartido, en más de la mitad del trayecto, a la ida y a la vuelta. Tienes que presentar la prueba con el certificado de estancia."
       },
       "freshness": "current",
       "course": "2027-28",
@@ -726,7 +726,7 @@
         "es": "¿Qué cuenta como viaje ecológico?"
       },
       "notes": {
-        "es": "Página 5 del PDF. Hay que probarlo al final: ver uam-viaje-ecologico-pago."
+        "es": "Página 5 del PDF. La prueba la pide la guía de movilidad, en la página 19."
       },
       "evidence": [
         {
@@ -737,6 +737,15 @@
           "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
           "checkedOn": "2026-12-30",
           "reviewBy": "2028-02-03"
+        },
+        {
+          "kind": "quote",
+          "quote": "Si junto al certificado de estancia, algún/a estudiante presenta prueba de haber realizado viaje ecológico, se ajustará su ayuda de viaje a la cantidad correspondiente.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1096,7 +1105,7 @@
       "id": "uam-pago-1",
       "question": "grant_payment",
       "text": {
-        "es": "La ayuda de viaje entera y el 70 % de la mensual, cuando la UAM recibe tu certificado de llegada firmado."
+        "es": "La ayuda de viaje entera y el 70 % de la mensual, cuando la UAM recibe tu certificado de llegada firmado. Si llega después del 15 de octubre (primer semestre o curso) o del 15 de marzo (segundo), cobras todo al final y pierdes la ayuda de la Comunidad de Madrid."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -1119,6 +1128,24 @@
           "title": "UAM. Guía para la movilidad Erasmus 2026/27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Los estudiantes que no lo suban a Sigma en el plazo indicado deberán esperar al final de su estancia para recibir la totalidad de la ayuda económica que les corresponda.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(en el caso de Erasmus Estudios será el 15/10/2026 para estudiantes anuales y de primer semestre y hasta el 15/03/2027 para estudiantes de segundo semestre). Transcurrido el plazo establecido sin que el estudiante haya aportado el certificado requerido, se entenderá que renuncia a la ayuda económica asociada a la plaza",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1126,7 +1153,7 @@
       "id": "uam-pago-1-s1",
       "question": "grant_payment",
       "text": {
-        "es": "Con el certificado enviado hasta el 15 de octubre, hacia el 1 de noviembre. Es una fecha aproximada. Si lo envías más tarde, cobras todo al final de la estancia."
+        "es": "Con el certificado enviado hasta el 15 de octubre, hacia el 1 de noviembre. Es una fecha aproximada. Si lo envías más tarde, cobras todo al final de la estancia y pierdes la ayuda de la Comunidad de Madrid."
       },
       "date": {
         "from": "2026-11-01"
@@ -1161,6 +1188,15 @@
           "title": "UAM. Guía para la movilidad Erasmus 2026/27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(en el caso de Erasmus Estudios será el 15/10/2026 para estudiantes anuales y de primer semestre y hasta el 15/03/2027 para estudiantes de segundo semestre). Transcurrido el plazo establecido sin que el estudiante haya aportado el certificado requerido, se entenderá que renuncia a la ayuda económica asociada a la plaza",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1168,7 +1204,7 @@
       "id": "uam-pago-1-s2",
       "question": "grant_payment",
       "text": {
-        "es": "Con el certificado enviado hasta el 15 de marzo, hacia el 1 de abril. Es una fecha aproximada. Si lo envías más tarde, cobras todo al final de la estancia."
+        "es": "Con el certificado enviado hasta el 15 de marzo, hacia el 1 de abril. Es una fecha aproximada. Si lo envías más tarde, cobras todo al final de la estancia y pierdes la ayuda de la Comunidad de Madrid."
       },
       "date": {
         "from": "2027-04-01"
@@ -1201,6 +1237,15 @@
           "lang": "es",
           "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
           "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(en el caso de Erasmus Estudios será el 15/10/2026 para estudiantes anuales y de primer semestre y hasta el 15/03/2027 para estudiantes de segundo semestre). Transcurrido el plazo establecido sin que el estudiante haya aportado el certificado requerido, se entenderá que renuncia a la ayuda económica asociada a la plaza",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
@@ -1324,7 +1369,7 @@
       "id": "uam-pago-tarde",
       "question": "grant_payment",
       "text": {
-        "es": "No pierdes la ayuda Erasmus+, pero la cobras entera al final de la estancia."
+        "es": "No pierdes la ayuda Erasmus+, pero la cobras entera al final de la estancia. La ayuda de la Comunidad de Madrid sí la pierdes."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -1336,7 +1381,7 @@
         "es": "¿Qué pasa si envío tarde el certificado de llegada?"
       },
       "notes": {
-        "es": "Página 19 del PDF. Con la ayuda de la Comunidad de Madrid sí se pierde: ver uam-cm-pierde."
+        "es": "Página 19 del PDF. Lo de la Comunidad de Madrid está en su convocatoria, página 3."
       },
       "evidence": [
         {
@@ -1345,6 +1390,15 @@
           "lang": "es",
           "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
           "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(en el caso de Erasmus Estudios será el 15/10/2026 para estudiantes anuales y de primer semestre y hasta el 15/03/2027 para estudiantes de segundo semestre). Transcurrido el plazo establecido sin que el estudiante haya aportado el certificado requerido, se entenderá que renuncia a la ayuda económica asociada a la plaza",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
@@ -1499,7 +1553,7 @@
       "id": "uam-cm-g1",
       "question": "grant_amount",
       "text": {
-        "es": "En 2026/27, 198 € en un pago único."
+        "es": "En 2026/27, 198 € en un pago único. La pierdes si no envías a tiempo el certificado de llegada."
       },
       "value": {
         "min": 198,
@@ -1546,6 +1600,15 @@
           "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(en el caso de Erasmus Estudios será el 15/10/2026 para estudiantes anuales y de primer semestre y hasta el 15/03/2027 para estudiantes de segundo semestre). Transcurrido el plazo establecido sin que el estudiante haya aportado el certificado requerido, se entenderá que renuncia a la ayuda económica asociada a la plaza",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1553,7 +1616,7 @@
       "id": "uam-cm-g2",
       "question": "grant_amount",
       "text": {
-        "es": "En 2026/27, 173 € en un pago único."
+        "es": "En 2026/27, 173 € en un pago único. La pierdes si no envías a tiempo el certificado de llegada."
       },
       "value": {
         "min": 173,
@@ -1584,6 +1647,15 @@
           "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(en el caso de Erasmus Estudios será el 15/10/2026 para estudiantes anuales y de primer semestre y hasta el 15/03/2027 para estudiantes de segundo semestre). Transcurrido el plazo establecido sin que el estudiante haya aportado el certificado requerido, se entenderá que renuncia a la ayuda económica asociada a la plaza",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1591,7 +1663,7 @@
       "id": "uam-cm-g3",
       "question": "grant_amount",
       "text": {
-        "es": "En 2026/27, 149 € en un pago único."
+        "es": "En 2026/27, 149 € en un pago único. La pierdes si no envías a tiempo el certificado de llegada."
       },
       "value": {
         "min": 149,
@@ -1617,6 +1689,15 @@
         {
           "kind": "quote",
           "quote": "Ayuda Económica (pago único) […] Grupo 3 149€",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(en el caso de Erasmus Estudios será el 15/10/2026 para estudiantes anuales y de primer semestre y hasta el 15/03/2027 para estudiantes de segundo semestre). Transcurrido el plazo establecido sin que el estudiante haya aportado el certificado requerido, se entenderá que renuncia a la ayuda económica asociada a la plaza",
           "lang": "es",
           "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
           "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
@@ -1698,7 +1779,7 @@
       "id": "uam-cm-pago",
       "question": "grant_payment",
       "text": {
-        "es": "Al comienzo de la estancia, cuando la UAM tenga los fondos y hayas acreditado tu llegada. Al volver tienes que justificarla con el certificado de estancia: si no, la UAM te reclama la ayuda."
+        "es": "Al comienzo de la estancia, cuando la UAM tenga los fondos y tu certificado de llegada: hasta el 15/10/2026 (primer semestre o curso) o el 15/03/2027 (segundo). Si no lo envías, renuncias a la ayuda. Al volver justificas la estancia con otro certificado; si no, te la reclaman."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -1725,6 +1806,15 @@
         {
           "kind": "quote",
           "quote": "Al finalizar su estancia, los estudiantes están obligados a acreditarla mediante el certificado de estancia debidamente completado. En caso de que no sea justificada, la UAM reclamará al adjudicatario la devolución de la ayuda financiera recibida.",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(en el caso de Erasmus Estudios será el 15/10/2026 para estudiantes anuales y de primer semestre y hasta el 15/03/2027 para estudiantes de segundo semestre). Transcurrido el plazo establecido sin que el estudiante haya aportado el certificado requerido, se entenderá que renuncia a la ayuda económica asociada a la plaza",
           "lang": "es",
           "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
           "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",

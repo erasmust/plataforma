@@ -40,7 +40,7 @@
       "id": "no-tramite-2",
       "question": "registration",
       "text": {
-        "es": "Regístrate en UDI en los tres meses siguientes a tu llegada y ve después a la cita que te dará la UiB en la oficina SUA. No la pidas por tu cuenta."
+        "es": "Tienes tres meses desde que llegas para registrarte: primero por internet en UDI y después en la cita que te dará la UiB en la oficina SUA. No la pidas por tu cuenta."
       },
       "freshness": "undated",
       "audience": "eu",
@@ -364,7 +364,7 @@
       "id": "bergen-quien-puede-1",
       "question": "official_residence",
       "text": {
-        "es": "Sí, los estudiantes de intercambio pueden pedirla y están entre los que tienen garantía."
+        "es": "Sí, los estudiantes de intercambio pueden pedirla y están entre los que tienen garantía, si la piden hasta el 15 de mayo (otoño) o el 1 de noviembre (primavera)."
       },
       "freshness": "undated",
       "audience": "any",
@@ -392,6 +392,15 @@
           "title": "SammenHousing guarantee for international students",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "You must submit the application for student accommodation within the deadline 15 May/1 November.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -399,7 +408,7 @@
       "id": "bergen-quien-puede-2",
       "question": "official_residence",
       "text": {
-        "es": "La garantía exige: ir al menos un semestre, vivir fuera de Noruega al ser admitido, pedirla en plazo, llegar a principio de semestre y que sea tu primera vez con Sammen."
+        "es": "La garantía exige: ir al menos un semestre, vivir fuera de Noruega al ser admitido, pedirla hasta el 15 de mayo (otoño) o el 1 de noviembre (primavera), llegar a principio de semestre y que sea tu primera vez con Sammen."
       },
       "freshness": "current",
       "audience": "any",
@@ -574,7 +583,7 @@
       "id": "bergen-pasos-5",
       "question": "official_residence",
       "text": {
-        "es": "Lee el contrato y fírmalo dentro del plazo que marca, aunque la UiB siga estudiando tu admisión. Si no, pierdes la oferta y la garantía."
+        "es": "Lee el contrato y fírmalo dentro del plazo que marca, aunque la UiB siga estudiando tu admisión. Si no, pierdes la oferta y la garantía. Si después no anulas hasta el 24 de junio (otoño) o el 30 de noviembre (primavera), debes el periodo entero."
       },
       "freshness": "current",
       "audience": "any",
@@ -602,6 +611,15 @@
           "title": "Student housing for international students | UiB",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -609,7 +627,7 @@
       "id": "bergen-pasos-6",
       "question": "official_residence",
       "text": {
-        "es": "No lo firmes si la UiB ya te ha rechazado o si vas a buscar piso por tu cuenta."
+        "es": "No lo firmes si la UiB ya te ha rechazado o si vas a buscar piso por tu cuenta: una vez firmado, buscar otro sitio no sirve para anular sin pagar y puedes deber el alquiler de todo el periodo."
       },
       "freshness": "current",
       "audience": "any",
@@ -623,6 +641,15 @@
         {
           "kind": "quote",
           "quote": "Students should not sign the tenancy agreement if their application for admission is rejected by UiB or if they are planning to find alternative/private accommodation in Bergen.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
           "lang": "en",
           "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
           "title": "Student housing for international students | UiB",
@@ -836,7 +863,7 @@
       "id": "bergen-pago-1",
       "question": "official_residence",
       "text": {
-        "es": "La factura del alquiler aparece en el portal de vivienda; el IBAN y el BIC están al final de la factura."
+        "es": "La factura del alquiler aparece en el portal de vivienda; el IBAN y el BIC están al final de la factura. Si la pagas tarde hay recargos e intereses."
       },
       "freshness": "undated",
       "audience": "any",
@@ -859,6 +886,15 @@
         {
           "kind": "quote",
           "quote": "IBAN and BIC/SWIFT can be found at the very bottom of the invoice.",
+          "lang": "en",
+          "url": "https://sammen.no/en/hjelp-og-dialog/ofte-stilte-sporsmal",
+          "title": "Sammen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Additional fees and interest will be incurred on both the collection notice and the collection claim.",
           "lang": "en",
           "url": "https://sammen.no/en/hjelp-og-dialog/ofte-stilte-sporsmal",
           "title": "Sammen",
@@ -915,7 +951,7 @@
       "id": "bergen-duracion-1",
       "question": "official_residence",
       "text": {
-        "es": "Otoño: contrato del 1 de agosto al 31 de diciembre. Primavera: del 1 de enero al 31 de julio. Se paga el periodo entero."
+        "es": "Otoño: contrato del 1 de agosto al 31 de diciembre. Primavera: del 1 de enero al 31 de julio. Se paga el periodo entero, salvo que renuncies al intercambio o la UiB no te admita y anules hasta el 24 de junio o el 30 de noviembre."
       },
       "freshness": "current",
       "audience": "any",
@@ -952,6 +988,15 @@
           "title": "Student housing for international students | UiB",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -959,7 +1004,7 @@
       "id": "bergen-cancelacion-1",
       "question": "official_residence",
       "text": {
-        "es": "Puedes anular sin pagar hasta el 24 de junio (otoño) o el 30 de noviembre (primavera), y solo si renuncias al intercambio o la UiB no te admite."
+        "es": "Puedes anular sin pagar hasta el 24 de junio (otoño) o el 30 de noviembre (primavera), y solo si renuncias al intercambio o la UiB no te admite. Hace falta un escrito de tu universidad. Después debes el periodo entero."
       },
       "freshness": "current",
       "audience": "any",
@@ -996,6 +1041,24 @@
           "title": "Student housing for international students | UiB",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "A written statement from your place of Study must be presented to Sammen through our contact form here",
+          "lang": "en",
+          "url": "https://sammen.no/en/boligressurser/for-students-with-housing-guarantee",
+          "title": "SammenHousing guarantee for international students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1003,7 +1066,7 @@
       "id": "bergen-cancelacion-2",
       "question": "official_residence",
       "text": {
-        "es": "Hace falta un escrito de tu universidad, presentado por el formulario de contacto de Sammen antes de esa fecha."
+        "es": "Hace falta un escrito de tu universidad, presentado por el formulario de contacto de Sammen hasta el 24 de junio (otoño) o el 30 de noviembre (primavera). Después debes el periodo entero."
       },
       "freshness": "undated",
       "audience": "any",
@@ -1031,6 +1094,15 @@
           "title": "SammenHousing guarantee for international students",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Students are liable to pay rent for the entire duration of the tenancy period/semester (minimum 5 months) if the agreement is not cancelled within the deadline of 24 June/ 30 November.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1038,7 +1110,7 @@
       "id": "bergen-cancelacion-3",
       "question": "official_residence",
       "text": {
-        "es": "Fuera de plazo debes el alquiler de todo el periodo, cinco meses como mínimo."
+        "es": "Si no anulas hasta el 24 de junio (otoño) o el 30 de noviembre (primavera), debes el alquiler de todo el periodo, cinco meses como mínimo."
       },
       "freshness": "current",
       "audience": "any",
@@ -1177,7 +1249,7 @@
       "id": "bergen-plazos-1",
       "question": "residence_deadline",
       "text": {
-        "es": "Otoño: del 1 de abril al 15 de mayo."
+        "es": "Otoño: del 1 de abril al 15 de mayo. Fuera de ese plazo no tienes garantía de plaza."
       },
       "freshness": "current",
       "semester": "S1",
@@ -1197,6 +1269,15 @@
           "title": "Student housing for international students | UiB",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "You must submit the application for student accommodation within the deadline 15 May/1 November.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1204,7 +1285,7 @@
       "id": "bergen-plazos-2",
       "question": "residence_deadline",
       "text": {
-        "es": "Primavera: del 1 de octubre al 1 de noviembre."
+        "es": "Primavera: del 1 de octubre al 1 de noviembre. Fuera de ese plazo no tienes garantía de plaza."
       },
       "freshness": "current",
       "semester": "S2",
@@ -1224,6 +1305,15 @@
           "title": "Student housing for international students | UiB",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "You must submit the application for student accommodation within the deadline 15 May/1 November.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1231,7 +1321,7 @@
       "id": "bergen-plazos-3",
       "question": "residence_deadline",
       "text": {
-        "es": "Según Sammen, del 1 de abril al 15 de mayo y del 1 de octubre al 1 de noviembre."
+        "es": "Según Sammen, del 1 de abril al 15 de mayo y del 1 de octubre al 1 de noviembre. Fuera de ese plazo no tienes garantía de plaza."
       },
       "freshness": "undated",
       "audience": "any",
@@ -1257,6 +1347,15 @@
           "lang": "en",
           "url": "https://sammen.no/en/boligressurser/for-students-with-housing-guarantee",
           "title": "SammenHousing guarantee for international students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "You must submit the application for student accommodation within the deadline 15 May/1 November.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
@@ -1494,7 +1593,7 @@
       "id": "bergen-mercado-privado-3",
       "question": "housing_alternatives",
       "text": {
-        "es": "La fianza suele ser de dos o tres meses de alquiler."
+        "es": "La fianza suele ser de dos o tres meses de alquiler. Va a una cuenta bloqueada a tu nombre en un banco noruego, nunca a la del casero ni en efectivo."
       },
       "freshness": "current",
       "audience": "any",
@@ -1508,6 +1607,24 @@
         {
           "kind": "quote",
           "quote": "A standard deposit is usually 2-3 months rent.",
+          "lang": "en",
+          "url": "https://www.studybergen.com/guide-to-bergen/just-arrived/accommodation-in-bergen",
+          "title": "Student Accommodation in Bergen: A Complete Guide to Student Housing & Private Rentals - Study Bergen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Never transfer money to landlord’s personal bank account, or pay the deposit in cash.",
+          "lang": "en",
+          "url": "https://www.studybergen.com/guide-to-bergen/just-arrived/accommodation-in-bergen",
+          "title": "Student Accommodation in Bergen: A Complete Guide to Student Housing & Private Rentals - Study Bergen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "By Norwegian Law this money must be held in a locked, official deposit account (depositumskonto) opened at a Norwegian bank. This account is in your name",
           "lang": "en",
           "url": "https://www.studybergen.com/guide-to-bergen/just-arrived/accommodation-in-bergen",
           "title": "Student Accommodation in Bergen: A Complete Guide to Student Housing & Private Rentals - Study Bergen",

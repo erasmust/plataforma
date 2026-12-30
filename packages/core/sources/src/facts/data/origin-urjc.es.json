@@ -42,7 +42,7 @@
         "CH"
       ],
       "notes": {
-        "es": "Página 10 del PDF. No es la cuantía final: depende de los fondos y puede subir o bajar. Ver urjc-puede-subir."
+        "es": "Página 10 del PDF. No es la cuantía final: depende de los fondos que reciba la universidad y puede subir o bajar."
       },
       "evidence": [
         {
@@ -80,7 +80,7 @@
       },
       "countries": ["CZ", "CY", "SK", "SI", "EE", "GR", "LV", "MT", "PT"],
       "notes": {
-        "es": "Página 10 del PDF. No es la cuantía final: depende de los fondos y puede subir o bajar. Ver urjc-puede-subir."
+        "es": "Página 10 del PDF. No es la cuantía final: depende de los fondos que reciba la universidad y puede subir o bajar."
       },
       "evidence": [
         {
@@ -118,7 +118,7 @@
       },
       "countries": ["BG", "HR", "HU", "LT", "MK", "PL", "RO", "RS", "TR"],
       "notes": {
-        "es": "Página 10 del PDF. No es la cuantía final: depende de los fondos y puede subir o bajar. Ver urjc-puede-subir."
+        "es": "Página 10 del PDF. No es la cuantía final: depende de los fondos que reciba la universidad y puede subir o bajar."
       },
       "evidence": [
         {
@@ -175,7 +175,7 @@
       "id": "urjc-mo-250",
       "question": "grant_amount",
       "text": {
-        "es": "250 € más al mes, si lo acreditas."
+        "es": "250 € más al mes, si lo acreditas. La guía 2026/27 avisa de que, si no lo pides en el trámite, después no se puede reclamar."
       },
       "value": {
         "min": 250,
@@ -194,7 +194,7 @@
         "es": "¿Cuánto se añade por menos oportunidades?"
       },
       "notes": {
-        "es": "Página 10 del PDF."
+        "es": "Página 10 del PDF de la convocatoria y página 10 de la guía."
       },
       "evidence": [
         {
@@ -205,6 +205,15 @@
           "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
           "checkedOn": "2026-12-30",
           "reviewBy": "2028-02-03"
+        },
+        {
+          "kind": "quote",
+          "quote": "En el mismo paso que la ayuda de viaje se os solicitará que marquéis si os encontráis en la alguna de las situaciones previstas en la convocatoria para recibir ayuda adicional […] Es obligatorio presentar el documento justificativo para poder recibir la ayuda • Si no se solicita en este punto, no se podrá reclamar posteriormente",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -621,7 +630,7 @@
       "id": "urjc-viaje-eco-pedir",
       "question": "grant_requirements",
       "text": {
-        "es": "Cuando la URJC te lo pregunte en el trámite. Si no lo pides entonces, después no se puede reclamar."
+        "es": "Cuando la URJC te lo pregunte en el trámite. Si no lo pides entonces, después no se puede reclamar. Al volver hacen falta declaración jurada y billetes."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -644,6 +653,15 @@
           "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Viaje ecológico: declaración jurada + billetes (al finalizar la estancia) […] IMPORTANTE: viaje eco se paga al finalizar la estancia",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -651,7 +669,7 @@
       "id": "urjc-viaje-eco-pago",
       "question": "grant_payment",
       "text": {
-        "es": "Al terminar la estancia, con declaración jurada y billetes."
+        "es": "Al terminar la estancia, con declaración jurada y billetes. Solo si lo pediste cuando la URJC te lo preguntó en el trámite."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -669,6 +687,15 @@
         {
           "kind": "quote",
           "quote": "Viaje ecológico: declaración jurada + billetes (al finalizar la estancia) […] IMPORTANTE: viaje eco se paga al finalizar la estancia",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "A continuación, se os preguntará si vais a realizar viaje ecológico o no […] Si no se solicita en este punto, no se podrá reclamar posteriormente",
           "lang": "es",
           "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
           "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
@@ -1011,7 +1038,7 @@
       "id": "urjc-pago-1",
       "question": "grant_payment",
       "text": {
-        "es": "El 80 % de la ayuda y el viaje no ecológico, cuando la URJC tenga los fondos y tu certificado de llegada."
+        "es": "El 80 % de la ayuda y el viaje no ecológico, cuando la URJC tenga los fondos y tu certificado de llegada. La convocatoria 2027/28 da 15 días naturales desde que llegas para enviarlo: si no, se entiende que renuncias a la ayuda."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -1034,6 +1061,15 @@
           "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "en el plazo de 15 días naturales desde su llegada a la universidad de destino. En caso de que el estudiante no lleve a cabo la remisión a la Universidad de dicha documentación, se entenderá que el estudiante renunciará a la ayuda concedida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
         }
       ]
     },
@@ -1071,7 +1107,7 @@
       "id": "urjc-pago-2",
       "question": "grant_payment",
       "text": {
-        "es": "Al terminar, tras entregar el informe final y el certificado de fin de estancia."
+        "es": "Al terminar, tras entregar el informe final y el certificado de fin de estancia. Tienes 15 días naturales: si no, se entiende que renuncias a la ayuda."
       },
       "freshness": "current",
       "course": "2027-28",
@@ -1089,6 +1125,15 @@
         {
           "kind": "quote",
           "quote": "El segundo pago del 20% se realizará al finalizar la estancia tras la entrega en el Servicio de Relaciones Internacionales del informe final y del Certificado fin de Estancia",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        },
+        {
+          "kind": "quote",
+          "quote": "El plazo máximo para la presentación de dichos documentos será de 15 días naturales desde la finalización de la estancia. En caso de que el estudiante no lleve a cabo la remisión a la Universidad de dicha documentación, se entenderá que el estudiante renunciará a la ayuda concedida.",
           "lang": "es",
           "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
           "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
@@ -1363,7 +1408,7 @@
       "id": "urjc-cm-g1",
       "question": "grant_amount",
       "text": {
-        "es": "200 € al mes en 2026/27, en los países con costes de vida más altos. Se reparte por orden de baremo hasta agotar los fondos."
+        "es": "200 € al mes en 2026/27, en los países con costes de vida más altos. Se reparte por orden de baremo hasta agotar los fondos. Hay que pedirla por internet en los diez días hábiles que da la convocatoria."
       },
       "value": {
         "min": 200,
@@ -1419,6 +1464,15 @@
           "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "El plazo para la presentación de las solicitudes online será de 10 días hábiles desde el día siguiente al de la publicación de la presente convocatoria en el Tablón Electrónico Oficial de la URJC",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1426,7 +1480,7 @@
       "id": "urjc-cm-g2",
       "question": "grant_amount",
       "text": {
-        "es": "175 € al mes en 2026/27, en los países con costes de vida medios. Se reparte por orden de baremo hasta agotar los fondos."
+        "es": "175 € al mes en 2026/27, en los países con costes de vida medios. Se reparte por orden de baremo hasta agotar los fondos. Hay que pedirla por internet en los diez días hábiles que da la convocatoria."
       },
       "value": {
         "min": 175,
@@ -1466,6 +1520,15 @@
           "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "El plazo para la presentación de las solicitudes online será de 10 días hábiles desde el día siguiente al de la publicación de la presente convocatoria en el Tablón Electrónico Oficial de la URJC",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1473,7 +1536,7 @@
       "id": "urjc-cm-g3",
       "question": "grant_amount",
       "text": {
-        "es": "150 € al mes en 2026/27, en los países con costes de vida más bajos. Se reparte por orden de baremo hasta agotar los fondos."
+        "es": "150 € al mes en 2026/27, en los países con costes de vida más bajos. Se reparte por orden de baremo hasta agotar los fondos. Hay que pedirla por internet en los diez días hábiles que da la convocatoria."
       },
       "value": {
         "min": 150,
@@ -1513,6 +1576,15 @@
           "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "El plazo para la presentación de las solicitudes online será de 10 días hábiles desde el día siguiente al de la publicación de la presente convocatoria en el Tablón Electrónico Oficial de la URJC",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -1520,7 +1592,7 @@
       "id": "urjc-cm-solicitud",
       "question": "grant_payment",
       "text": {
-        "es": "Sí, por internet: diez días hábiles desde el día siguiente a su publicación en el tablón de la URJC."
+        "es": "Sí, por internet: diez días hábiles desde el día siguiente a su publicación en el tablón de la URJC. Para cobrarla tienes que entregar después el certificado de fin de estancia."
       },
       "date": {
         "from": "2026-12-18"
@@ -1541,6 +1613,15 @@
         {
           "kind": "quote",
           "quote": "El plazo para la presentación de las solicitudes online será de 10 días hábiles desde el día siguiente al de la publicación de la presente convocatoria en el Tablón Electrónico Oficial de la URJC",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "El abono de las becas se tramitará una vez se haya resuelto la convocatoria y una vez se hayan recibido en el Servicio de Relaciones Internacionales a través de la sede electrónica los certificados de fin de estancia",
           "lang": "es",
           "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
           "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",

@@ -22,7 +22,7 @@
         "es": "Habitación individual"
       },
       "notes": {
-        "es": "Es una referencia antigua. Contradicción con bolonia-coste-habitacion-mercado. No hacer la media: enseñar las dos con su fecha."
+        "es": "Es una referencia antigua. Un estudio de mercado da una media de 651 € al mes en 2025."
       },
       "bills": "apart",
       "disagreesWith": ["bolonia-coste-habitacion-mercado"],
@@ -453,7 +453,7 @@
       "id": "bolonia-tramites-poblacion-temporal",
       "question": "registration",
       "text": {
-        "es": "El Ayuntamiento tiene un formulario para quien no puede fijar allí su residencia, y los estudios son uno de los motivos."
+        "es": "El Ayuntamiento tiene un formulario para quien no puede fijar allí su residencia, y los estudios son uno de los motivos. Si te quedas más de tres meses, tienes que pedir la inscripción en el registro municipal."
       },
       "freshness": "undated",
       "audience": "eu",
@@ -473,6 +473,15 @@
           "lang": "it",
           "url": "https://www.comune.bologna.it/myportal/C_A944/api/content/download?id=65784bf9a6c4ea009ae565cb",
           "title": "Iscrizione nello schedario della popolazione temporanea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "I cittadini dell'Unione che intendono soggiornare in Italia per un periodo superiore a tre mesi devono chiedere l'iscrizione anagrafica al comune di residenza.",
+          "lang": "it",
+          "url": "https://www.poliziadistato.it/articolo/17985b2d0db2288ab785808552",
+          "title": "Cittadini dell'Unione Europea",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
