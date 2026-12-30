@@ -85,7 +85,7 @@ export type SelectBaseLayerCandidatesInput = {
  * 2. Credits NEVER filter individual candidate courses (they apply at block
  *    and proposal level).
  * 3. Ranks eligible candidates deterministically by hybrid multilingual
- *    similarity (BM25 + character n-grams blended with stored embeddings when
+ *    similarity (concepts, BM25 and character n-grams with stored vectors when
  *    available, degrading gracefully to `lexical_only` when AI is off) and
  *    selects the top K candidates for LLM judgment (or partial-mode output).
  */

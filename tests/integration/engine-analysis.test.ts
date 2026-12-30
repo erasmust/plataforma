@@ -51,6 +51,7 @@ import { seedDemo } from "../../apps/worker/src/commands/seed-demo-scenario.ts";
 import { createHandlers } from "../../apps/worker/src/handlers.ts";
 import { settleRetries } from "../../apps/worker/src/settle-retries.ts";
 import { getBoss } from "../../packages/base/jobs/src/queue.ts";
+import * as evaluation from "../../packages/core/engine/src/analysis-evaluation.ts";
 import { addDestinationEditions } from "../fixtures/analysis-capacity.ts";
 import {
   closeSql,
@@ -1824,6 +1825,70 @@ it.each(["00123456", "0012345a"])(
     expect(adapter.callCount).toBe(0);
   },
 );
+
+it("repeats an analysis made with another candidate order and still opens it", async () => {
+  const { suffix, input, profile } = await seedSingleAnalysisPair();
+  const { academicYear, asOf } = input;
+  const now = new Date(`${asOf}T12:00:00Z`);
+  const student = await persistAccount(
+    makeActor(`synthetic-order-${suffix}`, [makeMembership("student")]),
+  );
+  const saved = await saveStudentContext(
+    student,
+    profile,
+    {},
+    new Date(now.getTime() - 1),
+  );
+  if (!saved.ok) throw new Error(`Fixture context failed: ${saved.error}`);
+  const adapter = new FakeAiAdapter({
+    onGenerateStructured: () => ({ blocks: [] }),
+  });
+  const aiPort = createAiPort({
+    adapter,
+    config: {
+      aiEnabled: true,
+      monthlyBudgetMicroEur: 1_000_000,
+      budgetWarningRatio: 0.8,
+    },
+  });
+  const request = () =>
+    requestDestinationAnalysis(student, input, {
+      aiPort,
+      now,
+      enqueueJob: false,
+    });
+  const analyze = async () => {
+    const requested = await request();
+    if (!requested.ok || requested.reused)
+      throw new Error("Expected a fresh analysis");
+    const { id } = requested.analysis;
+    await runDestinationAnalysis(id, { aiPort, now, academicYear, asOf });
+    return id;
+  };
+
+  let earlier: string;
+  {
+    // Stands for the digest of the previous order over the same inputs.
+    using _digest = vi
+      .spyOn(evaluation, "analysisEvaluationDigest")
+      .mockReturnValue("0".repeat(64));
+    earlier = await analyze();
+    expect(await request()).toMatchObject({
+      reused: true,
+      analysis: { id: earlier },
+    });
+  }
+  const before = await getDestinationAnalysis(student, earlier, now);
+  expect(before).toMatchObject({ ok: true, analysis: { status: "completed" } });
+
+  const current = await analyze();
+  expect(current).not.toBe(earlier);
+  expect(await getDestinationAnalysis(student, earlier, now)).toEqual(before);
+  expect(await request()).toMatchObject({
+    reused: true,
+    analysis: { id: current },
+  });
+});
 
 it.each(["i2-06a.v3", "i2-06a.v2", "i2-06a.v1"])(
   "runs a queued %s analysis with the current default prompt and keeps the historical result",

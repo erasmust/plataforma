@@ -14,6 +14,12 @@ import { evaluateLanguageCompatibility } from "./compatibility.ts";
  * of its courses. */
 const BLOCK_POLICY_VERSION = 2;
 
+/** Raise it when `candidate-ranking.ts` or its glossary can order the same
+ * guides differently: the order decides which ones reach the model. It is
+ * separate from the similarity model version, which also names the stored
+ * vectors and must not change with it. Version 2: academic glossary (D53). */
+export const CANDIDATE_ORDER_VERSION = 2;
+
 type EvaluationInput = {
   scope: AnalysisRuleScope;
   asOf: string;
@@ -55,6 +61,7 @@ export function analysisEvaluationDigest(input: EvaluationInput): string {
   const { centreId, degreeId, studyPlanId } = input.scope;
   const evaluation = {
     blockPolicy: BLOCK_POLICY_VERSION,
+    candidateOrder: CANDIDATE_ORDER_VERSION,
     scope: [centreId, degreeId, studyPlanId],
     language,
     topK: input.topK ?? DEFAULT_ANALYSIS_TOP_K,
