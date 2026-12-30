@@ -4,14 +4,24 @@ import {
   UAM_EPS_OFFER_CONNECTOR_ID,
   URJC_CONNECTOR_ID,
 } from "@ea/sources";
-import type { Logger } from "./log.ts";
+import {
+  DESTINATION_CONNECTORS,
+  type DestinationSourceSyncTarget,
+  destinationGuides,
+  isDestinationConnector,
+  isDestinationTarget,
+  resolveDestinationInstitution,
+} from "./destination-sync.ts";
+import type { LogFields, Logger } from "./log.ts";
 import {
   type BatchEnqueueCounts,
   defaultSleep,
+  type EnqueueGuideOutcome,
   enqueueBatchGuides,
   failPilotBatch,
   type GuideInspection,
   type GuideRecheck,
+  inspectBatchGuides,
   type ManifestGuideRef,
   type PilotBatchDependencies,
   type ResolvedInstitution,
@@ -68,7 +78,10 @@ export type UrjcSourceSyncTarget = {
 };
 
 export type SourceSyncTarget =
-  UamSourceSyncTarget | UrjcSourceSyncTarget | UamOfferSourceSyncTarget;
+  | UamSourceSyncTarget
+  | UrjcSourceSyncTarget
+  | UamOfferSourceSyncTarget
+  | DestinationSourceSyncTarget;
 
 const UAM_SYNC_ALLOWED_KEYS = new Set([
   "connector",
@@ -94,6 +107,23 @@ const URJC_SYNC_ALLOWED_KEYS = new Set([
   "retryFailed",
   "retryUnavailable",
 ]);
+
+const DESTINATION_SYNC_ALLOWED_KEYS = new Set([
+  "connector",
+  "academicYear",
+  "erasmusCode",
+  "courses",
+  "maxNewFetchesPerRun",
+  "recheckAfterDays",
+  "retryFailed",
+  "retryUnavailable",
+]);
+
+/**
+ * Destination guides wait behind the rest of the queue, so a slow server abroad
+ * never holds back the universities of origin.
+ */
+const DESTINATION_JOB_PRIORITY = -1;
 
 const SYNC_YEAR_RANGE_RE = /^(\d{4})-(\d{2})$/;
 const SYNC_YEAR_SINGLE_RE = /^(\d{4})$/;
@@ -218,10 +248,57 @@ function parseSyncAcademicYear(raw: unknown, allowSingleYear: boolean): string {
   failPilotBatch("Invalid academicYear in SOURCE_SYNC_TARGETS");
 }
 
+function parseDestinationSyncTarget(
+  connector: DestinationSourceSyncTarget["connector"],
+  obj: Record<string, unknown>,
+): DestinationSourceSyncTarget {
+  for (const key of Object.keys(obj)) {
+    if (!DESTINATION_SYNC_ALLOWED_KEYS.has(key)) {
+      failPilotBatch(`Unsupported key "${key}" in SOURCE_SYNC_TARGETS`);
+    }
+  }
+  const erasmusCode =
+    typeof obj.erasmusCode === "string" ? obj.erasmusCode.trim() : "";
+  if (!/^[A-Z]{1,3} +[A-Z-]+\d{2,3}$/.test(erasmusCode)) {
+    failPilotBatch("Invalid erasmusCode in SOURCE_SYNC_TARGETS");
+  }
+  const { courses } = obj;
+  if (!courses || typeof courses !== "object" || Array.isArray(courses)) {
+    failPilotBatch("courses in SOURCE_SYNC_TARGETS must be a JSON object");
+  }
+  const { maxFetchesPerRun } = DESTINATION_CONNECTORS[connector];
+  const maxNewFetchesPerRun = obj.maxNewFetchesPerRun ?? maxFetchesPerRun;
+  if (
+    typeof maxNewFetchesPerRun !== "number" ||
+    !Number.isInteger(maxNewFetchesPerRun) ||
+    maxNewFetchesPerRun < 1 ||
+    maxNewFetchesPerRun > maxFetchesPerRun
+  ) {
+    failPilotBatch(
+      `maxNewFetchesPerRun for ${connector} must be an integer 1..${maxFetchesPerRun}`,
+    );
+  }
+  const { recheckAfterDays, retryFailed, retryUnavailable } =
+    validateCommonSyncFields(obj);
+  const target: DestinationSourceSyncTarget = {
+    connector,
+    academicYear: parseSyncAcademicYear(obj.academicYear, false),
+    erasmusCode,
+    courses: courses as Record<string, string>,
+    maxNewFetchesPerRun,
+    ...(recheckAfterDays === undefined ? {} : { recheckAfterDays }),
+    retryFailed,
+    retryUnavailable,
+  };
+  destinationGuides(target); // Rejects an unknown course or edition.
+  return target;
+}
+
 /**
  * Strictly parses the `SOURCE_SYNC_TARGETS` environment configuration into
- * bounded public academic targets (`uam-sigma-html` FU-02 and `urjc-guias-pdf`
- * FU-01). Rejects arbitrary URLs, hosts, unknown keys, or unsupported connectors.
+ * bounded public academic targets (`uam-sigma-html` FU-02, `urjc-guias-pdf`
+ * FU-01, the offer FU-11 and the destinations FU-05 and FU-07). Rejects
+ * arbitrary URLs, hosts, unknown keys, or unsupported connectors.
  */
 export function parseSourceSyncTargets(
   raw: string | undefined,
@@ -332,8 +409,13 @@ export function parseSourceSyncTargets(
       continue;
     }
 
+    if (isDestinationConnector(connector)) {
+      targets.push(parseDestinationSyncTarget(connector, obj));
+      continue;
+    }
+
     failPilotBatch(
-      `Unsupported connector in SOURCE_SYNC_TARGETS (expected ${UAM_CONNECTOR_ID}, ${URJC_CONNECTOR_ID}, or ${UAM_EPS_OFFER_CONNECTOR_ID})`,
+      `Unsupported connector in SOURCE_SYNC_TARGETS (expected ${[UAM_CONNECTOR_ID, URJC_CONNECTOR_ID, UAM_EPS_OFFER_CONNECTOR_ID, ...Object.keys(DESTINATION_CONNECTORS)].join(", ")})`,
     );
   }
   return targets;
@@ -361,13 +443,109 @@ export type SyncedUrjcSourceTarget = {
   counts: BatchEnqueueCounts;
 };
 
+export type SyncedDestinationSourceTarget = {
+  target: DestinationSourceSyncTarget;
+  institution: ResolvedInstitution;
+  guides: ManifestGuideRef[];
+  counts: BatchEnqueueCounts;
+};
+
 export type SyncedSourceTarget =
-  SyncedUamSourceTarget | SyncedUrjcSourceTarget | SyncedUamOfferSourceTarget;
+  | SyncedUamSourceTarget
+  | SyncedUrjcSourceTarget
+  | SyncedUamOfferSourceTarget
+  | SyncedDestinationSourceTarget;
+
+export type DestinationVerificationManifest = Awaited<
+  ReturnType<typeof inspectBatchGuides>
+> & {
+  scope: Pick<
+    DestinationSourceSyncTarget,
+    "connector" | "academicYear" | "erasmusCode"
+  >;
+};
 
 export type VerifiedSourceTargetManifest =
   | BatchVerificationManifest
   | UrjcBatchVerificationManifest
-  | UamOfferVerificationManifest;
+  | UamOfferVerificationManifest
+  | DestinationVerificationManifest;
+
+/** Event prefix and public scope of a target in the logs. */
+export function sourceTargetLogScope(target: SourceSyncTarget): {
+  prefix: string;
+  fields: LogFields;
+} {
+  const { connector, academicYear } = target;
+  switch (connector) {
+    case UAM_CONNECTOR_ID:
+      return {
+        prefix: "sources.uam_batch",
+        fields: { connector, planCode: target.planCode, academicYear },
+      };
+    case URJC_CONNECTOR_ID:
+      return {
+        prefix: "sources.urjc_batch",
+        fields: { connector, planCode: target.planCode, academicYear },
+      };
+    case UAM_EPS_OFFER_CONNECTOR_ID:
+      return {
+        prefix: "sources.uam_offer",
+        fields: { connector, sheetName: target.sheetName, academicYear },
+      };
+    default:
+      return {
+        prefix: "sources.destination_batch",
+        fields: { connector, erasmusCode: target.erasmusCode, academicYear },
+      };
+  }
+}
+
+function enqueueLogFields(
+  counts: BatchEnqueueCounts,
+  rows: readonly EnqueueGuideOutcome[],
+): LogFields {
+  return {
+    enqueuedFetch: counts.enqueuedFetch,
+    rechecked: rows.filter((row) => row.refreshed).length,
+    duplicateFetch: counts.duplicateFetch,
+    deferredByLimit: counts.deferredByLimit,
+    enqueuedExtract: counts.enqueuedExtract,
+    alreadyCapturedAndExtracted: counts.alreadyCapturedAndExtracted,
+    alreadyReviewed: counts.alreadyReviewed,
+    alreadyAttempted: counts.alreadyAttempted,
+    blockedByPolicy: counts.blockedByPolicy,
+  };
+}
+
+function verificationLogFields(
+  manifest: Awaited<ReturnType<typeof inspectBatchGuides>>,
+): LogFields {
+  const { counts, qualitySummary } = manifest;
+  return {
+    discovered: counts.discovered,
+    expectedCount: counts.expectedCount,
+    registered: counts.registered,
+    captured: counts.captured,
+    extracted: counts.extracted,
+    readyForReview: counts.readyForReview,
+    inReview: counts.inReview,
+    reviewed: counts.reviewed,
+    extractionInvalid: counts.extractionInvalid,
+    absent: counts.absent,
+    inReviewQueue: counts.inReviewQueue,
+    hasDuplicates: manifest.duplicates.hasDuplicates,
+    totalPiiRemoved: qualitySummary.totalPiiRemoved,
+    totalPiiLeaks: qualitySummary.totalPiiLeaks,
+    cleanQualityCount: qualitySummary.cleanQualityCount,
+    needsReviewCount: qualitySummary.needsReviewCount,
+    minFragments: qualitySummary.fragmentCountRange?.min ?? null,
+    maxFragments: qualitySummary.fragmentCountRange?.max ?? null,
+    allCleanReady: manifest.allCleanReady,
+    allPendingInReviewQueue: manifest.allPendingInReviewQueue,
+    lastVisitFailed: failedVisits(manifest.guides),
+  };
+}
 
 /** Guides with a good reading whose last visit did not get another one. */
 function failedVisits(guides: readonly GuideInspection[]): number {
@@ -379,13 +557,13 @@ function failedVisits(guides: readonly GuideInspection[]): number {
 function emitGuideVerificationLogs(
   log: Logger | undefined,
   eventName: string,
-  planCode: string,
+  scope: LogFields,
   guides: readonly GuideInspection[],
 ): void {
   if (!log) return;
   for (const guide of guides) {
     log("info", eventName, {
-      planCode,
+      ...scope,
       code: guide.code,
       batchStatus: guide.batchStatus,
       sourceId: guide.sourceId,
@@ -414,10 +592,10 @@ function emitGuideVerificationLogs(
 
 /**
  * Discovers, registers canonically, and idempotently enqueues configured
- * bounded UAM (`FU-02`) and URJC (`FU-01`) targets before the worker drains
- * its queues. Shares the module default rate limiter and robots cache when
- * none are injected so global per-host spacing (5 s UAM / 10 s URJC) holds
- * across discovery, session bootstrap, and all queued fetches.
+ * bounded UAM (`FU-02`), URJC (`FU-01`) and destination targets before the
+ * worker drains its queues. Shares the module default rate limiter and robots
+ * cache when none are injected so global per-host spacing holds across
+ * discovery, session bootstrap, and all queued fetches.
  */
 export async function syncConfiguredSourceTargets(
   targets: readonly SourceSyncTarget[],
@@ -427,6 +605,9 @@ export async function syncConfiguredSourceTargets(
     uamBaseUrl?: string;
     urjcBaseUrl?: string;
     uamOfferLandingUrl?: string;
+    destinationBaseUrls?: Partial<
+      Record<DestinationSourceSyncTarget["connector"], string>
+    >;
   } = {},
 ): Promise<SyncedSourceTarget[]> {
   if (targets.length === 0) return [];
@@ -485,15 +666,7 @@ export async function syncConfiguredSourceTargets(
         discovered: counts.discovered,
         expectedCount: target.expectedCount ?? null,
         droppedTeacherCells: discovered.droppedTeacherCells,
-        enqueuedFetch: counts.enqueuedFetch,
-        rechecked: enqueueResults.filter((row) => row.refreshed).length,
-        duplicateFetch: counts.duplicateFetch,
-        deferredByLimit: counts.deferredByLimit,
-        enqueuedExtract: counts.enqueuedExtract,
-        alreadyCapturedAndExtracted: counts.alreadyCapturedAndExtracted,
-        alreadyReviewed: counts.alreadyReviewed,
-        alreadyAttempted: counts.alreadyAttempted,
-        blockedByPolicy: counts.blockedByPolicy,
+        ...enqueueLogFields(counts, enqueueResults),
       });
 
       synced.push({
@@ -521,6 +694,37 @@ export async function syncConfiguredSourceTargets(
         landingUrl: deps.uamOfferLandingUrl,
       });
       synced.push(offerSynced);
+      continue;
+    }
+
+    if (isDestinationTarget(target)) {
+      const institution = await resolveDestinationInstitution(target);
+      const enqueueResults = await enqueueBatchGuides({
+        spec: DESTINATION_CONNECTORS[target.connector].spec,
+        guides: destinationGuides(
+          target,
+          deps.destinationBaseUrls?.[target.connector],
+        ),
+        institutionId: institution.id,
+        options: {
+          retryFailed: target.retryFailed,
+          retryUnavailable: target.retryUnavailable,
+          refresh: false,
+          allowPrivateAddresses,
+          maxNewFetchesPerRun: target.maxNewFetchesPerRun,
+          recheck: guideRecheck(target.recheckAfterDays, now()),
+          jobPriority: DESTINATION_JOB_PRIORITY,
+        },
+      });
+      const counts = summarizeEnqueueCounts(enqueueResults);
+      const { prefix, fields } = sourceTargetLogScope(target);
+      deps.log?.("info", `${prefix}.sync_planned`, {
+        ...fields,
+        institutionId: institution.id,
+        discovered: counts.discovered,
+        ...enqueueLogFields(counts, enqueueResults),
+      });
+      synced.push({ target, institution, guides: enqueueResults, counts });
       continue;
     }
 
@@ -567,15 +771,7 @@ export async function syncConfiguredSourceTargets(
       deduplicatedCount: discovered.deduplicatedCodes.length,
       discovered: counts.discovered,
       expectedCount: target.expectedCount ?? null,
-      enqueuedFetch: counts.enqueuedFetch,
-      rechecked: enqueueResults.filter((row) => row.refreshed).length,
-      duplicateFetch: counts.duplicateFetch,
-      deferredByLimit: counts.deferredByLimit,
-      enqueuedExtract: counts.enqueuedExtract,
-      alreadyCapturedAndExtracted: counts.alreadyCapturedAndExtracted,
-      alreadyReviewed: counts.alreadyReviewed,
-      alreadyAttempted: counts.alreadyAttempted,
-      blockedByPolicy: counts.blockedByPolicy,
+      ...enqueueLogFields(counts, enqueueResults),
     });
 
     synced.push({
@@ -640,33 +836,13 @@ export async function verifyConfiguredSourceTargets(
         centreCode: uamItem.target.centreCode,
         planCode: uamItem.target.planCode,
         institutionId: uamItem.institution.id,
-        discovered: manifest.counts.discovered,
-        expectedCount: manifest.counts.expectedCount,
-        registered: manifest.counts.registered,
-        captured: manifest.counts.captured,
-        extracted: manifest.counts.extracted,
-        readyForReview: manifest.counts.readyForReview,
-        inReview: manifest.counts.inReview,
-        reviewed: manifest.counts.reviewed,
-        extractionInvalid: manifest.counts.extractionInvalid,
-        absent: manifest.counts.absent,
-        inReviewQueue: manifest.counts.inReviewQueue,
-        hasDuplicates: manifest.duplicates.hasDuplicates,
-        totalPiiRemoved: manifest.qualitySummary.totalPiiRemoved,
-        totalPiiLeaks: manifest.qualitySummary.totalPiiLeaks,
-        cleanQualityCount: manifest.qualitySummary.cleanQualityCount,
-        needsReviewCount: manifest.qualitySummary.needsReviewCount,
-        minFragments: manifest.qualitySummary.fragmentCountRange?.min ?? null,
-        maxFragments: manifest.qualitySummary.fragmentCountRange?.max ?? null,
-        allCleanReady: manifest.allCleanReady,
-        allPendingInReviewQueue: manifest.allPendingInReviewQueue,
-        lastVisitFailed: failedVisits(manifest.guides),
+        ...verificationLogFields(manifest),
       });
 
       emitGuideVerificationLogs(
         deps.log,
         "sources.uam_batch.guide",
-        uamItem.target.planCode,
+        { planCode: uamItem.target.planCode },
         manifest.guides,
       );
       manifests.push(manifest);
@@ -680,6 +856,40 @@ export async function verifyConfiguredSourceTargets(
         log: deps.log,
         files: deps.files,
       });
+      manifests.push(manifest);
+      continue;
+    }
+
+    if (isDestinationTarget(item.target)) {
+      const { target, institution, guides } =
+        item as SyncedDestinationSourceTarget;
+      const { spec, baseUrl } = DESTINATION_CONNECTORS[target.connector];
+      const manifest: DestinationVerificationManifest = {
+        scope: {
+          connector: target.connector,
+          academicYear: target.academicYear,
+          erasmusCode: target.erasmusCode,
+        },
+        ...(await inspectBatchGuides({
+          spec,
+          institutionId: institution.id,
+          guides,
+          listingUrl: baseUrl,
+          includeJobInfo: true,
+        })),
+      };
+      const { prefix, fields } = sourceTargetLogScope(target);
+      deps.log?.("info", `${prefix}.verified`, {
+        ...fields,
+        institutionId: institution.id,
+        ...verificationLogFields(manifest),
+      });
+      emitGuideVerificationLogs(
+        deps.log,
+        `${prefix}.guide`,
+        { erasmusCode: target.erasmusCode },
+        manifest.guides,
+      );
       manifests.push(manifest);
       continue;
     }
@@ -711,33 +921,13 @@ export async function verifyConfiguredSourceTargets(
       institutionId: urjcItem.institution.id,
       totalListed: urjcItem.totalListed,
       finalizedCount: urjcItem.finalizedCount,
-      discovered: manifest.counts.discovered,
-      expectedCount: manifest.counts.expectedCount,
-      registered: manifest.counts.registered,
-      captured: manifest.counts.captured,
-      extracted: manifest.counts.extracted,
-      readyForReview: manifest.counts.readyForReview,
-      inReview: manifest.counts.inReview,
-      reviewed: manifest.counts.reviewed,
-      extractionInvalid: manifest.counts.extractionInvalid,
-      absent: manifest.counts.absent,
-      inReviewQueue: manifest.counts.inReviewQueue,
-      hasDuplicates: manifest.duplicates.hasDuplicates,
-      totalPiiRemoved: manifest.qualitySummary.totalPiiRemoved,
-      totalPiiLeaks: manifest.qualitySummary.totalPiiLeaks,
-      cleanQualityCount: manifest.qualitySummary.cleanQualityCount,
-      needsReviewCount: manifest.qualitySummary.needsReviewCount,
-      minFragments: manifest.qualitySummary.fragmentCountRange?.min ?? null,
-      maxFragments: manifest.qualitySummary.fragmentCountRange?.max ?? null,
-      allCleanReady: manifest.allCleanReady,
-      allPendingInReviewQueue: manifest.allPendingInReviewQueue,
-      lastVisitFailed: failedVisits(manifest.guides),
+      ...verificationLogFields(manifest),
     });
 
     emitGuideVerificationLogs(
       deps.log,
       "sources.urjc_batch.guide",
-      urjcItem.target.planCode,
+      { planCode: urjcItem.target.planCode },
       manifest.guides,
     );
     manifests.push(manifest);

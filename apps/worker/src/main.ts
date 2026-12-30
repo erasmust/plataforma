@@ -14,11 +14,7 @@ import {
   buildValueIndicatorsJobPayload,
   mobilityValueIndicatorsReportJob,
 } from "@ea/mobility";
-import {
-  sourcePurgeOriginalsJob,
-  UAM_CONNECTOR_ID,
-  UAM_EPS_OFFER_CONNECTOR_ID,
-} from "@ea/sources";
+import { sourcePurgeOriginalsJob } from "@ea/sources";
 import { createHandlers } from "./handlers.ts";
 import { log } from "./log.ts";
 import { parseWorkerArgs } from "./options.ts";
@@ -28,6 +24,7 @@ import { createShutdownHandler } from "./shutdown.ts";
 import {
   parseSourceSyncTargets,
   type SyncedSourceTarget,
+  sourceTargetLogScope,
   syncConfiguredSourceTargets,
   verifyConfiguredSourceTargets,
 } from "./source-sync.ts";
@@ -158,18 +155,9 @@ async function run(): Promise<void> {
           syncedSourceTargets.push(...synced);
         } catch (error) {
           reporter?.capture(error);
-          const failureEvent =
-            target.connector === UAM_CONNECTOR_ID
-              ? "sources.uam_batch.sync_failed"
-              : target.connector === UAM_EPS_OFFER_CONNECTOR_ID
-                ? "sources.uam_offer.sync_failed"
-                : "sources.urjc_batch.sync_failed";
-          log("error", failureEvent, {
-            connector: target.connector,
-            ...(target.connector === UAM_EPS_OFFER_CONNECTOR_ID
-              ? { sheetName: target.sheetName }
-              : { planCode: target.planCode }),
-            academicYear: target.academicYear,
+          const { prefix, fields } = sourceTargetLogScope(target);
+          log("error", `${prefix}.sync_failed`, {
+            ...fields,
             error: error instanceof Error ? error.name : "unknown",
           });
         }
@@ -183,18 +171,9 @@ async function run(): Promise<void> {
         await verifyConfiguredSourceTargets([item], { log });
       } catch (error) {
         reporter?.capture(error);
-        const failureEvent =
-          item.target.connector === UAM_CONNECTOR_ID
-            ? "sources.uam_batch.verify_failed"
-            : item.target.connector === UAM_EPS_OFFER_CONNECTOR_ID
-              ? "sources.uam_offer.verify_failed"
-              : "sources.urjc_batch.verify_failed";
-        log("error", failureEvent, {
-          connector: item.target.connector,
-          ...(item.target.connector === UAM_EPS_OFFER_CONNECTOR_ID
-            ? { sheetName: item.target.sheetName }
-            : { planCode: item.target.planCode }),
-          academicYear: item.target.academicYear,
+        const { prefix, fields } = sourceTargetLogScope(item.target);
+        log("error", `${prefix}.verify_failed`, {
+          ...fields,
           error: error instanceof Error ? error.name : "unknown",
         });
       }

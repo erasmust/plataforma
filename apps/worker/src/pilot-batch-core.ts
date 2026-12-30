@@ -367,7 +367,7 @@ export type PilotBatchDependencies = {
 };
 
 export type PilotBatchConnectorSpec = {
-  policyId: "FU-01" | "FU-02";
+  policyId: "FU-01" | "FU-02" | "FU-05" | "FU-07";
   connectorId: ConnectorId;
   sourceKind: SourceKind;
   extractorVersion: string;
