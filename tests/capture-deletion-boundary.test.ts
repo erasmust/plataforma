@@ -33,6 +33,15 @@ it.each([
   expect(result.stderr).toContain("only sources can import @ea/files deletion");
 });
 
+it("looks inside a folder named like a file", () => {
+  const inside = (code: string) =>
+    check("apps/web/src/app/sw.js/route.ts", code);
+  expect(inside('import { getFileStore } from "@ea/files";').status).toBe(0);
+  const result = inside('import { getCaptureFileStore } from "@ea/files";');
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("apps/web/src/app/sw.js/route.ts");
+});
+
 it("allows deletion from sources and ordinary storage from other modules", () => {
   expect(
     check(
