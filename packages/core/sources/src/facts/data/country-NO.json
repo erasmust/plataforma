@@ -1,0 +1,356 @@
+{
+  "scope": "country:NO",
+  "facts": [
+    {
+      "id": "no-tramite-4",
+      "question": "registration",
+      "text": {
+        "es": "El registro se hace en los tres primeros meses desde que llegas."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "Estudiantes de la UE"
+      },
+      "about": {
+        "es": "Más de tres meses"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "If you come from the EU/EEA or Switzerland, you must register with the local police within three months of your arrival.",
+          "lang": "en",
+          "url": "https://studyinnorway.no/cost-and-requirements",
+          "title": "Costes y requisitos",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "no-tramite-6",
+      "question": "tax_number",
+      "text": {
+        "es": "El número noruego no se pide directamente: te lo asignan si cumples las condiciones."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Cualquier duración"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You cannot apply for a D number or a national identity number. These numbers are issued pursuant to the regulations relating to the National Population Register, and they are issued when someone meets the criteria set out in the regulations.",
+          "lang": "en",
+          "url": "https://www.skatteetaten.no/en/person/national-registry/identitetsnummer-og-elektronisk-id/om-identitetsnummer/",
+          "title": "Sobre los números de identidad",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "no-tramite-7",
+      "question": "permit",
+      "text": {
+        "es": "Necesitas pedir un permiso de estudios y pagar la tasa. También si tienes pasaporte británico."
+      },
+      "freshness": "undated",
+      "audience": "non_eu",
+      "audienceNote": {
+        "es": "Estudiantes de fuera de la UE"
+      },
+      "about": {
+        "es": "Antes de viajar"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "If you come from a country outside the EU/EEA/Switzerland and wish to study in Norway, you must apply for a study permit and pay an application fee. This also applies to UK citizens.",
+          "lang": "en",
+          "url": "https://studyinnorway.no/cost-and-requirements",
+          "title": "Costes y requisitos",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "no-salud-1",
+      "question": "health_coverage",
+      "text": {
+        "es": "Si tienes derecho a la tarjeta europea, llévala: con ella demuestras que te cubre la sanidad pública noruega. Tiene que ser la física, no la digital."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "If you are entitled to a European Health Insurance Card (EHIC) from your country of residence, you should bring the card with you. During your study stay, you should use the card as documentation of your entitlement to be covered for necessary health care at treatment centres that are part of the public health care service.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/students-from-the-eu-eea-or-switzerland/",
+          "title": "Students from the EU/EEA or Switzerland studying in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        },
+        {
+          "kind": "quote",
+          "quote": "You must present a valid European Health Insurance Card in a physical format. A digital health insurance card cannot be accepted.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "no-salud-2",
+      "question": "health_coverage",
+      "text": {
+        "es": "Helsenorge recomienda contratar además un seguro médico privado. Puede cubrir, por ejemplo, el traslado a casa si enfermas."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You should take out private health insurance. It can, for example, cover the costs of medical transport back to your home country if you fall ill or are not entitled to the European Health Insurance Card.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/students-from-the-eu-eea-or-switzerland/",
+          "title": "Students from the EU/EEA or Switzerland studying in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "no-salud-3",
+      "question": "health_coverage",
+      "text": {
+        "es": "Tiene que ser la tarjeta física: en Noruega no aceptan la digital."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You must present a valid European Health Insurance Card in a physical format. A digital health insurance card cannot be accepted.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "no-salud-4",
+      "question": "health_coverage",
+      "text": {
+        "es": "Con la tarjeta sueles pagar una parte de la consulta, y casi siempre el precio completo de las medicinas con receta y del dentista."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You will usually be charged a patient fee for the treatment.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        },
+        {
+          "kind": "quote",
+          "quote": "You will usually have to pay full price for the medication.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        },
+        {
+          "kind": "quote",
+          "quote": "You will usually have to pay the full cost of any dental treatment.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "no-salud-5",
+      "question": "health_coverage",
+      "text": {
+        "es": "Hasta el año en que cumples 24, en el dentista público pagas solo el 25 %."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Up to and including the year you turn 24, you only pay 25 per cent of the dental treatment cost in the public healthcare system.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "no-salud-6",
+      "question": "health_coverage",
+      "text": {
+        "es": "No paga el viaje de vuelta a casa si enfermas o tienes un accidente."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The European Health Insurance Card does not cover expenses for travel home when you have become ill or have suffered an accident.",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "no-salud-7",
+      "question": "health_coverage",
+      "text": {
+        "es": "Con nacionalidad de fuera de la UE, el EEE o Suiza, puede que no te sirva en Noruega aunque la tengas. Hay excepciones, como ser cónyuge o hijo de alguien de la UE."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Not everyone who has a European Health Insurance Card can use it in Norway. This primarily applies to those who have citizenship from a country outside of the EU/EEA or Switzerland",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        },
+        {
+          "kind": "quote",
+          "quote": "The following persons can use the European Health Insurance Card in Norway regardless of citizenship: spouses or children of EU/EEA citizens",
+          "lang": "en",
+          "url": "https://www.helsenorge.no/en/foreigners-in-norway/tourists-from-the-eu-eea-or-switzerland-on-holiday-in-norway/",
+          "title": "Tourists from the EU/EEA or Switzerland on holiday in Norway",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "bergen-comida-5",
+      "question": "food",
+      "text": {
+        "es": "4.695 NOK al mes. Toda Noruega."
+      },
+      "value": {
+        "min": 4695,
+        "max": 4695,
+        "currency": "NOK",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Presupuesto de referencia: qué cuesta comer bien en casa, no lo que gastan de media los estudiantes. Según la fuente: 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Mat og drikke 4 695 4 680 0,32 %",
+          "lang": "no",
+          "url": "https://student.no/images/02_dokumenter/Studentbudsjettet/Studentbudsjettet_2026.pdf",
+          "title": "Studentbudsjettet 2026",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bergen-tasa-llegada-10",
+      "question": "one_off_fees",
+      "text": {
+        "es": "1.000 NOK por semestre. Toda Noruega."
+      },
+      "value": {
+        "min": 1000,
+        "max": 1000,
+        "currency": "NOK",
+        "per": "term"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "All students have to pay a semester fee of approximately 1000 NOK per semester to the student welfare organisation",
+          "lang": "en",
+          "url": "https://studyinnorway.no/cost-and-requirements",
+          "title": "Cost and requirements | Study in Norway",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bergen-total-mes-11",
+      "question": "living_total",
+      "text": {
+        "es": "15.488 NOK al mes. Toda Noruega."
+      },
+      "value": {
+        "min": 15488,
+        "max": 15488,
+        "currency": "NOK",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "La cita no dice qué incluye. Total para contrastar. No se suma a las partidas. Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The estimated living cost for a student is stipulated to NOK 15 488 per month or NOK 170 368 per year (2026-2027).",
+          "lang": "en",
+          "url": "https://studyinnorway.no/cost-and-requirements",
+          "title": "Cost and requirements | Study in Norway",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha comprobado con cita si se exige un seguro a estudiantes de la UE."
+      }
+    }
+  ]
+}

@@ -39,6 +39,9 @@
     "sources:destination-coverage": "node --experimental-transform-types scripts/destination-coverage.ts",
     "sources:uam-inventory": "pnpm --filter @ea/worker exec tsx src/commands/uam-inventory.ts",
     "sources:urjc-inventory": "node --experimental-transform-types packages/core/sources/src/connectors/urjc-inventory-command.ts",
+    "facts:import": "pnpm --filter @ea/worker run facts import",
+    "facts:check": "pnpm --filter @ea/worker run facts check",
+    "facts:coverage": "pnpm --filter @ea/worker run facts coverage",
     "eval:engine": "pnpm --filter @ea/worker run eval:engine",
     "seed:demo": "pnpm --filter @ea/worker run seed:demo"
   },

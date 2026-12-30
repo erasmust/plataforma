@@ -1,0 +1,125 @@
+{
+  "scope": "region:isla-de-francia",
+  "facts": [
+    {
+      "id": "paris-residencia-1",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 300 a 650 EUR al mes. París e Isla de Francia, residencia pública."
+      },
+      "value": {
+        "min": 300,
+        "max": 650,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "300 € to 650 € CROUS",
+          "lang": "en",
+          "url": "https://www.campusfrance.org/system/files/medias/documents/2026-08/Cout_vie_etudiante_en.pdf",
+          "title": "Students' living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "paris-residencia-2",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 550 a 900 EUR al mes. París e Isla de Francia, residencia privada."
+      },
+      "value": {
+        "min": 550,
+        "max": 900,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "París e Isla de Francia, residencia privada"
+      },
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "550 € to 900 € Private student residence",
+          "lang": "en",
+          "url": "https://www.campusfrance.org/system/files/medias/documents/2026-08/Cout_vie_etudiante_en.pdf",
+          "title": "Students' living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "paris-comida-6",
+      "question": "food",
+      "text": {
+        "es": "De 220 a 250 EUR al mes. París e Isla de Francia."
+      },
+      "value": {
+        "min": 220,
+        "max": 250,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "220 € to 250 € Monthly grocery shopping",
+          "lang": "en",
+          "url": "https://www.campusfrance.org/system/files/medias/documents/2026-08/Cout_vie_etudiante_en.pdf",
+          "title": "Students' living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "paris-transporte-7",
+      "question": "transport",
+      "text": {
+        "es": "90,8 EUR al mes. Abono mensual."
+      },
+      "value": {
+        "min": 90.8,
+        "max": 90.8,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "90,80 € Monthly transport pass",
+          "lang": "en",
+          "url": "https://www.campusfrance.org/system/files/medias/documents/2026-08/Cout_vie_etudiante_en.pdf",
+          "title": "Students' living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}
