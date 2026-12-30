@@ -38,13 +38,18 @@ export type LanguageFit = {
     | "coincide"
     /** Several, and at least one of them is the student's. */
     | "alguno"
+    /** Theirs, with a level the profile does not reach or does not say. */
+    | "nivel"
     | "otro"
     | "admitido"
     | "sin_idiomas"
     | "sin_comparar"
     | "sin_perfil"
     | "no_indica";
+  /** With the level the guide asks for, if it says one. */
   names: string;
+  /** The one of the profile, when it is not enough. */
+  level: string | null;
   quote: string | null;
 };
 
@@ -82,7 +87,10 @@ export function fitText(fit: CourseFit, t: Translate): string[] {
       stay: (period.stay ?? "").toLowerCase(),
       long: String(period.taught === "anual"),
     }),
-    t(`language_${language.kind}`, { names: language.names }),
+    t(`language_${language.kind}`, {
+      names: language.names,
+      level: language.level ?? "no",
+    }),
     ...new Set(fit.requirements.map((r) => t(`requirement_${r.kind}`))),
   ];
 }

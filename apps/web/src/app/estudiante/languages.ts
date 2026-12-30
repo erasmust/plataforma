@@ -137,18 +137,102 @@ export function sharesLanguage(
 export const taughtInEnglish = (guide: readonly string[]) =>
   sharesLanguage(guide, ["en"]);
 
+const LEVEL = /^[abc][12]$/;
+const NATIVE = /^(?:materna|nativ[oa]|native|bilingue|bilingual)$/;
+/** Above any level that can be asked for. */
+const TOP = "nativo";
+
+/**
+ * The levels written beside each language. One after several is of them all:
+ * «English and German B2» does not say of which, and it is safer to ask.
+ */
+function levelsIn(texts: readonly string[]): Map<string, Set<string>> {
+  const levels = new Map<string, Set<string>>();
+  const add = (codes: readonly string[], level: string) => {
+    for (const code of codes)
+      levels.set(code, (levels.get(code) ?? new Set()).add(level));
+  };
+  for (const text of texts.flatMap((all) => all.split(/[.;\n]/))) {
+    let current: string[] = [];
+    let closed = false;
+    let before: string[] = [];
+    for (const word of plain(text).split(BETWEEN)) {
+      const code = names().get(word) ?? CODES.get(word);
+      const level = NATIVE.test(word) ? TOP : word.toUpperCase();
+      if (code) {
+        if (closed) current = [];
+        current.push(code);
+        closed = before.length > 0;
+        for (const early of before) add([code], early);
+        before = [];
+      } else if (LEVEL.test(word) || NATIVE.test(word)) {
+        if (current.length > 0) add(current, level);
+        else before.push(level);
+        closed = true;
+      }
+    }
+  }
+  return levels;
+}
+
+/** What a guide asks of each language, as in «B2» or «B2/C1». */
+export type AskedLevels = ReadonlyMap<string, string>;
+
+/** From its languages and from the quotes they were read in. */
+export function askedLevels(texts: readonly string[]): AskedLevels {
+  const asked = [...levelsIn(texts)].flatMap(([code, all]) => {
+    const levels = [...all].filter((level) => level !== TOP).sort();
+    return levels.length > 0 ? [[code, levels.join("/")] as const] : [];
+  });
+  return new Map(asked);
+}
+
+/**
+ * For languages that are shared: null when the profile reaches the level of
+ * one of them, or none is asked for; if not, the level it does say.
+ */
+export function levelGap(
+  guide: readonly string[],
+  asked: AskedLevels,
+  own: readonly string[],
+): { own: string | null } | null {
+  // With several in one text, whose level it is would be a guess.
+  const levels = levelsIn(own.filter((text) => read(text)?.size === 1));
+  const spoken = own.flatMap((text) => [...(read(text) ?? [])]);
+  const gaps = guide
+    .flatMap((text) => [...(read(text) ?? [])])
+    .filter((code) => spoken.some((c) => same(code, c)))
+    .map((code) => {
+      const highest = asked.get(code)?.split("/").at(-1);
+      const mine = [...levels].flatMap(([c, all]) =>
+        same(code, c) ? [...all] : [],
+      );
+      const best = mine.includes(TOP) ? TOP : (mine.sort().at(-1) ?? null);
+      const reached = !highest || best === TOP || (best ?? "") >= highest;
+      return reached ? null : { own: best };
+    });
+  return gaps.includes(null) ? null : (gaps[0] ?? null);
+}
+
 let spanish: Intl.DisplayNames | undefined;
 
 /**
  * The languages of a guide in Spanish, for a sentence: «Norwegian» is
  * «noruego». A text that is not understood whole stays as the guide has it.
  */
-export function languageNames(guide: readonly string[]): string {
+export function languageNames(
+  guide: readonly string[],
+  levels?: AskedLevels,
+): string {
   spanish ??= new Intl.DisplayNames("es", { type: "language" });
   const names = guide.flatMap((value) => {
     const codes = read(value);
     return codes
-      ? [...codes].map((code) => spanish?.of(code) ?? value)
+      ? [...codes].map((code) =>
+          [spanish?.of(code) ?? value, levels?.get(code)]
+            .filter(Boolean)
+            .join(" "),
+        )
       : [value.trim()];
   });
   return [...new Set(names)].join(", ");

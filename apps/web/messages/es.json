@@ -2322,6 +2322,7 @@
     "period_no_indica": "No consta en qué semestre se da",
     "language_coincide": "En {names}",
     "language_alguno": "En {names}: hablas al menos uno",
+    "language_nivel": "En {names}; tu perfil {level, select, no {no dice qué nivel tienes} other {dice {level}}}",
     "language_otro": "En {names}, que no está en tu perfil",
     "language_admitido": "En {names}, que no está en tu perfil, pero una norma de tu universidad lo admite",
     "language_sin_idiomas": "En {names}; no nos has dicho qué idiomas hablas",

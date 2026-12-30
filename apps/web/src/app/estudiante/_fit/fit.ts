@@ -3,7 +3,12 @@ import type { MobilityPeriod } from "@ea/mobility";
 import type { GuideFactFragment } from "@ea/sources";
 import { httpUrl } from "../_home/alerts";
 import { periodFits } from "../fuentes/_sources/guides";
-import { languageNames, sharesLanguage } from "../languages";
+import {
+  askedLevels,
+  languageNames,
+  levelGap,
+  sharesLanguage,
+} from "../languages";
 import type {
   Clash,
   CourseFit,
@@ -105,18 +110,26 @@ function languageOf(
   edition: FitEdition,
   student: FitStudent | null,
   admitted: boolean,
+  quote: string | null,
 ): Omit<LanguageFit, "quote"> {
-  const names = languageNames(edition.languages);
+  const asked = askedLevels([...edition.languages, quote ?? ""]);
+  const names = languageNames(edition.languages, asked);
   const is = (state: FitState, kind: LanguageFit["kind"]) => ({
     state,
     kind,
     names,
+    level: null,
   });
   if (!names) return is("no_consta", "no_indica");
   if (!student) return is("no_consta", "sin_perfil");
   if (student.languages.length === 0) return is("no_consta", "sin_idiomas");
   const shared = sharesLanguage(edition.languages, student.languages);
   if (shared === null) return is("no_consta", "sin_comparar");
+  const gap = shared
+    ? levelGap(edition.languages, asked, student.languages)
+    : null;
+  // Neither a fit nor a clash: the university says how it is accredited.
+  if (gap) return { ...is("no_consta", "nivel"), level: gap.own };
   if (shared) return is("encaja", names.includes(",") ? "alguno" : "coincide");
   return admitted ? is("encaja", "admitido") : is("choca", "otro");
 }
@@ -176,7 +189,12 @@ export function courseFit(
     quote: quoteOf("period"),
   };
   const language = {
-    ...languageOf(edition, student, admitted.language === true),
+    ...languageOf(
+      edition,
+      student,
+      admitted.language === true,
+      quoteOf("languages"),
+    ),
     quote: quoteOf("languages"),
   };
   const states = [period.state, language.state];

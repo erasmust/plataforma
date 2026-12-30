@@ -173,6 +173,71 @@ describe("language of a guide against the profile", () => {
   });
 });
 
+describe("the level a guide asks for", () => {
+  const read = (guideSays: string[], own: string[], quote?: string) => {
+    const args = [
+      guide({ languages: guideSays }),
+      quote ? [fact("languages", quote)] : [],
+      student({ languages: own }),
+    ] as const;
+    return [courseFit(...args).language.state, said(...args)[1]];
+  };
+
+  it.each([
+    [["English C1"], ["Inglés A1"], "En inglés C1; tu perfil dice A1"],
+    [
+      ["English B2"],
+      ["Inglés"],
+      "En inglés B2; tu perfil no dice qué nivel tienes",
+    ],
+    [
+      ["English C1"],
+      ["B1 en inglés, nativo en español"],
+      "En inglés C1; tu perfil no dice qué nivel tienes",
+    ],
+    [["B2 English"], ["Inglés B1"], "En inglés B2; tu perfil dice B1"],
+    [["English B2/C1"], ["Inglés B2"], "En inglés B2/C1; tu perfil dice B2"],
+    [
+      ["English B2", "Norwegian"],
+      ["Inglés A2"],
+      "En inglés B2, noruego; tu perfil dice A2",
+    ],
+  ])("%s for %s is neither a fit nor a clash", (guideSays, own, text) => {
+    expect(read(guideSays, own)).toEqual(["no_consta", text]);
+  });
+
+  it.each([
+    [["English B2"], ["Inglés B2"], "En inglés B2"],
+    [["English B2"], ["Inglés A2", "Inglés C1"], "En inglés B2"],
+    [["English C1"], ["Inglés nativo"], "En inglés C1"],
+    [["English"], ["Inglés A1"], "En inglés"],
+    [
+      ["English C1", "Norwegian"],
+      ["Inglés A1", "Noruego"],
+      "En inglés C1, noruego: hablas al menos uno",
+    ],
+  ])("%s for %s fits", (guideSays, own, text) => {
+    expect(read(guideSays, own)).toEqual(["encaja", text]);
+  });
+
+  it("reads it from the quote when the language came without it", () => {
+    expect(read(["English"], ["Inglés"], "English (minimum B2)")).toEqual([
+      "no_consta",
+      "En inglés B2; tu perfil no dice qué nivel tienes",
+    ]);
+    expect(
+      read(["English", "Spanish"], ["Español"], "Spanish. English B2"),
+    ).toEqual(["encaja", "En inglés B2, español: hablas al menos uno"]);
+  });
+
+  it("does not hide another language behind its level", () => {
+    expect(read(["Norwegian B2"], ["Inglés"])).toEqual([
+      "choca",
+      "En noruego B2, que no está en tu perfil",
+    ]);
+  });
+});
+
 describe("a rule of the university is not a fact", () => {
   it("says the fact, but no longer as a clash, when a rule admits it", () => {
     const edition = guide({ periodNormalized: "anual" });
