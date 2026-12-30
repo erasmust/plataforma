@@ -2331,6 +2331,7 @@
     "language_no_indica": "No consta el idioma",
     "compared": "Comparado con tu {of, select, perfil {perfil} other {propuesta}}: {stay, select, s1 {primer semestre} s2 {segundo semestre} anual {curso completo} igual {curso {year}} other {sin semestre indicado}}{stay, select, igual {} other {{year, select, no {} other {, curso {year}}}}}",
     "otherYear": "La guía es del curso {year}",
+    "syllabus": "El temario puede encajar, pero {value, select, period {el semestre no} language {el idioma no} other {ni el semestre ni el idioma lo hacen}}.",
     "requirement_obligatorio": "Pide conocimientos previos",
     "requirement_recomendado": "Recomienda conocimientos previos",
     "requirement_ninguno": "No pide conocimientos previos",

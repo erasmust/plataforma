@@ -107,6 +107,11 @@ test("what clashes is joined one by one, never as something that fits", async ({
   const aside = page.getByRole("complementary", {
     name: "Asignatura elegida",
   });
+  // Its topics may fit and its stay does not: said together, not one by one.
+  const syllabus =
+    "El temario puede encajar, pero ni el semestre ni el idioma lo hacen.";
+  await expect(aside).toContainText(syllabus);
+  await expect(aside).not.toContainText("Puede encajar, pero queda algo");
   await expect(aside).toContainText(
     `${SPRING}. En noruego, que no está en tu perfil. Pide conocimientos previos.`,
   );
@@ -157,6 +162,12 @@ test("what clashes is joined one by one, never as something that fits", async ({
   ]);
   await checkAxe(page);
 
+  await page.goto(analysis);
+  const answer = page.locator("section[aria-labelledby=detalle]");
+  await expect(answer).toContainText(
+    "El temario puede encajar, pero el semestre no.",
+  );
+
   // The same facts follow the profile: a whole year holds both semesters.
   const saved = await page.request.put("/api/estudiante/contexto", {
     data: {
@@ -171,9 +182,9 @@ test("what clashes is joined one by one, never as something that fits", async ({
   });
   expect(saved.ok()).toBe(true);
   await page.goto(analysis);
-  const answer = page.locator("section[aria-labelledby=detalle]");
   await expect(answer).toContainText(
     "Se da en el segundo semestre, dentro de tu curso. En inglés; no nos has dicho qué idiomas hablas.",
   );
   await expect(answer).not.toContainText("No encaja con lo que nos dijiste");
+  await expect(answer).not.toContainText("El temario puede encajar");
 });

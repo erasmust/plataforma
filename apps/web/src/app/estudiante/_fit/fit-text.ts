@@ -99,6 +99,21 @@ export const clashText = (
 ): string[] =>
   found.map((value) => t("clash", { value, stay: (stay ?? "").toLowerCase() }));
 
+/**
+ * The topics may fit and the stay not: said together, so that what the
+ * analysis answers and what the guide says do not contradict each other.
+ */
+export function syllabusText(
+  fits: readonly CourseFit[],
+  t: Translate,
+): string | null {
+  const found = new Set(fits.flatMap(clashes));
+  const [first] = found;
+  return first
+    ? t("syllabus", { value: found.size > 1 ? "both" : first })
+    : null;
+}
+
 /** Semester, language and requirements, each as one short sentence. */
 export function fitText(fit: CourseFit, t: Translate): string[] {
   const { period, language } = fit;

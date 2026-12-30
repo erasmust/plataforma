@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { FitLine } from "../../_fit/fit-line";
+import { syllabusText } from "../../_fit/fit-text";
 import { AddToProposal } from "../../_home/add-to-proposal";
 import { DestinationArt } from "../../_home/destination-art";
 import { formatCredits as credits } from "../../_home/hero";
@@ -389,6 +390,14 @@ async function Answer({
   const block = detail.kind === "bloque" ? detail : null;
   const v = block?.verdict;
   const status = shownStatus(detail);
+  // Without a reading nothing is said of the topics, so there is no «but».
+  const topics =
+    block && (status === "recomendada" || status === "condicional")
+      ? syllabusText(
+          block.fits.map(({ fit }) => fit),
+          tf,
+        )
+      : null;
   return (
     <div className="flex min-w-0 flex-[1_1_420px] flex-col">
       <p
@@ -434,6 +443,7 @@ async function Answer({
                 warnings: "warnings" in v ? v.warnings : 0,
               })
             : null}
+        {topics ? ` ${topics}` : null}
       </p>
       {block?.cannotAdd ? (
         <p className="mt-1.5 max-w-[62ch] text-sm text-pretty text-muted-foreground">

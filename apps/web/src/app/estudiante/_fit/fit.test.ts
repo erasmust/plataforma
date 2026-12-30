@@ -8,7 +8,7 @@ import {
   type FitStudent,
   type GuideFact,
 } from "./fit";
-import { clashes, clashText, fitText } from "./fit-text";
+import { clashes, clashText, fitText, syllabusText } from "./fit-text";
 
 const guide = (over: Partial<FitEdition> = {}): FitEdition => ({
   extractionId: "x",
@@ -365,6 +365,28 @@ describe("what a guide is compared with", () => {
   it("does not name the stay when both are the same or there is only one", () => {
     expect(comparedWith("perfil", stay("S1"), stay("S1"))).toBeNull();
     expect(comparedWith("perfil", stay("S1"), null)).toBeNull();
+  });
+});
+
+describe("what fits by its topics but not by the stay", () => {
+  const fit = (over: Partial<FitEdition>) =>
+    courseFit(guide(over), [], student());
+
+  it.each([
+    [[{ periodNormalized: "S2" }], "pero el semestre no."],
+    [[{ languages: ["Norwegian"] }], "pero el idioma no."],
+    [
+      [{ periodNormalized: "S2" }, { languages: ["Norwegian"] }],
+      "pero ni el semestre ni el idioma lo hacen.",
+    ],
+  ] as [Partial<FitEdition>[], string][])("says so of %j", (guides, text) => {
+    expect(syllabusText(guides.map(fit), t)).toBe(
+      `El temario puede encajar, ${text}`,
+    );
+  });
+
+  it("says nothing when nothing clashes", () => {
+    expect(syllabusText([fit({}), fit({ languages: [] })], t)).toBeNull();
   });
 });
 
