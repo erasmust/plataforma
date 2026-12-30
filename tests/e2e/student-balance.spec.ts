@@ -46,10 +46,22 @@ async function expectNoAxeViolations(page: Page) {
   ).toEqual([]);
 }
 
+const SYSTEMS = {
+  title: "Operating Systems",
+  contents: "Memory management, virtual memory and file systems.",
+};
+/** It names operating systems, among many other things. */
+const LABORATORY = {
+  title: "Operating Systems, Robotics and Cryptography",
+  contents:
+    "Virtual memory, file systems, compilers, relational databases, computer graphics, robotics and cryptography.",
+};
+
 /** 18 ECTS at home for 15 at the destination, and one own course to join. */
 async function openSemester(
   page: Page,
   school?: { erasmusCode: string; centre: string },
+  systems = SYSTEMS,
 ) {
   const email = newEmail();
   await signUpAndVerify(page, email);
@@ -150,12 +162,7 @@ async function openSemester(
       "5",
       "Decision trees, neural networks and cross-validation.",
     ),
-    systems: await there(
-      "D2",
-      "Operating Systems",
-      "5",
-      "Memory management, virtual memory and file systems.",
-    ),
+    systems: await there("D2", systems.title, "5", systems.contents),
     networks: await there(
       "D3",
       "Computer Networks",
@@ -290,7 +297,10 @@ test.describe("credits that match (M6-36)", () => {
   test("a match of several counts whole, and can be split into the smallest ones", async ({
     page,
   }) => {
-    const { matches } = await openSemester(page, EPS);
+    const { matches } = await openSemester(page, EPS, LABORATORY);
+    const joined = BEFORE.map((b) =>
+      b.replace(SYSTEMS.title, LABORATORY.title),
+    );
     await page.goto(PATH);
     await page
       .getByRole("link", { name: /Aprendizaje automático/ })
@@ -298,7 +308,7 @@ test.describe("credits that match (M6-36)", () => {
       .click();
     const whole = page.getByRole("region", { name: "Esta unión va entera" });
     await expect(whole).toContainText(
-      "Tienes que aprobar Machine Learning y Operating Systems para que cuenten Aprendizaje automático y Sistemas operativos.",
+      "Tienes que aprobar Machine Learning y Operating Systems, Robotics and Cryptography para que cuenten Aprendizaje automático y Sistemas operativos.",
     );
     await whole.getByText("Leer la norma").click();
     await expect(whole).toContainText(
@@ -307,17 +317,21 @@ test.describe("credits that match (M6-36)", () => {
     await expect(whole).toContainText(
       "Aprendizaje automático con Machine Learning (5 por 6 ECTS)",
     );
+    // Only the pair that is not about the same is said to match partly.
+    await expect(whole).toContainText(
+      "Coincide solo en parte con Sistemas operativos. Mira en la guía cuánto le dedica.",
+    );
     await expectNoAxeViolations(page);
     await whole.getByRole("button", { name: "Separarla así" }).click();
     await expect(whole).toHaveCount(0);
     expect(await matches()).toEqual([
       "Aprendizaje automático = Machine Learning",
       "Redes de ordenadores = Computer Networks",
-      "Sistemas operativos = Operating Systems",
+      "Sistemas operativos = Operating Systems, Robotics and Cryptography",
     ]);
     await page.getByRole("button", { name: "Deshacer" }).click();
     await expect(whole).toBeVisible();
-    expect(await matches()).toEqual(BEFORE);
+    expect(await matches()).toEqual(joined);
 
     // By hand it is said before joining and at the moment of doing it.
     await page
