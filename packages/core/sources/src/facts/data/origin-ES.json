@@ -383,7 +383,7 @@
       "id": "es-beca-general-renta",
       "question": "grant_amount",
       "text": {
-        "es": "1.700 € por curso."
+        "es": "1.700 € por curso. Con una matrícula de 48 a 59 créditos son 350 €."
       },
       "value": {
         "min": 1700,
@@ -410,6 +410,15 @@
           "title": "BOE. Extracto de la convocatoria de becas de carácter general 2026-2027",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "los estudiantes que se matriculen de entre 48 y 59 créditos, podrán obtener, si cumplen los requisitos establecidos para ello, además de la beca de matrícula y la cuantía variable mínima, la cuantía fija ligada a la renta por importe de 350 euros y cuantía fija ligada a la residencia con un importe máximo de 350 euros.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -417,7 +426,7 @@
       "id": "es-beca-general-residencia",
       "question": "grant_amount",
       "text": {
-        "es": "2.700 € por curso."
+        "es": "2.700 € por curso, sin pasar de lo que te cueste el alojamiento. Con una matrícula de 48 a 59 créditos, 350 € como máximo."
       },
       "value": {
         "min": 2700,
@@ -442,6 +451,24 @@
           "lang": "es",
           "url": "https://www.boe.es/buscar/doc.php?id=BOE-B-2026-9261",
           "title": "BOE. Extracto de la convocatoria de becas de carácter general 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "los estudiantes que se matriculen de entre 48 y 59 créditos, podrán obtener, si cumplen los requisitos establecidos para ello, además de la beca de matrícula y la cuantía variable mínima, la cuantía fija ligada a la renta por importe de 350 euros y cuantía fija ligada a la residencia con un importe máximo de 350 euros.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "En ningún caso el importe de esta cuantía será superior al coste real del servicio.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
@@ -519,7 +546,7 @@
       "id": "es-beca-general-devolver",
       "question": "grant_return",
       "text": {
-        "es": "Si no superas la mitad de los créditos matriculados (el 40 % en ciencias y enseñanzas técnicas), devuelves todo menos la matrícula."
+        "es": "Si no superas más de la mitad de los créditos matriculados (del 40 % en ciencias y enseñanzas técnicas), devuelves todo menos la matrícula. Anular la matrícula o abandonar también obliga a devolver."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -537,6 +564,15 @@
         {
           "kind": "quote",
           "quote": "los estudiantes universitarios superen el cincuenta por ciento de los créditos matriculados en la convocatoria ordinaria o extraordinaria. En el supuesto de enseñanzas de la rama de ciencias y de la rama de enseñanzas técnicas, el porcentaje mínimo a superar será del cuarenta por ciento. […] procederá el reintegro de todos los componentes de la beca con excepción de la beca de matrícula.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "se entenderá que no se ha destinado la beca a la finalidad para la que fue concedida en los siguientes supuestos: a) Anulación de la matrícula o abandono de hecho de los estudios.",
           "lang": "es",
           "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
           "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
