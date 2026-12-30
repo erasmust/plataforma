@@ -385,6 +385,7 @@
     "analizado": "{destination} ya está analizado",
     "fallido": "No se pudo analizar {destination}",
     "label": "Desde tu última visita, el {date}",
+    "folded": "{count, plural, one {# novedad} other {# novedades}} desde el {date}",
     "guia_cambiada": "Ha cambiado una guía o una norma de {destination}",
     "plazo": "{label} {days, plural, =0 {vence hoy} one {vence mañana} other {vence en # días}}"
   },

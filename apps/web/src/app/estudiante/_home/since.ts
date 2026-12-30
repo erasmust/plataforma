@@ -40,7 +40,10 @@ function after(iso: string | null, since: number): boolean {
   return !Number.isNaN(at) && at > since;
 }
 
-export function sinceLastVisit(home: StudentHome): SinceView | null {
+export function sinceLastVisit(
+  home: StudentHome,
+  max: number = MAX_ITEMS,
+): SinceView | null {
   if (home.state !== "en_marcha" || !home.lastVisitSince) return null;
   const since = Date.parse(home.lastVisitSince);
   if (Number.isNaN(since)) return null;
@@ -91,6 +94,6 @@ export function sinceLastVisit(home: StudentHome): SinceView | null {
   const order = { guia_cambiada: 0, fallido: 1, analizado: 2, plazo: 3 };
   items.sort((x, y) => order[x.kind] - order[y.kind]);
   return items.length > 0
-    ? { since: home.lastVisitSince, items: items.slice(0, MAX_ITEMS) }
+    ? { since: home.lastVisitSince, items: items.slice(0, max) }
     : null;
 }
