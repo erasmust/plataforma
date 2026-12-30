@@ -333,6 +333,19 @@ export {
   ZipReadError,
   type ZipReadErrorCode,
 } from "./extraction/zip-reader.ts";
+export { type Coverage, coverageOf } from "./facts/coverage.ts";
+export { FACT_BASE } from "./facts/data/index.ts";
+export { factBaseProblems } from "./facts/model.ts";
+export type { QuestionKey, Topic } from "./facts/questions.ts";
+export { getDestinationSheet } from "./facts/read.ts";
+export type {
+  DestinationSheet,
+  SheetAnswer,
+  SheetFact,
+  SheetGap,
+  SheetProof,
+  SheetQuery,
+} from "./facts/sheet.ts";
 export {
   DEFAULT_MAX_REDIRECTS,
   DEFAULT_REQUEST_TIMEOUT_MS,
