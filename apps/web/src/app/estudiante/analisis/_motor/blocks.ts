@@ -8,7 +8,12 @@ import {
 } from "@ea/engine";
 import type { ProposalBlock } from "@ea/mobility";
 import type { FragmentSnapshotRecord } from "@ea/sources";
-import { type Clash, type CourseFit, clashes } from "../../_fit/fit-text";
+import {
+  type Clash,
+  type CourseFit,
+  clashes,
+  type Taught,
+} from "../../_fit/fit-text";
 import { httpUrl } from "../../_home/alerts";
 import { isOpenQuestion } from "../../_home/build-home";
 import {
@@ -111,6 +116,8 @@ export type MotorRow =
       review: boolean;
       /** What of its destination does not fit what the student told us. */
       clashes: Clash[];
+      /** The stay it was compared with, to name it. */
+      stay: Taught | null;
       href: string;
       selected: boolean;
     }
@@ -380,6 +387,7 @@ export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
         },
         inProposal: inProposal(b),
         review: reviewed(b),
+        stay: fitsOf(b)[0]?.fit.period.stay ?? null,
         clashes: [...new Set(fitsOf(b).flatMap(({ fit }) => clashes(fit)))],
         href: href(b.id),
         selected: b.id === selected,

@@ -24,7 +24,7 @@ const rule = (over: object = {}): RuleRecord => ({
 });
 const period = (rules: RuleRecord[]) =>
   fitReader(
-    { period: "S1", languages: ["Inglés"] },
+    { period: "S1", languages: ["Inglés"], academicYear: "2026-27" },
     { rules, asOf: "2026-12-29", scope },
     [],
   )({
@@ -32,6 +32,7 @@ const period = (rules: RuleRecord[]) =>
     periodNormalized: "S2",
     languages: ["English"],
     sourceUrl: null,
+    academicYear: "2026-27",
   }).period;
 
 describe("a rule that admits what would clash", () => {

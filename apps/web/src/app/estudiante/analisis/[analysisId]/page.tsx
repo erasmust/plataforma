@@ -232,7 +232,10 @@ async function AnalysisDetail({
   const fits =
     context && rules
       ? await loadFits(
-          context,
+          {
+            ...context,
+            stayOf: draft && draft.period !== context.period ? "perfil" : null,
+          },
           rules,
           blockEditions.filter((e) => suggested.has(e.editionId)),
         )

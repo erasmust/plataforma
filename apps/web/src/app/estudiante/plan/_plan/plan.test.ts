@@ -109,9 +109,10 @@ describe("what the student told us (M6-38)", () => {
         periodNormalized: period,
         languages: ["English"],
         sourceUrl: null,
+        academicYear: "2026-27",
       },
       [],
-      { period: "S1", languages: ["Inglés"] },
+      { period: "S1", languages: ["Inglés"], academicYear: "2026-27" },
     );
   const view = planView(
     input({

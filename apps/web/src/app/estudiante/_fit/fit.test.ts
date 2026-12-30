@@ -7,7 +7,7 @@ import {
   type FitStudent,
   type GuideFact,
 } from "./fit";
-import { clashes, fitText } from "./fit-text";
+import { clashes, clashText, fitText } from "./fit-text";
 
 const guide = (over: Partial<FitEdition> = {}): FitEdition => ({
   extractionId: "x",
@@ -15,11 +15,13 @@ const guide = (over: Partial<FitEdition> = {}): FitEdition => ({
   periodRaw: null,
   languages: ["English"],
   sourceUrl: "https://guia.example/x",
+  academicYear: "2026-27",
   ...over,
 });
 const student = (over: Partial<FitStudent> = {}): FitStudent => ({
   period: "S1",
   languages: ["Inglés"],
+  academicYear: "2026-27",
   ...over,
 });
 const fact = (
@@ -266,15 +268,41 @@ describe("a rule of the university is not a fact", () => {
     );
     expect(clashes(fit)).toEqual([]);
   });
+});
 
-  it("has nothing to compare without a profile and still says the fact", () => {
-    const fit = courseFit(guide(), [], null);
-    expect([fit.state, ...fitText(fit, t)]).toEqual([
-      "no_consta",
-      "Se da en el primer semestre",
-      "En inglés",
+describe("what a guide is compared with", () => {
+  it("names the semester in the short notice of a clash", () => {
+    const fit = courseFit(
+      guide({ periodNormalized: "S2", languages: ["Norwegian"] }),
+      [],
+      student(),
+    );
+    expect(clashText(clashes(fit), fit.period.stay, t)).toEqual([
+      "no cabe en el primer semestre",
+      "otro idioma",
     ]);
   });
+
+  it("says the year of a guide of another one, and only then", () => {
+    expect(said(guide({ academicYear: "2025-26" }), [], student())).toEqual([
+      "Se da en el primer semestre",
+      "En inglés",
+      "La guía es del curso 2025/26",
+    ]);
+    expect(said(guide(), [], student())).toHaveLength(2);
+  });
+
+  it.each([
+    ["perfil", "S1", "Comparado con tu perfil: primer semestre"],
+    ["propuesta", "S2", "Comparado con tu propuesta: segundo semestre"],
+    ["propuesta", "anual", "Comparado con tu propuesta: curso completo"],
+    ["perfil", "desconocido", "Comparado con tu perfil: sin semestre indicado"],
+  ] as const)(
+    "names the stay of the %s when both differ: %s",
+    (stayOf, period, text) => {
+      expect(said(guide(), [], student({ stayOf, period }))).toContain(text);
+    },
+  );
 });
 
 describe("previous knowledge", () => {

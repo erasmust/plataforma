@@ -2,6 +2,7 @@ import type { AnalysisBlockStatus } from "@ea/engine";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { clashText } from "../../_fit/fit-text";
 import { ageOf, formatAge } from "../../_home/freshness";
 import { formatCredits } from "../../_home/hero";
 import type { CellStatus } from "../../_home/matrix";
@@ -197,7 +198,7 @@ export async function MotorQuestion({
                 row.kind === "bloque" ? joinCourses(row.destination) : null,
                 tb("status", { value: status }),
                 ...(row.kind === "bloque"
-                  ? row.clashes.map((value) => tf("clash", { value }))
+                  ? clashText(row.clashes, row.stay, tf)
                   : []),
                 row.kind === "bloque" && row.review ? tb("review") : null,
                 row.kind === "bloque" && row.inProposal

@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { clashes } from "../../_fit/fit-text";
+import { clashes, clashText } from "../../_fit/fit-text";
 import { formatAcademicYear, formatCredits } from "../../_home/hero";
 import { Icon } from "../../_home/icons";
 import { languageNames } from "../../languages";
@@ -148,7 +148,7 @@ export function PlanTable({
       d.languages === null || d.languages.length === 0
         ? t("languageUnknown")
         : languageNames(d.languages),
-      ...(d.fit ? clashes(d.fit).map((value) => tf("clash", { value })) : []),
+      ...(d.fit ? clashText(clashes(d.fit), d.fit.period.stay, tf) : []),
       d.copy ? copyFacts(d.copy, t) : null,
     ]
       .filter(Boolean)

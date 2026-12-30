@@ -135,6 +135,10 @@ export async function loadPlan(
   const student = {
     period: draft?.period ?? context.period,
     languages: context.languages,
+    academicYear: draft?.academicYear ?? context.academicYear,
+    // «Tu análisis» compares with the profile: if they differ, each says so.
+    stayOf:
+      draft && draft.period !== context.period ? ("propuesta" as const) : null,
   };
   const cited = new Set([
     ...(analysis?.blocks ?? []).flatMap((b) => b.destinationCourseEditionIds),

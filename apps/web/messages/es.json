@@ -2317,7 +2317,6 @@
     "period_admitido": "{taught} y tú vas {long, select, true {solo en el {stay, select, s1 {primer} other {segundo}} semestre} other {en el {stay, select, s1 {primero} other {segundo}}}}, pero una norma de tu universidad lo admite",
     "period_dos": "La guía nombra los dos semestres{stay, select, anual {, dentro de tu curso} other {: confirma si cabe en el tuyo}}",
     "period_sin_estancia": "{taught}; no nos has dicho cuándo vas",
-    "period_sin_perfil": "{taught}",
     "period_sin_situar": "No sabemos situar el semestre que dice la guía",
     "period_no_indica": "No consta en qué semestre se da",
     "language_coincide": "En {names}",
@@ -2327,8 +2326,9 @@
     "language_admitido": "En {names}, que no está en tu perfil, pero una norma de tu universidad lo admite",
     "language_sin_idiomas": "En {names}; no nos has dicho qué idiomas hablas",
     "language_sin_comparar": "En {names}; no podemos compararlo con tu perfil",
-    "language_sin_perfil": "En {names}",
     "language_no_indica": "No consta el idioma",
+    "compared": "Comparado con tu {of, select, perfil {perfil} other {propuesta}}: {stay, select, s1 {primer semestre} s2 {segundo semestre} anual {curso completo} other {sin semestre indicado}}",
+    "otherYear": "La guía es del curso {year}",
     "requirement_obligatorio": "Pide conocimientos previos",
     "requirement_recomendado": "Recomienda conocimientos previos",
     "requirement_ninguno": "No pide conocimientos previos",
@@ -2339,7 +2339,7 @@
     "silent": "La guía no lo dice o no lo hemos podido leer.",
     "guide": "Ver la guía",
     "newTab": "(se abre en una pestaña nueva)",
-    "clash": "{value, select, period {otro semestre} other {otro idioma}}",
+    "clash": "{value, select, period {no cabe en el {stay, select, s1 {primer} other {segundo}} semestre} other {otro idioma}}",
     "others": "Ver las que encajan"
   },
   "StudentPlan": {

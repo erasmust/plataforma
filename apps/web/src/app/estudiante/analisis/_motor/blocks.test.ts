@@ -519,7 +519,11 @@ describe("weakestStatus", () => {
 });
 
 describe("whether a suggestion really fits (M6-38)", () => {
-  const student = { period: "S1" as const, languages: ["Inglés"] };
+  const student = {
+    period: "S1" as const,
+    languages: ["Inglés"],
+    academicYear: "2026-27",
+  };
   const fits = new Map(
     [
       ["adp", "S2"],
@@ -533,6 +537,7 @@ describe("whether a suggestion really fits (M6-38)", () => {
           periodNormalized: periodNormalized as "S1" | "S2",
           languages: ["English"],
           sourceUrl: null,
+          academicYear: "2026-27",
         },
         [],
         student,

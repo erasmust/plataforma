@@ -2,6 +2,7 @@ import type { EditionSnapshotRecord } from "@ea/catalog";
 import type { MobilityPeriod } from "@ea/mobility";
 import type { GuideFactFragment } from "@ea/sources";
 import { httpUrl } from "../_home/alerts";
+import { formatAcademicYear } from "../_home/hero";
 import { periodFits } from "../fuentes/_sources/guides";
 import {
   askedLevels,
@@ -31,13 +32,20 @@ export type GuideFact = GuideFactFragment;
 
 export type FitEdition = Pick<
   EditionSnapshotRecord,
-  "periodNormalized" | "languages" | "extractionId" | "sourceUrl"
+  | "periodNormalized"
+  | "languages"
+  | "extractionId"
+  | "sourceUrl"
+  | "academicYear"
 > &
   Partial<Pick<EditionSnapshotRecord, "periodRaw" | "fieldFragmentRefs">>;
 
 export type FitStudent = {
   period: MobilityPeriod;
   languages: readonly string[];
+  academicYear: string | null;
+  /** Whose the stay is, only when the profile and the proposal differ. */
+  stayOf?: CourseFit["stayOf"];
 };
 
 /** What a rule of the university admits, by its quotes: none, no claim. */
@@ -87,11 +95,11 @@ const known = (period: MobilityPeriod): Taught | null =>
 
 function periodOf(
   edition: FitEdition,
-  student: FitStudent | null,
+  student: FitStudent,
   admitted: readonly RuleQuote[],
 ): Omit<PeriodFit, "quotes"> {
   const taught = known(edition.periodNormalized);
-  const stay = student ? known(student.period) : null;
+  const stay = known(student.period);
   const is = (state: FitState, kind: PeriodFit["kind"]) => ({
     state,
     kind,
@@ -108,7 +116,6 @@ function periodOf(
     // Whether each semester or across them, a whole year holds it.
     return is(stay === "anual" ? "encaja" : "no_consta", semesters);
   }
-  if (!student) return is("no_consta", "sin_perfil");
   if (!stay) return is("no_consta", "sin_estancia");
   if (periodFits(taught, stay))
     return is("encaja", taught === stay ? "coincide" : "dentro");
@@ -118,7 +125,7 @@ function periodOf(
 
 function languageOf(
   edition: FitEdition,
-  student: FitStudent | null,
+  student: FitStudent,
   admitted: readonly RuleQuote[],
   quotes: readonly string[],
 ): Omit<LanguageFit, "quotes"> {
@@ -132,7 +139,6 @@ function languageOf(
     rules: kind === "admitido" ? admitted : [],
   });
   if (!names) return is("no_consta", "no_indica");
-  if (!student) return is("no_consta", "sin_perfil");
   if (student.languages.length === 0) return is("no_consta", "sin_idiomas");
   const shared = sharesLanguage(edition.languages, student.languages);
   if (shared === null) return is("no_consta", "sin_comparar");
@@ -183,7 +189,7 @@ function requirementOf(fact: GuideFact): Requirement[] {
 export function courseFit(
   edition: FitEdition,
   facts: readonly GuideFact[],
-  student: FitStudent | null,
+  student: FitStudent,
   admitted: Admitted = {},
 ): CourseFit {
   const own = facts.filter((f) => f.extractionId === edition.extractionId);
@@ -215,6 +221,11 @@ export function courseFit(
     period,
     language,
     requirements: own.flatMap(requirementOf),
+    stayOf: student.stayOf ?? null,
+    otherYear:
+      !student.academicYear || edition.academicYear === student.academicYear
+        ? null
+        : formatAcademicYear(edition.academicYear),
     href: edition.sourceUrl ? httpUrl(edition.sourceUrl) : null,
   };
 }

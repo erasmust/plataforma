@@ -26,7 +26,6 @@ export type PeriodFit = {
     | "dos"
     /** The stay has no semester yet. */
     | "sin_estancia"
-    | "sin_perfil"
     /** The guide says something that matches no known period. */
     | "sin_situar"
     | "no_indica";
@@ -50,7 +49,6 @@ export type LanguageFit = {
     | "admitido"
     | "sin_idiomas"
     | "sin_comparar"
-    | "sin_perfil"
     | "no_indica";
   /** With the level the guide asks for, if it says one. */
   names: string;
@@ -71,6 +69,10 @@ export type CourseFit = {
   period: PeriodFit;
   language: LanguageFit;
   requirements: Requirement[];
+  /** With whose stay it was compared, when they are not the same. */
+  stayOf: "perfil" | "propuesta" | null;
+  /** The academic year of the guide, when it is not the student's. */
+  otherYear: string | null;
   href: string | null;
 };
 
@@ -80,6 +82,14 @@ export const clashes = (fit: CourseFit): Clash[] =>
   (["period", "language"] as const).filter((d) => fit[d].state === "choca");
 
 type Translate = ReturnType<typeof useTranslations<"StudentFit">>;
+
+/** What clashes in a few words, naming the stay it was compared with. */
+export const clashText = (
+  found: readonly Clash[],
+  stay: Taught | null,
+  t: Translate,
+): string[] =>
+  found.map((value) => t("clash", { value, stay: (stay ?? "").toLowerCase() }));
 
 /** Semester, language and requirements, each as one short sentence. */
 export function fitText(fit: CourseFit, t: Translate): string[] {
@@ -98,6 +108,15 @@ export function fitText(fit: CourseFit, t: Translate): string[] {
       names: language.names,
       level: language.level ?? "no",
     }),
+    ...(fit.stayOf
+      ? [
+          t("compared", {
+            of: fit.stayOf,
+            stay: (period.stay ?? "").toLowerCase(),
+          }),
+        ]
+      : []),
+    ...(fit.otherYear ? [t("otherYear", { year: fit.otherYear })] : []),
     ...new Set(fit.requirements.map((r) => t(`requirement_${r.kind}`))),
   ];
 }
