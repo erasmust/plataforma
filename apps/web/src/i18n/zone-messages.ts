@@ -39,6 +39,7 @@ export const ZONE_NAMESPACES = {
     "DeleteAccount",
     "Erasmo",
     "FormErrors",
+    "InstallApp",
     "PasswordInput",
     "SessionEnded",
     "SessionUnchecked",

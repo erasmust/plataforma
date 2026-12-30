@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -31,6 +37,32 @@ it.each([
   const result = check("apps/worker/src/forbidden.ts", code);
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("only sources can import @ea/files deletion");
+});
+
+it("looks inside a folder named like a file", () => {
+  const inside = (code: string) =>
+    check("apps/web/src/app/sw.js/route.ts", code);
+  expect(inside('import { getFileStore } from "@ea/files";').status).toBe(0);
+  const result = inside('import { getCaptureFileStore } from "@ea/files";');
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("apps/web/src/app/sw.js/route.ts");
+});
+
+it("fails on a link to a folder, whose files it would not see", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "ea-boundary-"));
+  try {
+    mkdirSync(join(cwd, "elsewhere"));
+    mkdirSync(join(cwd, "apps"));
+    symlinkSync(join(cwd, "elsewhere"), join(cwd, "apps/linked.js"), "dir");
+    const result = spawnSync(process.execPath, [checker], {
+      cwd,
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("EISDIR");
+  } finally {
+    rmSync(cwd, { force: true, recursive: true });
+  }
 });
 
 it("allows deletion from sources and ordinary storage from other modules", () => {

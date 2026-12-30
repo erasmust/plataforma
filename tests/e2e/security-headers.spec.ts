@@ -15,6 +15,9 @@ import {
   test,
 } from "./helpers.ts";
 
+// With the worker of the installed app, as in production (M6-40).
+test.use({ serviceWorkers: "allow" });
+
 type SyntheticOrigin = {
   origin: string;
   recordedExfilHits: () => number;

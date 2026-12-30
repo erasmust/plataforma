@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { DeleteAccountSection } from "../../../components/delete-account-section";
+import { InstallSection } from "../../../components/install-section";
 import {
   SettingsRow,
   SettingsSection,
@@ -112,6 +113,7 @@ export default async function SeguridadPage({
               <ThemeToggle bare />
             </SettingsRow>
           </SettingsSection>
+          {student ? <InstallSection /> : null}
           {teamReason ? null : security}
           <SettingsSection headingId="ajustes-sesion" title={t("session")}>
             <SettingsRow title={t("signOut")} detail={t("signOutDetail")}>
