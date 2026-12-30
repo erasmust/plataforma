@@ -29,6 +29,9 @@ test.afterAll(async () => {
   await closeDb();
 });
 
+/** A page that does not come fails there, not at the end of the test. */
+const SOON = { timeout: 30_000 };
+
 const ANALYSES = "/estudiante/analisis";
 const PROPOSALS = "/estudiante/propuestas";
 
@@ -38,6 +41,10 @@ async function query<T extends pg.QueryResultRow>(
 ): Promise<T[]> {
   const db = new pg.Client({
     connectionString: process.env.DATABASE_ADMIN_URL,
+    connectionTimeoutMillis: 10_000,
+    // On the server too: nothing is left waiting for a lock.
+    statement_timeout: 10_000,
+    query_timeout: 15_000,
   });
   await db.connect();
   try {
@@ -101,9 +108,9 @@ test("offers to analyse only universities of another country, the saved ones fir
   const abroad = await university(`Universidad de fuera ${run}`, "Noruega");
   const unknown = await university(`Universidad sin país ${run}`, "Italia");
   await withoutCountry(unknown);
-  const { destinations, origin } = await demoStudent(page);
+  const { destinations, origin, userId } = await demoStudent(page);
 
-  await page.goto(ANALYSES);
+  await page.goto(ANALYSES, SOON);
   const select = page.getByLabel("Universidad de destino");
   const offered = (id: string) => select.locator(`option[value="${id}"]`);
   await expect(offered(abroad)).toHaveCount(1);
@@ -144,9 +151,22 @@ test("offers to analyse only universities of another country, the saved ones fir
   await expect(row("Bolonia").getByRole("button")).toHaveCount(0);
   await accessible(page);
 
-  await page.goto(`${PROPOSALS}?nueva=1`);
+  // One they saved is never hidden, not even from their own country.
+  await query(
+    `INSERT INTO mobility.destination_interest (user_id, origin_institution_id, destination_institution_id)
+     VALUES ($1, $2, $3)`,
+    [userId, origin, home],
+  );
+  await page.reload(SOON);
+  await expect(offered(home)).toHaveText(/en tu país, sin oferta conocida/);
+  await expect(
+    page.getByText("no nos consta ninguna oferta para tu titulación"),
+  ).toBeVisible();
+  await accessible(page);
+
+  await page.goto(`${PROPOSALS}?nueva=1`, SOON);
   await expect(offered(abroad)).toHaveCount(1);
-  await expect(offered(home)).toHaveCount(0);
+  await expect(offered(home)).toHaveText(/en tu país, sin oferta conocida/);
   await expect(offered(unknown)).toHaveText(/no consta su país/);
   await accessible(page);
 });
@@ -160,7 +180,7 @@ test("hides nothing when the country of the student's university is not known", 
   const other = await university(`Universidad cualquiera ${run}`, "España");
   await signUpAndVerify(page, newEmail());
   await saveProfile(page, studies);
-  await page.goto(PROPOSALS);
+  await page.goto(PROPOSALS, SOON);
   const select = page.getByLabel("Universidad de destino");
   await expect(select.locator(`option[value="${other}"]`)).toHaveCount(1);
   await expect(
@@ -193,7 +213,7 @@ test("a link to something that is not there, or not theirs, says the same to eve
     },
   ];
   for (const { base, own } of cases)
-    expect((await page.goto(`${base}/${own}`))?.status()).toBe(200);
+    expect((await page.goto(`${base}/${own}`, SOON))?.status()).toBe(200);
 
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
@@ -204,7 +224,7 @@ test("a link to something that is not there, or not theirs, says the same to eve
     // A visitor signs in first, whatever the address is.
     for (const { base, own } of cases)
       for (const id of [own, randomUUID(), "nada"]) {
-        await other.goto(`${base}/${id}`);
+        await other.goto(`${base}/${id}`, SOON);
         const at = new URL(other.url());
         expect(at.pathname).toBe("/entrar");
         // What is not an address of the area is not a place to return to.
@@ -219,7 +239,7 @@ test("a link to something that is not there, or not theirs, says the same to eve
     for (const { base, own, title, action } of cases) {
       const seen = new Set<string>();
       for (const id of [own, randomUUID(), "nada"]) {
-        const response = await other.goto(`${base}/${id}`);
+        const response = await other.goto(`${base}/${id}`, SOON);
         expect(response?.status()).toBe(404);
         const main = other.getByRole("main");
         await expect(main.getByRole("heading", { level: 1 })).toHaveText(title);
@@ -238,7 +258,7 @@ test("a link to something that is not there, or not theirs, says the same to eve
       await other.waitForURL((url) => url.pathname === base);
     }
     await other.setViewportSize({ width: 390, height: 844 });
-    await other.goto(`${ANALYSES}/${analysis}`);
+    await other.goto(`${ANALYSES}/${analysis}`, SOON);
     await accessible(other);
 
     // Somebody without the student role: refused before any id is read.
@@ -250,7 +270,7 @@ test("a link to something that is not there, or not theirs, says the same to eve
     for (const { base, own } of cases) {
       const seen = new Set<string>();
       for (const id of [own, randomUUID()]) {
-        const response = await other.goto(`${base}/${id}`);
+        const response = await other.goto(`${base}/${id}`, SOON);
         expect(response?.status()).toBe(403);
         const heading = other.getByRole("heading", {
           name: "No tienes acceso a esta página",
@@ -274,13 +294,13 @@ test("while it is analysed the student can leave, reload and learn that it faile
      WHERE user_id = $1 AND status IN ('queued', 'running') RETURNING id`,
     [userId],
   );
-  await page.goto(`${ANALYSES}/${running?.id}`);
+  await page.goto(`${ANALYSES}/${running?.id}`, SOON);
   const wait = page.getByRole("status").filter({ hasText: "Analizando" });
   await expect(wait).toContainText("Puedes cerrar esta página");
   await expect(wait).toContainText("Pedido hace 25 minutos");
   await expect(wait).toContainText("Está tardando");
   await accessible(page);
-  await page.reload();
+  await page.reload(SOON);
   await expect(wait).toContainText("Pedido hace 25 minutos");
 
   // Without an answer it says so instead of going on as if nothing happened.
@@ -297,7 +317,7 @@ test("while it is analysed the student can leave, reload and learn that it faile
   await expect(
     page.getByRole("button", { name: "Volver a analizar" }),
   ).toBeVisible();
-  await page.goto(ANALYSES);
+  await page.goto(ANALYSES, SOON);
   const row = page.getByRole("listitem").filter({ hasText: "Łódź" });
   await expect(row.getByText("No se pudo analizar")).toBeVisible();
   await expect(
