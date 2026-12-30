@@ -1,12 +1,14 @@
 # Estado del proyecto
 
-**Actualizado:** 29/12/2026
+**Actualizado:** 30/12/2026
 **Fase:** plataforma en pruebas. La comparación de destinos, el análisis y las propuestas tienen un recorrido de demostración. Avanzan en paralelo la revisión de fuentes (I1), la evaluación del motor (I2) y la oferta de destinos (I3). Quedan por validar la utilidad para el estudiante y el trabajo que requiere de coordinación.
 **Web de pruebas:** https://ea-pruebas-web.agreeabledesert-6e0f563e.spaincentral.azurecontainerapps.io
 
 ## Siguiente paso
 
 **Interfaz del estudiante (M6-23 a M6-25, #541).** La interfaz del estudiante se integró en #578 y está en pruebas. Contrastar con estudiantes si entienden que unir una asignatura a mano la deja sin evaluar. El rediseño de la portada queda para después (#197). En Fuentes (#582), comprobar en móvil que los dominios largos se leen completos sin tapar los créditos.
+
+**Erasmust en el móvil (M6-40).** Tras el despliegue en pruebas, que tiene HTTPS, instalarla en un Android y en un iPhone. Comprobar el icono, la entrada, «Sin conexión», la descarga del PDF y el paso a la versión siguiente.
 
 **Selector de asignaturas (M6-13, #491).** La [CI del selector](https://github.com/erasmust/plataforma/actions/runs/51884373207) confirmó el recorrido con la selección previa. El caso mixto cubre una asignatura sin identificar, una ajena al plan y una del plan sin edición acreditada. Al salir con cambios (#580), comprobar en dispositivos móviles la confirmación de recarga y la vuelta del foco desde la paleta. Revisar por separado las salidas a otras secciones y el botón Atrás.
 
@@ -173,6 +175,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 30/12/2026 · M6-40. Erasmust se puede instalar en el móvil y dice «Sin conexión» cuando no hay red. Instalarla no añade al dispositivo páginas ni datos del estudiante.
 - 29/12/2026 · I2-05a. El glosario local de 500 conceptos coloca primero el título traducido en 12 de 12 comparaciones ficticias con distractores largos. Antes quedaba por detrás en las 12 (D53). En un ensayo local con guías públicas de la UAM y Bergen, la asignatura esperada pasa a salir primera en 14 de 18 casos, cuando antes lo hacía en 3. Con AGH Cracovia pasa de 8 a 12 de 18.
 - 29/12/2026 · I1-17. Se retiran los correos escritos con «[punto]» o con palabras y, en la UAM, el resto de un nombre que sigue en el párrafo siguiente.
 - 29/12/2026 · I1-11. En las pruebas de AGH, el lector distingue los créditos de las horas de la celda vecina y conserva ambas citas cuando dos declaraciones discrepan.
@@ -182,4 +185,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 29/12/2026 · M6-31. La propuesta ofrece las tablas A y B del acuerdo de aprendizaje para copiarlas, con lo que falta por cerrar.
 - 29/12/2026 · I1-17. FU-01 `1.12.0` lee por celdas las tablas del temario. Solo acepta el nuevo orden si las palabras, el resto de los datos y los avisos no cambian. En el piloto ordena 7 de las 11 guías con tabla. Las otras 4 se leen como antes.
 - 29/12/2026 · I1-21. Entra en el plan recoger requisitos previos y evaluación en las guías de destino, con cita y solo como información (D49).
-- 29/12/2026 · I1-17. Una duda sobre un nombre en los apartados finales de la URJC, que no se leen, ya no manda a revisión la guía. Los datos personales se retiran igual.
