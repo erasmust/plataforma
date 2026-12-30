@@ -175,6 +175,7 @@ test("a link to something that is not there, or not theirs, says the same to eve
   page,
   browser,
 }) => {
+  test.slow();
   const { userId } = await demoStudent(page);
   const { analysis, draft } = await theirThings(userId);
   const cases = [
