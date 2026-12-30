@@ -5,7 +5,7 @@
       "id": "bolonia-alojamiento-borsino",
       "question": "official_residence",
       "text": {
-        "es": "Sí, si se liberan plazas durante el curso. Se reservan como huésped temporal en el «Borsino Alloggi» de ER.GO."
+        "es": "Sí, si se liberan plazas durante el curso. Se reservan como huésped temporal en el «Borsino Alloggi» de ER.GO, y hay que pagar una señal en 48 horas."
       },
       "freshness": "current",
       "audience": "any",
@@ -25,6 +25,15 @@
           "lang": "it",
           "url": "https://www.er-go.it/cosa-fare-per/utilita/prenotare-un-posto-letto-tramite-borsino-alloggi",
           "title": "Prenotare un posto letto tramite Borsino Alloggi",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "La prenotazione è confermata solo a seguito del pagamento della caparra confirmatoria, quale anticipo della tariffa dovuta, da versare ad ER.GO entro 48 ore dalla prenotazione stessa.",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/utilita/prenotare-un-posto-letto-tramite-borsino-alloggi/regolamento-residenze-2026-it.pdf/@@display-file/file/regolamento-residenze-2026-it.pdf",
+          "title": "Regolamento generale delle residenze universitarie 2026/2027",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
@@ -61,7 +70,7 @@
       "id": "bolonia-alojamiento-borsino-anular",
       "question": "official_residence",
       "text": {
-        "es": "Te devuelven el 70 % de la señal solo si avisas al menos diez días antes de llegar."
+        "es": "Te devuelven el 70 % de la señal solo si avisas al menos diez días antes de llegar. Si avisas más tarde, la pierdes entera."
       },
       "freshness": "current",
       "course": "2026-27",

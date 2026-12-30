@@ -47,7 +47,7 @@
       "id": "milan-fianza-residencia-9",
       "question": "deposit",
       "text": {
-        "es": "500 EUR en un solo pago. Residencia de la IULM."
+        "es": "500 EUR en un solo pago para reservar la residencia de la IULM. Te los devuelven en los 60 días siguientes a irte si no hay daños."
       },
       "value": {
         "min": 500,
@@ -68,6 +68,15 @@
         {
           "kind": "quote",
           "quote": "plus a € 500 cautionary deposit to secure the booking.",
+          "lang": "en",
+          "url": "https://www.iulm.it/wps/wcm/connect/iulm/207be393-1b9a-4dd9-b40c-b9c1dea8e6b2/Factsheet+a.y.+2026-27.pdf?MOD=AJPERES",
+          "title": "Factsheet a.y. 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "The deposit will be refunded within 60 days after departure if the room is left properly, without damage.",
           "lang": "en",
           "url": "https://www.iulm.it/wps/wcm/connect/iulm/207be393-1b9a-4dd9-b40c-b9c1dea8e6b2/Factsheet+a.y.+2026-27.pdf?MOD=AJPERES",
           "title": "Factsheet a.y. 2026-2027",

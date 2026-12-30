@@ -5,7 +5,7 @@
       "id": "no-tramite-1",
       "question": "registration",
       "text": {
-        "es": "Regístrate por internet en UDI, la oficina de inmigración. No hace falta cita."
+        "es": "Regístrate por internet en UDI, la oficina de inmigración, en los tres meses siguientes a tu llegada. No hace falta cita."
       },
       "freshness": "undated",
       "audience": "eu",
@@ -40,7 +40,7 @@
       "id": "no-tramite-2",
       "question": "registration",
       "text": {
-        "es": "Regístrate en UDI y ve después a la cita que te dará la UiB en la oficina SUA. No la pidas por tu cuenta."
+        "es": "Regístrate en UDI en los tres meses siguientes a tu llegada y ve después a la cita que te dará la UiB en la oficina SUA. No la pidas por tu cuenta."
       },
       "freshness": "undated",
       "audience": "eu",
@@ -253,7 +253,7 @@
       "id": "bergen-electricidad-residencia-2",
       "question": "utilities",
       "text": {
-        "es": "De 400 a 625 NOK al mes, según el tipo de habitación."
+        "es": "En Fantoft, de 400 a 625 NOK al mes, según el tipo de habitación. En otras residencias de Sammen puede costar más."
       },
       "value": {
         "min": 400,
@@ -273,6 +273,15 @@
         {
           "kind": "quote",
           "quote": "Shared room in bachelor apartment: 400 NOK […] Apartment: 625 NOK",
+          "lang": "en",
+          "url": "https://sammen.no/en/boligressurser/electricity-prices",
+          "title": "Sammen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Hatleberg Single room: 750 NOK Bachelor apartment: 750 NOK Apartment: 1030 NOK",
           "lang": "en",
           "url": "https://sammen.no/en/boligressurser/electricity-prices",
           "title": "Sammen",
@@ -862,7 +871,7 @@
       "id": "bergen-pago-2",
       "question": "official_residence",
       "text": {
-        "es": "Si no pagas a tiempo pasa a una empresa de cobros, con recargos e intereses."
+        "es": "Si no pagas a tiempo pasa a una empresa de cobros, con recargos e intereses. Puedes llegar a perder la vivienda."
       },
       "freshness": "undated",
       "audience": "any",
@@ -885,6 +894,15 @@
         {
           "kind": "quote",
           "quote": "Additional fees and interest will be incurred on both the collection notice and the collection claim.",
+          "lang": "en",
+          "url": "https://sammen.no/en/hjelp-og-dialog/ofte-stilte-sporsmal",
+          "title": "Sammen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "consequences that could potentially lead to credit remarks or the loss of your student housing.",
           "lang": "en",
           "url": "https://sammen.no/en/hjelp-og-dialog/ofte-stilte-sporsmal",
           "title": "Sammen",
@@ -1124,7 +1142,7 @@
       "id": "bergen-precios-2",
       "question": "official_residence",
       "text": {
-        "es": "La luz tiene un precio fijo y se paga junto con el alquiler."
+        "es": "En Fantoft la luz tiene un precio fijo y se paga junto con el alquiler. En sus viviendas familiares no: la factura llega de la compañía, según consumo."
       },
       "freshness": "undated",
       "audience": "any",
@@ -1138,6 +1156,15 @@
         {
           "kind": "quote",
           "quote": "We have a fixed price for electricity, which includes both your own consumption and everything that is shared. You will receive the electricity bill together with the rent from Sammen.",
+          "lang": "en",
+          "url": "https://sammen.no/en/bolig/en-fantoft-studentboliger",
+          "title": "SammenFantoft student housing in Bergen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "If you live in our family homes at Fantoft, you will receive an electricity bill directly from the electricity supplier.",
           "lang": "en",
           "url": "https://sammen.no/en/bolig/en-fantoft-studentboliger",
           "title": "SammenFantoft student housing in Bergen",
@@ -1545,7 +1572,7 @@
       "id": "bergen-temporal-2",
       "question": "housing_alternatives",
       "text": {
-        "es": "Montana, tarifas de 2024/25 para estudiantes de la UiB por un mes en individual: 6000 u 8400 NOK, según la temporada."
+        "es": "Montana, tarifas de 2024/25 para estudiantes de la UiB por un mes en individual: 6000 u 8400 NOK, según la temporada. Un mes por adelantado y 1500 NOK de fianza de limpieza. De junio a agosto no hay."
       },
       "freshness": "current",
       "course": "2024-25",
@@ -1587,6 +1614,24 @@
         {
           "kind": "quote",
           "quote": "Prices valid for Fall semester 2024/ Spring semester 2025.",
+          "lang": "en",
+          "url": "https://www.uib.no/sites/w3.uib.no/files/attachments/students_-_hi_bergen_hostel_montana_fall_2024spring_2025.pdf",
+          "title": "Welcome to Student Life in Bergen (folleto de HI Bergen Hostel Montana, PDF)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Minimum one month’s rent has to be paid in advance or at the latest upon arrival. Cleaning deposit: 1500 NOK",
+          "lang": "en",
+          "url": "https://www.uib.no/sites/w3.uib.no/files/attachments/students_-_hi_bergen_hostel_montana_fall_2024spring_2025.pdf",
+          "title": "Welcome to Student Life in Bergen (folleto de HI Bergen Hostel Montana, PDF)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Private rooms cannot be booked for long term stay in June, July and August.",
           "lang": "en",
           "url": "https://www.uib.no/sites/w3.uib.no/files/attachments/students_-_hi_bergen_hostel_montana_fall_2024spring_2025.pdf",
           "title": "Welcome to Student Life in Bergen (folleto de HI Bergen Hostel Montana, PDF)",
@@ -1740,7 +1785,7 @@
       "id": "bergen-temporal-7",
       "question": "housing_alternatives",
       "text": {
-        "es": "Precio del alquiler corto de Sammen en Bergen: 4000 NOK por 1–2 semanas y 6500 NOK por 3–4. Se paga por adelantado."
+        "es": "Precio del alquiler corto de Sammen en Bergen: 4000 NOK por 1–2 semanas y 6500 NOK por 3–4. Se paga por adelantado. Si anulas con menos de 48 horas, te cobran la mitad; si no te presentas, todo."
       },
       "freshness": "undated",
       "audience": "any",
@@ -1772,6 +1817,15 @@
         {
           "kind": "quote",
           "quote": "To secure your stay with us, you must pay in advance.",
+          "lang": "en",
+          "url": "https://sammen.no/en/boligressurser/short-term-rentals",
+          "title": "SammenShort-term student housing",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "If canceled less than 48 hours before the rental period starts, half the amount will be invoiced, if you do not show up, the full amount will be charged.",
           "lang": "en",
           "url": "https://sammen.no/en/boligressurser/short-term-rentals",
           "title": "SammenShort-term student housing",

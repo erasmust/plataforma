@@ -34,7 +34,7 @@
       "id": "brno-fianza-residencia-9",
       "question": "deposit",
       "text": {
-        "es": "450 EUR en un solo pago. Residencia de la BUT, pago previo."
+        "es": "450 EUR en un solo pago para la residencia de la BUT, 14 días antes de llegar o anulan la reserva. Si anulas en la última semana o llegas más de 7 días tarde, te cobran hasta 5.000 CZK."
       },
       "value": {
         "min": 450,
@@ -54,6 +54,24 @@
         {
           "kind": "quote",
           "quote": "In the case your payment of total 450 EUR will not be credited to the account of BUT 14 days before the mentioned date of arrival given on your request, your booking will be automatically cancelled.",
+          "lang": "en",
+          "url": "https://www.kam.vutbr.cz/english/default.aspx?p=SocratesKonN",
+          "title": "Halls of Residence and Dining Services of BUT",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "If you cancel your booking one week and less before your confirmed date of arrival, we will charge you a penalty for accommodation not taken up to the amount of 5,000 CZK.",
+          "lang": "en",
+          "url": "https://www.kam.vutbr.cz/english/default.aspx?p=SocratesKonN",
+          "title": "Halls of Residence and Dining Services of BUT",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "if you do not arrive within 7 days following your confirmed date of arrival at the halls of residence. We will charge you a penalty for accommodation not taken up to the amount of 5,000 CZK.",
           "lang": "en",
           "url": "https://www.kam.vutbr.cz/english/default.aspx?p=SocratesKonN",
           "title": "Halls of Residence and Dining Services of BUT",

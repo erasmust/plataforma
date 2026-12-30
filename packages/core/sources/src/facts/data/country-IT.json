@@ -173,7 +173,7 @@
       "id": "it-alojamiento-contrato-estudiantes",
       "question": "rental_contract",
       "text": {
-        "es": "Hay un tipo de contrato para universitarios de fuera: de seis meses a tres años."
+        "es": "Hay un tipo de contrato para universitarios de fuera: de seis meses a tres años. Se renueva al acabar salvo que avises entre uno y tres meses antes."
       },
       "freshness": "outdated",
       "audience": "any",
@@ -186,7 +186,7 @@
       "evidence": [
         {
           "kind": "quote",
-          "quote": "contratti per studenti universitari di durata da sei mesi a tre anni, rinnovabili alla prima scadenza",
+          "quote": "contratti per studenti universitari di durata da sei mesi a tre anni, rinnovabili alla prima scadenza, salvo disdetta del conduttore da comunicarsi almeno un mese e non oltre tre mesi prima.",
           "lang": "it",
           "url": "https://www.mit.gov.it/sites/default/files/media/normativa/2018-02/Decreto%20interministeriale%20n.%2015%20del%2016.01.2017.pdf",
           "title": "Decreto interministeriale 16 gennaio 2017",

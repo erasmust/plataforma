@@ -34,7 +34,7 @@
       "id": "munich-residencia-2",
       "question": "residence_rent",
       "text": {
-        "es": "400,6 EUR al mes. Media de las residencias públicas."
+        "es": "400,6 EUR al mes. Media de las residencias públicas, con lista de espera de uno a siete semestres."
       },
       "value": {
         "min": 400.6,
@@ -45,12 +45,21 @@
       "freshness": "undated",
       "audience": "any",
       "notes": {
-        "es": "La misma página habla de esperas de uno a siete semestres. Según la fuente: Sin fecha."
+        "es": "Según la fuente: Sin fecha."
       },
       "evidence": [
         {
           "kind": "quote",
           "quote": "Monthly rent for one accommodation unit amounts to an average of approx. 400.60 euros.",
+          "lang": "en",
+          "url": "https://www.studierendenwerk-muenchen-oberbayern.de/en/accommodation/",
+          "title": "Halls of residence: Studierendenwerk München Oberbayern",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Depending on the hall of residence, the waiting period is between one and seven semesters.",
           "lang": "en",
           "url": "https://www.studierendenwerk-muenchen-oberbayern.de/en/accommodation/",
           "title": "Halls of residence: Studierendenwerk München Oberbayern",

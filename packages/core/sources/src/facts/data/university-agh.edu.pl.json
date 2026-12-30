@@ -481,7 +481,7 @@
       "id": "agh-pasos-8",
       "question": "official_residence",
       "text": {
-        "es": "Indica día y hora de llegada y preséntate en persona. En 2026 había que entrar antes del 1 de octubre a las 12:00 o avisar de que llegabas más tarde."
+        "es": "Indica día y hora de llegada y preséntate en persona. En 2026 perdías la plaza si no habías entrado el 1 de octubre a las 12:00 ni avisado de que llegabas más tarde."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -514,6 +514,15 @@
         {
           "kind": "quote",
           "quote": "Students who have declared earlier in the CRM system their wish to check in at a later date will not lose their allocated place.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+          "title": "Dorm applications Rules of accomodation for AGH University students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "(room allocations of students who did not check in will no longer be valid)",
           "lang": "en",
           "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
           "title": "Dorm applications Rules of accomodation for AGH University students",
@@ -633,7 +642,7 @@
       "id": "agh-pago-1",
       "question": "official_residence",
       "text": {
-        "es": "Se paga por transferencia cada mes por adelantado, antes del día 15."
+        "es": "Se paga por transferencia cada mes por adelantado, como tarde el día 15."
       },
       "freshness": "undated",
       "audience": "any",
@@ -720,7 +729,7 @@
       "id": "agh-cancelacion-2",
       "question": "official_residence",
       "text": {
-        "es": "Para irte a mitad de curso, avisa en el panel al menos tres días antes."
+        "es": "Para irte a mitad de curso, avisa en el panel al menos tres días antes, paga lo que debas y lleva una declaración de tus compañeros de habitación."
       },
       "freshness": "undated",
       "audience": "any",
@@ -734,6 +743,24 @@
         {
           "kind": "quote",
           "quote": "Your wish to check out has to be entered into the User Panel at least 3 days prior to your planed check-out date.",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
+          "title": "Miasteczko Studenckie AGH - Questions and Answers",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Before checking out the due amount has to be settled",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
+          "title": "Miasteczko Studenckie AGH - Questions and Answers",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "you also need a statement from your roommates.",
           "lang": "en",
           "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
           "title": "Miasteczko Studenckie AGH - Questions and Answers",
@@ -977,7 +1004,7 @@
       "id": "agh-plazos-2",
       "question": "residence_deadline",
       "text": {
-        "es": "En 2026 las decisiones se daban según llegaban las solicitudes, y todas antes del 17 de septiembre."
+        "es": "En 2026 las decisiones se daban según llegaban las solicitudes, como tarde el 17 de septiembre."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -1013,7 +1040,7 @@
       "id": "agh-plazos-3",
       "question": "residence_deadline",
       "text": {
-        "es": "Se puede pedir una plaza sobrante con una solicitud de «free sale»."
+        "es": "Se puede pedir una plaza sobrante con una solicitud de «free sale». Solo la tramitan si quedan plazas."
       },
       "freshness": "undated",
       "semester": "S2",
@@ -1031,6 +1058,15 @@
           "lang": "en",
           "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
           "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "applications will be processed only if dormitory places are available.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
@@ -1323,7 +1359,7 @@
         "es": "Los primeros días"
       },
       "notes": {
-        "es": "La página no escribe «por noche». Según la fuente: no indica curso."
+        "es": "La página no escribe «por noche». Los precios de las demás habitaciones son de julio de 2024; el de la individual no lleva fecha."
       },
       "evidence": [
         {
@@ -1350,7 +1386,7 @@
       "id": "agh-temporal-3",
       "question": "housing_alternatives",
       "text": {
-        "es": "Se paga toda la estancia al llegar. Si dejaste una señal, la pierdes si no anulas antes de los dos días previos."
+        "es": "Se paga toda la estancia al llegar. Si dejaste una señal, la pierdes si no anulas antes de los dos días previos o si no te presentas."
       },
       "freshness": "undated",
       "audience": "any",

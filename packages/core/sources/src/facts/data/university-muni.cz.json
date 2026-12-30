@@ -34,7 +34,7 @@
       "id": "brno-fianza-residencia-8",
       "question": "deposit",
       "text": {
-        "es": "2.000 CZK en un solo pago. Residencia de la Masaryk, más 30 días de alquiler."
+        "es": "2.000 CZK en un solo pago más 30 días de alquiler. Residencia de la Masaryk. Tienes 5 días desde la reserva; si no pagas, la anulan."
       },
       "value": {
         "min": 2000,
@@ -48,12 +48,39 @@
         "es": "Residencia"
       },
       "notes": {
-        "es": "Según la fuente: Sin fecha."
+        "es": "Según la fuente: Sin fecha. Los dos depósitos cubren el último mes de alquiler."
       },
       "evidence": [
         {
           "kind": "quote",
           "quote": "are obliged to pay a reservation deposit of 2000 CZK + 30-times the daily rate of the dormitory fee.",
+          "lang": "en",
+          "url": "https://exchange.muni.cz/student-from-abroad/international-student-guide/housing-at-mu.html",
+          "title": "Housing at MU",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Their reservation of a bed will be cancelled if they do not pay for deposits.",
+          "lang": "en",
+          "url": "https://exchange.muni.cz/student-from-abroad/international-student-guide/housing-at-mu.html",
+          "title": "Housing at MU",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Reservation deposit is due 5 days after bed reservation is made.",
+          "lang": "en",
+          "url": "https://exchange.muni.cz/student-from-abroad/international-student-guide/housing-at-mu.html",
+          "title": "Housing at MU",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "BOOKING DEPOSIT + SECURITY DEPOSIT = LAST MONTH’S RENT",
           "lang": "en",
           "url": "https://exchange.muni.cz/student-from-abroad/international-student-guide/housing-at-mu.html",
           "title": "Housing at MU",

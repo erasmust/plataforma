@@ -5,7 +5,7 @@
       "id": "roma-habitacion-1",
       "question": "room_rent",
       "text": {
-        "es": "De 350 a 550 EUR al mes. Habitación en piso compartido."
+        "es": "De 350 a 550 EUR al mes o más. Habitación en piso compartido."
       },
       "value": {
         "min": 350,
@@ -16,7 +16,7 @@
       "freshness": "outdated",
       "audience": "any",
       "notes": {
-        "es": "La guía avisa de que puede ser más. Según la fuente: Guía de 2024. Cifra orientativa de la fuente."
+        "es": "Según la fuente: Guía de 2024. Cifra orientativa de la fuente."
       },
       "evidence": [
         {

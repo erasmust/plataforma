@@ -156,7 +156,7 @@
       "id": "bergen-tasa-llegada-9",
       "question": "one_off_fees",
       "text": {
-        "es": "910 NOK por semestre. Cuota de Sammen, la entidad de servicios al estudiante de Bergen."
+        "es": "910 NOK por semestre. Cuota de Sammen, la entidad de servicios al estudiante de Bergen. Se paga antes del 1 de septiembre (otoño) o del 1 de febrero (primavera)."
       },
       "value": {
         "min": 910,
@@ -173,6 +173,15 @@
         {
           "kind": "quote",
           "quote": "The amount is currently approximately 910 NOK per semester.",
+          "lang": "en",
+          "url": "https://nhh.no/en/study-programmes/application-and-admission/financial-matters/",
+          "title": "Tuition & Financial Matters | NHH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "It must be paid by 1 September in the autumn semester, and by 1 February in the spring semester.",
           "lang": "en",
           "url": "https://nhh.no/en/study-programmes/application-and-admission/financial-matters/",
           "title": "Tuition & Financial Matters | NHH",
