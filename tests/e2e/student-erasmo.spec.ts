@@ -137,7 +137,7 @@ test("the search passes a question on, and stays a search for the rest", async (
 }) => {
   await demoStudent(page);
   await page.goto("/estudiante");
-  await page.getByRole("button", { name: "Busca o pregunta a Erasmo" }).click();
+  await page.getByRole("button", { name: "Pregunta por asignaturas y plazos" }).click();
   const palette = page.getByRole("dialog", { name: "Buscar" });
   await page.keyboard.type("plazos");
   await expect(palette.getByRole("option").first()).toHaveText("Calendario");
