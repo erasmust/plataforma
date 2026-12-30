@@ -16,6 +16,7 @@ import {
   listProposalDrafts,
   listProposalVersions,
   PROPOSAL_RECOMMENDATION_NOTICE,
+  proposalState,
 } from "@ea/mobility";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -23,7 +24,6 @@ import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { requireAccess } from "../../../../lib/access";
 import { madridDate } from "../../_home/build-home";
-import { Icon } from "../../_home/icons";
 import {
   editionsInUse,
   getOriginSelection,
@@ -32,6 +32,7 @@ import { latestByDestination } from "../../analisis/_motor/list";
 import { loadPlan, planHref } from "../../plan/_plan/load-plan";
 import { outdatedBlocks } from "../../plan/_plan/plan";
 import { RememberDestination } from "../../shell/remember-destination";
+import { BriefEntry } from "../_brief/brief-entry";
 import { AgreementTables } from "../_frame/agreement-tables";
 import { draftChecks } from "../_frame/checks";
 import { EditDisclosure } from "../_frame/edit-disclosure";
@@ -160,7 +161,6 @@ async function Proposal({
   ]);
   const checks = draftChecks({
     blocks: draft.blocks,
-    doubts: draft.doubts,
     period: draft.period,
     rules,
     scope: {
@@ -172,6 +172,7 @@ async function Proposal({
     asOf: madridDate(new Date()),
     declaredLanguages: sameOrigin ? context.languages : [],
     editionLanguages: new Map(snapshots.map((e) => [e.editionId, e.languages])),
+    editionCourses: new Map(snapshots.map((e) => [e.editionId, e.courseId])),
     selection: sameOrigin
       ? context.originCourseIds.map((courseId) => {
           const e = selection?.selected.find((x) => x.courseId === courseId);
@@ -200,19 +201,21 @@ async function Proposal({
       : new Set<string>(),
   };
   const outdated = outdatedBlocks(draft.blocks, now);
+  // Only their statuses count here, not what they cite.
+  const today = blocksToday(
+    attributedBlocks(
+      draft.blocks,
+      new Map(analyses.map((a) => [a.id, a])),
+      new Map(),
+      draft,
+      draft.blocks,
+    ),
+    now,
+  );
+  const state = proposalState({ blocks: today, doubts: draft.doubts });
   const frame = proposalFrame({
     draft,
-    // Only their statuses count here, not what they cite.
-    today: blocksToday(
-      attributedBlocks(
-        draft.blocks,
-        new Map(analyses.map((a) => [a.id, a])),
-        new Map(),
-        draft,
-        draft.blocks,
-      ),
-      now,
-    ),
+    today,
     drafts,
     versions: allVersions,
     institutions,
@@ -224,34 +227,34 @@ async function Proposal({
     outdated,
   });
 
+  const outside =
+    plan.kind === "plan" && plan.draft?.id === draft.id
+      ? plan.view.origins.filter((o) => !o.outside && o.blockId === null)
+      : [];
+  const listed = checks.filter((c) => c.kind !== "seleccion");
+
   return (
     <div className="@container/page">
-      <div className="min-h-[calc(100dvh-52px)] @min-[980px]/page:grid @min-[980px]/page:grid-cols-[minmax(0,1fr)_348px] lg:min-h-dvh">
-        <div className="min-w-0 px-4 pt-5 pb-8 sm:px-7 lg:px-9 lg:pt-7 lg:pb-12">
-          <div className="mx-auto flex max-w-[760px] flex-col gap-5">
+      {/* The summary goes after the tabs, also for the keyboard. With two
+          columns it starts at the top of the second, and the last row takes
+          what is left, so its height never pushes the document down. */}
+      <div className="min-h-[calc(100dvh-52px)] @min-[980px]/page:grid @min-[980px]/page:grid-cols-[minmax(0,1fr)_348px] @min-[980px]/page:grid-rows-[auto_auto_1fr] lg:min-h-dvh">
+        <div className="min-w-0 px-4 pt-5 pb-5 sm:px-7 lg:px-9 lg:pt-7">
+          <div className="mx-auto max-w-[760px]">
             <ProposalTabs frame={frame} />
-            {draft.blocks.length > 0 ? (
-              // On a phone what is left to check comes after the document.
-              <a
-                href="#comprobaciones"
-                className="flex min-h-14 items-center justify-between gap-3 rounded-lg border bg-surface px-4 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @min-[980px]/page:hidden"
-              >
-                <span className="flex flex-col">
-                  <span className="font-semibold">{t("before")}</span>
-                  <span className="text-sm text-pretty text-muted-foreground">
-                    {t("beforeNote", {
-                      count: checks.filter((c) => c.verdict === "no_cumple")
-                        .length,
-                    })}
-                  </span>
-                </span>
-                <Icon
-                  name="chevron"
-                  size={18}
-                  className="shrink-0 text-muted-foreground"
-                />
-              </a>
-            ) : null}
+          </div>
+        </div>
+        <ProposalSummary
+          frame={frame}
+          draftId={draft.id}
+          revision={draft.revision}
+          state={state}
+          selection={checks.find((c) => c.kind === "seleccion")}
+          unmet={listed.filter((c) => c.verdict === "no_cumple").length}
+          outsideListed={outside.length > 0}
+        />
+        <div className="min-w-0 px-4 pt-5 pb-8 sm:px-7 lg:px-9 lg:pb-12 @min-[980px]/page:col-start-1 @min-[980px]/page:row-span-2 @min-[980px]/page:row-start-2 @min-[980px]/page:pt-0">
+          <div className="mx-auto flex max-w-[760px] flex-col gap-5">
             <ProposalPaper
               frame={frame}
               paper={paper}
@@ -268,7 +271,12 @@ async function Proposal({
               academicYear={draft.academicYear}
               origin={origin?.name ?? ""}
               destination={destination?.name ?? ""}
+              balance={frame.balance}
+              state={state}
             />
+            {draft.blocks.length > 0 ? (
+              <BriefEntry last={frame.lastVersion} />
+            ) : null}
             <EditDisclosure
               key={draft.id}
               label={t("edit")}
@@ -300,22 +308,10 @@ async function Proposal({
         </div>
         <aside
           aria-label={t("aside")}
-          className="flex min-w-0 flex-col gap-8 border-t bg-surface px-4 pt-7 pb-28 sm:px-7 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l @min-[980px]/page:px-[26px] @min-[980px]/page:pb-24"
+          className="flex min-w-0 flex-col gap-8 border-t bg-surface px-4 pt-7 pb-28 sm:px-7 @min-[980px]/page:col-start-2 @min-[980px]/page:row-start-3 @min-[980px]/page:border-t-0 @min-[980px]/page:border-l @min-[980px]/page:px-[26px] @min-[980px]/page:pb-24"
         >
-          <ProposalChecks checks={checks} empty={draft.blocks.length === 0} />
-          <ProposalSummary
-            frame={frame}
-            draftId={draft.id}
-            revision={draft.revision}
-            openDoubts={draft.doubts.filter((d) => !d.resolved).length}
-          />
-          {plan.kind === "plan" && plan.draft?.id === draft.id ? (
-            <ProposalOutside
-              courses={plan.view.origins.filter(
-                (o) => !o.outside && o.blockId === null,
-              )}
-            />
-          ) : null}
+          <ProposalOutside courses={outside} />
+          <ProposalChecks checks={listed} empty={draft.blocks.length === 0} />
           <ProposalVersions
             versions={versionList(versions)}
             changes={versionChanges(draft.blocks, versions)}
@@ -325,10 +321,7 @@ async function Proposal({
               frame.state.kind === "sin_guardar" && !frame.state.onlyStatuses
             }
           />
-          <p className="text-xs text-pretty text-muted-foreground">
-            {t("notOfficialProcess")}
-          </p>
-          <div role="note" className="-mt-6 text-xs text-muted-foreground">
+          <div role="note" className="text-xs text-muted-foreground">
             <p>{PROPOSAL_RECOMMENDATION_NOTICE}</p>
           </div>
         </aside>

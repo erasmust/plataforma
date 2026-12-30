@@ -1,3 +1,4 @@
+import { stateText } from "./proposal-pdf-facts.ts";
 import { COUNTRY_NAMES, LANGUAGE_NAMES } from "./proposal-pdf-names.ts";
 import {
   markFor,
@@ -5,6 +6,7 @@ import {
   shownText,
   shownUrl,
 } from "./proposal-pdf-shown.ts";
+import { proposalState, proposalTotal } from "./proposal-state.ts";
 import type {
   MobilityPeriod,
   ProposalBlockItem,
@@ -276,6 +278,27 @@ export function readableProposal(
     { size: 9.5, spaceAfter: 6 },
   );
 
+  // Not in the earlier ones: a saved version always gives the same PDF.
+  const saysWhereItStands = snapshot.schemaVersion >= 4;
+  if (saysWhereItStands) {
+    const fact = { size: 9.5, spaceAfter: 2 };
+    const total = (side: "originItems" | "destinationItems") => {
+      const sum = proposalTotal(snapshot.blocks.flatMap((b) => b[side]));
+      return sum
+        ? `${creditsText(sum.value)} ${code(sum.system)}`
+        : "una suma que no se puede comprobar";
+    };
+    if (snapshot.blocks.length > 0)
+      write(
+        `Créditos: ${total("destinationItems")} en destino por ${total("originItems")} en origen.`,
+        fact,
+      );
+    write(`Estado al guardarla: ${stateText(proposalState(snapshot))}`, {
+      ...fact,
+      spaceAfter: 8,
+    });
+  }
+
   const institutions = [
     ["Institución de origen", snapshot.originInstitution],
     ["Institución de destino", snapshot.destinationInstitution],
@@ -451,7 +474,17 @@ export function readableProposal(
     write("Esta versión no tiene guías enlazadas.", { size: 9, indent: 8 });
 
   heading("4. Dudas");
-  if (snapshot.doubts.length === 0)
+  const unsettled = saysWhereItStands
+    ? snapshot.blocks.flatMap(({ status }, index) =>
+        status === "recomendada" ? [] : [{ status, number: index + 1 }],
+      )
+    : [];
+  for (const { status, number } of unsettled)
+    write(
+      `- [Abierta] Equivalencia ${number}: ${status === "sin_evaluar" ? "está sin evaluar" : "es condicional"}.`,
+      { size: 9.5, indent: 8, spaceBefore: 2 },
+    );
+  if (snapshot.doubts.length === 0 && unsettled.length === 0)
     write("Esta versión no tiene dudas apuntadas.", { size: 9.5, indent: 8 });
   for (const doubt of snapshot.doubts) {
     const block = snapshot.blocks.findIndex((b) => b.id === doubt.blockId);

@@ -1,5 +1,7 @@
 import type { RuleRecord } from "@ea/institutions";
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import messages from "../../../../../messages/es.json";
 import { type DraftChecksInput, draftChecks } from "./checks";
 
 const rule = (
@@ -51,7 +53,6 @@ function input(over: Partial<DraftChecksInput> = {}): DraftChecksInput {
         destinationItems: [item("reti", "4")],
       },
     ],
-    doubts: [{ resolved: false }, { resolved: true }],
     period: "S2",
     rules: [
       rule("r-credits", "block_credits", { system: "ECTS", tolerance: "1" }),
@@ -63,6 +64,10 @@ function input(over: Partial<DraftChecksInput> = {}): DraftChecksInput {
     editionLanguages: new Map([
       ["e-adp", ["Italiano"]],
       ["e-reti", ["Inglés"]],
+    ]),
+    editionCourses: new Map([
+      ["e-est", "est"],
+      ["e-red", "red"],
     ]),
     selection: [
       {
@@ -143,7 +148,6 @@ describe("coverage of today's selection (M6-11)", () => {
     ["surplus", [est], "6", "6", []],
     ["partial", [est, ia], "6", "12", [ia.title]],
     ["destination only", [ia], "0", "6", [ia.title]],
-    ["new edition", [{ ...est, editionId: "new" }], "0", "6", [est.title]],
     [
       "course id equals a block edition",
       [{ ...ia, courseId: "e-est" }],
@@ -168,9 +172,81 @@ describe("coverage of today's selection (M6-11)", () => {
         inBlocks,
         total,
         missing,
+        changed: null,
       });
     },
   );
+
+  // «Tu semestre» keeps such a course joined, with its credits apart: it is
+  // in the proposal, but nobody has compared the guide in use today.
+  it("does not leave out a joined course whose guide has changed", () => {
+    const newer = { ...est, editionId: "new", credits: "4.5" };
+    expect(coverage([newer, ia])).toEqual({
+      kind: "seleccion",
+      verdict: "no_cumple",
+      system: "ECTS",
+      inBlocks: "0",
+      total: "10.5",
+      missing: [ia.title],
+      changed: { credits: "4.5", titles: [est.title] },
+    });
+    // With today's guide in another match, it is joined and nothing else.
+    expect(
+      coverage(
+        [newer],
+        [item("est", "6"), item("est", "4.5", { editionId: "new" })],
+      ),
+    ).toMatchObject({
+      verdict: "cumple",
+      inBlocks: "4.5",
+      missing: [],
+      changed: null,
+    });
+  });
+
+  // The items of the demo, and maybe old ones, only name their edition.
+  it("takes the course from the edition when the item does not name it", () => {
+    const nameless = [
+      item("est", "6", { courseId: null }),
+      item("red", "6", { courseId: null }),
+    ];
+    // «Redes I» is joined but no longer chosen: nothing to say about it.
+    expect(coverage([est, ia], nameless)).toMatchObject({
+      verdict: "no_cumple",
+      inBlocks: "6",
+      total: "12",
+      missing: [ia.title],
+      changed: null,
+    });
+    expect(
+      coverage([{ ...est, editionId: "new" }, ia], nameless),
+    ).toMatchObject({
+      inBlocks: "0",
+      total: "12",
+      missing: [ia.title],
+      changed: { credits: "6", titles: [est.title] },
+    });
+    // One of an edition that nobody knows may be any of them.
+    expect(
+      coverage([est], [item("zzz", "6", { courseId: null })]),
+    ).toMatchObject(unknown);
+  });
+
+  it("names the course whose guide has changed and its credits", () => {
+    const t = createTranslator({
+      locale: "es",
+      messages,
+      namespace: "StudentProposalFrame",
+    });
+    const changed = (count: number, courses: string) =>
+      t("joinedOtherGuide", { count, courses, credits: "18", system: "ECTS" });
+    expect(changed(1, "Redes I")).toBe(
+      "Aparte, 18 ECTS están unidos con una guía que ha cambiado: Redes I.",
+    );
+    expect(changed(2, "Redes I y Cálculo")).toBe(
+      "Aparte, 18 ECTS están unidos con guías que han cambiado: Redes I y Cálculo.",
+    );
+  });
 
   it("counts duplicates once on both sides, including edition-only items", () => {
     expect(
@@ -279,6 +355,7 @@ describe("draftChecks (M6-11, block 3)", () => {
       total: "18",
       system: "ECTS",
       missing: ["Inteligencia Artificial"],
+      changed: null,
     });
   });
 
@@ -304,7 +381,22 @@ describe("draftChecks (M6-11, block 3)", () => {
       type: "block_credits",
       verdict: "no_cumple",
       noRule: false,
-      blocks: [{ number: 2, verdict: "no_cumple" }],
+      blocks: [
+        {
+          number: 2,
+          verdict: "no_cumple",
+          failed: [
+            {
+              course: null,
+              verdict: "no_cumple",
+              source: {
+                quote: "Cita de r-credits",
+                url: "https://norma.example/r-credits",
+              },
+            },
+          ],
+        },
+      ],
       checked: 2,
       sources: [
         { quote: "Cita de r-credits", url: "https://norma.example/r-credits" },
@@ -347,7 +439,7 @@ describe("draftChecks (M6-11, block 3)", () => {
     });
   });
 
-  it("finds a course counted twice and the open doubts", () => {
+  it("finds a course counted twice", () => {
     const twice = input({
       blocks: [
         {
@@ -362,11 +454,6 @@ describe("draftChecks (M6-11, block 3)", () => {
       kind: "doble_conteo",
       verdict: "no_cumple",
       repeated: ["Asignatura est"],
-    });
-    expect(find(checks, "dudas")).toEqual({
-      kind: "dudas",
-      verdict: "no_se_puede_comprobar",
-      open: 1,
     });
   });
 
@@ -395,10 +482,6 @@ describe("draftChecks (M6-11, block 3)", () => {
     });
     // An empty draft has nothing for the rules to evaluate.
     const empty = draftChecks(input({ blocks: [] }));
-    expect(empty.map((c) => c.kind)).toEqual([
-      "seleccion",
-      "doble_conteo",
-      "dudas",
-    ]);
+    expect(empty.map((c) => c.kind)).toEqual(["seleccion", "doble_conteo"]);
   });
 });

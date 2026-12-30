@@ -662,6 +662,9 @@ test.describe("study plan (M6-25)", () => {
     ).toHaveCount(0);
     await expectNoAxeViolations(page);
     await page.setViewportSize({ width: 390, height: 844 });
+    // From the top: where the wide page was scrolled to, the bar of the phone
+    // covers half of a button of the summary, and axe measures what is left.
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expectNoAxeViolations(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("button", { name: "Copiar la tabla A" }).click();

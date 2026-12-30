@@ -8,8 +8,9 @@ import {
   evaluateRules,
   type RuleEvaluationInput,
   type RuleRecord,
+  type RuleVerdict,
 } from "@ea/institutions";
-import type { ProposalBlock, ProposalDoubt } from "@ea/mobility";
+import { coursesOnce, type ProposalBlock, repeatedOrigins } from "@ea/mobility";
 import { isVisibleIdentifier } from "../../placement";
 
 /**
@@ -28,7 +29,10 @@ export type RuleCheckType =
 
 type SelectionCheck = {
   kind: "seleccion";
+  /** Chosen courses that are in no block. */
   missing: string[];
+  /** Those joined with a guide that is no longer the one in use, apart. */
+  changed: { credits: string; titles: string[] } | null;
 } & (
   | {
       verdict: "cumple" | "no_cumple";
@@ -44,6 +48,14 @@ type SelectionCheck = {
     }
 );
 
+/** One rule that a block does not meet, or that cannot be checked in it. */
+export type FailedRule = {
+  /** Position of the destination course; null when it is of the whole block. */
+  course: number | null;
+  verdict: Exclude<Verdict, "cumple">;
+  source: { quote: string; url: string } | null;
+};
+
 export type DraftCheck =
   | SelectionCheck
   | { kind: "doble_conteo"; verdict: Verdict; repeated: string[] }
@@ -54,17 +66,15 @@ export type DraftCheck =
       /** No rule of the centre with a source applies. */
       noRule: boolean;
       /** Blocks (from 1) whose verdict is not «cumple». */
-      blocks: { number: number; verdict: Verdict }[];
+      blocks: { number: number; verdict: Verdict; failed: FailedRule[] }[];
       checked: number;
       sources: { quote: string; url: string }[];
-    }
-  | { kind: "dudas"; verdict: Verdict; open: number };
+    };
 
 type Item = ProposalBlock["originItems"][number];
 
 export type DraftChecksInput = {
   blocks: readonly Pick<ProposalBlock, "originItems" | "destinationItems">[];
-  doubts: readonly Pick<ProposalDoubt, "resolved">[];
   period: string;
   rules: readonly RuleRecord[];
   scope: RuleEvaluationInput["scope"];
@@ -74,6 +84,8 @@ export type DraftChecksInput = {
   declaredLanguages: readonly string[];
   /** Teaching languages of destination editions, by edition id. */
   editionLanguages: ReadonlyMap<string, readonly string[]>;
+  /** Course of each cited edition: a block item may name only the edition. */
+  editionCourses: ReadonlyMap<string, string>;
   /** Today's selection: one current edition per chosen course. */
   selection: readonly {
     courseId: string;
@@ -148,11 +160,14 @@ function currentEditions(
   return { byEdition, courses };
 }
 
-// Both amounts come from today's selection. A draft can only prove that a
-// particular edition is present, never contribute its own historical total.
+// The amounts come from today's selection. A draft can only prove that a
+// particular edition is present, never contribute its own historical total. A
+// course joined with another edition is in the proposal, but its credits count
+// apart, as in «Tu semestre»: nobody has compared the guide in use today.
 function selectionCheck({
   selection,
   blocks,
+  editionCourses,
 }: DraftChecksInput): SelectionCheck {
   const unknown: SelectionCheck = {
     kind: "seleccion",
@@ -161,6 +176,7 @@ function selectionCheck({
     total: null,
     system: null,
     missing: [],
+    changed: null,
   };
   const system = selection[0]?.system;
   if (
@@ -173,13 +189,19 @@ function selectionCheck({
   if (!current) return unknown;
 
   const covered = new Set<string>();
+  const joined = new Set<string>();
   for (const item of blocks.flatMap((block) => block.originItems)) {
     if (!item.editionId) {
       if (!item.courseId || current.courses.has(item.courseId)) return unknown;
       continue;
     }
     const selected = current.byEdition.get(item.editionId);
-    if (!selected) continue;
+    if (!selected) {
+      const courseId = item.courseId ?? editionCourses.get(item.editionId);
+      if (!courseId) return unknown;
+      joined.add(courseId);
+      continue;
+    }
     if (
       (item.courseId !== null && item.courseId !== selected.courseId) ||
       item.creditsSystem !== system ||
@@ -191,19 +213,28 @@ function selectionCheck({
 
   let total = 0n;
   let inBlocks = 0n;
+  let apart = 0n;
   const missing: string[] = [];
+  const titles: string[] = [];
   for (const [id, course] of current.byEdition) {
     total += course.units;
     if (covered.has(id)) inBlocks += course.units;
-    else missing.push(course.title);
+    else if (joined.has(course.courseId)) {
+      apart += course.units;
+      titles.push(course.title);
+    } else missing.push(course.title);
   }
   return {
     kind: "seleccion",
-    verdict: missing.length === 0 ? "cumple" : "no_cumple",
+    verdict: inBlocks === total ? "cumple" : "no_cumple",
     inBlocks: formatExactDecimalUnits(inBlocks),
     total: formatExactDecimalUnits(total),
     system,
     missing,
+    changed:
+      titles.length > 0
+        ? { credits: formatExactDecimalUnits(apart), titles }
+        : null,
   };
 }
 
@@ -217,7 +248,10 @@ function worst(verdicts: readonly Verdict[]): Verdict {
 
 function ruleCheck(
   type: RuleCheckType,
-  perBlock: { number: number; verdicts: ReturnType<typeof evaluateRules> }[],
+  perBlock: {
+    number: number;
+    verdicts: (RuleVerdict & { course?: number })[];
+  }[],
 ): DraftCheck {
   const all = perBlock.flatMap((b) => b.verdicts);
   const sourced = all.filter((v) => v.ruleId !== null);
@@ -229,6 +263,20 @@ function ruleCheck(
     .map((b) => ({
       number: b.number,
       verdict: worst(b.verdicts.map((v) => v.verdict)),
+      failed: b.verdicts.flatMap((v): FailedRule[] =>
+        v.verdict === "cumple"
+          ? []
+          : [
+              {
+                course: v.course ?? null,
+                verdict: v.verdict,
+                source:
+                  v.sourceUrl && v.sourceQuote
+                    ? { quote: v.sourceQuote, url: v.sourceUrl }
+                    : null,
+              },
+            ],
+      ),
     }))
     .filter((b) => b.verdict !== "cumple");
   return {
@@ -246,21 +294,12 @@ function ruleCheck(
 }
 
 export function draftChecks(input: DraftChecksInput): DraftCheck[] {
+  const planned = coursesOnce(input.blocks.flatMap((b) => b.destinationItems));
   const base = { asOf: input.asOf, scope: input.scope };
   const checks: DraftCheck[] = [selectionCheck(input)];
 
   // The same origin course or edition in two blocks.
-  const seen = new Map<string, number>();
-  const titles = new Map<string, string>();
-  for (const b of input.blocks)
-    for (const i of b.originItems) {
-      const key = i.courseId ?? i.editionId ?? `${i.code}:${i.title}`;
-      seen.set(key, (seen.get(key) ?? 0) + 1);
-      titles.set(key, i.title);
-    }
-  const repeated = [...seen.entries()]
-    .filter(([, n]) => n > 1)
-    .map(([key]) => titles.get(key) ?? key);
+  const repeated = repeatedOrigins(input.blocks);
   checks.push({
     kind: "doble_conteo",
     verdict: repeated.length ? "no_cumple" : "cumple",
@@ -291,7 +330,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
         "period",
         numbered.map(({ b, number }) => ({
           number,
-          verdicts: b.destinationItems.flatMap((item) =>
+          verdicts: b.destinationItems.flatMap((item, course) =>
             evaluateRules(
               input.rules,
               {
@@ -299,7 +338,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
                 periods: { mobility: input.period, teaching: item.period },
               },
               ["period"],
-            ),
+            ).map((v) => ({ ...v, course })),
           ),
         })),
       ),
@@ -307,7 +346,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
         "language",
         numbered.map(({ b, number }) => ({
           number,
-          verdicts: b.destinationItems.flatMap((item) =>
+          verdicts: b.destinationItems.flatMap((item, course) =>
             evaluateRules(
               input.rules,
               {
@@ -320,7 +359,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
                 },
               },
               ["language"],
-            ),
+            ).map((v) => ({ ...v, course })),
           ),
         })),
       ),
@@ -332,9 +371,7 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
             {
               ...base,
               proposal: {
-                planned: sideCredits(
-                  input.blocks.flatMap((b) => b.destinationItems),
-                ),
+                planned: planned && sideCredits(planned),
               },
             },
             ["minimum_load"],
@@ -343,12 +380,5 @@ export function draftChecks(input: DraftChecksInput): DraftCheck[] {
       ]),
     );
   }
-
-  const open = input.doubts.filter((d) => !d.resolved).length;
-  checks.push({
-    kind: "dudas",
-    verdict: open > 0 ? "no_se_puede_comprobar" : "cumple",
-    open,
-  });
   return checks;
 }

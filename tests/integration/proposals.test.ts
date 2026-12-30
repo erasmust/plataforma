@@ -282,13 +282,14 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
           teamActor,
         ),
       );
+      const degreeName = `Grado Ingeniería ${suffix}`;
       const degreeId = await requireSavedId(
         saveEntry(
           "degree",
           null,
           {
             institutionId: originId,
-            name: `Grado Ingeniería ${suffix}`,
+            name: degreeName,
             level: "Grado",
             ...sourceMeta,
           },
@@ -356,6 +357,19 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
         { studyPlanId, courseId: originEdV1.courseId },
         teamActor,
       );
+      const leftOut = await seedPublishedEdition({
+        institutionId: originId,
+        code: `RED-${suffix}`,
+        title: "Redes Ficticias",
+        credits: "6 ECTS",
+        contents: "Contenidos sobre redes.",
+        sourceUrl: `https://orig-v1.example.test/guia-redes-${suffix}`,
+        capturedAt: new Date(Date.now() - 2 * dayMs),
+      });
+      await associatePlanCourse(
+        { studyPlanId, courseId: leftOut.courseId },
+        teamActor,
+      );
       const destEdV1 = await seedPublishedEdition({
         institutionId: dest1Id,
         code: `INF-${suffix}`,
@@ -408,12 +422,13 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
           degreeId,
           period: "S1",
           languages: ["Inglés"],
-          originCourseIds: [originEdV1.courseId],
+          originCourseIds: [originEdV1.courseId, leftOut.courseId],
         },
         {},
         now,
       );
       expect(ctxRes.ok).toBe(true);
+      if (!ctxRes.ok) throw new Error(ctxRes.error);
 
       // 2. Rejects cross-institution edition mismatches (origin edition placed in destination side).
       expect(
@@ -586,6 +601,19 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
 
       // 5. Save immutable version with idempotencyKey.
       const saveTime = new Date("2026-10-15T11:00:00.000Z");
+      // Nothing more than that can be asked to be kept.
+      expect(
+        await saveProposalVersion(
+          actor,
+          draftId,
+          {
+            idempotencyKey: `idem-${suffix}-forged`,
+            expectedRevision: 2,
+            context: { degree: "Grado Falso", outside: [] },
+          },
+          saveTime,
+        ),
+      ).toEqual({ ok: false, error: "invalid" });
       const v1Res = await saveProposalVersion(
         actor,
         draftId,
@@ -605,6 +633,45 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       expect(v1Res.version.snapshot.analyses).toEqual([
         { analysisId, blockIds: ["bloque-1"] },
       ]);
+
+      // Nothing that only the profile knows: the version outlives it (D18).
+      expect(v1Res.version.snapshot.schemaVersion).toBe(3);
+      expect(Object.keys(v1Res.version.snapshot).sort()).toEqual([
+        "academicYear",
+        "analyses",
+        "blocks",
+        "destinationInstitution",
+        "doubts",
+        "editions",
+        "fragments",
+        "notice",
+        "originInstitution",
+        "period",
+        "rules",
+        "savedAt",
+        "schemaVersion",
+        "title",
+        "unofficialMark",
+      ]);
+      const { rows: people } = await sql().query<{ email: string }>(
+        `SELECT email FROM identity."user" WHERE id = $1`,
+        [userId],
+      );
+      const [person] = people;
+      if (!person) throw new Error("Expected the student");
+      const ofTheProfile = [
+        userId,
+        person.email,
+        ctxRes.context.id,
+        degreeId,
+        degreeName,
+        leftOut.courseId,
+        `RED-${suffix}`,
+        "Redes Ficticias",
+      ];
+      const stored = JSON.stringify(v1Res.version.snapshot);
+      for (const personal of ofTheProfile)
+        expect(stored).not.toContain(personal);
 
       // Retry with same idempotencyKey and same draftId returns exact same version (created: false).
       const v1Replay = await saveProposalVersion(
@@ -726,7 +793,6 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       expect(await files.exists(export1.exportRecord.fileKey)).toBe(true);
 
       const pdfLatin1 = Buffer.from(export1.bytes).toString("latin1");
-      expect(v1Res.version.snapshot.schemaVersion).toBe(3);
       expect(pdfLatin1.startsWith("%PDF-1.4\n")).toBe(true);
       expect(pdfLatin1.endsWith("%%EOF\n")).toBe(true);
       const pdfText = readText(export1.bytes);
@@ -735,6 +801,9 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
         "Esto es una recomendación. Decide tu universidad.",
       );
       expect(pdfText).toContain("Universidad Origen Inicial España");
+      expect(pdfText).not.toContain("Estado al guardarla");
+      for (const personal of ofTheProfile)
+        expect(pdfText).not.toContain(personal);
       expect(pdfText).not.toContain("RENOMBRADA v2");
       expect(pdfText).toContain("4,35 ECTS");
       expect(pdfText).not.toContain("7,5 ECTS");
@@ -826,6 +895,48 @@ describe("proposal draft, immutable version and PDF export services (I2-10)", ()
       if (!download.ok) throw new Error(download.error);
       expect(download.exportRecord.id).toBe(legacy.exportRecord.id);
       expect(download.bytes).toEqual(legacy.bytes);
+
+      // One of schema 4 is read before any is written: whoever exports it
+      // while a new release is going out gives the PDF that is kept forever.
+      const copyAs = async (schemaVersion: number, versionNumber: number) => {
+        const id = randomUUID();
+        await sql().query(
+          `INSERT INTO mobility.proposal_version
+             (id, user_id, origin_institution_id, destination_institution_id,
+              version_number, idempotency_key, snapshot, created_at)
+           SELECT $1, user_id, origin_institution_id, destination_institution_id,
+                  $4, $2, jsonb_set(snapshot, '{schemaVersion}', $5::jsonb), created_at
+           FROM mobility.proposal_version WHERE id = $3`,
+          [
+            id,
+            randomUUID(),
+            v1Res.version.id,
+            versionNumber,
+            String(schemaVersion),
+          ],
+        );
+        return id;
+      };
+      const next = await exportProposalVersion(actor, await copyAs(4, 13), {
+        files,
+        now,
+      });
+      if (!next.ok) throw new Error(next.error);
+      const nextText = readText(next.bytes);
+      expect(nextText).toContain("Estado al guardarla: ");
+      expect(nextText).toContain("Créditos: ");
+      for (const personal of ofTheProfile)
+        expect(nextText).not.toContain(personal);
+
+      // One that this code does not know is refused, never kept in a layout
+      // that is not its own.
+      const unknownId = await copyAs(5, 14);
+      await expect(
+        exportProposalVersion(actor, unknownId, { files, now }),
+      ).rejects.toThrow("schemaVersion 5");
+      expect(
+        await getProposalVersionExport(actor, unknownId, { files, now }),
+      ).toEqual({ ok: false, error: "not_found" });
     } finally {
       await rm(tempFilesDir, { recursive: true, force: true });
     }

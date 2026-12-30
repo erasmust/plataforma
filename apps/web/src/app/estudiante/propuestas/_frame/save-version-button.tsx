@@ -152,18 +152,26 @@ export function SaveVersionButton({
     lastVersion?.number === current.number
       ? lastVersion
       : null;
+  const failed =
+    !dirty &&
+    unchangedSince === null &&
+    current !== null &&
+    ["error", "conflict", "gone", "too_large", "forbidden_wording"].includes(
+      current.kind,
+    );
+  // Not `disabled`: who presses it with the keyboard would lose their place.
+  const unavailable =
+    pending || conflict || current?.kind === "saved" || reason !== null;
   return (
     <div className="flex flex-col gap-2">
       <Button
         type="button"
         data-erasmo="version"
-        onClick={save}
-        disabled={
-          pending || conflict || current?.kind === "saved" || reason !== null
-        }
+        onClick={unavailable ? undefined : save}
+        aria-disabled={unavailable}
         aria-busy={pending}
         aria-describedby={reason ? "save-version-reason" : undefined}
-        className="min-h-11 w-full px-4 md:pointer-fine:min-h-10"
+        className="min-h-11 w-full px-4 aria-disabled:pointer-events-none aria-disabled:opacity-50 md:pointer-fine:min-h-10"
       >
         {pending ? t("saving") : t("saveVersion")}
       </Button>
@@ -205,7 +213,7 @@ export function SaveVersionButton({
           ) : null}
           <p
             role="status"
-            className={`min-w-0 text-sm text-pretty empty:sr-only ${saved ? "font-semibold text-foreground" : "text-ink-2"}`}
+            className={`min-w-0 text-sm text-pretty empty:sr-only ${saved ? "font-semibold text-foreground" : failed ? "font-medium text-destructive" : "text-ink-2"}`}
           >
             {saved
               ? t("saved", { number: saved.number })

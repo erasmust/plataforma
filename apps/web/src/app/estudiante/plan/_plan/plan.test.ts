@@ -338,7 +338,6 @@ describe("planView, what no longer holds", () => {
     // «Comprobaciones» of the proposal says the same of this draft.
     const [selection] = draftChecks({
       blocks: joined,
-      doubts: [],
       period: "S1",
       rules: [],
       scope: {
@@ -350,6 +349,7 @@ describe("planView, what no longer holds", () => {
       asOf: "2026-12-28",
       declaredLanguages: [],
       editionLanguages: new Map(),
+      editionCourses: new Map(),
       selection: [
         { ...a, editionId: "e-a2", credits: "9" },
         ...rest.map((c) => ({ ...c, editionId: `e-${c.courseId}` })),
@@ -359,6 +359,8 @@ describe("planView, what no longer holds", () => {
       kind: "seleccion",
       inBlocks: view.credits?.joined,
       total: view.credits?.total,
+      missing: [],
+      changed: { credits: view.credits?.otherGuide, titles: [a.title] },
     });
     expect(view.outdated).toEqual(["1"]);
     expect(view.origins[0]).toMatchObject({

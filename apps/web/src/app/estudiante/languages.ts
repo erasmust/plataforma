@@ -86,6 +86,13 @@ function read(value: string): Set<string> | null {
   return codes.size > 0 ? codes : null;
 }
 
+/** Codes of every language a guide names, or null when one is not understood. */
+export function languageCodes(guide: readonly string[]): string[] | null {
+  const all = guide.map(read);
+  if (all.length === 0 || all.includes(null)) return null;
+  return [...new Set(all.flatMap((codes) => [...(codes ?? [])]))].sort();
+}
+
 /**
  * Whether one of the languages of a guide is one of the student's; null when
  * it is not known, which is neither a «yes» nor a «no».

@@ -10,6 +10,7 @@ import {
 import { renderProposalPdf } from "./proposal-pdf.ts";
 import { renderReadableProposalPdf } from "./proposal-pdf-readable.ts";
 import { ProposalPdfTooLargeError } from "./proposal-pdf-text.ts";
+import type { ProposalSnapshot } from "./proposal-types.ts";
 import type { ProposalVersionRecord } from "./proposal-versions.ts";
 import { proposalExport, proposalVersion } from "./schema.ts";
 import { versionIdSchema } from "./validation.ts";
@@ -104,6 +105,25 @@ export async function getProposalVersionExport(
 }
 
 /**
+ * A PDF is kept forever, so a schema that this release does not know, saved by
+ * a newer one, is refused instead of written in a layout that is not its own.
+ */
+function rendererOf({ schemaVersion }: ProposalSnapshot) {
+  switch (schemaVersion) {
+    case 1:
+    case 2:
+      return renderProposalPdf;
+    case 3:
+    case 4:
+      return renderReadableProposalPdf;
+    default:
+      throw new Error(
+        `Cannot export a proposal of schemaVersion ${schemaVersion satisfies never}`,
+      );
+  }
+}
+
+/**
  * Exports an immutable saved proposal version as a deterministic "NO OFICIAL"
  * PDF stored in `@ea/files` under the `exports/` space (ADR-013, D18, D19).
  *
@@ -171,11 +191,10 @@ export async function exportProposalVersion(
   // The schema of the snapshot fixes its layout, even on a first download.
   let pdfBytes: Uint8Array;
   try {
-    const render =
-      version.snapshot.schemaVersion === 3
-        ? renderReadableProposalPdf
-        : renderProposalPdf;
-    pdfBytes = await render(version.snapshot, version.versionNumber);
+    pdfBytes = await rendererOf(version.snapshot)(
+      version.snapshot,
+      version.versionNumber,
+    );
   } catch (error) {
     if (error instanceof ProposalPdfTooLargeError)
       return { ok: false, error: "too_large" };

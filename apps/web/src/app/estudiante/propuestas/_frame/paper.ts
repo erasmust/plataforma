@@ -17,6 +17,8 @@ type Edition = {
 
 export type PaperCourse = {
   key: string;
+  /** The same in every match it is in. */
+  course: string;
   code: string;
   title: string;
   /** Teaching period of its guide. */
@@ -54,7 +56,7 @@ export type Paper = {
 };
 
 /** Stored drafts can predate the check of this date: only a real one counts. */
-function knownDate(value: string | null): string | null {
+export function knownDate(value: string | null): string | null {
   const day = value?.match(/^\d{4}-\d{2}-\d{2}(?=T|$)/)?.[0];
   if (!value || !day || Number.isNaN(Date.parse(value))) return null;
   // Date.parse moves 30 February to March instead of refusing it.
@@ -82,6 +84,7 @@ export function proposalPaper(input: {
   };
   const course = (item: Item, i: number): PaperCourse => ({
     key: `${item.editionId ?? item.code}:${i}`,
+    course: item.courseId ?? item.editionId ?? `${item.code}:${item.title}`,
     code: item.code,
     title: item.title,
     period: item.period,

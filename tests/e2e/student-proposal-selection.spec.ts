@@ -19,20 +19,27 @@ test("the saved draft keeps its balance when the student changes the selection",
   await signUpAndVerify(page, email);
   await seedDemo(email);
   await page.goto("/estudiante/propuestas");
-  const selection = page
-    .getByRole("region", { name: "Comprobaciones" })
-    .getByRole("listitem")
-    .filter({ hasText: "Créditos de tu selección" });
-  const originBalance = page
-    .getByRole("region", { name: /Balance de la propuesta/ })
+  // How much of the selection is in it is said once, with the state.
+  const selection = page.getByRole("region", {
+    name: /Balance de la propuesta/,
+  });
+  const leftOut = page.getByRole("region", {
+    name: "Todavía fuera de la propuesta",
+  });
+  // And the credits of the proposal, in its document.
+  const balance = page
+    .getByRole("main")
     .getByRole("definition")
-    .first();
+    .filter({ hasText: "en origen" });
   await expect(selection).toContainText(
-    "Créditos de tu selección: 18 de 30 ECTS incluidos en tu borrador",
+    "Has unido 18 de los 30 ECTS que elegiste.",
   );
-  await expect(selection).toContainText("Redes I");
-  await expect(selection).toContainText("Ingeniería del Software");
-  await expect(originBalance).toHaveText("18 ECTS");
+  await expect(
+    selection.getByRole("link", { name: "Ver lo que queda fuera" }),
+  ).toHaveAttribute("href", "#fuera");
+  await expect(leftOut).toContainText("Redes I");
+  await expect(leftOut).toContainText("Ingeniería del Software");
+  await expect(balance).toHaveText("18 ECTS en destino por 18 ECTS en origen");
   const draft = page.url();
   await captureJourneyEvidence(page, testInfo, "proposal-selection-before");
 
@@ -51,10 +58,8 @@ test("the saved draft keeps its balance when the student changes the selection",
   await page.getByRole("button", { name: "Guardar selección" }).click();
   await expect(page).toHaveURL(/asignaturas=guardadas$/);
   await page.goto(draft);
-  await expect(selection).toContainText(
-    "Créditos de tu selección: 6 de 6 ECTS incluidos en tu borrador. Todas tus asignaturas están incluidas.",
-  );
-  await expect(originBalance).toHaveText("18 ECTS");
+  await expect(selection).toContainText("Has unido los 6 ECTS que elegiste.");
+  await expect(balance).toHaveText("18 ECTS en destino por 18 ECTS en origen");
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const colorScheme of ["light", "dark"] as const) {
@@ -66,6 +71,7 @@ test("the saved draft keeps its balance when the student changes the selection",
         `proposal-selection-${width}-${colorScheme}`,
       );
       const { violations } = await new AxeBuilder({ page })
+        .include("#balance")
         .include("section[aria-labelledby=comprobaciones]")
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
         .analyze();
@@ -85,9 +91,8 @@ test("the saved draft keeps its balance when the student changes the selection",
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(draft);
   await expect(selection).toContainText(
-    "no se puede comprobar cuántos créditos de tu selección están en las equivalencias.",
+    "No se puede comprobar cuántos créditos de los que elegiste están unidos.",
   );
-  await expect(selection).toContainText("Resultado: no se puede comprobar.");
-  await expect(selection).not.toContainText(/\d+ de \d+/);
+  await expect(selection).not.toContainText(/\d+ de (los )?\d+/);
   await captureJourneyEvidence(page, testInfo, "proposal-selection-empty");
 });

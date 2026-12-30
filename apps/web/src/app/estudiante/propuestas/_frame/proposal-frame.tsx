@@ -1,21 +1,18 @@
+import type { ProposalState } from "@ea/mobility";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { formatCredits } from "../../_home/hero";
+import { formatCourseList } from "../../_home/missing-guides";
+import { TEXT_ACTION } from "../proposal-ui";
+import type { DraftCheck } from "./checks";
 import type { ProposalFrame } from "./frame";
 import { SaveVersionButton } from "./save-version-button";
+import { stateText } from "./state";
 
 /**
- * Frame of «Mis propuestas» (M6-21): one pill per destination, the title, and
- * the card with the credits, where the draft stands and the one main action.
+ * Frame of «Mis propuestas» (M6-21): one pill per destination, and where the
+ * proposal stands with the one main action.
  */
-
-const SIGN = { positive: "+", negative: "−", zero: "" } as const;
-
-const DIFFERENCE_TEXT = {
-  positive: "text-status-recommended",
-  negative: "text-status-conditional",
-  zero: "text-foreground",
-} as const;
 
 const pill =
   "flex min-h-11 items-center gap-2 rounded-md px-3 text-sm md:pointer-fine:min-h-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -62,83 +59,102 @@ export async function ProposalTabs({ frame }: { frame: ProposalFrame }) {
   );
 }
 
-/** «El PDF»: what the draft adds up to, where it stands and its versions. */
+/**
+ * What the student reads first (M6-21): where the proposal stands, how much of
+ * what they chose is in it, and the one main action. On a phone it goes before
+ * the document, so that the action is on the first screen.
+ */
 export async function ProposalSummary({
   frame,
   draftId,
   revision,
-  openDoubts,
+  state,
+  selection,
+  unmet,
+  outsideListed,
 }: {
   frame: ProposalFrame;
   draftId: string;
   revision: number;
-  openDoubts: number;
+  /** Of what its matches can say today. */
+  state: ProposalState;
+  selection: Extract<DraftCheck, { kind: "seleccion" }> | undefined;
+  /** Checks that are not met, listed below. */
+  unmet: number;
+  /** «Todavía fuera de la propuesta» is on the page. */
+  outsideListed: boolean;
 }) {
   const t = await getTranslations("StudentProposalFrame");
-  const b = frame.balance;
-  const row = "flex items-baseline justify-between gap-4 py-2";
+  const { name, why } = stateText(
+    await getTranslations("StudentProposalState"),
+    state,
+  );
+  const link = `${TEXT_ACTION} self-start`;
   return (
     <section
       id="balance"
       aria-label={t("balanceLabel", { destination: frame.destination })}
-      className="flex scroll-mt-24 flex-col gap-3 border-t pt-6"
+      className="flex min-w-0 scroll-mt-24 flex-col gap-4 border-y bg-surface px-4 py-5 sm:px-7 @min-[980px]/page:col-start-2 @min-[980px]/page:row-span-2 @min-[980px]/page:row-start-1 @min-[980px]/page:border-y-0 @min-[980px]/page:border-l @min-[980px]/page:px-[26px] @min-[980px]/page:py-7"
     >
-      <h2 className="text-base font-semibold">{t("pdfTitle")}</h2>
-      <p className="-mt-2 text-pretty text-muted-foreground">
-        {t("pdfBody", { doubts: openDoubts })}
-      </p>
-      {b.kind === "exacto" ? (
-        <dl className="flex flex-col divide-y border-y text-sm tabular-nums">
-          <div className={row}>
-            <dt className="text-muted-foreground">{t("origin")}</dt>
-            <dd className="font-semibold">
-              {t("credits", {
-                value: formatCredits(b.origin),
-                system: b.system,
-              })}
-            </dd>
-          </div>
-          <div className={row}>
-            <dt className="text-muted-foreground">{t("destination")}</dt>
-            <dd className="font-semibold">
-              {t("credits", {
-                value: formatCredits(b.destination),
-                system: b.system,
-              })}
-            </dd>
-          </div>
-          <div className={row}>
-            <dt className="text-muted-foreground">{t("difference")}</dt>
-            <dd
-              className={`font-semibold ${DIFFERENCE_TEXT[b.difference.sign]}`}
-            >
-              {SIGN[b.difference.sign]}
-              {t("credits", {
-                value: formatCredits(b.difference.value),
-                system: b.system,
-              })}
-            </dd>
-          </div>
-        </dl>
-      ) : (
-        <p className="text-sm text-pretty">
-          {t(b.kind === "vacio" ? "balanceEmpty" : "balanceMixed")}
-        </p>
-      )}
-      <p className="text-sm text-pretty">
-        <span className="font-semibold">
-          {t("state", {
-            kind: frame.state.kind,
-            number: frame.lastVersion?.number ?? 0,
-          })}
-        </span>
-        {frame.state.kind === "sin_guardar" ? (
-          <span className="block text-muted-foreground">
-            {t(frame.state.onlyStatuses ? "statusesChanged" : "basedOn", {
-              number: frame.state.base,
-            })}
-          </span>
+      <div className="flex flex-col gap-1.5">
+        <h2 className="font-display text-[21px] leading-[1.25] font-semibold tracking-[-0.02em] text-pretty">
+          {name}
+        </h2>
+        <p className="text-pretty">{why}</p>
+        {state.written > 0 ? (
+          <a href="#draft-doubts-heading" className={link}>
+            {t("doubtsLink")}
+          </a>
         ) : null}
+        {selection ? (
+          <p className="text-pretty text-muted-foreground">
+            {selection.verdict === "no_se_puede_comprobar"
+              ? t("joinedUnknown")
+              : t("joined", {
+                  joined: selection.verdict === "cumple" ? "all" : "some",
+                  inBlocks: formatCredits(selection.inBlocks),
+                  total: formatCredits(selection.total),
+                  system: selection.system,
+                })}{" "}
+            {selection.changed && selection.system
+              ? `${t("joinedOtherGuide", {
+                  count: selection.changed.titles.length,
+                  credits: formatCredits(selection.changed.credits),
+                  system: selection.system,
+                  courses: formatCourseList(selection.changed.titles),
+                })} `
+              : null}
+            {selection.missing.length === 0 ? null : outsideListed ? (
+              <a href="#fuera" className={TEXT_ACTION}>
+                {t("leftOutLink")}
+              </a>
+            ) : (
+              t("leftOut", {
+                count: selection.missing.length,
+                courses: formatCourseList(selection.missing),
+              })
+            )}
+          </p>
+        ) : null}
+        {unmet > 0 ? (
+          <p className="text-pretty text-muted-foreground">
+            {t("unmet", { count: unmet })}{" "}
+            <a href="#comprobaciones" className={TEXT_ACTION}>
+              {t("unmetLink")}
+            </a>
+          </p>
+        ) : null}
+      </div>
+      {/* The sheet already says that it is a draft and its last version. */}
+      <p className="text-sm text-pretty text-muted-foreground">
+        {frame.state.kind === "sin_guardar"
+          ? t(frame.state.onlyStatuses ? "statusesChanged" : "basedOn", {
+              number: frame.state.base,
+            })
+          : t("state", {
+              kind: frame.state.kind,
+              number: frame.lastVersion?.number ?? 0,
+            })}
       </p>
       <SaveVersionButton
         key={draftId}

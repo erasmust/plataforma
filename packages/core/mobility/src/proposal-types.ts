@@ -130,8 +130,10 @@ export type ProposalSnapshotFragment = {
  */
 export type ProposalSnapshot = {
   // It decides how the PDF is written, even on a first download: 1 keeps the
-  // original producer, 1 and 2 the original layout, 3 is the readable one.
-  schemaVersion: 1 | 2 | 3;
+  // original producer, 1 and 2 the original layout, 3 is the readable one
+  // and 4 also says the credits and the state. A new one is first only read,
+  // and written once no running release exports it in another layout.
+  schemaVersion: 1 | 2 | 3 | 4;
   unofficialMark: typeof PROPOSAL_UNOFFICIAL_MARK;
   notice: typeof PROPOSAL_RECOMMENDATION_NOTICE;
   savedAt: string;

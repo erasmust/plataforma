@@ -75,6 +75,14 @@ export {
 } from "./proposal-exports.ts";
 export { renderProposalPdf } from "./proposal-pdf.ts";
 export {
+  type CreditTotal,
+  coursesOnce,
+  type ProposalState,
+  proposalState,
+  proposalTotal,
+  repeatedOrigins,
+} from "./proposal-state.ts";
+export {
   PROPOSAL_RECOMMENDATION_NOTICE,
   PROPOSAL_UNOFFICIAL_MARK,
   type ProposalBlock,
