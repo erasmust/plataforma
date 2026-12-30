@@ -1,0 +1,1467 @@
+{
+  "scope": "university:agh.edu.pl",
+  "facts": [
+    {
+      "id": "pl-tramite-3",
+      "question": "permit",
+      "text": {
+        "es": "Mira si necesitas visado, y cuál, en la web de la embajada o el consulado de Polonia que te toque."
+      },
+      "freshness": "undated",
+      "audience": "non_eu",
+      "audienceNote": {
+        "es": "Estudiantes de fuera de la UE"
+      },
+      "about": {
+        "es": "Antes de viajar"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Check details regarding visa requirements on the website of the Polish diplomatic mission in your country.",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/useful-information",
+          "title": "Información útil",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "pl-tramite-4",
+      "question": "registration",
+      "text": {
+        "es": "Para registrar tu domicilio en la residencia te pedirán el visado o la tarjeta de residencia."
+      },
+      "freshness": "undated",
+      "audience": "non_eu",
+      "audienceNote": {
+        "es": "Estudiantes de fuera de la UE"
+      },
+      "about": {
+        "es": "Si vives en una residencia de la AGH"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Persons who are not citizens of the European Union are required to present a visa or residence card when submitting their documents.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/",
+          "title": "Portada del sistema de plazas",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "pl-salud-1",
+      "question": "health_coverage",
+      "text": {
+        "es": "Para la atención básica, ve a un médico que trabaje con el NFZ, la sanidad pública polaca, y enseña la tarjeta."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "To obtain basic medical care, go to a doctor who has signed an agreement with the NFZ and show the European Health Insurance Card (EHIC), which you must take with you to Poland.",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/useful-information",
+          "title": "Información útil",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "pl-salud-2",
+      "question": "health_coverage",
+      "text": {
+        "es": "Sin nacionalidad de la UE, el seguro médico es obligatorio y la AGH pide contratarlo antes de viajar a Polonia. Los consulados polacos dan los detalles."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "International students are required to purchase the appropriate insurance policy before coming to Poland.",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Antes de la movilidad",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        },
+        {
+          "kind": "quote",
+          "quote": "Non-EU citizens should purchase health insurance before coming to Poland. Detailed information is available from Polish diplomatic missions located in the student's country of residence.",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Antes de la movilidad",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-residencia-1",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 580 a 690 PLN al mes, según la categoría. Residencias de la AGH."
+      },
+      "value": {
+        "min": 580,
+        "max": 690,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Tarifa de estudiantes de la AGH. No hay individuales y ocupar una doble en solitario cuesta el doble. Según la fuente: Desde el 01/01/2027."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Price list effective January 1, 2027: […] AGH Regular and Postgraduate Students […] Comfort […] 690,00 zł […] Basic DS3, DS14 580,00 zł",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/pricing.html",
+          "title": "Miasteczko Studenckie AGH - Prices and standards",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-tasa-llegada-16",
+      "question": "one_off_fees",
+      "text": {
+        "es": "30 PLN en un solo pago. Entrada en la residencia de la AGH, sin IVA."
+      },
+      "value": {
+        "min": 30,
+        "max": 30,
+        "currency": "PLN",
+        "per": "once"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Tarifa 2027."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "For every check-in and dormitory change an extra 30 PLN netto fee is charged.",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/pricing.html",
+          "title": "Miasteczko Studenckie AGH - Prices and standards",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-gestor-1",
+      "question": "official_residence",
+      "text": {
+        "es": "La lleva la administración del Campus de Estudiantes de la propia AGH (Miasteczko Studenckie). Todo se tramita en un sistema central."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Quién la lleva"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Places in dormitories for AGH students are allocated through the central dorm placement system (CRM), which can be found on the website",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+          "title": "Dorm applications Rules of accomodation for AGH University students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "The Administration of AGH Student Campus",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+          "title": "Dorm applications Rules of accomodation for AGH University students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-enlace-solicitud-1",
+      "question": "official_residence",
+      "text": {
+        "es": "Se pide en el sistema central de residencias, creando una cuenta: https://akademik.agh.edu.pl/en"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Dónde se pide"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso. Enlace: https://akademik.agh.edu.pl/en"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Just register at the",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Before mobility -- Department for International Students AGH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Central Dormitory Allocation System",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Before mobility -- Department for International Students AGH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-quien-puede-1",
+      "question": "official_residence",
+      "text": {
+        "es": "Sí: puedes pedirla cuando tu universidad te haya nominado en la AGH."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Quién puede pedirla"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "In case you are nominated at the AGH University as an exchange student, you can apply for a place at the AGH University Student Campus.",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Before mobility -- Department for International Students AGH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pasos-1",
+      "question": "official_residence",
+      "text": {
+        "es": "Que tu universidad te nomine: hasta el 30 de abril para invierno o curso completo, hasta el 16 de octubre para el semestre de verano."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Pasos"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "April 30 – nominations for the Winter semester (October - February) or for the whole academic year (October - June)",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Before mobility -- Department for International Students AGH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "October 16 – nominations for the Summer semester (February - June)",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Before mobility -- Department for International Students AGH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pasos-2",
+      "question": "official_residence",
+      "text": {
+        "es": "Entrega tu solicitud de intercambio: hasta el 17 de mayo (invierno o curso) o el 1 de noviembre (verano)."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Pasos"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "May 17 – students nominated for the Winter semester (October-February) or for the whole year (October-June)",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Before mobility -- Department for International Students AGH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "November 01 – students nominated for the Summer semester (February-June)",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Before mobility -- Department for International Students AGH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pasos-3",
+      "question": "official_residence",
+      "text": {
+        "es": "Crea una cuenta en el sistema de residencias y rellena la solicitud de estudiantes de intercambio. No hay que imprimir nada."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Pasos"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "you must create an account in the system",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "and submit an electronic application in the procedure intended for you. You do not need to print the form.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pasos-4",
+      "question": "official_residence",
+      "text": {
+        "es": "Revisa antes de enviar: no se puede corregir. Solo borrar y volver a pedir, si sigue abierto."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Pasos"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "No, applications cannot be edited. You can delete the application and submit a new one with correct information, but please make sure that the application is still available in the system.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pasos-5",
+      "question": "official_residence",
+      "text": {
+        "es": "Espera la decisión: solo aceptan la plaza cuando tu acuerdo de estudios está firmado y te han enviado la carta de admisión."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Pasos"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "we will accept your application if your LA is signed and we have sent you the Letter of Acceptance.",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Before mobility -- Department for International Students AGH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pasos-6",
+      "question": "official_residence",
+      "text": {
+        "es": "Hay una declaración que presentar en plazo o pierdes la plaza. En 2026, del 15 de agosto al 9 de septiembre a las 12:00."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Pasos"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "15 August - 9 September until 12:00 (CEST)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "under penalty of losing the place.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pasos-7",
+      "question": "official_residence",
+      "text": {
+        "es": "Si te la conceden después de ese momento, no hace falta declararlo."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Pasos"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Applications approved after 9 September after 12:00 (CEST) do not require submission of the accomodation declaration.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pasos-8",
+      "question": "official_residence",
+      "text": {
+        "es": "Indica día y hora de llegada y preséntate en persona. En 2026 había que entrar antes del 1 de octubre a las 12:00 o avisar de que llegabas más tarde."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Pasos"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The checking-in procedure will be possible after prior notification in the central dorm placement system the day and predicted time of checking-in.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+          "title": "Dorm applications Rules of accomodation for AGH University students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "On October 1st (Thursday) at 12.00 noon the system of room allocation will be blocked",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+          "title": "Dorm applications Rules of accomodation for AGH University students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Students who have declared earlier in the CRM system their wish to check in at a later date will not lose their allocated place.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+          "title": "Dorm applications Rules of accomodation for AGH University students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-documentos-1",
+      "question": "official_residence",
+      "text": {
+        "es": "Para el carné de residente piden el carné de estudiante (salvo a los de primer año), el DNI o pasaporte y una foto de 3,5 × 4,5 cm."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Documentos"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27. No aclara si a los de intercambio se les pide el carné de estudiante."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "students will be requested to produce a student ID card (does not apply to first-year students), ID or passport and a photo (3.5 x 4.5 cm) for issuing Dormitory Resident’s ID.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+          "title": "Dorm applications Rules of accomodation for AGH University students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-garantia-1",
+      "question": "official_residence",
+      "text": {
+        "es": "En la segunda fase, las solicitudes solo se tramitan si quedan plazas."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Garantía de plaza"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Note: applications will be processed only if dormitory places are available.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-garantia-2",
+      "question": "official_residence",
+      "text": {
+        "es": "No eliges ni residencia ni compañero al pedirla."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Garantía de plaza"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "It is not possible to choose a dormitory or roommate during the application process.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-garantia-3",
+      "question": "official_residence",
+      "text": {
+        "es": "A los de intercambio los alojan en la residencia de su facultad y no hay individuales."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Garantía de plaza"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "No single rooms available. All exchange students are being accommodated in their faculties dormitories.",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/pricing.html",
+          "title": "Miasteczko Studenckie AGH - Prices and standards",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pago-1",
+      "question": "official_residence",
+      "text": {
+        "es": "Se paga por transferencia cada mes por adelantado, antes del día 15."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Pago"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Payments should be made no later than on 15th day of a given month (paid in advance for the whole month).",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
+          "title": "Miasteczko Studenckie AGH - Questions and Answers",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Each dorm resident should make payments by transferring the due amount to account shown in the system (User Panel).",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
+          "title": "Miasteczko Studenckie AGH - Questions and Answers",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-pago-2",
+      "question": "official_residence",
+      "text": {
+        "es": "Si avisas de que llegas más tarde, pagas igualmente desde la fecha límite de entrada."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Pago"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Please note that the accommodation fee will still be charged starting from the accommodation deadline date.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-cancelacion-1",
+      "question": "official_residence",
+      "text": {
+        "es": "Para renunciar antes de entrar: entra en el sistema, pestaña «Applications», y confirma tu renuncia."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Cancelación"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "go to the tab Applications and confirm your resignation.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-cancelacion-2",
+      "question": "official_residence",
+      "text": {
+        "es": "Para irte a mitad de curso, avisa en el panel al menos tres días antes."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Cancelación"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Your wish to check out has to be entered into the User Panel at least 3 days prior to your planed check-out date.",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
+          "title": "Miasteczko Studenckie AGH - Questions and Answers",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-cancelacion-3",
+      "question": "official_residence",
+      "text": {
+        "es": "El mes de salida se cobra por días, y lo pagado de más se devuelve si lo pides."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Cancelación"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "In case of checking out in the middle of a month, the amount due is calculated on a daily basis",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
+          "title": "Miasteczko Studenckie AGH - Questions and Answers",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "the extra amount will be refunded to your bank account after you submit a refund request to the dormitory receptionist or administration.",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
+          "title": "Miasteczko Studenckie AGH - Questions and Answers",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-precios-1",
+      "question": "official_residence",
+      "text": {
+        "es": "Desde enero de 2027: 580 PLN al mes en la categoría básica (DS3 y DS14) y 690 PLN en las demás. Es la tarifa de estudiantes de la AGH; la página no dice expresamente que incluya a los de intercambio."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Precio"
+      },
+      "notes": {
+        "es": "Según la fuente: desde el 01/01/2027."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Price list effective January 1, 2027:",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/pricing.html",
+          "title": "Miasteczko Studenckie AGH - Prices and standards",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "DS3, DS14 580,00 zł",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/pricing.html",
+          "title": "Miasteczko Studenckie AGH - Prices and standards",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "DS8, DS10, DS11, DS12, DS13, DS15 690,00 zł",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/pricing.html",
+          "title": "Miasteczko Studenckie AGH - Prices and standards",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-precios-2",
+      "question": "official_residence",
+      "text": {
+        "es": "Cada entrada o cambio de residencia cuesta 30 PLN netos más."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Precio"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "For every check-in and dormitory change an extra 30 PLN netto fee is charged.",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/pricing.html",
+          "title": "Miasteczko Studenckie AGH - Prices and standards",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-precios-3",
+      "question": "official_residence",
+      "text": {
+        "es": "Una doble para ti solo cuesta las dos plazas, y solo si sobran."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Precio"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Yes, if free places are available.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "In this case, you must pay for both places.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-precios-4",
+      "question": "official_residence",
+      "text": {
+        "es": "Internet incluido y ropa de cama al entrar. Lleva cacharros de cocina."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Precio"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "All residents have free Internet access",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
+          "title": "Miasteczko Studenckie AGH - Questions and Answers",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "We do not provide kitchen accessories such as plates, cutlery, glasses, pots, or pans. Every resident is given a pillow, a duvet, blanket and sheet.",
+          "lang": "en",
+          "url": "https://www.miasteczko.agh.edu.pl/en/questions-and-answers.html",
+          "title": "Miasteczko Studenckie AGH - Questions and Answers",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-plazos-1",
+      "question": "residence_deadline",
+      "text": {
+        "es": "Para 2026/27, del 31 de mayo al 16 de septiembre de 2026 a las 15:00."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "semester": "S1",
+      "audience": "any",
+      "about": {
+        "es": "Plazos"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27. Las fechas de otoño de 2027 no están publicadas."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "31 May (Sunday)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Beginning of submitting electronic applications in the system",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "16 September (Wednesday) until 15:00 (CEST)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Final deadline for submitting electronic applications in the system",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-plazos-2",
+      "question": "residence_deadline",
+      "text": {
+        "es": "En 2026 las decisiones se daban según llegaban las solicitudes, y todas antes del 17 de septiembre."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Plazos"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Decisions regarding the allocation of places in student dormitories are provided on an ongoing basis.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "till 17 September (Thursday)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-plazos-3",
+      "question": "residence_deadline",
+      "text": {
+        "es": "Se puede pedir una plaza sobrante con una solicitud de «free sale»."
+      },
+      "freshness": "undated",
+      "semester": "S2",
+      "audience": "any",
+      "about": {
+        "es": "Plazos"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Yes, by submitting free sale applications.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-si-te-la-deniegan-1",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Primero, el recurso: pide una plaza de la reserva del vicerrectorado. En 2026, del 18 al 21 de septiembre, solo para quien recibió un no."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Si no te la dan"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Applications will be available only to persons who received a negative decision in the standard mode.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "18 September (Friday)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "21 September (Monday)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "for a place from the Vice-Rector for Student Affairs’ reserve.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-si-te-la-deniegan-2",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Después, las plazas sobrantes («free sale»). En 2026, desde el 24 de septiembre."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Si no te la dan"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "24 September (Thursday)",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Beginning of accepting applications in the system",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "under free sale.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/harmonogram-csz-wymiany",
+          "title": "Dorm applications AGH University exchange programme students without Polish citizenship – application schedule",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-si-te-la-deniegan-3",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Se pueden pedir durante todo el curso, mientras haya sitio."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Si no te la dan"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "after 30th September – will be considered throughout the whole academic year, subject to availability of places in dormitories.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/2026/zasady-kwaterowania-studentow-agh",
+          "title": "Dorm applications Rules of accomodation for AGH University students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-si-te-la-deniegan-4",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "La AGH dice que ESN puede ayudarte con el alojamiento los primeros días."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Si no te la dan"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "If necessary, ESN will find a mentor/tutor who will help you during your stay in Poland, especially in the first days (including pickup from the airport, assistance with accommodation and administrative matters).",
+          "lang": "en",
+          "url": "https://www.international.agh.edu.pl/en/exchange/before-mobility",
+          "title": "Before mobility -- Department for International Students AGH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-mercado-privado-1",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Habitación individual en piso compartido: 1200–1700 PLN al mes en 2026, según la Academia de Bellas Artes de Cracovia."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Alquiler privado"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "PLN 1,200–1,700 for a single room in a shared apartment,",
+          "lang": "en",
+          "url": "https://www.asp.krakow.pl/3635-2/",
+          "title": "Accommodation | Akademia Sztuk Pięknych w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-mercado-privado-2",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Suele pedirse un mes de fianza, y los suministros a menudo van aparte. Pide contrato por escrito."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Alquiler privado"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "A security deposit (usually equal to one month’s rent) is standard practice when signing the contract.",
+          "lang": "en",
+          "url": "https://www.asp.krakow.pl/3635-2/",
+          "title": "Accommodation | Akademia Sztuk Pięknych w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "are often not included in the rental price and are settled separately.",
+          "lang": "en",
+          "url": "https://www.asp.krakow.pl/3635-2/",
+          "title": "Accommodation | Akademia Sztuk Pięknych w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Students are strongly advised to sign a written agreement with the landlord specifying all rental terms and conditions.",
+          "lang": "en",
+          "url": "https://www.asp.krakow.pl/3635-2/",
+          "title": "Accommodation | Akademia Sztuk Pięknych w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-mercado-privado-3",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Ten cuidado: sigue habiendo estafas."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Alquiler privado"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "caution is strongly advised, as scams still occur.",
+          "lang": "en",
+          "url": "https://www.asp.krakow.pl/3635-2/",
+          "title": "Accommodation | Akademia Sztuk Pięknych w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-temporal-1",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Para menos de un mes, la AGH tiene sus propios albergues dentro del campus: Tanie Hostele."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Los primeros días"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026/27. Enlace: https://taniehostele.pl/en"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Zakwaterowanie na pobyty krótsze niż jeden miesiąc realizowane jest w hostelach Miasteczka Studenckiego AGH. Oferta hosteli jest dostępna pod adresem https://www.taniehostele.pl",
+          "lang": "pl",
+          "url": "https://www.miasteczko.agh.edu.pl/strefa-mieszkanca/cennik.html",
+          "title": "Miasteczko Studenckie AGH - Cennik",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-temporal-2",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Albergue Akropol: 110 PLN la individual de abril a octubre y 100 PLN el resto del año."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Los primeros días"
+      },
+      "notes": {
+        "es": "La página no escribe «por noche». Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "POKÓJ 1-OS. 110/100PLN W SEZONIE / POZA SEZONEM",
+          "lang": "pl",
+          "url": "https://taniehostele.pl/pokoje/standard",
+          "title": "Miasteczko Studenckie AGH / taniehostele.pl - największe i najtańsze hostele w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Sezon: Kwiecień - Październik. Poza sezonem: Listopad - Marzec",
+          "lang": "pl",
+          "url": "https://taniehostele.pl/pokoje/standard",
+          "title": "Miasteczko Studenckie AGH / taniehostele.pl - największe i najtańsze hostele w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-temporal-3",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Se paga toda la estancia al llegar. Si dejaste una señal, la pierdes si no anulas antes de los dos días previos."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Los primeros días"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Opłaty za pobyt w hostelu dokonuje się w chwili zameldowania z góry za cały okres pobytu.",
+          "lang": "pl",
+          "url": "https://taniehostele.pl/files/regulamin.pdf",
+          "title": "Regulamin (Tanie Hostele, PDF)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "W przypadku nieodwołania rezerwacji do dwóch dni poprzedzających dzień przyjazdu […] zadatek wskazany w pkt 3 niniejszego paragrafu nie podlega zwrotowi.",
+          "lang": "pl",
+          "url": "https://taniehostele.pl/files/regulamin.pdf",
+          "title": "Regulamin (Tanie Hostele, PDF)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "agh-temporal-4",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Para el curso nuevo suele poderse entrar los últimos días de septiembre, antes de las clases."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Los primeros días"
+      },
+      "notes": {
+        "es": "Según la fuente: no indica curso."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Accommodation for the new academic year is usually possible in the last days of September, before classes start.",
+          "lang": "en",
+          "url": "https://akademik.agh.edu.pl/en/dokumenty/faq",
+          "title": "Dorm applications Frequently asked questions about applying for a place in AGH student dormitories",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "official_residence",
+      "asked": {
+        "es": "Fechas de residencia de 2027/28, otoño y primavera: sin publicar. La última es la de 2026/27."
+      },
+      "lookedAt": {
+        "es": "Páginas de la residencia, leídas el 2026-12-30"
+      }
+    },
+    {
+      "question": "official_residence",
+      "asked": {
+        "es": "Plazo propio para quien llega en febrero: el calendario de intercambio solo cubre el inicio de curso."
+      },
+      "lookedAt": {
+        "es": "Páginas de la residencia, leídas el 2026-12-30"
+      }
+    },
+    {
+      "question": "official_residence",
+      "asked": {
+        "es": "Si hay fianza: ni la lista de precios, ni las preguntas frecuentes, ni el reglamento del campus la mencionan. Eso no prueba que no la haya."
+      },
+      "lookedAt": {
+        "es": "Páginas de la residencia, leídas el 2026-12-30"
+      }
+    },
+    {
+      "question": "official_residence",
+      "asked": {
+        "es": "Normas de reparto de plazas para intercambio: hay para candidatos y alumnos sin nacionalidad polaca, no para intercambio."
+      },
+      "lookedAt": {
+        "es": "Páginas de la residencia, leídas el 2026-12-30"
+      }
+    },
+    {
+      "question": "official_residence",
+      "asked": {
+        "es": "Si al estudiante de intercambio se le aplica la tarifa de estudiante de la AGH: es lo razonable, pero la página no lo dice."
+      },
+      "lookedAt": {
+        "es": "Páginas de la residencia, leídas el 2026-12-30"
+      }
+    },
+    {
+      "question": "official_residence",
+      "asked": {
+        "es": "Qué portales recomienda la AGH: no enlaza ninguno en las páginas leídas. Las recomendaciones de Bratniak y Pepe Housing son de otras instituciones."
+      },
+      "lookedAt": {
+        "es": "Páginas de la residencia, leídas el 2026-12-30"
+      }
+    }
+  ]
+}

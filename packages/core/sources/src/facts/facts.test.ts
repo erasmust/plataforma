@@ -5,6 +5,7 @@ import { SURVEY_LICENSE_PAGE } from "./country-costs.ts";
 import { FACT_BASE } from "./data/index.ts";
 import { COUNTRY_COSTS_FILE, fileNameOf, indexSource } from "./import.ts";
 import { factBaseProblems } from "./model.ts";
+import { buildSheet } from "./sheet.ts";
 
 const dataDir = join(import.meta.dirname, "data");
 const factFiles = readdirSync(dataDir).filter(
@@ -34,5 +35,27 @@ describe("the stored facts", () => {
       expect(factFiles).not.toContain(COUNTRY_COSTS_FILE);
       expect(JSON.stringify(FACT_BASE)).not.toMatch(/eurostudent/i);
     }
+  });
+
+  it("warn every student about rental scams, wherever they come from", () => {
+    const destinations = Object.keys(FACT_BASE.places).filter((scope) =>
+      scope.startsWith("city:"),
+    );
+    expect(destinations).not.toEqual([]);
+    for (const city of destinations)
+      for (const country of ["ES", "PT", null]) {
+        const { topics } = buildSheet(FACT_BASE, {
+          destination: { city },
+          origin: country ? { country } : null,
+          course: "2027-28",
+          semester: "S1",
+          today: "2026-12-30",
+        });
+        const answer = topics
+          .flatMap(({ answers }) => answers)
+          .find(({ question }) => question === "scam_signs");
+        expect(answer?.facts, `${city} ${country}`).not.toEqual([]);
+        expect(answer?.basis, `${city} ${country}`).toBe("published");
+      }
   });
 });

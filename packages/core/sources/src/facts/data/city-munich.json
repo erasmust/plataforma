@@ -1,0 +1,208 @@
+{
+  "scope": "city:munich",
+  "facts": [
+    {
+      "id": "munich-residencia-1",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 400 a 600 EUR al mes. Residencia, con suministros."
+      },
+      "value": {
+        "min": 400,
+        "max": 600,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Rooms in university housing including utilities: 400 – 600 euros",
+          "lang": "en",
+          "url": "https://www.lmu.de/en/workspace-for-students/international-student-guide/living-costs/",
+          "title": "Living costs - LMU Munich",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "munich-residencia-2",
+      "question": "residence_rent",
+      "text": {
+        "es": "400,6 EUR al mes. Media de las residencias públicas."
+      },
+      "value": {
+        "min": 400.6,
+        "max": 400.6,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "La misma página habla de esperas de uno a siete semestres. Según la fuente: Sin fecha."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Monthly rent for one accommodation unit amounts to an average of approx. 400.60 euros.",
+          "lang": "en",
+          "url": "https://www.studierendenwerk-muenchen-oberbayern.de/en/accommodation/",
+          "title": "Halls of residence: Studierendenwerk München Oberbayern",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "munich-habitacion-3",
+      "question": "room_rent",
+      "text": {
+        "es": "De 700 a 1.000 EUR al mes. Habitación privada, con suministros."
+      },
+      "value": {
+        "min": 700,
+        "max": 1000,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Rooms in private housing including utilities: 700 - 1,000 euros",
+          "lang": "en",
+          "url": "https://www.lmu.de/en/workspace-for-students/international-student-guide/living-costs/",
+          "title": "Living costs - LMU Munich",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "munich-transporte-6",
+      "question": "transport",
+      "text": {
+        "es": "43 EUR al mes. Abono de transporte para estudiantes."
+      },
+      "value": {
+        "min": 43,
+        "max": 43,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "„Deutschlandticket für Studierende“ (public transportation): 43 euros /month",
+          "lang": "en",
+          "url": "https://www.lmu.de/en/workspace-for-students/international-student-guide/living-costs/",
+          "title": "Living costs - LMU Munich",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "munich-total-mes-11",
+      "question": "living_total",
+      "text": {
+        "es": "1.500 EUR al mes. Múnich, con alojamiento."
+      },
+      "value": {
+        "min": 1500,
+        "max": 1500,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "you should calculate with about 1,500 euros per month. […] Rooms in private housing including utilities",
+          "lang": "en",
+          "url": "https://www.lmu.de/en/workspace-for-students/international-student-guide/living-costs/",
+          "title": "Living costs - LMU Munich",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Ocio"
+      },
+      "lookedAt": {
+        "es": "La LMU junta comida, seguro y ocio en unos 500 €. No hay cifra separada."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Residencia"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Alquiler privado"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha encontrado cita local de que un estudiante de la UE deba pagar uno."
+      }
+    },
+    {
+      "question": "food",
+      "asked": {
+        "es": "¿Cuánto cuesta comer en Múnich?"
+      },
+      "lookedAt": {
+        "es": "La universidad HM lo publica, pero solo permite uso no comercial. Consúltalo en su página."
+      },
+      "blockedUrl": "https://hm.edu/internationales/wege_an_die_hm/exchange/livingcostsinmunich.en.html"
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Móvil e internet"
+      },
+      "lookedAt": {
+        "es": "La universidad HM lo publica, pero solo permite uso no comercial. Consúltalo en su página."
+      },
+      "blockedUrl": "https://hm.edu/internationales/wege_an_die_hm/exchange/livingcostsinmunich.en.html"
+    }
+  ]
+}

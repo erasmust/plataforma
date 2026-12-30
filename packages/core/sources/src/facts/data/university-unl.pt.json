@@ -1,0 +1,36 @@
+{
+  "scope": "university:unl.pt",
+  "facts": [
+    {
+      "id": "lisboa-residencia-1",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 250 a 450 EUR al mes. Residencia Alfredo de Sousa (Universidade Nova): de plaza en doble a individual con baño."
+      },
+      "value": {
+        "min": 250,
+        "max": 450,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "Primera columna: estudiantes. Según la fuente: Curso 2026/27, de septiembre a junio."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "QUARTO DUPLO (WC Partilhado) 250 € 350 € 375 € […] QUARTO INDIVIDUAL (WC Privativo) 450 € 550 € 585 €",
+          "lang": "pt",
+          "url": "https://sas.unl.pt/wp-content/uploads/2026/08/Precario-RAS-2026_2027_V2.pdf",
+          "title": "Preçário RAS 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

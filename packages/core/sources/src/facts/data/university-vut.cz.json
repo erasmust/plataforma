@@ -1,0 +1,67 @@
+{
+  "scope": "university:vut.cz",
+  "facts": [
+    {
+      "id": "brno-residencia-1",
+      "question": "residence_rent",
+      "text": {
+        "es": "164 CZK al día. Residencia de la BUT, plaza en doble."
+      },
+      "value": {
+        "min": 164,
+        "max": 164,
+        "currency": "CZK",
+        "per": "day"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha en la página."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "one bed in a double room 164 CZK incl. VAT/day/person",
+          "lang": "en",
+          "url": "https://www.kam.vutbr.cz/english/default.aspx?p=PPV",
+          "title": "Halls of Residence and Dining Services of BUT",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "brno-fianza-residencia-9",
+      "question": "deposit",
+      "text": {
+        "es": "450 EUR en un solo pago. Residencia de la BUT, pago previo."
+      },
+      "value": {
+        "min": 450,
+        "max": 450,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Residencia"
+      },
+      "notes": {
+        "es": "No dice que se devuelva. Según la fuente: Sin fecha en la página."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "In the case your payment of total 450 EUR will not be credited to the account of BUT 14 days before the mentioned date of arrival given on your request, your booking will be automatically cancelled.",
+          "lang": "en",
+          "url": "https://www.kam.vutbr.cz/english/default.aspx?p=SocratesKonN",
+          "title": "Halls of Residence and Dining Services of BUT",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

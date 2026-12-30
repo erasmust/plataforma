@@ -1,0 +1,156 @@
+{
+  "scope": "region:emilia-romana",
+  "facts": [
+    {
+      "id": "bolonia-alojamiento-borsino",
+      "question": "official_residence",
+      "text": {
+        "es": "Sí, si se liberan plazas durante el curso. Se reservan como huésped temporal en el «Borsino Alloggi» de ER.GO."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiantes y otras personas del mundo académico con estancia ocasional"
+      },
+      "about": {
+        "es": "¿Hay plazas en residencia pública durante el curso?"
+      },
+      "notes": {
+        "es": "El 30/12/2026 había camas publicadas para enero de 2027 en la página pública del Borsino. No garantiza todo el semestre."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "In caso di disponibilità di posti che si liberano durante l'anno, puoi prenotarli come ospite temporaneo tramite il Borsino Alloggi.",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/utilita/prenotare-un-posto-letto-tramite-borsino-alloggi",
+          "title": "Prenotare un posto letto tramite Borsino Alloggi",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-alojamiento-borsino-senal",
+      "question": "official_residence",
+      "text": {
+        "es": "Una señal en 48 horas, que cuenta como parte del precio. Sin ella no hay reserva."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "huésped temporal de ER.GO"
+      },
+      "about": {
+        "es": "¿Qué pago al reservar en el Borsino?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "La prenotazione è confermata solo a seguito del pagamento della caparra confirmatoria, quale anticipo della tariffa dovuta, da versare ad ER.GO entro 48 ore dalla prenotazione stessa.",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/utilita/prenotare-un-posto-letto-tramite-borsino-alloggi/regolamento-residenze-2026-it.pdf/@@display-file/file/regolamento-residenze-2026-it.pdf",
+          "title": "Regolamento generale delle residenze universitarie 2026/2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-alojamiento-borsino-anular",
+      "question": "official_residence",
+      "text": {
+        "es": "Te devuelven el 70 % de la señal solo si avisas al menos diez días antes de llegar."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "huésped temporal de ER.GO"
+      },
+      "about": {
+        "es": "¿Y si anulo?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "La restituzione del 70% della caparra confirmatoria è prevista solo nel caso in cui la rinuncia venga formalizzata almeno 10 giorni prima della data prevista per l’arrivo.",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/utilita/prenotare-un-posto-letto-tramite-borsino-alloggi/regolamento-residenze-2026-it.pdf/@@display-file/file/regolamento-residenze-2026-it.pdf",
+          "title": "Regolamento generale delle residenze universitarie 2026/2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-salud-cau-precio",
+      "question": "emergencies",
+      "text": {
+        "es": "20 € por visita si no tienes médico de familia en la región."
+      },
+      "value": {
+        "min": 20,
+        "max": 20,
+        "currency": "EUR",
+        "per": "visita"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "quien no reside ni tiene médico de familia en Emilia-Romaña"
+      },
+      "about": {
+        "es": "¿Cuánto cuesta ir al CAU?"
+      },
+      "notes": {
+        "es": "Vale para toda Emilia-Romaña. No dice qué pasa si enseñas la tarjeta europea."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "I cittadini residenti e i domiciliati in Emilia-Romagna che hanno scelto il medico di famiglia non pagano il ticket. Le visite a favore di tutti gli altri cittadini sono a carico dell’assistito secondo una tariffa fissa di 20 euro ad accesso.",
+          "lang": "it",
+          "url": "https://salute.regione.emilia-romagna.it/emergenzaurgenza/domande-frequenti",
+          "title": "Domande frequenti. Emergenza urgenza",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-salud-112",
+      "question": "emergencies",
+      "text": {
+        "es": "Sí, está activo en toda la región desde abril de 2025."
+      },
+      "date": {
+        "from": "2025-04-01"
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿El 112 funciona ya aquí?"
+      },
+      "notes": {
+        "es": "Vale para toda Emilia-Romaña."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "si è conclusa il 1^ aprile 2025, da quando il NUE è attivo in tutta la regione",
+          "lang": "it",
+          "url": "https://salute.regione.emilia-romagna.it/emergenzaurgenza/domande-frequenti",
+          "title": "Domande frequenti. Emergenza urgenza",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

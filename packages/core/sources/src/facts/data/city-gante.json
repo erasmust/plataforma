@@ -1,0 +1,217 @@
+{
+  "scope": "city:gante",
+  "facts": [
+    {
+      "id": "gante-habitacion-1",
+      "question": "room_rent",
+      "text": {
+        "es": "De 400 a 650 EUR al mes. Residencia o habitación compartida."
+      },
+      "value": {
+        "min": 400,
+        "max": 650,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Shared room / student housing €400 – €650",
+          "lang": "en",
+          "url": "https://www.ugent.be/eb/en/exchange/facultyeconandbusadmin_ghent-university_informationsheet_2026-2027.pdf",
+          "title": "Faculty Information Sheet 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "gante-suministros-piso-2",
+      "question": "utilities",
+      "text": {
+        "es": "De 120 a 200 EUR al mes por persona. Suministros e internet."
+      },
+      "value": {
+        "min": 120,
+        "max": 200,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "No dice si ya van incluidos en la residencia. No se suma por defecto. Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Estimated monthly expenses (single person, indicative) […] Utilities & internet €120 – €200",
+          "lang": "en",
+          "url": "https://www.ugent.be/eb/en/exchange/facultyeconandbusadmin_ghent-university_informationsheet_2026-2027.pdf",
+          "title": "Faculty Information Sheet 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "gante-comida-3",
+      "question": "food",
+      "text": {
+        "es": "De 250 a 500 EUR al mes. Gante."
+      },
+      "value": {
+        "min": 250,
+        "max": 500,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Groceries €250 – €500",
+          "lang": "en",
+          "url": "https://www.ugent.be/eb/en/exchange/facultyeconandbusadmin_ghent-university_informationsheet_2026-2027.pdf",
+          "title": "Faculty Information Sheet 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "gante-transporte-4",
+      "question": "transport",
+      "text": {
+        "es": "De 0 a 60 EUR al mes. De bici a abono."
+      },
+      "value": {
+        "min": 0,
+        "max": 60,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Transport (bus/tram subscription or bike) €0 – €60",
+          "lang": "en",
+          "url": "https://www.ugent.be/eb/en/exchange/facultyeconandbusadmin_ghent-university_informationsheet_2026-2027.pdf",
+          "title": "Faculty Information Sheet 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "gante-ocio-6",
+      "question": "other_costs",
+      "text": {
+        "es": "De 100 a 200 EUR al mes. Ocio, móvil y ropa juntos."
+      },
+      "value": {
+        "min": 100,
+        "max": 200,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Ocio, Móvil e internet, Otros gastos"
+      },
+      "notes": {
+        "es": "Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Personal expenses (leisure, phone, clothing) €100 – €200",
+          "lang": "en",
+          "url": "https://www.ugent.be/eb/en/exchange/facultyeconandbusadmin_ghent-university_informationsheet_2026-2027.pdf",
+          "title": "Faculty Information Sheet 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "gante-total-mes-7",
+      "question": "living_total",
+      "text": {
+        "es": "De 1.200 a 1.800 EUR al mes. Gante."
+      },
+      "value": {
+        "min": 1200,
+        "max": 1800,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "La cita no dice qué incluye. Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Total (approx.): €1,200 – €1,800 per month",
+          "lang": "en",
+          "url": "https://www.ugent.be/eb/en/exchange/facultyeconandbusadmin_ghent-university_informationsheet_2026-2027.pdf",
+          "title": "Faculty Information Sheet 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "residence_rent",
+      "asked": {
+        "es": "residencia"
+      },
+      "lookedAt": {
+        "es": "La fuente junta residencia y habitación compartida en un solo rango."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Móvil e internet"
+      },
+      "lookedAt": {
+        "es": "Va dentro de gastos personales."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Alquiler privado"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    }
+  ]
+}

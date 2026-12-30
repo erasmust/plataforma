@@ -1,0 +1,432 @@
+{
+  "scope": "country:IT",
+  "facts": [
+    {
+      "id": "it-tramites-menos-tres-meses",
+      "question": "registration",
+      "text": {
+        "es": "Nada: basta con tu DNI o pasaporte en vigor."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "¿Qué tengo que hacer si me quedo menos de tres meses?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "per un periodo non superiore a tre mesi senza alcuna condizione o formalità, salvo il possesso di un documento d'identità valido per l'espatrio",
+          "lang": "it",
+          "url": "https://www.poliziadistato.it/articolo/17985b2d0db2288ab785808552",
+          "title": "Cittadini dell'Unione Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-tramites-anagrafe",
+      "question": "registration",
+      "text": {
+        "es": "Tienes que pedir la inscripción en el registro municipal («anagrafe») del lugar donde vivas."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "Más de tres meses"
+      },
+      "notes": {
+        "es": "La UniBo lo cuenta como posibilidad («puoi iscriverti»), no como obligación. Ver universidad-unibo-tramites-anagrafe. No es el permiso de residencia de los no comunitarios."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "I cittadini dell'Unione che intendono soggiornare in Italia per un periodo superiore a tre mesi devono chiedere l'iscrizione anagrafica al comune di residenza.",
+          "lang": "it",
+          "url": "https://www.poliziadistato.it/articolo/17985b2d0db2288ab785808552",
+          "title": "Cittadini dell'Unione Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-tramites-anagrafe-documentos",
+      "question": "registration",
+      "text": {
+        "es": "Dinero suficiente (vale tu declaración), un seguro sanitario y el justificante de matrícula."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "¿Qué me piden para registrarme como estudiante?"
+      },
+      "notes": {
+        "es": "La cuantía de 2026 y si vale la tarjeta europea quedan sin comprobar a escala nacional."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "la disponibilità di risorse economiche sufficienti al soggiorno […] anche tramite un'autocertificazione; la titolarità di una polizza di assicurazione sanitaria che copra le spese sanitarie; limitatamente al soggiorno per motivi di studio, anche la documentazione attestante l'iscrizione presso un istituto pubblico o privato riconosciuto",
+          "lang": "it",
+          "url": "https://www.poliziadistato.it/articolo/17985b2d0db2288ab785808552",
+          "title": "Cittadini dell'Unione Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-tramites-anagrafe-resguardo",
+      "question": "registration",
+      "text": {
+        "es": "Un justificante de que has presentado la solicitud."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "¿Qué papel me dan al registrarme?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Il Comune rilascia all'interessato un'attestazione comprovante il deposito della richiesta di iscrizione anagrafica.",
+          "lang": "it",
+          "url": "https://www.poliziadistato.it/articolo/17985b2d0db2288ab785808552",
+          "title": "Cittadini dell'Unione Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-tramites-codice-fiscale-para-que",
+      "question": "tax_number",
+      "text": {
+        "es": "Es el número fiscal italiano. Lo necesitas, por ejemplo, para abrir una cuenta, firmar un alquiler o apuntarte a la sanidad italiana."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante en Italia"
+      },
+      "about": {
+        "es": "¿Para qué sirve el «codice fiscale»?"
+      },
+      "notes": {
+        "es": "Lo publica la Universidad de Bolonia, pero describe una regla nacional."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "is essential to carry out a wide range of activities in Italy, such as opening a bank account, entering into a rental contract, registering with the Italian National Health Service, and receiving payments or reimbursements from the University of Bologna.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/enrolment-fees-and-other-procedures/the-italian-tax-code",
+          "title": "The Italian tax code",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-tramites-codice-fiscale-donde",
+      "question": "tax_number",
+      "text": {
+        "es": "En persona y con cita en la oficina de la Agencia Tributaria italiana. No se puede por correo ni a distancia."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "¿Dónde lo pido si soy de la UE?"
+      },
+      "notes": {
+        "es": "Lo publica la UniBo. La web de la Agenzia delle Entrate rechaza la lectura automática (403), así que no se ha contrastado con ella."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "book an appointment […] attend the appointment in person […] You cannot apply for a tax code by email or through other remote procedures.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/enrolment-fees-and-other-procedures/the-italian-tax-code",
+          "title": "The Italian tax code",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-alojamiento-contrato-estudiantes",
+      "question": "rental_contract",
+      "text": {
+        "es": "Hay un tipo de contrato para universitarios de fuera: de seis meses a tres años."
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "universitario que vive fuera de su municipio"
+      },
+      "about": {
+        "es": "¿Cuánto dura un contrato de alquiler para estudiantes?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "contratti per studenti universitari di durata da sei mesi a tre anni, rinnovabili alla prima scadenza",
+          "lang": "it",
+          "url": "https://www.mit.gov.it/sites/default/files/media/normativa/2018-02/Decreto%20interministeriale%20n.%2015%20del%2016.01.2017.pdf",
+          "title": "Decreto interministeriale 16 gennaio 2017",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-alojamiento-fianza",
+      "question": "deposit",
+      "text": {
+        "es": "Tres mensualidades como máximo en el modelo oficial de contrato para estudiantes."
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "quien firma el contrato para universitarios"
+      },
+      "about": {
+        "es": "¿Cuánta fianza me pueden pedir?"
+      },
+      "notes": {
+        "es": "Nota al pie del modelo, en la cláusula de la fianza. Límite en meses, no en euros."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "(10) Massimo tre mensilità.",
+          "lang": "it",
+          "url": "https://www.mit.gov.it/sites/default/files/media/normativa/2018-02/Decreto%20interministeriale%20n.%2015%20del%2016.01.2017.pdf",
+          "title": "Decreto interministeriale 16 gennaio 2017, modelo de contrato para universitarios",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-alojamiento-registro-contrato",
+      "question": "rental_contract",
+      "text": {
+        "es": "Sí, lo exige la ley y te protege frente a quien te alquila."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante que alquila en Italia"
+      },
+      "about": {
+        "es": "¿Hay que registrar el contrato?"
+      },
+      "notes": {
+        "es": "Lo publica la UniBo sobre una obligación nacional. La página incluye contactos personales, que no se han copiado."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "it is a legal requirement and – above all – it protects you in your dealings with your landlord or landlady",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/housing-and-residences/how-to-register-your-tenancy-agreement",
+          "title": "How to register your tenancy agreement",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-salud-tarjeta-uso",
+      "question": "health_coverage",
+      "text": {
+        "es": "Ve al médico o a un centro público o concertado y enséñala. Solo pagas, si toca, el copago («ticket»), que no te devuelven."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "titular de la tarjeta europea"
+      },
+      "about": {
+        "es": "¿Cómo uso la tarjeta europea en Italia?"
+      },
+      "notes": {
+        "es": "Lo publica la UniBo. El Ministerio de Salud italiano rechaza la lectura automática."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "you can go directly to a doctor or a public or affiliated health facility and show your EHIC card. The assistance is direct and therefore nothing is due, except for the payment of a possible contribution (\"ticket\") which is at your expense and is non-refundable.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/health-and-assistance/health-and-medical-assistance-in-bologna-cesena-forli-ravenna-e-rimini/medical-assistance-for-international-students",
+          "title": "Medical assistance for international students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-salud-tarjeta-no-cubre",
+      "question": "health_coverage",
+      "text": {
+        "es": "Lo que ya se podía prever, como un dentista sin urgencia."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "titular de la tarjeta europea"
+      },
+      "about": {
+        "es": "¿Qué no cubre?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "With the EHIC Card you cannot access treatments \"scheduled abroad\", i.e. foreseeable (e.g. non-urgent dental treatments, spa treatments, etc.).",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/health-and-assistance/health-and-medical-assistance-in-bologna-cesena-forli-ravenna-e-rimini/medical-assistance-for-international-students",
+          "title": "Medical assistance for international students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-salud-ssn-voluntario",
+      "question": "health_coverage",
+      "text": {
+        "es": "Desde 700 € al año, y hace falta ser residente en Italia."
+      },
+      "value": {
+        "min": 700,
+        "max": null,
+        "currency": "EUR",
+        "per": "año natural"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante sin tarjeta europea ni otro derecho"
+      },
+      "about": {
+        "es": "¿Cuánto cuesta apuntarse a la sanidad italiana?"
+      },
+      "notes": {
+        "es": "Es un mínimo. Se paga por año natural, sin prorrateo."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "To register voluntarily in the SSN as a student you must be resident in Italy and pay an annual lump sum fee of minimum €700.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/health-and-assistance/health-and-medical-assistance-in-bologna-cesena-forli-ravenna-e-rimini/medical-assistance-for-international-students",
+          "title": "Medical assistance for international students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-universidad-creditos",
+      "question": "credits",
+      "text": {
+        "es": "Sí: 1 CFU son 1 ECTS."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Un crédito italiano vale lo mismo que un ECTS?"
+      },
+      "notes": {
+        "es": "Es la equivalencia de créditos, no el reconocimiento de tus asignaturas: eso lo decide tu universidad."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "One Italian credit (CFU, Credito Formativo Universitario) equals one ECTS credit.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-finding-your-way",
+          "title": "Exchange students @unibo: finding your way",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "registration",
+      "asked": {
+        "es": "¿Cuántos euros hay que acreditar en 2026 para registrarse?"
+      },
+      "lookedAt": {
+        "es": "Polizia di Stato: remite al importe anual del «assegno sociale» sin cifra"
+      }
+    },
+    {
+      "question": "registration",
+      "asked": {
+        "es": "¿Vale la tarjeta europea como seguro para la inscripción ordinaria en el «anagrafe»?"
+      },
+      "lookedAt": {
+        "es": "Polizia di Stato pide una póliza. El formulario de Bolonia la admite solo para el registro temporal. Una página municipal antigua, vista solo en un buscador, dice que no"
+      }
+    },
+    {
+      "question": "tax_number",
+      "asked": {
+        "es": "¿Cuánto cuesta y cuánto tarda el «codice fiscale»?"
+      },
+      "lookedAt": {
+        "es": "UniBo no lo dice. La Agenzia delle Entrate devuelve 403 a la lectura automática"
+      }
+    },
+    {
+      "question": "rental_contract",
+      "asked": {
+        "es": "¿Cuánto cuesta registrar el contrato y quién lo paga?"
+      },
+      "lookedAt": {
+        "es": "UniBo no lo dice. La Agenzia delle Entrate devuelve 403"
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "¿Sigue vigente el decreto de 2017 y el límite de tres mensualidades?"
+      },
+      "lookedAt": {
+        "es": "Decreto en mit.gov.it. La Gazzetta Ufficiale no devolvió texto de la ley 392/1978"
+      }
+    },
+    {
+      "question": "health_coverage",
+      "asked": {
+        "es": "¿Cuánto es el copago de urgencias?"
+      },
+      "lookedAt": {
+        "es": "Ministerio de Salud italiano: bloquea la lectura automática"
+      }
+    }
+  ]
+}

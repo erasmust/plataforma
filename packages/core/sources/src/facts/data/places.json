@@ -1,1 +1,374 @@
-{ "eu": { "name": { "es": "Unión Europea" } } }
+{
+  "eu": {
+    "name": {
+      "es": "Unión Europea"
+    }
+  },
+  "country:AT": {
+    "name": {
+      "es": "Austria"
+    },
+    "parent": "eu"
+  },
+  "country:BE": {
+    "name": {
+      "es": "Bélgica"
+    },
+    "parent": "eu"
+  },
+  "country:BG": {
+    "name": {
+      "es": "Bulgaria"
+    },
+    "parent": "eu"
+  },
+  "country:CH": {
+    "name": {
+      "es": "Suiza"
+    }
+  },
+  "country:CY": {
+    "name": {
+      "es": "Chipre"
+    },
+    "parent": "eu"
+  },
+  "country:CZ": {
+    "name": {
+      "es": "Chequia"
+    },
+    "parent": "eu"
+  },
+  "country:DE": {
+    "name": {
+      "es": "Alemania"
+    },
+    "parent": "eu"
+  },
+  "country:DK": {
+    "name": {
+      "es": "Dinamarca"
+    },
+    "parent": "eu"
+  },
+  "country:EE": {
+    "name": {
+      "es": "Estonia"
+    },
+    "parent": "eu"
+  },
+  "country:FI": {
+    "name": {
+      "es": "Finlandia"
+    },
+    "parent": "eu"
+  },
+  "country:FR": {
+    "name": {
+      "es": "Francia"
+    },
+    "parent": "eu"
+  },
+  "country:GB": {
+    "name": {
+      "es": "Reino Unido"
+    }
+  },
+  "country:GR": {
+    "name": {
+      "es": "Grecia"
+    },
+    "parent": "eu"
+  },
+  "country:HR": {
+    "name": {
+      "es": "Croacia"
+    },
+    "parent": "eu"
+  },
+  "country:HU": {
+    "name": {
+      "es": "Hungría"
+    },
+    "parent": "eu"
+  },
+  "country:IE": {
+    "name": {
+      "es": "Irlanda"
+    },
+    "parent": "eu"
+  },
+  "country:IS": {
+    "name": {
+      "es": "Islandia"
+    },
+    "parent": "eu"
+  },
+  "country:IT": {
+    "name": {
+      "es": "Italia"
+    },
+    "parent": "eu"
+  },
+  "country:LT": {
+    "name": {
+      "es": "Lituania"
+    },
+    "parent": "eu"
+  },
+  "country:LU": {
+    "name": {
+      "es": "Luxemburgo"
+    },
+    "parent": "eu"
+  },
+  "country:LV": {
+    "name": {
+      "es": "Letonia"
+    },
+    "parent": "eu"
+  },
+  "country:MK": {
+    "name": {
+      "es": "Macedonia del Norte"
+    }
+  },
+  "country:MT": {
+    "name": {
+      "es": "Malta"
+    },
+    "parent": "eu"
+  },
+  "country:NL": {
+    "name": {
+      "es": "Países Bajos"
+    },
+    "parent": "eu"
+  },
+  "country:NO": {
+    "name": {
+      "es": "Noruega"
+    },
+    "parent": "eu"
+  },
+  "country:PL": {
+    "name": {
+      "es": "Polonia"
+    },
+    "parent": "eu"
+  },
+  "country:PT": {
+    "name": {
+      "es": "Portugal"
+    },
+    "parent": "eu"
+  },
+  "country:RO": {
+    "name": {
+      "es": "Rumanía"
+    },
+    "parent": "eu"
+  },
+  "country:RS": {
+    "name": {
+      "es": "Serbia"
+    }
+  },
+  "country:SE": {
+    "name": {
+      "es": "Suecia"
+    },
+    "parent": "eu"
+  },
+  "country:SI": {
+    "name": {
+      "es": "Eslovenia"
+    },
+    "parent": "eu"
+  },
+  "country:SK": {
+    "name": {
+      "es": "Eslovaquia"
+    },
+    "parent": "eu"
+  },
+  "country:TR": {
+    "name": {
+      "es": "Turquía"
+    }
+  },
+  "region:emilia-romana": {
+    "name": {
+      "es": "Emilia-Romaña"
+    },
+    "parent": "country:IT"
+  },
+  "region:isla-de-francia": {
+    "name": {
+      "es": "Isla de Francia"
+    },
+    "parent": "country:FR"
+  },
+  "city:bergen": {
+    "name": {
+      "es": "Bergen"
+    },
+    "parent": "country:NO"
+  },
+  "city:bolonia": {
+    "name": {
+      "es": "Bolonia"
+    },
+    "parent": "region:emilia-romana"
+  },
+  "city:brno": {
+    "name": {
+      "es": "Brno"
+    },
+    "parent": "country:CZ"
+  },
+  "city:cracovia": {
+    "name": {
+      "es": "Cracovia"
+    },
+    "parent": "country:PL"
+  },
+  "city:eindhoven": {
+    "name": {
+      "es": "Eindhoven"
+    },
+    "parent": "country:NL"
+  },
+  "city:gante": {
+    "name": {
+      "es": "Gante"
+    },
+    "parent": "country:BE"
+  },
+  "city:lisboa": {
+    "name": {
+      "es": "Lisboa"
+    },
+    "parent": "country:PT"
+  },
+  "city:milan": {
+    "name": {
+      "es": "Milán"
+    },
+    "parent": "country:IT"
+  },
+  "city:munich": {
+    "name": {
+      "es": "Múnich"
+    },
+    "parent": "country:DE"
+  },
+  "city:paris": {
+    "name": {
+      "es": "París"
+    },
+    "parent": "region:isla-de-francia"
+  },
+  "city:roma": {
+    "name": {
+      "es": "Roma"
+    },
+    "parent": "country:IT"
+  },
+  "city:viena": {
+    "name": {
+      "es": "Viena"
+    },
+    "parent": "country:AT"
+  },
+  "university:agh.edu.pl": {
+    "name": {
+      "es": "Universidad AGH de Cracovia"
+    },
+    "parent": "city:cracovia"
+  },
+  "university:iscte-iul.pt": {
+    "name": {
+      "es": "Iscte, Instituto Universitario de Lisboa"
+    },
+    "parent": "city:lisboa"
+  },
+  "university:iulm.it": {
+    "name": {
+      "es": "Universidad IULM"
+    },
+    "parent": "city:milan"
+  },
+  "university:lmu.de": {
+    "name": {
+      "es": "Universidad Ludwig Maximilian de Múnich"
+    },
+    "parent": "city:munich"
+  },
+  "university:muni.cz": {
+    "name": {
+      "es": "Universidad Masaryk"
+    },
+    "parent": "city:brno"
+  },
+  "university:polimi.it": {
+    "name": {
+      "es": "Politécnico de Milán"
+    },
+    "parent": "city:milan"
+  },
+  "university:ugent.be": {
+    "name": {
+      "es": "Universidad de Gante"
+    },
+    "parent": "city:gante"
+  },
+  "university:uib.no": {
+    "name": {
+      "es": "Universidad de Bergen"
+    },
+    "parent": "city:bergen"
+  },
+  "university:unibo.it": {
+    "name": {
+      "es": "Universidad de Bolonia"
+    },
+    "parent": "city:bolonia"
+  },
+  "university:unibocconi.it": {
+    "name": {
+      "es": "Universidad Bocconi"
+    },
+    "parent": "city:milan"
+  },
+  "university:unl.pt": {
+    "name": {
+      "es": "Universidad Nova de Lisboa"
+    },
+    "parent": "city:lisboa"
+  },
+  "university:vut.cz": {
+    "name": {
+      "es": "Universidad Tecnológica de Brno"
+    },
+    "parent": "city:brno",
+    "sites": ["vutbr.cz"]
+  },
+  "origin:ES": {
+    "name": {
+      "es": "España"
+    }
+  },
+  "origin:uam.es": {
+    "name": {
+      "es": "Universidad Autónoma de Madrid"
+    },
+    "parent": "origin:ES"
+  },
+  "origin:urjc.es": {
+    "name": {
+      "es": "Universidad Rey Juan Carlos"
+    },
+    "parent": "origin:ES"
+  }
+}

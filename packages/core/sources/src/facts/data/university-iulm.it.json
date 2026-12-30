@@ -1,0 +1,81 @@
+{
+  "scope": "university:iulm.it",
+  "facts": [
+    {
+      "id": "milan-residencia-2",
+      "question": "residence_rent",
+      "text": {
+        "es": "577 EUR al mes. Residencia de la IULM, plaza en doble."
+      },
+      "value": {
+        "min": 577,
+        "max": 577,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Residencia de la IULM, plaza en doble"
+      },
+      "notes": {
+        "es": "Solo para estudiantes de la IULM. Repartido en 5 meses, supuesto nuestro. Según la fuente: Curso 2026/27, por confirmar. Cifra orientativa de la fuente."
+      },
+      "conversion": {
+        "min": 2884,
+        "max": 2884,
+        "per": "term",
+        "divisor": 5,
+        "assumption": {
+          "es": "Suponemos que el semestre son 5 meses. Solo para estudiantes de la IULM. Repartido en 5 meses, supuesto nuestro."
+        }
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "20-m2 double rooms with private bathrooms. […] The total rent for one semester is € 2,884 (amount to be confirmed before the opening of the application)",
+          "lang": "en",
+          "url": "https://www.iulm.it/wps/wcm/connect/iulm/207be393-1b9a-4dd9-b40c-b9c1dea8e6b2/Factsheet+a.y.+2026-27.pdf?MOD=AJPERES",
+          "title": "Factsheet a.y. 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-fianza-residencia-9",
+      "question": "deposit",
+      "text": {
+        "es": "500 EUR en un solo pago. Residencia de la IULM."
+      },
+      "value": {
+        "min": 500,
+        "max": 500,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Residencia"
+      },
+      "notes": {
+        "es": "Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "plus a € 500 cautionary deposit to secure the booking.",
+          "lang": "en",
+          "url": "https://www.iulm.it/wps/wcm/connect/iulm/207be393-1b9a-4dd9-b40c-b9c1dea8e6b2/Factsheet+a.y.+2026-27.pdf?MOD=AJPERES",
+          "title": "Factsheet a.y. 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

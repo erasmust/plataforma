@@ -1,0 +1,35 @@
+{
+  "scope": "university:lmu.de",
+  "facts": [
+    {
+      "id": "munich-tasa-llegada-10",
+      "question": "one_off_fees",
+      "text": {
+        "es": "97 EUR por semestre. Cuota de semestre de la LMU."
+      },
+      "value": {
+        "min": 97,
+        "max": 97,
+        "currency": "EUR",
+        "per": "term"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "LMU semester fee: 97 euros",
+          "lang": "en",
+          "url": "https://www.lmu.de/en/workspace-for-students/international-student-guide/living-costs/",
+          "title": "Living costs - LMU Munich",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

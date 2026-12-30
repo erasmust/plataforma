@@ -1,0 +1,214 @@
+{
+  "scope": "city:bergen",
+  "facts": [
+    {
+      "id": "bergen-residencia-3",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 3.600 a 6.000 NOK al mes. Habitación individual en las residencias Sammen."
+      },
+      "value": {
+        "min": 3600,
+        "max": 6000,
+        "currency": "NOK",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin curso indicado. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The normal price range for a single room in Sammen is NOK 3600–6000 per month.",
+          "lang": "en",
+          "url": "https://www.studybergen.com/guide-to-bergen/just-arrived/accommodation-in-bergen",
+          "title": "Student Accommodation in Bergen: A Complete Guide to Student Housing & Private Rentals - Study Bergen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bergen-habitacion-4",
+      "question": "room_rent",
+      "text": {
+        "es": "7.200 NOK al mes. Bergen."
+      },
+      "value": {
+        "min": 7200,
+        "max": 7200,
+        "currency": "NOK",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Dato secundario: la página dice que usa estadísticas de hybel.no. Según la fuente: Diciembre de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "a room in a shared apartment is around NOK 7200 per month (as of December 2026",
+          "lang": "en",
+          "url": "https://www.studybergen.com/guide-to-bergen/just-arrived/accommodation-in-bergen",
+          "title": "Student Accommodation in Bergen: A Complete Guide to Student Housing & Private Rentals - Study Bergen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bergen-transporte-6",
+      "question": "transport",
+      "text": {
+        "es": "302 NOK al mes. Bergen, una zona, 30 días, tarifa de estudiante."
+      },
+      "value": {
+        "min": 302,
+        "max": 302,
+        "currency": "NOK",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Descuento de estudiante del 40 %. Pide acreditar los estudios. Según la fuente: Desde el 01/11/2026."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The prices are valid from 1 November 2026. […] Student […] 30-day season ticket One zone: NOK 302",
+          "lang": "en",
+          "url": "https://www.skyss.no/en/tickets-and-prices/prices/bus-light-rail-and--some-boat-connections/",
+          "title": "Skyss buses, Light Rail and some boat connections",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bergen-transporte-7",
+      "question": "transport",
+      "text": {
+        "es": "252 NOK al mes. Todo Vestland, menores de 21 años."
+      },
+      "value": {
+        "min": 252,
+        "max": 252,
+        "currency": "NOK",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Todo Vestland, menores de 21 años"
+      },
+      "notes": {
+        "es": "Según la fuente: Sin curso indicado."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "If you are younger than 21, it is advantageous to purchase a 30-day youth ticket. With the youth ticket, you can travel as much as you want throughout Vestland for NOK 252 per month.",
+          "lang": "en",
+          "url": "https://www.skyss.no/en/tickets-and-prices/prices/students",
+          "title": "Student discount",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bergen-fianza-privado-8",
+      "question": "deposit",
+      "text": {
+        "es": "De 2 a 3 mensualidades en un solo pago. Alquiler privado."
+      },
+      "value": {
+        "min": 2,
+        "max": 3,
+        "currency": null,
+        "per": "rents"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Alquiler privado"
+      },
+      "notes": {
+        "es": "Según la fuente: Sin curso indicado. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "A standard deposit is usually 2-3 months rent.",
+          "lang": "en",
+          "url": "https://www.studybergen.com/guide-to-bergen/just-arrived/accommodation-in-bergen",
+          "title": "Student Accommodation in Bergen: A Complete Guide to Student Housing & Private Rentals - Study Bergen",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bergen-tasa-llegada-9",
+      "question": "one_off_fees",
+      "text": {
+        "es": "910 NOK por semestre. Cuota de Sammen, la entidad de servicios al estudiante de Bergen."
+      },
+      "value": {
+        "min": 910,
+        "max": 910,
+        "currency": "NOK",
+        "per": "term"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "La publica otra universidad de Bergen, pero la cobra la misma entidad. Según la fuente: Sin curso indicado. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The amount is currently approximately 910 NOK per semester.",
+          "lang": "en",
+          "url": "https://nhh.no/en/study-programmes/application-and-admission/financial-matters/",
+          "title": "Tuition & Financial Matters | NHH",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "food",
+      "asked": {
+        "es": "comida"
+      },
+      "lookedAt": {
+        "es": "Ninguna fuente permitida da comida solo para Bergen. Se usa el dato de toda Noruega o el de Oslo, dicho así."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Móvil e internet"
+      },
+      "lookedAt": {
+        "es": "Solo hay un dato de la Universidad de Oslo, con internet incluido."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Ocio"
+      },
+      "lookedAt": {
+        "es": "Solo hay un dato de la Universidad de Oslo."
+      }
+    }
+  ]
+}

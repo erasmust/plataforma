@@ -1,0 +1,124 @@
+{
+  "scope": "city:brno",
+  "facts": [
+    {
+      "id": "brno-habitacion-3",
+      "question": "room_rent",
+      "text": {
+        "es": "De 300 a 600 EUR al mes. Habitación en piso compartido."
+      },
+      "value": {
+        "min": 300,
+        "max": 600,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Private apartment with roommates: 300-600 EUR/bedroom/month",
+          "lang": "en",
+          "url": "https://exchange.muni.cz/student-from-abroad/international-student-guide/cost-of-living.html",
+          "title": "Cost of Living",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "brno-transporte-5",
+      "question": "transport",
+      "text": {
+        "es": "11 EUR al mes. Abono de estudiante, menores de 26 años."
+      },
+      "value": {
+        "min": 11,
+        "max": 11,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "for students < 26 y/o: 11 EUR/month or 27 EUR/3 months",
+          "lang": "en",
+          "url": "https://exchange.muni.cz/student-from-abroad/international-student-guide/cost-of-living.html",
+          "title": "Cost of Living",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "brno-transporte-6",
+      "question": "transport",
+      "text": {
+        "es": "22 EUR al mes. Abono de estudiante, mayores de 26 años."
+      },
+      "value": {
+        "min": 22,
+        "max": 22,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Abono de estudiante, mayores de 26 años"
+      },
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "for students > 26 y/o: 22 EUR/month or 54 EUR/3 months",
+          "lang": "en",
+          "url": "https://exchange.muni.cz/student-from-abroad/international-student-guide/cost-of-living.html",
+          "title": "Cost of Living",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Ocio"
+      },
+      "lookedAt": {
+        "es": "Solo hay precios sueltos, para toda Chequia."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Alquiler privado"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha encontrado cita local de que un estudiante de la UE deba pagar uno."
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "scope": "university:muni.cz",
+  "facts": [
+    {
+      "id": "brno-residencia-2",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 130 a 280 EUR al mes. Residencia de la Masaryk, compartida."
+      },
+      "value": {
+        "min": 130,
+        "max": 280,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "University residence with roommates: approximately 130-280 EUR/bed/month",
+          "lang": "en",
+          "url": "https://exchange.muni.cz/student-from-abroad/international-student-guide/cost-of-living.html",
+          "title": "Cost of Living",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "brno-fianza-residencia-8",
+      "question": "deposit",
+      "text": {
+        "es": "2.000 CZK en un solo pago. Residencia de la Masaryk, más 30 días de alquiler."
+      },
+      "value": {
+        "min": 2000,
+        "max": 2000,
+        "currency": "CZK",
+        "per": "once"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Residencia"
+      },
+      "notes": {
+        "es": "Según la fuente: Sin fecha."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "are obliged to pay a reservation deposit of 2000 CZK + 30-times the daily rate of the dormitory fee.",
+          "lang": "en",
+          "url": "https://exchange.muni.cz/student-from-abroad/international-student-guide/housing-at-mu.html",
+          "title": "Housing at MU",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

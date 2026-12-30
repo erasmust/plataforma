@@ -1,0 +1,2037 @@
+{
+  "scope": "origin:uam.es",
+  "facts": [
+    {
+      "id": "uam-mensual-g1",
+      "question": "grant_amount",
+      "text": {
+        "es": "En 2026/27 la UAM paga 350 € al mes en Alemania, Austria, Bélgica, Dinamarca, Finlandia, Francia, Irlanda, Islandia, Italia, Liechtenstein, Luxemburgo, Noruega, Países Bajos, Reino Unido y Suecia."
+      },
+      "value": {
+        "min": 350,
+        "max": 350,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "indicative",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto paga Erasmus+ al mes en el grupo 1?"
+      },
+      "countries": [
+        "DE",
+        "AT",
+        "BE",
+        "DK",
+        "FI",
+        "FR",
+        "IE",
+        "IS",
+        "IT",
+        "LI",
+        "LU",
+        "NO",
+        "NL",
+        "GB",
+        "SE"
+      ],
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "la tabla de ayudas mensuales recibidas en el curso 2026-27 […] Ayuda Económica Mensual Ayuda Económica Mensual Estudiantes Menos oportunidades* Grupo 1 Alemania, Austria, Bélgica, Dinamarca, Finlandia, Francia, Irlanda, Islandia, Italia, Liechtenstein, Luxemburgo, Noruega, Países Bajos, Reino Unido y Suecia 350 €/mes 600 €/mes",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ],
+      "notes": {
+        "es": "Página 4 del PDF."
+      }
+    },
+    {
+      "id": "uam-mensual-g1-menos-oportunidades",
+      "question": "grant_amount",
+      "text": {
+        "es": "Con menos oportunidades son 600 € al mes en vez de 350 €."
+      },
+      "value": {
+        "min": 600,
+        "max": 600,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "indicative",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Y con menos oportunidades, en el grupo 1?"
+      },
+      "countries": [
+        "DE",
+        "AT",
+        "BE",
+        "DK",
+        "FI",
+        "FR",
+        "IE",
+        "IS",
+        "IT",
+        "LI",
+        "LU",
+        "NO",
+        "NL",
+        "GB",
+        "SE"
+      ],
+      "notes": {
+        "es": "Página 4 del PDF. La cifra ya incluye la ayuda adicional; no se suma otra vez."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "la tabla de ayudas mensuales recibidas en el curso 2026-27 […] Ayuda Económica Mensual Ayuda Económica Mensual Estudiantes Menos oportunidades* Grupo 1 Alemania, Austria, Bélgica, Dinamarca, Finlandia, Francia, Irlanda, Islandia, Italia, Liechtenstein, Luxemburgo, Noruega, Países Bajos, Reino Unido y Suecia 350 €/mes 600 €/mes",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-mensual-g2",
+      "question": "grant_amount",
+      "text": {
+        "es": "En 2026/27 la UAM paga 300 € al mes en Chequia, Chipre, Eslovaquia, Eslovenia, Estonia, Grecia, Letonia, Malta y Portugal."
+      },
+      "value": {
+        "min": 300,
+        "max": 300,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "indicative",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto paga Erasmus+ al mes en el grupo 2?"
+      },
+      "countries": ["CZ", "CY", "SK", "SI", "EE", "GR", "LV", "MT", "PT"],
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "la tabla de ayudas mensuales recibidas en el curso 2026-27 […] Ayuda Económica Mensual Ayuda Económica Mensual Estudiantes Menos oportunidades* […] Grupo 2 Chequia, Chipre, Eslovaquia, Eslovenia, Estonia, Grecia, Letonia, Malta y Portugal 300€/mes 550 €/mes",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ],
+      "notes": {
+        "es": "Página 4 del PDF."
+      }
+    },
+    {
+      "id": "uam-mensual-g2-menos-oportunidades",
+      "question": "grant_amount",
+      "text": {
+        "es": "Con menos oportunidades son 550 € al mes en vez de 300 €."
+      },
+      "value": {
+        "min": 550,
+        "max": 550,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "indicative",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Y con menos oportunidades, en el grupo 2?"
+      },
+      "countries": ["CZ", "CY", "SK", "SI", "EE", "GR", "LV", "MT", "PT"],
+      "notes": {
+        "es": "Página 4 del PDF. La cifra ya incluye la ayuda adicional; no se suma otra vez."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "la tabla de ayudas mensuales recibidas en el curso 2026-27 […] Ayuda Económica Mensual Ayuda Económica Mensual Estudiantes Menos oportunidades* […] Grupo 2 Chequia, Chipre, Eslovaquia, Eslovenia, Estonia, Grecia, Letonia, Malta y Portugal 300€/mes 550 €/mes",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-mensual-g3",
+      "question": "grant_amount",
+      "text": {
+        "es": "En 2026/27 la UAM paga 250 € al mes en Bulgaria, Croacia, Hungría, Lituania, Macedonia del Norte, Polonia, Rumanía, Serbia y Turquía."
+      },
+      "value": {
+        "min": 250,
+        "max": 250,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "indicative",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto paga Erasmus+ al mes en el grupo 3?"
+      },
+      "countries": ["BG", "HR", "HU", "LT", "MK", "PL", "RO", "RS", "TR"],
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "la tabla de ayudas mensuales recibidas en el curso 2026-27 […] Ayuda Económica Mensual Ayuda Económica Mensual Estudiantes Menos oportunidades* […] Grupo 3 Bulgaria, Croacia, Hungría, Lituania, Macedonia del Norte, Polonia, Rumanía, Serbia y Turquía 250 €/mes 500€/mes",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ],
+      "notes": {
+        "es": "Página 4 del PDF."
+      }
+    },
+    {
+      "id": "uam-mensual-g3-menos-oportunidades",
+      "question": "grant_amount",
+      "text": {
+        "es": "Con menos oportunidades son 500 € al mes en vez de 250 €."
+      },
+      "value": {
+        "min": 500,
+        "max": 500,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "indicative",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Y con menos oportunidades, en el grupo 3?"
+      },
+      "countries": ["BG", "HR", "HU", "LT", "MK", "PL", "RO", "RS", "TR"],
+      "notes": {
+        "es": "Página 4 del PDF. La cifra ya incluye la ayuda adicional; no se suma otra vez."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "la tabla de ayudas mensuales recibidas en el curso 2026-27 […] Ayuda Económica Mensual Ayuda Económica Mensual Estudiantes Menos oportunidades* […] Grupo 3 Bulgaria, Croacia, Hungría, Lituania, Macedonia del Norte, Polonia, Rumanía, Serbia y Turquía 250 €/mes 500€/mes",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-orientativo-2728",
+      "question": "grant_amount",
+      "text": {
+        "es": "Todavía no: depende del convenio que la UAM firme con el SEPIE en 2027."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Se sabe ya cuánto se cobrará en 2027/28?"
+      },
+      "notes": {
+        "es": "Página 4 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "La cuantía de las ayudas económicas y sus condiciones están supeditadas al Convenio de Subvención que la UAM firme con el Servicio Español para la Internacionalización de la Educación (SEPIE) en 2027.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-todos-cobran",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Las bases de 2027/28 dicen que todos los estudiantes con plaza recibirán financiación."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cobran todos los que consiguen plaza?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Todos los estudiantes con plaza adjudicada recibirán financiación y en la resolución de ayudas económicas se establecerá el número de meses que se financiará a cada estudiante, en función del presupuesto disponible.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-meses",
+      "question": "grant_duration",
+      "text": {
+        "es": "Como máximo tres meses en un semestre y siete en un curso completo, aunque la estancia dure más."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuántos meses se pagan?"
+      },
+      "notes": {
+        "es": "Página 4 del PDF. El máximo «dependerá de los fondos disponibles»."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "con un máximo de financiación de 7 meses (estancia anual), 3 meses (estancia semestral o trimestral)",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-meses-reino-unido",
+      "question": "grant_duration",
+      "text": {
+        "es": "En Reino Unido se pagan tres meses, dure lo que dure la estancia."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con destino en Reino Unido"
+      },
+      "about": {
+        "es": "¿Y en Reino Unido?"
+      },
+      "countries": ["GB"],
+      "notes": {
+        "es": "Página 19 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En el caso de las movilidades a universidades del Reino Unido, la ayuda que se recibirá será la correspondiente a tres meses, independientemente de la duración de la estancia.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-minimo-estancia",
+      "question": "grant_duration",
+      "text": {
+        "es": "Hay que estar físicamente en el destino al menos dos meses (60 días)."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuál es la estancia mínima?"
+      },
+      "notes": {
+        "es": "Página 2 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Será obligatorio el desplazamiento físico al país de la institución de destino con una duración mínima de 2 meses (60 días).",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-a",
+      "question": "grant_amount",
+      "text": {
+        "es": "Si la UAM y el destino están entre 10 y 99 km: 28 € en viaje estándar y 56 € en viaje ecológico."
+      },
+      "value": {
+        "min": 28,
+        "max": 56,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 10 y 99 km?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En caso de viaje ecológico* En caso de viaje estándar […] Entre 10 y 99 km 56€ por participante 28€ por participante",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-b",
+      "question": "grant_amount",
+      "text": {
+        "es": "Si la UAM y el destino están entre 100 y 499 km: 211 € en viaje estándar y 285 € en viaje ecológico."
+      },
+      "value": {
+        "min": 211,
+        "max": 285,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 100 y 499 km?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En caso de viaje ecológico* En caso de viaje estándar […] Entre 100 y 499 km 285€ por participante 211€ por participante",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-c",
+      "question": "grant_amount",
+      "text": {
+        "es": "Si la UAM y el destino están entre 500 y 1.999 km: 309 € en viaje estándar y 417 € en viaje ecológico."
+      },
+      "value": {
+        "min": 309,
+        "max": 417,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 500 y 1.999 km?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En caso de viaje ecológico* En caso de viaje estándar […] Entre 500 y 1 999 km 417€ por participante 309€ por participante",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-d",
+      "question": "grant_amount",
+      "text": {
+        "es": "Si la UAM y el destino están entre 2.000 y 2.999 km: 395 € en viaje estándar y 535 € en viaje ecológico."
+      },
+      "value": {
+        "min": 395,
+        "max": 535,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 2.000 y 2.999 km?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En caso de viaje ecológico* En caso de viaje estándar […] Entre 2 000 y 2 999 km 535€ por participante 395€ por participante",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-e",
+      "question": "grant_amount",
+      "text": {
+        "es": "Si la UAM y el destino están entre 3.000 y 3.999 km: 580 € en viaje estándar y 785 € en viaje ecológico."
+      },
+      "value": {
+        "min": 580,
+        "max": 785,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 3.000 y 3.999 km?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En caso de viaje ecológico* En caso de viaje estándar […] Entre 3 000 y 3 999 km 785€ por participante 580€ por participante",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-f",
+      "question": "grant_amount",
+      "text": {
+        "es": "Si la UAM y el destino están entre 4.000 y 7.999 km: 1188 €, en viaje estándar o ecológico."
+      },
+      "value": {
+        "min": 1188,
+        "max": 1188,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 4.000 y 7.999 km?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En caso de viaje ecológico* En caso de viaje estándar […] Entre 4 000 y 7 999 km 1188€ por participante 1188€ por participante",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-g",
+      "question": "grant_amount",
+      "text": {
+        "es": "Si la UAM y el destino están a 8.000 km o más: 1735 €, en viaje estándar o ecológico."
+      },
+      "value": {
+        "min": 1735,
+        "max": 1735,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje a 8.000 km o más?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En caso de viaje ecológico* En caso de viaje estándar […] 8 000 km o más 1735€ por participante 1735€ por participante",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-distancia",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Se cuenta desde Madrid hasta la ciudad de la universidad de destino."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cómo se mide la distancia?"
+      },
+      "notes": {
+        "es": "Página 19 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "teniendo en cuenta Madrid como ciudad de origen y la ciudad de la institución de acogida como ciudad de destino.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-ecologico",
+      "question": "grant_requirements",
+      "text": {
+        "es": "El hecho en un medio sostenible, como autobús, tren o coche compartido, en más de la mitad del trayecto, a la ida y a la vuelta."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Qué cuenta como viaje ecológico?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Para que el viaje sea considerado ecológico debe haberse hecho con un medio sostenible (por ejemplo, autobús, tren o automóvil compartido) en más del 50% del tramo, tanto a la ida como a la vuelta, desde Madrid hasta la ciudad de destino.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-viaje-ecologico-pago",
+      "question": "grant_payment",
+      "text": {
+        "es": "Si junto al certificado de estancia presentas prueba del viaje ecológico, la UAM ajusta la ayuda de viaje a la cantidad que corresponde."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cómo se cobra la parte ecológica?"
+      },
+      "notes": {
+        "es": "Página 19 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Si junto al certificado de estancia, algún/a estudiante presenta prueba de haber realizado viaje ecológico, se ajustará su ayuda de viaje a la cantidad correspondiente.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-mo-beca-general",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Quien tuvo la beca general del Estado el curso anterior a la movilidad."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Estudiantes que sean beneficiarios de una de las siguientes becas/ayudas en el curso inmediatamente anterior a la movilidad: 1.1. Beca de estudios de carácter general de la Administración General del Estado",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ],
+      "notes": {
+        "es": "Página 4 del PDF."
+      }
+    },
+    {
+      "id": "uam-mo-discapacidad",
+      "question": "grant_requirements",
+      "text": {
+        "es": "También una discapacidad reconocida del 33 % o más."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Tener reconocida y calificada legalmente una discapacidad en grado igual o superior al 33%.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ],
+      "notes": {
+        "es": "Página 4 del PDF."
+      }
+    },
+    {
+      "id": "uam-mo-familia-numerosa",
+      "question": "grant_requirements",
+      "text": {
+        "es": "También la familia numerosa, general o especial."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Ser beneficiario de la condición de familia numerosa especial y familia numerosa general.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ],
+      "notes": {
+        "es": "Página 5 del PDF."
+      }
+    },
+    {
+      "id": "uam-mo-monoparental",
+      "question": "grant_requirements",
+      "text": {
+        "es": "También la familia monoparental, con documento que lo acredite."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Pertenecer a familia monoparental […] acreditada documentalmente mediante uno de los siguientes documentos",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ],
+      "notes": {
+        "es": "Página 5 del PDF."
+      }
+    },
+    {
+      "id": "uam-mo-imv",
+      "question": "grant_requirements",
+      "text": {
+        "es": "También el ingreso mínimo vital."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Ser beneficiario de la prestación del ingreso mínimo vital.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ],
+      "notes": {
+        "es": "Página 5 del PDF."
+      }
+    },
+    {
+      "id": "uam-mo-refugio",
+      "question": "grant_requirements",
+      "text": {
+        "es": "También las personas refugiadas, con protección subsidiaria o que la hayan solicitado en España."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Tener la condición de refugiado o con derecho a protección subsidiaria, o haber presentado solicitud de protección internacional en España.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ],
+      "notes": {
+        "es": "Página 5 del PDF."
+      }
+    },
+    {
+      "id": "uam-mo-victimas",
+      "question": "grant_requirements",
+      "text": {
+        "es": "También las víctimas de terrorismo o de violencia de género."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Tener la consideración administrativa de víctimas de terrorismo o de violencia de género.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ],
+      "notes": {
+        "es": "Página 5 del PDF."
+      }
+    },
+    {
+      "id": "uam-mo-orfandad",
+      "question": "grant_requirements",
+      "text": {
+        "es": "También la orfandad, acreditada."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Tener la consideración administrativa de huérfano. Tal situación se acreditará documentalmente mediante uno de los siguientes documentos",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ],
+      "notes": {
+        "es": "Página 5 del PDF."
+      }
+    },
+    {
+      "id": "uam-mo-no-acumula",
+      "question": "grant_requirements",
+      "text": {
+        "es": "No: aunque cumplas varias, solo cuenta una."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Se suman dos situaciones?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En el caso de presentar más de un perfil con menos oportunidades solo se podrá obtener financiación por uno de ellos.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-mo-fecha",
+      "question": "grant_requirements",
+      "text": {
+        "es": "La UAM lo mira en tu matrícula de 2026/27, a fecha 20 de abril de 2027."
+      },
+      "date": {
+        "from": "2027-04-20",
+        "to": "2027-04-20"
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Cuándo se comprueba?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF. La beca del País Vasco, la familia monoparental y la orfandad las acredita el estudiante."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Esta comprobación se realizará con la información disponible en Sigma relativa a la matrícula 2026/27 y a fecha 20 de abril de 2027.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-pago-1",
+      "question": "grant_payment",
+      "text": {
+        "es": "La ayuda de viaje entera y el 70 % de la mensual, cuando la UAM recibe tu certificado de llegada firmado."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuánto llega en el primer pago?"
+      },
+      "notes": {
+        "es": "Página 19 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En un primer plazo recibirán el total de la ayuda de viaje y la cantidad correspondiente al 70% del total de la ayuda mensual. Para recibir este plazo deberán haber enviado a la UAM su certificado con la fecha de inicio de su movilidad firmado por la universidad de destino.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-pago-1-s1",
+      "question": "grant_payment",
+      "text": {
+        "es": "Con el certificado enviado hasta el 15 de octubre, hacia el 1 de noviembre. Es una fecha aproximada."
+      },
+      "date": {
+        "from": "2026-11-01"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estancias de primer semestre y curso completo"
+      },
+      "about": {
+        "es": "¿Cuándo llega si voy el primer semestre?"
+      },
+      "notes": {
+        "es": "Página 20 del PDF. Otra página de la misma guía habla del pago «que se tramita en noviembre/diciembre»."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Certificados recibidos hasta el 15 de octubre 2026: pago el 1 de noviembre aprox.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-pago-1-s2",
+      "question": "grant_payment",
+      "text": {
+        "es": "Con el certificado enviado hasta el 15 de marzo, hacia el 1 de abril. Es una fecha aproximada."
+      },
+      "date": {
+        "from": "2027-04-01"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estancias de segundo semestre"
+      },
+      "about": {
+        "es": "¿Y si voy el segundo semestre?"
+      },
+      "notes": {
+        "es": "Página 20 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Certificados recibidos hasta 15 de marzo 2027: pago el 1 de abril aprox.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-pago-2-s1",
+      "question": "grant_payment",
+      "text": {
+        "es": "Con el certificado final enviado hasta el 1 de abril, hacia el 15 de abril."
+      },
+      "date": {
+        "from": "2027-04-15"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estancias de primer semestre"
+      },
+      "about": {
+        "es": "¿Cuándo llega el 30 % restante del primer semestre?"
+      },
+      "notes": {
+        "es": "Página 20 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Envío del certificado hasta el 1 de abril 2027: pago el 15 de abril aprox.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-pago-2-s2",
+      "question": "grant_payment",
+      "text": {
+        "es": "Con el certificado final enviado hasta el 15 de julio, hacia el 15 de octubre."
+      },
+      "date": {
+        "from": "2027-10-15"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estancias de segundo semestre y curso completo"
+      },
+      "about": {
+        "es": "¿Y el del segundo semestre o curso completo?"
+      },
+      "notes": {
+        "es": "Página 20 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Envío del certificado hasta el 15 de julio 2027: pago el 15 de octubre aprox.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-pago-aprox",
+      "question": "grant_payment",
+      "text": {
+        "es": "No. La UAM avisa de que son aproximadas."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Son fechas seguras?"
+      },
+      "notes": {
+        "es": "Página 20 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Las fechas son aproximadas. Hay que tener en cuenta que en el pago de las ayudas intervienen varios servicios de la UAM.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-pago-tarde",
+      "question": "grant_payment",
+      "text": {
+        "es": "No pierdes la ayuda Erasmus+, pero la cobras entera al final de la estancia."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Qué pasa si envío tarde el certificado de llegada?"
+      },
+      "notes": {
+        "es": "Página 19 del PDF. Con la ayuda de la Comunidad de Madrid sí se pierde: ver uam-cm-pierde."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Los estudiantes que no lo suban a Sigma en el plazo indicado deberán esperar al final de su estancia para recibir la totalidad de la ayuda económica que les corresponda.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-pago-requisitos",
+      "question": "grant_payment",
+      "text": {
+        "es": "Dar una cuenta bancaria española y firmar el convenio de subvención en plazo. Si no, se entiende que renuncias a la plaza."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Qué hay que hacer antes de cobrar?"
+      },
+      "notes": {
+        "es": "Página 13 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Informar una cuenta bancaria española y firmar el Convenio de Subvención en el plazo y forma que establezca el SERIM. El incumplimiento de alguna de estas dos obligaciones implicará la renuncia a la plaza",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-sant",
+      "question": "grant_amount",
+      "text": {
+        "es": "La UAM anuncia 281 becas de 1.000 € para 2027/28, solo para estudiantes con menos oportunidades. Cuenta la nota media."
+      },
+      "value": {
+        "min": 1000,
+        "max": 1000,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Hay beca Santander Erasmus?"
+      },
+      "notes": {
+        "es": "Páginas 5 y 6 del PDF. No es automática: hay que inscribirse y tener cuenta en el banco. En la fuente pone «valorá»."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "la UAM concederá 281 becas complementarias de 1.000€ a los estudiantes […] Será requisito para la asignación de estas becas ser estudiante con menos oportunidades […] se ordenarán según su nota media",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-sant-inscripcion",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Inscribirte en la web del Santander antes de la fecha que avise la UAM. Sin eso no puedes optar."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Qué hay que hacer para optar a la Santander?"
+      },
+      "notes": {
+        "es": "Página 6 del PDF. La fecha límite de 2027/28 no está publicada."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "inscribirse a través de la página web del Santander habilitada a dichos efectos […] en la fecha límite que se informe oportunamente. Los estudiantes que no hayan realizado este trámite en dicho plazo no serán elegibles.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-sant-pago",
+      "question": "grant_payment",
+      "text": {
+        "es": "En un pago único: hacia noviembre (primer semestre o curso completo) o abril (segundo semestre)."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca Santander Erasmus"
+      },
+      "about": {
+        "es": "¿Cuándo se cobra la Santander?"
+      },
+      "notes": {
+        "es": "Página 21 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "aproximadamente en noviembre para los estudiantes de primer semestre o curso completo, y en abril para los del segundo semestre.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-cm-g1",
+      "question": "grant_amount",
+      "text": {
+        "es": "En 2026/27, 198 € en un pago único."
+      },
+      "value": {
+        "min": 198,
+        "max": 198,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza de tres meses o más"
+      },
+      "about": {
+        "es": "¿Cuánto añade la Comunidad de Madrid en el grupo 1?"
+      },
+      "countries": [
+        "DE",
+        "AT",
+        "BE",
+        "DK",
+        "FI",
+        "FR",
+        "IE",
+        "IS",
+        "IT",
+        "LI",
+        "LU",
+        "NO",
+        "NL",
+        "GB",
+        "SE"
+      ],
+      "notes": {
+        "es": "Página 1 del PDF. No es una cantidad al mes."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Ayuda Económica (pago único) […] Grupo 1 198€",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-cm-g2",
+      "question": "grant_amount",
+      "text": {
+        "es": "En 2026/27, 173 € en un pago único."
+      },
+      "value": {
+        "min": 173,
+        "max": 173,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza de tres meses o más"
+      },
+      "about": {
+        "es": "¿Cuánto añade la Comunidad de Madrid en el grupo 2?"
+      },
+      "countries": ["CZ", "CY", "SK", "SI", "EE", "GR", "LV", "MT", "PT"],
+      "notes": {
+        "es": "Página 1 del PDF. No es una cantidad al mes."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Ayuda Económica (pago único) […] Grupo 2 173€",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-cm-g3",
+      "question": "grant_amount",
+      "text": {
+        "es": "En 2026/27, 149 € en un pago único."
+      },
+      "value": {
+        "min": 149,
+        "max": 149,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza de tres meses o más"
+      },
+      "about": {
+        "es": "¿Cuánto añade la Comunidad de Madrid en el grupo 3?"
+      },
+      "countries": ["BG", "HR", "HU", "LT", "MK", "PL", "RO", "RS", "TR"],
+      "notes": {
+        "es": "Página 1 del PDF. No es una cantidad al mes."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Ayuda Económica (pago único) […] Grupo 3 149€",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-cm-requisito",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Quien tenga plaza Erasmus+ de tres meses o más."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de Grado, Máster o Doctorado de la UAM (excepto CSEU La Salle)"
+      },
+      "about": {
+        "es": "¿Quién la recibe?"
+      },
+      "notes": {
+        "es": "Página 1 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Ser adjudicatario de una plaza de movilidad, con una duración igual o superior a tres meses",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-cm-solicitud",
+      "question": "grant_payment",
+      "text": {
+        "es": "No hay que presentar solicitud en la UAM."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Hay que pedirla?"
+      },
+      "notes": {
+        "es": "Página 2 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "No será necesaria la presentación de solicitudes en la UAM.",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-cm-pago",
+      "question": "grant_payment",
+      "text": {
+        "es": "Al comienzo de la estancia, cuando la UAM tenga los fondos y hayas acreditado tu llegada."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cuándo se cobra?"
+      },
+      "notes": {
+        "es": "Página 2 del PDF. La convocatoria no da una fecha."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Las ayudas financieras se abonarán al comienzo de la estancia en la universidad u organización de destino en un pago único, una vez que la UAM haya recibido el ingreso de los fondos destinados a dichas ayudas y el alumno haya acreditado su incorporación",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-cm-pierde",
+      "question": "grant_return",
+      "text": {
+        "es": "Pierdes la ayuda de la Comunidad. En 2026/27 los límites son el 15/10/2026 y el 15/03/2027."
+      },
+      "date": {
+        "to": "2027-03-15"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Qué pasa si envío tarde el certificado?"
+      },
+      "notes": {
+        "es": "Página 3 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "(en el caso de Erasmus Estudios será el 15/10/2026 para estudiantes anuales y de primer semestre y hasta el 15/03/2027 para estudiantes de segundo semestre). Transcurrido el plazo establecido sin que el estudiante haya aportado el certificado requerido, se entenderá que renuncia a la ayuda económica asociada a la plaza",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-cm-compatible",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Sí, con ayudas nacionales, autonómicas o locales. Tienes que comprobar que la otra ayuda también lo permite."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Es compatible la ayuda de la Comunidad?"
+      },
+      "notes": {
+        "es": "Página 2 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Estas ayudas financieras serán compatibles con otras ayudas y préstamos nacionales, autonómicos o locales. Será responsabilidad del beneficiario confirmar que aquellas ayudas de esta naturaleza recibidas son a su vez compatibles con las ofrecidas en la presente convocatoria.",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-compatible",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Sí, con otras fuentes de financiación, incluido un trabajo no relacionado con tus estudios, si cumples el acuerdo de estudios."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Es compatible la ayuda Erasmus+?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Estas ayudas serán compatibles con otras fuentes de financiación, incluyendo ingresos que pudiera percibir el participante por trabajos no relacionados con sus estudios/prácticas, siempre y cuando se lleven a cabo las actividades previstas en el Acuerdo de Estudios.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-inclusion",
+      "question": "grant_amount",
+      "text": {
+        "es": "El 100 % de los costes reales que el programa considere subvencionables."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con discapacidad reconocida del 33 % o más"
+      },
+      "about": {
+        "es": "¿Qué ayuda hay para gastos por discapacidad?"
+      },
+      "notes": {
+        "es": "Página 6 del PDF. Lo gestiona el SEPIE en una convocatoria anual."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "El importe cubrirá el 100% de los costes reales que se consideren subvencionables según las normas del Programa",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-devolver-renuncia",
+      "question": "grant_return",
+      "text": {
+        "es": "Tienes que devolver lo cobrado. Por motivos médicos o fuerza mayor justificados, la UAM puede no pedirlo."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Qué pasa si renuncio después de llegar?"
+      },
+      "notes": {
+        "es": "Página 23 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Si la renuncia se produce después de la incorporación del/de la estudiante a su destino éste/a deberá rembolsar a la UAM las cantidades percibidas hasta el momento de la renuncia en concepto de ayuda económica Erasmus.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Solamente si es debido a motivos médicos debidamente justificados o en casos de fuerza mayor, la UAM podrá no solicitará dicho reembolso",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607048786618/guia-para-la-movilidad-erasmus-2026-27.pdf",
+          "title": "UAM. Guía para la movilidad Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "uam-devolver-parcial",
+      "question": "grant_return",
+      "text": {
+        "es": "Hay que reintegrar la parte que corresponda, salvo fuerza mayor o circunstancias comunicadas a tiempo."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Y si acorto la estancia?"
+      },
+      "notes": {
+        "es": "Página 13 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Reintegrar en caso de renuncia total o parcial, ausencia temporal o disminución del período de movilidad los fondos correspondientes. Esta medida no se aplicará a los estudiantes que, por causa de fuerza mayor o por circunstancias atenuantes comunicadas en tiempo y forma, no hayan podido completar el período",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-devolver-certificado",
+      "question": "grant_return",
+      "text": {
+        "es": "Sin certificado de estancia, la UAM reclama toda la ayuda."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Y si no entrego el certificado final?"
+      },
+      "notes": {
+        "es": "Página 13 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "la falta de acreditación de la estancia derivará en la petición por parte de la Servicio de Relaciones Internacionales y Movilidad del reintegro de la totalidad del importe recibido en concepto de ayuda financiera.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-creditos",
+      "question": "grant_return",
+      "text": {
+        "es": "Se considera cumplido el programa si superas al menos el 60 % de los créditos UAM del acuerdo de estudios. Si no, puede haber sanciones."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Hay que aprobar un mínimo?"
+      },
+      "notes": {
+        "es": "Página 12 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Se entenderá cumplido el programa de formación con la superación de, al menos, el 60% de los créditos de la UAM estipulados en el Acuerdo de Estudios. Si el estudiante incumpliera esta obligación, se podrán adoptar las sanciones previstas en la normativa de movilidad.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-ampliacion",
+      "question": "grant_amount",
+      "text": {
+        "es": "No. La ampliación es solo académica."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Cobro más si amplío la estancia?"
+      },
+      "notes": {
+        "es": "Página 2 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "La ampliación será únicamente de tipo académico, es decir, la ayuda económica del estudiante no se ampliará.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "uam-solicitud",
+      "question": "grant_payment",
+      "text": {
+        "es": "No: la solicitud ordinaria fue del 1 al 17 de diciembre de 2026."
+      },
+      "date": {
+        "from": "2026-12-01",
+        "to": "2026-12-17"
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la UAM con plaza Erasmus+ Estudios"
+      },
+      "about": {
+        "es": "¿Sigue abierta la convocatoria 2027/28?"
+      },
+      "notes": {
+        "es": "Página 6 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "El plazo ordinario de presentación de solicitudes será del 1 al 17 de diciembre de 2026.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607059939064/bases-de-la-convocatoria-de-movilidad-europea-27-28-aprobado.report.pdf",
+          "title": "UAM. Bases de la Convocatoria de Movilidad Europea 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Cuánto se cobrará en 2027/28?"
+      },
+      "lookedAt": {
+        "es": "Bases y web de la convocatoria 2027/28: solo cifras orientativas de 2026/27"
+      }
+    },
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Habrá ayuda de la Comunidad de Madrid en 2027/28 y de cuánto?"
+      },
+      "lookedAt": {
+        "es": "Bases 2027/28, apartado 5.3: depende del convenio con la Comunidad"
+      }
+    },
+    {
+      "question": "grant_compatibility",
+      "asked": {
+        "es": "¿Es compatible la beca Santander Erasmus de la UAM con la beca general y con la de la Comunidad?"
+      },
+      "lookedAt": {
+        "es": "Bases 2027/28 (5.2) y guía 2026/27: no lo dicen para esta beca"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Fechas de pago en 2027/28?"
+      },
+      "lookedAt": {
+        "es": "Solo existe el calendario de la guía 2026/27"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Fecha límite para inscribirse en la Santander Erasmus 2027/28?"
+      },
+      "lookedAt": {
+        "es": "Bases 2027/28: «en la fecha límite que se informe oportunamente»"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Se puede sumar a Erasmus la Santander Ayuda Económica o el Fondo Social de la UAM?"
+      },
+      "lookedAt": {
+        "es": "Páginas de becas de la UAM: el Fondo Social exige renunciar a otras becas, sin mencionar Erasmus; la otra no publica las bases en la página"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Tributa la ayuda Erasmus+ en el IRPF?"
+      },
+      "lookedAt": {
+        "es": "Bases y guía de la UAM: no lo tratan"
+      }
+    },
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Cuánto se cobra con una plaza en Suiza (programa SEMP)?"
+      },
+      "lookedAt": {
+        "es": "Bases 2027/28 y guía 2026/27 de la UAM y página del programa de Movetia: no dan la cuantía"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Vale una movilidad virtual para la beca Santander Erasmus de la UAM?"
+      },
+      "lookedAt": {
+        "es": "Bases 2027/28: el apartado 2.4 exige desplazarse para la plaza; el 5.2, el de esta beca, no lo trata"
+      }
+    }
+  ]
+}

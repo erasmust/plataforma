@@ -1,0 +1,180 @@
+{
+  "scope": "city:roma",
+  "facts": [
+    {
+      "id": "roma-habitacion-1",
+      "question": "room_rent",
+      "text": {
+        "es": "De 350 a 550 EUR al mes. Habitación en piso compartido."
+      },
+      "value": {
+        "min": 350,
+        "max": 550,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "notes": {
+        "es": "La guía avisa de que puede ser más. Según la fuente: Guía de 2024. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "in a shared apartment range from €350 to € 550 (or higher) per month.",
+          "lang": "en",
+          "url": "https://www.uniroma1.it/sites/default/files/field_file_allegati/international_student_guide_2024.pdf",
+          "title": "International Student Guide 2024",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "roma-transporte-5",
+      "question": "transport",
+      "text": {
+        "es": "35 EUR al mes. Abono mensual."
+      },
+      "value": {
+        "min": 35,
+        "max": 35,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Guía de 2024. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Monthly Pass: · costs €35 and lasts for the calendar month",
+          "lang": "en",
+          "url": "https://www.uniroma1.it/sites/default/files/field_file_allegati/international_student_guide_2024.pdf",
+          "title": "International Student Guide 2024",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "roma-fianza-privado-6",
+      "question": "deposit",
+      "text": {
+        "es": "De 1 a 3 mensualidades en un solo pago. Alquiler privado."
+      },
+      "value": {
+        "min": 1,
+        "max": 3,
+        "currency": null,
+        "per": "rents"
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "about": {
+        "es": "Alquiler privado"
+      },
+      "notes": {
+        "es": "Según la fuente: Guía de 2024. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "required to pay a 1-3 month deposit when you sign a contract.",
+          "lang": "en",
+          "url": "https://www.uniroma1.it/sites/default/files/field_file_allegati/international_student_guide_2024.pdf",
+          "title": "International Student Guide 2024",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "roma-total-mes-7",
+      "question": "living_total",
+      "text": {
+        "es": "Al menos, de 800 a 900 EUR al mes en Roma."
+      },
+      "value": {
+        "min": 800,
+        "max": 900,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "notes": {
+        "es": "La cita no dice qué incluye. Según la fuente: Guía de 2024. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "On average, you will need at least €800-900/month to live in Rome.",
+          "lang": "en",
+          "url": "https://www.uniroma1.it/sites/default/files/field_file_allegati/international_student_guide_2024.pdf",
+          "title": "International Student Guide 2024",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "residence_rent",
+      "asked": {
+        "es": "residencia"
+      },
+      "lookedAt": {
+        "es": "Ninguna fuente abierta da el precio de una residencia para estudiantes de intercambio."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Móvil e internet"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Ocio"
+      },
+      "lookedAt": {
+        "es": "Solo hay precios sueltos, no un gasto al mes."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha encontrado cita local de que un estudiante de la UE deba pagar uno."
+      }
+    },
+    {
+      "question": "utilities",
+      "asked": {
+        "es": "¿Cuánto cuestan los suministros?"
+      },
+      "lookedAt": {
+        "es": "Guía de 2024 de la Sapienza: no se ha encontrado la cifra"
+      }
+    },
+    {
+      "question": "food",
+      "asked": {
+        "es": "¿Cuánto cuesta la compra?"
+      },
+      "lookedAt": {
+        "es": "Guía de 2024 de la Sapienza: no se ha encontrado la cifra"
+      }
+    }
+  ]
+}

@@ -1,0 +1,1337 @@
+{
+  "scope": "university:unibo.it",
+  "facts": [
+    {
+      "id": "unibo-universidad-nominacion-s1",
+      "question": "nomination_deadline",
+      "text": {
+        "es": "La nominación tiene que llegar, como muy tarde, el 1 de julio."
+      },
+      "freshness": "undated",
+      "semester": "S1",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Cuándo tiene que nominarme mi universidad para el primer semestre?"
+      },
+      "notes": {
+        "es": "Fecha anual sin año en la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Nominations must be received by July 1st for students arriving in the first semester",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-and-info-for-partner-universities-student-nominations",
+          "title": "Student nominations",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-nominacion-s2",
+      "question": "nomination_deadline",
+      "text": {
+        "es": "Como muy tarde, el 1 de diciembre."
+      },
+      "freshness": "undated",
+      "semester": "S2",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Y para el segundo semestre?"
+      },
+      "notes": {
+        "es": "Fecha anual sin año en la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "and by December 1st for students arriving in the second semester",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-and-info-for-partner-universities-student-nominations",
+          "title": "Student nominations",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-solicitud",
+      "question": "application_deadline",
+      "text": {
+        "es": "Después de la nominación te llega un correo de aceptación para registrarte en línea. Te pide una foto de carné y puedes subir ya tu Learning Agreement."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Cómo solicito mi plaza?"
+      },
+      "notes": {
+        "es": "La página no da fecha límite para el registro. La hoja informativa antigua dice que se haga en cuanto llega el correo."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "you receive a first e-mail message (“Acceptance message”) inviting you to complete your online registration",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-registering",
+          "title": "Exchange students @unibo: registering",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "you must upload a .JPG file with a passport photo of your face. You can also upload your Learning Agreement.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-registering",
+          "title": "Exchange students @unibo: registering",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-identidad",
+      "question": "before_arrival",
+      "text": {
+        "es": "Sí. Verifica tu identidad en la ventanilla virtual, con DNI o pasaporte."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE en el campus de Bolonia"
+      },
+      "about": {
+        "es": "¿Hay algo que hacer antes de viajar?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "you must verify your identity before your arrival. […] access the Virtual Desk of the Exchange Student Desk on the Bologna Campus to verify your identity. You will need to show your passport or identity card.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-verify-your-identity-bologna-campus-only-for-eu-nationals-or-equivalent",
+          "title": "Verify your identity",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-billete",
+      "question": "before_arrival",
+      "text": {
+        "es": "El billete a tu nombre: con él se demuestra cuándo empezó tu estancia."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Qué guardo del viaje?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The start date of your mobility is the first working day (Monday to Friday) following your entry into Italy, that you will prove with your name inbound travel ticket to Italy",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-organising-your-trip",
+          "title": "Organising your trip",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-certificado-llegada",
+      "question": "before_arrival",
+      "text": {
+        "es": "El certificado de llegada, que tienes que enviar a tu universidad."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Qué me dan al llegar?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You must send the Start of Mobility / Arrival Certificate to your home university.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-badge-start-of-mobility-arrival-certificate-tax-code",
+          "title": "Badge, Arrival Certificate, Tax Code",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-sin-fecha-unica",
+      "question": "semester_dates",
+      "text": {
+        "es": "Depende de la carrera: no hay una fecha común. Suelen empezar en septiembre."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Cuándo empiezan las clases?"
+      },
+      "notes": {
+        "es": "Busca el «calendario didattico» de la carrera cuyas asignaturas elijas. Los ejemplos de Letras, Lenguas y Derecho no valen para las demás."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "There is no single date for starting the courses. Each Degree Programme has its own course and exam timetable. Lectures generally begin in September or shortly afterwards",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-finding-your-way",
+          "title": "Exchange students @unibo: finding your way",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-letras-s1",
+      "question": "semester_dates",
+      "text": {
+        "es": "Del 14 de septiembre al 18 de diciembre de 2026, en las asignaturas de 12 créditos."
+      },
+      "date": {
+        "from": "2026-09-14",
+        "to": "2026-12-18"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "semester": "S1",
+      "audience": "any",
+      "audienceNote": {
+        "es": "quien curse asignaturas de Lettere"
+      },
+      "about": {
+        "es": "¿Cuándo es el primer semestre en Letras?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Insegnamenti da 12 CFU lezioni I semestre: dal 14 settembre 2026 al 18 dicembre 2026",
+          "lang": "it",
+          "url": "https://corsi.unibo.it/laurea/lettere/calendario-didattico",
+          "title": "Calendario didattico. Lettere",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-letras-s2",
+      "question": "semester_dates",
+      "text": {
+        "es": "Del 1 de febrero al 11 de mayo de 2027, en las asignaturas de 12 créditos."
+      },
+      "date": {
+        "from": "2027-02-01",
+        "to": "2027-05-11"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "semester": "S2",
+      "audience": "any",
+      "audienceNote": {
+        "es": "quien curse asignaturas de Lettere"
+      },
+      "about": {
+        "es": "¿Y el segundo en Letras?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Insegnamenti da 12 CFU […] lezioni II semestre: dal 1 febbraio 2027 all' 11 maggio 2027",
+          "lang": "it",
+          "url": "https://corsi.unibo.it/laurea/lettere/calendario-didattico",
+          "title": "Calendario didattico. Lettere",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-lenguas-s2",
+      "question": "semester_dates",
+      "text": {
+        "es": "Del 8 de febrero al 14 de mayo de 2027."
+      },
+      "date": {
+        "from": "2027-02-08",
+        "to": "2027-05-14"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "semester": "S2",
+      "audience": "any",
+      "audienceNote": {
+        "es": "quien curse asignaturas de Lingue"
+      },
+      "about": {
+        "es": "¿Y el segundo en Lenguas?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "lezioni II semestre: dall' 8 febbraio 2027 al 14 maggio 2027",
+          "lang": "it",
+          "url": "https://corsi.unibo.it/laurea/LingueLetteratureStraniere/calendario-didattico-lingue.htm",
+          "title": "Calendario didattico. Lingue e letterature straniere",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-derecho-s2",
+      "question": "semester_dates",
+      "text": {
+        "es": "Del 22 de febrero al 14 de mayo de 2027, con una semana de recuperación después."
+      },
+      "date": {
+        "from": "2027-02-22",
+        "to": "2027-05-21"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "semester": "S2",
+      "audience": "any",
+      "audienceNote": {
+        "es": "quien curse asignaturas de Derecho en Bolonia"
+      },
+      "about": {
+        "es": "¿Y el segundo en Derecho?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "dal 22 febbraio al 14 maggio 2027 + settimana di recupero dal 17 al 21 maggio 2027",
+          "lang": "it",
+          "url": "https://corsi.unibo.it/magistralecu/Giurisprudenza-Bologna/calendario-didattico/calendario-didattico-bologna-26-27-da-pubblicare-1.pdf",
+          "title": "Calendario didattico DSG 2026/2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-examenes-derecho",
+      "question": "semester_dates",
+      "text": {
+        "es": "Del 24 de mayo al 22 de julio de 2027, en tres convocatorias."
+      },
+      "date": {
+        "from": "2027-05-24",
+        "to": "2027-07-22"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "semester": "S2",
+      "audience": "any",
+      "audienceNote": {
+        "es": "quien curse asignaturas de Derecho en Bolonia"
+      },
+      "about": {
+        "es": "¿Cuándo son los exámenes de primavera en Derecho?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "dal 24 maggio al 22 luglio 2027 (3 appelli)",
+          "lang": "it",
+          "url": "https://corsi.unibo.it/magistralecu/Giurisprudenza-Bologna/calendario-didattico/calendario-didattico-bologna-26-27-da-pubblicare-1.pdf",
+          "title": "Calendario didattico DSG 2026/2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-pascua",
+      "question": "semester_dates",
+      "text": {
+        "es": "Del 25 al 30 de marzo de 2027."
+      },
+      "date": {
+        "from": "2027-03-25",
+        "to": "2027-03-30"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "semester": "S2",
+      "audience": "any",
+      "audienceNote": {
+        "es": "todos los estudiantes"
+      },
+      "about": {
+        "es": "¿Cuándo son las vacaciones de Pascua?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "25 - 30 Marzo 2027 - Vacanze di Pasqua",
+          "lang": "it",
+          "url": "https://www.unibo.it/it/studiare/guida-alla-scelta-del-corso/calendario-accademico",
+          "title": "Calendario accademico 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-la-medicina-s2",
+      "question": "before_arrival",
+      "text": {
+        "es": "El 6 de diciembre de 2026 para el segundo semestre. Para el primero o el curso completo, el 5 de julio."
+      },
+      "date": {
+        "to": "2026-12-06"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "semester": "S2",
+      "audience": "any",
+      "audienceNote": {
+        "es": "intercambio en Medicine and Surgery (código 9210)"
+      },
+      "about": {
+        "es": "¿Qué plazo tiene el Learning Agreement en Medicina en inglés?"
+      },
+      "notes": {
+        "es": "Plazo solo de esa titulación. Los cambios del segundo semestre, hasta el 4 de abril de 2027."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Semester I / Full A.Y. 5 July 2026 Semester II 6 December 2026",
+          "lang": "en",
+          "url": "https://corsi.unibo.it/singlecycle/MedicineAndSurgery/exchange-students-a-y-2026-2027",
+          "title": "Exchange students 2026/2027. Medicine and Surgery",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-idioma",
+      "question": "language_requirement",
+      "text": {
+        "es": "No para que te acepten."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Me exigen un nivel de idioma?"
+      },
+      "notes": {
+        "es": "Medicina, Veterinaria y Enfermería pueden pedir más. Tu universidad puede exigir un nivel propio para darte la plaza."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "There are no language requirements to be accepted to the University of Bologna.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-learning-italian",
+          "title": "Language requirements and training",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-idioma-italiano",
+      "question": "language_requirement",
+      "text": {
+        "es": "Al menos A2 para las asignaturas en italiano."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Qué nivel de italiano me recomiendan?"
+      },
+      "notes": {
+        "es": "Recomendación, no requisito."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "For course units in Italian: knowledge of Italian to at least CEFR level A2",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-learning-italian",
+          "title": "Language requirements and training",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-idioma-ingles",
+      "question": "language_requirement",
+      "text": {
+        "es": "B1 para asignaturas de grado y B2 para las de máster."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Y de inglés?"
+      },
+      "notes": {
+        "es": "Recomendación, no requisito."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "For first cycle (bachelor’s degree) course units in English: knowledge of English to at least CEFR level B1 For second cycle (master’s degree) course units in English: knowledge of English to at least CEFR level B2.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-learning-italian",
+          "title": "Language requirements and training",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-curso-italiano",
+      "question": "language_course",
+      "text": {
+        "es": "Sí. Los estudiantes de intercambio pueden hacer un curso gratis."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Hay curso de italiano?"
+      },
+      "notes": {
+        "es": "Si lo apruebas, da 5 créditos, según la misma página."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Exchange students can attend one course free of charge.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-learning-italian",
+          "title": "Language requirements and training",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-curso-italiano-prueba",
+      "question": "language_course",
+      "text": {
+        "es": "La prueba en línea para los cursos del segundo semestre se abre en enero."
+      },
+      "freshness": "undated",
+      "semester": "S2",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Cuándo es la prueba para el curso de primavera?"
+      },
+      "notes": {
+        "es": "No hay día publicado para estudiantes de intercambio en 2027."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The online test for the courses offered in the second semester opens in January.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-learning-italian",
+          "title": "Language requirements and training",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-bienvenida",
+      "question": "welcome_week",
+      "text": {
+        "es": "Puede haberla al principio de cada semestre."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Hay sesión de bienvenida?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "At the beginning of each semester you may have the opportunity to participate in the welcome sessions for exchange students, if available.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-organising-your-trip",
+          "title": "Organising your trip",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-bienvenida-medicina",
+      "question": "welcome_week",
+      "text": {
+        "es": "En Medicina en inglés, el 25 de febrero."
+      },
+      "date": {
+        "from": "2027-02-25",
+        "to": "2027-02-25"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "semester": "S2",
+      "audience": "any",
+      "audienceNote": {
+        "es": "intercambio en Medicine and Surgery (código 9210)"
+      },
+      "about": {
+        "es": "¿Hay ya alguna fecha para la primavera de 2027?"
+      },
+      "notes": {
+        "es": "La fuente no escribe el año. Se deduce del título, «A.Y. 2026/2027»."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "for the second semester the welcome meeting will take place on February 25th",
+          "lang": "en",
+          "url": "https://corsi.unibo.it/singlecycle/MedicineAndSurgery/exchange-students-a-y-2026-2027",
+          "title": "Exchange students 2026/2027. Medicine and Surgery",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-universidad-contacto",
+      "question": "international_office",
+      "text": {
+        "es": "Una página reúne las oficinas a las que escribir, según lo que necesites."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿A qué oficina pregunto?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The offices to contact according to your needs.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/incoming-exchange-students-unibo",
+          "title": "Incoming exchange students @unibo",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-alojamiento-residencia-no",
+      "question": "official_residence",
+      "text": {
+        "es": "No: el concurso es para quien se matricula en una carrera, no para estudiantes de intercambio."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Puedo pedir plaza en las residencias públicas por concurso?"
+      },
+      "notes": {
+        "es": "Es el dato que más cambia el plan: no hay residencia garantizada. Queda el Borsino, con las plazas libres."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The call is open to those enrolling in degree programmes, not to exchange students.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/housing-and-residences/housing",
+          "title": "Housing",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-alojamiento-sais",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "La universidad recomienda registrarse en SAIS y buscar alojamiento antes de llegar."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Quién me ayuda a buscar piso?"
+      },
+      "notes": {
+        "es": "Lo gestionan empresas privadas y la UniBo no responde de sus contenidos."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Register with SAIS and look for an accommodation before arriving.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/housing-and-residences/housing",
+          "title": "Housing",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-alojamiento-vetrina",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "Sí, Vetrina Alloggi, de la universidad y ER.GO. Comprueban los datos del anuncio, pero no responden del contrato."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Hay un tablón de pisos revisado?"
+      },
+      "notes": {
+        "es": "Pide entrar con las claves de la universidad."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "who check the accuracy of the information provided on the proposed accommodation, but are not responsible for any tenancy agreements that may be entered into",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/housing-and-residences/housing",
+          "title": "Housing",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-alojamiento-borsino",
+      "question": "official_residence",
+      "text": {
+        "es": "ER.GO ofrece las plazas libres de sus residencias a tarifa completa."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Y para una estancia corta?"
+      },
+      "notes": {
+        "es": "Los precios están en los datos de la ciudad."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "offers available places in university residences at the full rate",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/housing-and-residences/housing",
+          "title": "Housing",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-beca-alquiler",
+      "question": "grant_requirements",
+      "text": {
+        "es": "La convocatoria de 2025/26 daba 600 ayudas de 1.000 € a estudiantes que viven fuera de su municipio."
+      },
+      "value": {
+        "min": 1000,
+        "max": 1000,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "date": {
+        "to": "2025-11-27"
+      },
+      "freshness": "current",
+      "course": "2025-26",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiantes matriculados que viven fuera de su municipio"
+      },
+      "about": {
+        "es": "¿Puedo pedir las ayudas al alquiler de la universidad?"
+      },
+      "notes": {
+        "es": "Es de otro curso y está cerrada. No consta que incluya a estudiantes de intercambio. No sumarla a ningún presupuesto."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "600 grants, amounting to € 1,000.00 each, to non-resident (fuori sede) students",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/housing-and-residences/housing",
+          "title": "Housing",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-coste-abono-anual",
+      "question": "student_transport",
+      "text": {
+        "es": "Sí: el abono anual de Bolonia cuesta 161 € a los estudiantes de intercambio."
+      },
+      "value": {
+        "min": 161,
+        "max": 161,
+        "currency": "EUR",
+        "per": "year"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Hay abono de transporte más barato para mí?"
+      },
+      "notes": {
+        "es": "Tarjeta nueva, 5 € aparte. Es anual aunque te quedes un semestre."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "can purchase annual bus passes for the Bologna area […] €161 for students enrolled in first cycle, second cycle, and single cycle degree programmes and for exchange students",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/transport-and-mobility/transport-and-mobility-subsidies-for-students",
+          "title": "TPER and Start Romagna bus subsidies",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-coste-abono-venta",
+      "question": "student_transport",
+      "text": {
+        "es": "Vuelve a la venta el 8 de enero de 2027."
+      },
+      "date": {
+        "from": "2027-01-08"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Puedo comprarlo ya?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Those not covered by the call for applications will be able to purchase them again from 8 January 2027.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/transport-and-mobility/transport-and-mobility-subsidies-for-students",
+          "title": "TPER and Start Romagna bus subsidies",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-coste-tarjeta-transporte",
+      "question": "student_transport",
+      "text": {
+        "es": "5 € por la tarjeta nueva. Dura cinco años."
+      },
+      "value": {
+        "min": 5,
+        "max": 5,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Qué otra cosa pago con el abono?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The issue of a new microchip card entails a charge of 5 euros […] The card is valid for 5 years",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/transport-and-mobility/transport-and-mobility-subsidies-for-students",
+          "title": "TPER and Start Romagna bus subsidies",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-tramites-codice-fiscale",
+      "question": "tax_number",
+      "text": {
+        "es": "Tu documento de identidad y el certificado de llegada de la UniBo. Pide cita antes."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "estudiante de intercambio de la UE"
+      },
+      "about": {
+        "es": "¿Qué llevo para pedir el «codice fiscale»?"
+      },
+      "notes": {
+        "es": "Se pide tras el registro de llegada, aunque un contrato de alquiler puede necesitarlo antes. La UniBo no publica solución para ese desfase."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "book an appointment […] bring a valid identity document and one of the following documents to prove your student status […] if you are an exchange or mobility student, your Confirmation of Arrival issued by the University of Bologna",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/enrolment-fees-and-other-procedures/the-italian-tax-code",
+          "title": "The Italian tax code",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-tramites-codigo-falso",
+      "question": "tax_number",
+      "text": {
+        "es": "No. Se genera solo y no es el oficial."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Vale el código que sale en Studenti Online?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The code automatically generated when you register on Studenti Online is not the official tax code issued by the Italian Revenue Agency.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/enrolment-fees-and-other-procedures/the-italian-tax-code",
+          "title": "The Italian tax code",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-tramites-anagrafe",
+      "question": "registration",
+      "text": {
+        "es": "Después de tres meses puedes inscribirte en el registro del municipio donde vives."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "Más de tres meses"
+      },
+      "notes": {
+        "es": "Lo plantea como posibilidad. La policía italiana lo describe como obligación: it-tramites-anagrafe."
+      },
+      "disagreesWith": ["it-tramites-anagrafe"],
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Dopo 3 mesi di soggiorno in Italia puoi iscriverti all’anagrafe del comune dove abiti.",
+          "lang": "it",
+          "url": "https://unibo.it/it/didattica/iscrizioni-trasferimenti-e-laurea/regole-ingresso-soggiorno-in-italia",
+          "title": "Visto e regole per il soggiorno in Italia di studentesse e studenti di scambio",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-salud-seguro",
+      "question": "health_coverage",
+      "text": {
+        "es": "Desde que registras tu llegada, te asegura frente a accidentes en la universidad y daños a terceros."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Me asegura la universidad?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "after the Check-in, you are insured against accidents that may occur on the university premises or any other place where you carry out study and research activities authorized by the University, as well as for civil liability towards third parties",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/exchange-students-unibo-accident-and-civil-liability-insurance",
+          "title": "Accident and civil liability insurance",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ],
+      "notes": {
+        "es": "No es un seguro médico."
+      }
+    },
+    {
+      "id": "unibo-vida-comedores",
+      "question": "canteen",
+      "text": {
+        "es": "Sí. Enseña tu carné de la universidad para pagar el precio de estudiante."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiantes de la UniBo"
+      },
+      "about": {
+        "es": "¿Puedo comer en los comedores universitarios?"
+      },
+      "notes": {
+        "es": "El carné también lo reciben los estudiantes de intercambio y da acceso a los comedores, según la página del carné."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You can get preferential prices by showing your university badge.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/where-to-eat-canteens-and-catering-services",
+          "title": "Where to eat: canteens and catering services",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-vida-biblioteca",
+      "question": "library",
+      "text": {
+        "es": "Con la app Affluences ves en directo las plazas libres de bibliotecas y salas."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiantes de la UniBo"
+      },
+      "about": {
+        "es": "¿Cómo sé si hay sitio para estudiar?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "With Affluences, you can check in real time the available seats, opening hours, location on the map",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/libraries-digital-resources-and-study-rooms/libraries-digital-resources-and-study-rooms",
+          "title": "Libraries, digital resources and study rooms",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-vida-deporte",
+      "question": "sport",
+      "text": {
+        "es": "El carné del centro deportivo (CUSB) cuesta 5 €."
+      },
+      "value": {
+        "min": 5,
+        "max": 5,
+        "currency": "EUR",
+        "per": "carné"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiantes de la UniBo e internacionales"
+      },
+      "about": {
+        "es": "¿Cuánto cuesta hacer deporte?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "5€ Per la categoria: → Studenti universitari UNIBO e Internazionali",
+          "lang": "it",
+          "url": "https://cusb.unibo.it/it/tessera-cusb/tessera-cusbologna2",
+          "title": "Tessera CUSB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-vida-museos",
+      "question": "culture",
+      "text": {
+        "es": "Sí, los municipales de Bolonia, con tu carné y el certificado de matrícula del curso."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiantes de la UniBo"
+      },
+      "about": {
+        "es": "¿Tengo museos gratis?"
+      },
+      "notes": {
+        "es": "La página no dice si basta el certificado de llegada para quien viene de intercambio."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The Bologna Musei Institution gives the University of Bologna students the possibility to access for free to the following museums",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/leisure-incentives",
+          "title": "Leisure incentives",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "it is necessary to show the university ID badge and the certificate of registration to the current academic year.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/leisure-incentives",
+          "title": "Leisure incentives",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-apoyo-discapacidad",
+      "question": "disability",
+      "text": {
+        "es": "Escribe al servicio de discapacidad: veréis juntos las adaptaciones de examen y los servicios."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio con discapacidad o dificultades de aprendizaje"
+      },
+      "about": {
+        "es": "¿Qué hago si necesito adaptaciones?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "you can contact us with information on your specific needs and, together, we will assess what exam adaptations can be made and what services can be activated",
+          "lang": "en",
+          "url": "https://forli.sba.unibo.it/studenti-con-disabilita-e-dsa/en/for-students/assistance-for-international-exchange-programmes",
+          "title": "Assistance for international exchange programmes",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-apoyo-salud-mental",
+      "question": "mental_health",
+      "text": {
+        "es": "Sí, un servicio gratuito de apoyo psicológico (SAP)."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiantes de la UniBo"
+      },
+      "about": {
+        "es": "¿Hay apoyo psicológico?"
+      },
+      "notes": {
+        "es": "La página habla de «students enrolled at the University of Bologna»: no nombra a los de intercambio. No atiende urgencias. Cerrado hasta el 6 de enero de 2027."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "A free Psychological Support Service for all University of Bologna students.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/health-and-assistance/the-psychological-support-service-sap",
+          "title": "The Psychological Support Service (SAP)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-apoyo-panico",
+      "question": "mental_health",
+      "text": {
+        "es": "Escribe a «Niente panico» desde tu correo de la UniBo. No tienes que explicarlo todo."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiantes de la UniBo"
+      },
+      "about": {
+        "es": "¿Y si no sé a quién acudir?"
+      },
+      "notes": {
+        "es": "Es un buzón de servicio, no de una persona. La dirección está en la página."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "If you’re struggling to figure out what kind of support you need, just reach out. You don’t have to explain everything, just send an e-mail from your institutional",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/dont-panic-we-are-with-you-throughout-your-academic-journey",
+          "title": "Don't panic",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "unibo-apoyo-igualdad",
+      "question": "equality",
+      "text": {
+        "es": "Hay un espacio de escucha e información contra la discriminación por identidad de género y orientación sexual."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "comunidad de la UniBo"
+      },
+      "about": {
+        "es": "¿Dónde pido ayuda por acoso o discriminación?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "A space for listening and information to combat discrimination based on gender identity and sexual orientation.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/university/who-we-are/equity-and-inclusion/equity-and-inclusion-services-and-initiatives-to-foster-a-culture-of-respect-for-all-forms-of-diversity",
+          "title": "Equity and inclusion",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "application_deadline",
+      "asked": {
+        "es": "¿Hasta qué día puedo completar el registro en línea?"
+      },
+      "lookedAt": {
+        "es": "Página de registro y hoja informativa: «en cuanto llegue el correo», sin fecha"
+      }
+    },
+    {
+      "question": "welcome_week",
+      "asked": {
+        "es": "¿Hay una semana de bienvenida común?"
+      },
+      "lookedAt": {
+        "es": "No consta. Solo sesiones por facultad"
+      }
+    },
+    {
+      "question": "language_course",
+      "asked": {
+        "es": "¿Qué día es la prueba de italiano para intercambio en enero de 2027?"
+      },
+      "lookedAt": {
+        "es": "Página de idioma: «enero». El CLA publica fechas de otro curso, B3120, para matriculados"
+      }
+    },
+    {
+      "question": "semester_dates",
+      "asked": {
+        "es": "Calendario del resto de carreras"
+      },
+      "lookedAt": {
+        "es": "Cada carrera publica el suyo. Se han leído Lettere, Lingue y Derecho"
+      }
+    },
+    {
+      "question": "official_residence",
+      "asked": {
+        "es": "¿Puede un estudiante de intercambio cubrir un semestre entero con el Borsino?"
+      },
+      "lookedAt": {
+        "es": "ER.GO habla de «permanenza occasionale» sin máximo para intercambio"
+      }
+    },
+    {
+      "question": "tax_number",
+      "asked": {
+        "es": "¿Cómo firmar un alquiler antes de tener el «codice fiscale»?"
+      },
+      "lookedAt": {
+        "es": "UniBo y SAIS: no lo explican"
+      }
+    },
+    {
+      "question": "mental_health",
+      "asked": {
+        "es": "¿Atiende el SAP a estudiantes de intercambio?"
+      },
+      "lookedAt": {
+        "es": "La página dice «students enrolled» sin nombrarlos"
+      }
+    }
+  ]
+}

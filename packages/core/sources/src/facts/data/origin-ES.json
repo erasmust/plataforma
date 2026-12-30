@@ -1,0 +1,654 @@
+{
+  "scope": "origin:ES",
+  "facts": [
+    {
+      "id": "ue-salud-tse-que-es",
+      "question": "health_card",
+      "text": {
+        "es": "Es gratuita y da derecho a la atención médica necesaria durante una estancia temporal en la UE, Islandia, Liechtenstein, Noruega, Reino Unido o Suiza."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "persona con cobertura de la Seguridad Social española"
+      },
+      "about": {
+        "es": "¿Qué cubre la tarjeta sanitaria europea?"
+      },
+      "notes": {
+        "es": "Afirmación de la Seguridad Social española: la tarjeta es de origen, la cobertura vale en toda la UE."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "es el documento personal e intransferible, de carácter gratuito, que acredita el derecho a recibir las prestaciones sanitarias que resulten necesarias, desde un punto de vista médico, durante una estancia temporal en el territorio de Islandia, Liechtenstein, Noruega, el Reino Unido, Suiza o alguno de los países pertenecientes a la Unión Europea",
+          "lang": "es",
+          "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
+          "title": "Tarjeta Sanitaria Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-salud-tse-caducidad",
+      "question": "health_card",
+      "text": {
+        "es": "Comprueba que tu tarjeta no caduca antes de tu vuelta."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "persona con cobertura de la Seguridad Social española"
+      },
+      "about": {
+        "es": "¿Qué miro antes de salir?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "compruebe que dispone de TSE y que su periodo de validez comprende la fecha de regreso prevista",
+          "lang": "es",
+          "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
+          "title": "Tarjeta Sanitaria Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-salud-tse-envio",
+      "question": "health_card",
+      "text": {
+        "es": "Llega a tu domicilio en cinco días como mucho. No se entrega en mano."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "persona con cobertura de la Seguridad Social española"
+      },
+      "about": {
+        "es": "¿Cuánto tarda en llegar?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "se enviará, en un plazo no superior a 5 días, al domicilio, no entregándose en mano en ningún caso.",
+          "lang": "es",
+          "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
+          "title": "Tarjeta Sanitaria Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-salud-tse-provisional",
+      "question": "health_card",
+      "text": {
+        "es": "Pide el Certificado Provisional Sustitutorio."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "persona con cobertura de la Seguridad Social española"
+      },
+      "about": {
+        "es": "¿Y si me voy ya?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "si su desplazamiento es inminente podrá solicitar el Certificado Provisional Sustitutorio de la TSE",
+          "lang": "es",
+          "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
+          "title": "Tarjeta Sanitaria Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-salud-tse-copago",
+      "question": "health_card",
+      "text": {
+        "es": "En algunos casos pagas una parte, igual que los asegurados de allí. No te la devuelven."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "persona con cobertura de la Seguridad Social española"
+      },
+      "about": {
+        "es": "¿Pagaré algo?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En algunos casos, deberá asumir una cantidad fija o un porcentaje de los gastos derivados de la asistencia sanitaria, en igualdad de condiciones con los asegurados del Estado al que se desplaza. Estos importes no son reintegrables.",
+          "lang": "es",
+          "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
+          "title": "Tarjeta Sanitaria Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-salud-tse-residencia",
+      "question": "health_card",
+      "text": {
+        "es": "No. La tarjeta es para estancias temporales y deja de ser el documento válido si trasladas tu residencia a otro país."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "persona con cobertura de la Seguridad Social española"
+      },
+      "about": {
+        "es": "¿Sigue valiendo si traslado mi residencia?"
+      },
+      "notes": {
+        "es": "Leer junto al registro de más de tres meses en cada país. La fuente no dice si registrarse como estudiante cuenta como trasladar la residencia."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Tampoco es el documento válido si usted traslada su residencia al territorio de otro Estado miembro.",
+          "lang": "es",
+          "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
+          "title": "Tarjeta Sanitaria Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-tope-doce-meses",
+      "question": "grant_duration",
+      "text": {
+        "es": "Hasta doce por ciclo de estudios."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de universidades españolas"
+      },
+      "about": {
+        "es": "¿Cuántos meses de Erasmus se pueden acumular?"
+      },
+      "notes": {
+        "es": "Página 67 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Total eligible duration per study cycle: The same student may participate in mobility periods totalling up to 12 months",
+          "lang": "en",
+          "url": "https://erasmus-plus.ec.europa.eu/sites/default/files/2026-11/programme-guide-erasmus-27_en.pdf",
+          "title": "Comisión Europea. Erasmus+ Programme Guide 2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-otras-ayudas",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Sí: se puede sumar una ayuda regional, nacional o de otro tipo."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de universidades españolas"
+      },
+      "about": {
+        "es": "¿Permite Erasmus+ recibir otras becas?"
+      },
+      "notes": {
+        "es": "Página 80 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Students and staff may receive, on top of the Erasmus+ grant, or in replacement of the Erasmus+ grant (mobile participants with a zero-grant from EU funds), regional, national or any other type of grant",
+          "lang": "en",
+          "url": "https://erasmus-plus.ec.europa.eu/sites/default/files/2026-11/programme-guide-erasmus-27_en.pdf",
+          "title": "Comisión Europea. Erasmus+ Programme Guide 2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-mo-no-beca-cero",
+      "question": "grant_requirements",
+      "text": {
+        "es": "No: la Guía 2027 no permite la beca cero en ese caso."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Puede quedarse sin ayuda alguien con menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 79 del PDF. La URJC financia 2027/28 con el proyecto de 2026; comprobar qué guía se aplica."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Participants with fewer opportunities cannot be participants with a zero-grant.",
+          "lang": "en",
+          "url": "https://erasmus-plus.ec.europa.eu/sites/default/files/2026-11/programme-guide-erasmus-27_en.pdf",
+          "title": "Comisión Europea. Erasmus+ Programme Guide 2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-beca-general-compatible",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Sí. La convocatoria dice que no son incompatibles con las becas Erasmus."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca de carácter general"
+      },
+      "about": {
+        "es": "¿Puedo tener a la vez la beca general y la Erasmus?"
+      },
+      "notes": {
+        "es": "Página 45 del PDF. «Lo serán» se refiere a «incompatibles». Artículo 55.3."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Tampoco lo serán con las becas Erasmus, Tempus y otras de análoga naturaleza.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-beca-general-componentes",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Los componentes de la beca se calculan según la universidad en la que estás matriculado."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca de carácter general"
+      },
+      "about": {
+        "es": "¿Cambia la beca general por irme de Erasmus?"
+      },
+      "notes": {
+        "es": "Página 45 del PDF. Artículo 55.3. No basta para afirmar que el alquiler en el extranjero dé derecho a la cuantía de residencia."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Para la determinación de los componentes de beca que correspondan al solicitante, se tendrán en cuenta las circunstancias que concurren en función de la universidad en la que se encuentren matriculados.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-beca-general-admin",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Las ayudas complementarias que las administraciones públicas pagan con su presupuesto no son incompatibles."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca de carácter general"
+      },
+      "about": {
+        "es": "¿Y con las ayudas de la Comunidad de Madrid?"
+      },
+      "notes": {
+        "es": "Página 45 del PDF. Artículo 55.2. No nombra la ayuda KA131 de la Comunidad."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "No se considerarán incompatibles las becas de esta convocatoria con las becas o ayudas complementarias que, con cargo a sus propios presupuestos, puedan establecer las administraciones públicas en sus respectivos ámbitos de competencia.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-beca-general-regla",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Con otras ayudas de la misma finalidad, públicas o privadas. Si las normas de la otra la declaran compatible, hay que pedir la compatibilidad al Ministerio."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca de carácter general"
+      },
+      "about": {
+        "es": "¿Con qué es incompatible la beca general?"
+      },
+      "notes": {
+        "es": "Página 45 del PDF. Artículo 55.1. La Santander Erasmus es privada: su compatibilidad con la beca general no se da por hecha."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Las becas convocadas por esta Resolución son, además, incompatibles con cualesquiera otros beneficios de la misma finalidad que puedan recibirse de otras entidades o personas públicas o privadas.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "para que dicha compatibilidad sea efectiva, deberá ser solicitada por el estudiante o por la entidad convocante, en cada caso, a la Dirección General de Planificación y Gestión Educativa.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-beca-general-renta",
+      "question": "grant_amount",
+      "text": {
+        "es": "1.700 € por curso."
+      },
+      "value": {
+        "min": 1700,
+        "max": 1700,
+        "currency": "EUR",
+        "per": "year"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Quien cumpla renta, notas y matrícula completa"
+      },
+      "about": {
+        "es": "¿Cuánto es la cuantía ligada a la renta?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Cuantía fija ligada a la renta del estudiante: 1.700,00 euros tanto para estudiantes universitarios como no universitarios.",
+          "lang": "es",
+          "url": "https://www.boe.es/buscar/doc.php?id=BOE-B-2026-9261",
+          "title": "BOE. Extracto de la convocatoria de becas de carácter general 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-beca-general-residencia",
+      "question": "grant_amount",
+      "text": {
+        "es": "2.700 € por curso."
+      },
+      "value": {
+        "min": 2700,
+        "max": 2700,
+        "currency": "EUR",
+        "per": "year"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Quien deba vivir fuera del domicilio familiar todo el curso"
+      },
+      "about": {
+        "es": "¿Y la ligada a la residencia?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Cuantía fija ligada a la residencia del estudiante durante el curso escolar: 2.700,00 euros tanto para estudiantes universitarios como no universitarios.",
+          "lang": "es",
+          "url": "https://www.boe.es/buscar/doc.php?id=BOE-B-2026-9261",
+          "title": "BOE. Extracto de la convocatoria de becas de carácter general 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-beca-general-excelencia",
+      "question": "grant_amount",
+      "text": {
+        "es": "Entre 50 y 125 €."
+      },
+      "value": {
+        "min": 50,
+        "max": 125,
+        "currency": "EUR",
+        "per": "year"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios con buena nota"
+      },
+      "about": {
+        "es": "¿Y la de excelencia?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Cuantía fija ligada a la excelencia académica: entre 50 y 125 euros tanto para estudiantes universitarios como no universitarios.",
+          "lang": "es",
+          "url": "https://www.boe.es/buscar/doc.php?id=BOE-B-2026-9261",
+          "title": "BOE. Extracto de la convocatoria de becas de carácter general 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-beca-general-variable",
+      "question": "grant_amount",
+      "text": {
+        "es": "Al menos 60 €; depende de la renta y la nota."
+      },
+      "value": {
+        "min": 60,
+        "max": null,
+        "currency": "EUR",
+        "per": "year"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca de carácter general"
+      },
+      "about": {
+        "es": "¿Y la cuantía variable?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "resultará de la ponderación de la nota media del expediente del estudiante y de su renta familiar y cuyo importe mínimo será de 60,00 euros.",
+          "lang": "es",
+          "url": "https://www.boe.es/buscar/doc.php?id=BOE-B-2026-9261",
+          "title": "BOE. Extracto de la convocatoria de becas de carácter general 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "es-beca-general-devolver",
+      "question": "grant_return",
+      "text": {
+        "es": "Si no superas la mitad de los créditos matriculados (el 40 % en ciencias y enseñanzas técnicas), devuelves todo menos la matrícula."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca de carácter general"
+      },
+      "about": {
+        "es": "¿Cuándo hay que devolver la beca general?"
+      },
+      "notes": {
+        "es": "Página 33 del PDF. Artículo 42. Los créditos «convalidados, reconocidos o adaptados» se excluyen del cálculo; no consta cómo se cuentan los de Erasmus."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "los estudiantes universitarios superen el cincuenta por ciento de los créditos matriculados en la convocatoria ordinaria o extraordinaria. En el supuesto de enseñanzas de la rama de ciencias y de la rama de enseñanzas técnicas, el porcentaje mínimo a superar será del cuarenta por ciento. […] procederá el reintegro de todos los componentes de la beca con excepción de la beca de matrícula.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "it-tramites-codice-fiscale-consulado",
+      "question": "tax_number",
+      "text": {
+        "es": "El consulado de Madrid solo lo da para trámites en línea que no exigen entrar en Italia."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "residente en la demarcación del consulado de Madrid"
+      },
+      "about": {
+        "es": "¿Puedo pedir el «codice fiscale» en el consulado antes de irme?"
+      },
+      "notes": {
+        "es": "La misma página manda a la Questura a quien estudia más de 90 días: es el permiso de los no comunitarios. No usarlo para un español."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "solo nei casi in cui sia necessario per procedure da effettuare online per le quali non è previsto l’ingresso in Italia",
+          "lang": "it",
+          "url": "https://consmadrid.esteri.it/it/servizi-consolari-e-visti/servizi-per-il-cittadino-italiano/codice-fiscale/",
+          "title": "Codice fiscale. Consulado General de Italia en Madrid",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ],
+      "countries": ["IT"]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Cuánto fija el SEPIE para la convocatoria Erasmus+ 2027?"
+      },
+      "lookedAt": {
+        "es": "sepie.es: solo se localizó el documento de financiación de 2026; la Guía 2027 da rangos europeos y remite a la agencia nacional"
+      }
+    },
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Cuantías y plazo de la beca general 2027/28?"
+      },
+      "lookedAt": {
+        "es": "BOE y páginas de becas de la UAM y la URJC: la última localizada es 2026-2027"
+      }
+    },
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Se mantiene la cuantía de residencia de la beca general mientras se vive en el extranjero?"
+      },
+      "lookedAt": {
+        "es": "Convocatoria 2026-2027, artículos 7 y 55.3: no lo resuelven expresamente"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Cómo cuentan los créditos de Erasmus para no devolver la beca general?"
+      },
+      "lookedAt": {
+        "es": "Convocatoria 2026-2027, artículo 42: excluye los reconocidos, sin mencionar Erasmus"
+      }
+    },
+    {
+      "question": "grant_compatibility",
+      "asked": {
+        "es": "¿Es compatible la beca general con la Santander Erasmus?"
+      },
+      "lookedAt": {
+        "es": "Artículo 55.1 y bases de cada universidad: sin mención expresa por parte del Ministerio"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Habrá ayuda KA131 de la Comunidad de Madrid en 2027/28?"
+      },
+      "lookedAt": {
+        "es": "comunidad.madrid y BOCM: solo 2026/27"
+      }
+    },
+    {
+      "question": "grant_compatibility",
+      "asked": {
+        "es": "¿Son compatibles con Erasmus las becas de excelencia, de discapacidad y de la Fundación ONCE?"
+      },
+      "lookedAt": {
+        "es": "Las citan las páginas de becas de la Comunidad y de la URJC; no se abrieron sus bases"
+      }
+    },
+    {
+      "question": "scam_signs",
+      "asked": {
+        "es": "¿Qué señales delatan un anuncio falso?"
+      },
+      "lookedAt": {
+        "es": "INCIBE lo publica, pero solo permite uso no comercial. Consúltalo en su página."
+      },
+      "blockedUrl": "https://www.incibe.es/ciudadania/estafas-alquileres"
+    }
+  ]
+}
