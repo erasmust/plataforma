@@ -792,7 +792,7 @@
       "id": "bergen-garantia-3",
       "question": "official_residence",
       "text": {
-        "es": "Si vas un semestre, puede tocarte una habitación compartida entre dos aunque no la hayas pedido."
+        "es": "Si vas un semestre, en Fantoft TRE, Fantoft y Hatleberg puede tocarte una habitación compartida entre dos aunque no la hayas pedido."
       },
       "freshness": "undated",
       "audience": "any",
@@ -800,7 +800,7 @@
         "es": "Garantía de plaza"
       },
       "notes": {
-        "es": "Según la fuente: no indica curso."
+        "es": "Según la fuente: no indica curso. Sammen lo limita a esas tres residencias; la UiB lo avisa sin nombrar ninguna."
       },
       "evidence": [
         {
@@ -809,6 +809,15 @@
           "lang": "en",
           "url": "https://sammen.no/en/boligressurser/for-students-with-housing-guarantee",
           "title": "SammenHousing guarantee for international students",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Shared rooms will be allocated to short term students regardless of their application.",
+          "lang": "en",
+          "url": "https://www.uib.no/en/for-students/exchange-program/student-housing-for-international-students",
+          "title": "Student housing for international students | UiB",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }

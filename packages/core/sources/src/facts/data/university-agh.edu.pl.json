@@ -135,7 +135,7 @@
       "id": "cracovia-tasa-llegada-16",
       "question": "one_off_fees",
       "text": {
-        "es": "30 PLN en un solo pago. Entrada en la residencia de la AGH, sin IVA."
+        "es": "30 PLN sin IVA cada vez que entras en una residencia de la AGH y cada vez que cambias de residencia."
       },
       "value": {
         "min": 30,

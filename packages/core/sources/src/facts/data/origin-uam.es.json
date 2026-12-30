@@ -1608,7 +1608,7 @@
       "id": "uam-cm-pago",
       "question": "grant_payment",
       "text": {
-        "es": "Al comienzo de la estancia, cuando la UAM tenga los fondos y hayas acreditado tu llegada."
+        "es": "Al comienzo de la estancia, cuando la UAM tenga los fondos y hayas acreditado tu llegada. Al volver tienes que justificarla con el certificado de estancia: si no, la UAM te reclama la ayuda."
       },
       "freshness": "current",
       "course": "2026-27",
@@ -1626,6 +1626,15 @@
         {
           "kind": "quote",
           "quote": "Las ayudas financieras se abonarán al comienzo de la estancia en la universidad u organización de destino en un pago único, una vez que la UAM haya recibido el ingreso de los fondos destinados a dichas ayudas y el alumno haya acreditado su incorporación",
+          "lang": "es",
+          "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
+          "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Al finalizar su estancia, los estudiantes están obligados a acreditarla mediante el certificado de estancia debidamente completado. En caso de que no sea justificada, la UAM reclamará al adjudicatario la devolución de la ayuda financiera recibida.",
           "lang": "es",
           "url": "https://sede.uam.es/sede/anuncio/1446871098103/bases-convocatoria-ecmad-26-27.report-g.pdf?blobheader=application/pdf",
           "title": "UAM. Convocatoria de ayudas Erasmus+ KA131 de la Comunidad de Madrid 2026/27",
