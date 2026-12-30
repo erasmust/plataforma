@@ -31,6 +31,12 @@
     "description": "Plataforma para estudiantes universitarios que preparan una movilidad internacional saliente.",
     "skipToContent": "Saltar al contenido"
   },
+  "Offline": {
+    "documentTitle": "Sin conexión · Erasmust",
+    "title": "Sin conexión",
+    "body": "No hemos podido abrir la página. Comprueba tu conexión a internet y vuelve a intentarlo.",
+    "retry": "Reintentar"
+  },
   "PublicCatalog": {
     "title": "Catálogo público",
     "institutions": "Instituciones",
@@ -2609,6 +2615,12 @@
     "session": "Sesión",
     "signOut": "Este dispositivo",
     "signOutDetail": "Al cerrar sesión tendrás que volver a entrar."
+  },
+  "InstallApp": {
+    "title": "En el móvil",
+    "add": "Añade Erasmust a tu pantalla de inicio",
+    "android": "Abre el menú del navegador y elige «Añadir a pantalla de inicio» o «Instalar aplicación».",
+    "iphone": "Toca Compartir y elige «Añadir a pantalla de inicio». Si no ves Compartir, búscalo en el menú del navegador."
   },
   "ErasmoAnswers": {
     "profileFirst": "Todavía no sé qué estudias ni cuándo quieres irte. Con tu perfil puedo responderte con tus datos.",

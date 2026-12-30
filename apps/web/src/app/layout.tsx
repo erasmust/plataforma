@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { OfflineReady } from "../components/offline-ready";
 import { SiteChrome } from "../components/site-chrome";
 import { ZoneProvider } from "../i18n/zone-provider";
+import { APP_COLORS } from "../lib/app-colors";
 import { geist } from "../lib/fonts";
 import { X_NONCE_HEADER } from "../lib/security-headers";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
@@ -20,6 +22,14 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t("Layout.description"),
   };
 }
+
+/** The bar of the phone continues the top of the page. */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: APP_COLORS.surface[0] },
+    { media: "(prefers-color-scheme: dark)", color: APP_COLORS.surface[1] },
+  ],
+};
 
 export default async function RootLayout({
   children,
@@ -55,6 +65,7 @@ export default async function RootLayout({
           >
             {t("Layout.skipToContent")}
           </a>
+          <OfflineReady />
           <SiteChrome>{children}</SiteChrome>
         </ZoneProvider>
       </body>
