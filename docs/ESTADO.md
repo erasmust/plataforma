@@ -173,6 +173,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
+- 30/12/2026 · M6-36. «Tu semestre» compara los créditos con la norma del centro y propone hasta tres combinaciones para que cuadren. Sin norma con fuente, no propone.
 - 29/12/2026 · M6-33. «¿Y si se cae una asignatura?» enseña qué queda sin cubrir y qué otras guías del destino tratan la materia. Probado en local con guías de la UAM, Bergen y AGH. Falta aprobar sus cuatro fuentes.
 - 29/12/2026 · I2-05a. El glosario local de 500 conceptos coloca primero el título traducido en 12 de 12 comparaciones ficticias con distractores largos. Antes quedaba por detrás en las 12 (D53). En un ensayo local con guías públicas de la UAM y Bergen, la asignatura esperada pasa a salir primera en 14 de 18 casos, cuando antes lo hacía en 3. Con AGH Cracovia pasa de 8 a 12 de 18.
 - 29/12/2026 · I1-17. Se retiran los correos escritos con «[punto]» o con palabras y, en la UAM, el resto de un nombre que sigue en el párrafo siguiente.
@@ -182,4 +183,3 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 - 29/12/2026 · M6-24. Cerrar sesión lleva a la entrada y avisa a las demás pestañas aunque otra respuesta diga antes que ya no hay sesión.
 - 29/12/2026 · M6-31. La propuesta ofrece las tablas A y B del acuerdo de aprendizaje para copiarlas, con lo que falta por cerrar.
 - 29/12/2026 · I1-17. FU-01 `1.12.0` lee por celdas las tablas del temario. Solo acepta el nuevo orden si las palabras, el resto de los datos y los avisos no cambian. En el piloto ordena 7 de las 11 guías con tabla. Las otras 4 se leen como antes.
-- 29/12/2026 · I1-21. Entra en el plan recoger requisitos previos y evaluación en las guías de destino, con cita y solo como información (D49).
