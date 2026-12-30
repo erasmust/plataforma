@@ -173,7 +173,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 30/12/2026 · I1-17. FU-02 `1.8.0` retira el nombre de ponentes, conferenciantes e invitados del temario de la UAM antes de formar campos y citas. Antes quedaba guardado, y sin títulos pegados no había aviso.
+- 30/12/2026 · I1-17. FU-02 `1.8.0` retira el nombre de ponentes, conferenciantes e invitados del temario de la UAM antes de formar campos y citas. Antes quedaba guardado, y sin títulos pegados no había aviso. La prueba del lote piloto exige esa misma versión.
 - 29/12/2026 · I2-05a. El glosario local de 500 conceptos coloca primero el título traducido en 12 de 12 comparaciones ficticias con distractores largos. Antes quedaba por detrás en las 12 (D53). En un ensayo local con guías públicas de la UAM y Bergen, la asignatura esperada pasa a salir primera en 14 de 18 casos, cuando antes lo hacía en 3. Con AGH Cracovia pasa de 8 a 12 de 18.
 - 29/12/2026 · I1-17. Se retiran los correos escritos con «[punto]» o con palabras y, en la UAM, el resto de un nombre que sigue en el párrafo siguiente.
 - 29/12/2026 · I1-11. En las pruebas de AGH, el lector distingue los créditos de las horas de la celda vecina y conserva ambas citas cuando dos declaraciones discrepan.
