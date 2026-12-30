@@ -2138,6 +2138,16 @@ it("offers what it does know when it cannot answer", async () => {
   }
 });
 
+it("does not say that it answers one thing when it answers none", async () => {
+  const [answer] = await talk("base", [
+    "que relacion hay entre convalidar y los plazos",
+  ]);
+  expect(answer?.intent).toBe("unknown");
+  expect(answer?.text.join(" ")).not.toContain("te contesto solo a esto");
+  const labels = (answer?.choices ?? []).map((c) => c.label);
+  expect(new Set(labels).size).toBe(labels.length);
+});
+
 it("quotes whole sentences, and says in Spanish what a deadline is", async () => {
   const [credits, year, agreement, signs, changes, gone] = await Promise.all(
     [

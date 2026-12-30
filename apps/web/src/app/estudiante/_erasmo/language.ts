@@ -309,11 +309,15 @@ export function words(text: string): string[] {
 
 /** The question in plain words, with abbreviations and typos undone. */
 export function plain(tokens: readonly string[]): string {
-  return tokens
-    .map((word) =>
-      Object.hasOwn(SHORT, word) ? (SHORT[word] ?? word) : corrected(word),
-    )
-    .join(" ");
+  return (
+    tokens
+      .map((word) =>
+        Object.hasOwn(SHORT, word) ? (SHORT[word] ?? word) : corrected(word),
+      )
+      // «Créditos ECTS» says the same thing twice.
+      .filter((word, i, all) => word !== "creditos" || all[i - 1] !== word)
+      .join(" ")
+  );
 }
 
 /** Words of a question in English, enough to tell it from a Spanish one. */

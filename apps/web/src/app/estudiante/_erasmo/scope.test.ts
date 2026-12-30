@@ -141,6 +141,15 @@ describe("answers what its sources say", () => {
       });
   });
 
+  it("reads «créditos ECTS» as one word", () => {
+    for (const [question, answer] of [
+      ["cuantos creditos ects tiene un año", { explanation: "yearCredits" }],
+      ["que son los creditos ects", { explanation: "credits" }],
+      ["cuantos creditos ects me faltan", { intent: "missing" }],
+    ] as const)
+      expect(read(question), question).toMatchObject(answer);
+  });
+
   it.each<[Intent, string]>([
     ["credits", "creditos"],
     ["deadlines", "plazos"],

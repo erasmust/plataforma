@@ -556,7 +556,9 @@ function withTheRest(
   question: Question,
   home: StudentHome,
 ): Answer {
-  const { destinations, elsewhere, also } = question;
+  const { destinations, elsewhere } = question;
+  // Without an answer there is no other thing left to answer.
+  const also = found.intent === "unknown" ? null : question.also;
   const { destinationId } = found.subject ?? {};
   // What is about one destination leaves out the others that were named.
   const one =
