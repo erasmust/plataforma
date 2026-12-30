@@ -218,6 +218,12 @@ describe("what a combination says", () => {
     ).toBe("Cambia X y Z por Y.");
   });
 
+  it("speaks of the centre, whatever kind it is", () => {
+    expect(JSON.stringify([es.StudentBalance, es.StudentFallback])).not.toMatch(
+      /(tu|la) (escuela|facultad)/i,
+    );
+  });
+
   it("without a rule it does not say what is admitted", () => {
     expect(t("ruleUnknown")).toBe(
       "No consta qué diferencia admite tu universidad.",

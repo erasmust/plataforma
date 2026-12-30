@@ -284,7 +284,7 @@ test.describe("credits that match (M6-36)", () => {
       })
       .click();
     await expect(strip).toContainText("Suman lo mismo");
-    await expect(strip).toContainText("Es lo que pide tu escuela.");
+    await expect(strip).toContainText("Es lo que pide tu centro.");
     await expect(strip.getByText(/de cuadrarlos$/)).toHaveCount(0);
     expect(await matches()).toEqual(
       [...BEFORE, "Estadística = Statistics"].toSorted(),
