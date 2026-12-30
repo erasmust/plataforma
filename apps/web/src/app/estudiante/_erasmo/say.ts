@@ -13,4 +13,5 @@ export const say = {
   deadlines: copy("StudentDeadlines"),
   rules: copy("StudentRules"),
   shell: copy("StudentShell"),
+  profile: copy("StudentContext"),
 };

@@ -104,6 +104,8 @@ const NEXT: Record<Explanation, readonly Intent[]> = {
   guideChanged: ["analysis", "why"],
   analysisTime: ["analysis", "next"],
   destinations: ["compare", "deadlines"],
+  privacy: ["abilities", "next"],
+  privacyWho: ["abilities", "next"],
 };
 
 /** Whose scope has to be said with it. */
@@ -131,15 +133,22 @@ export function explain(
     guideChanged: [to.goTo("engine")],
     analysisTime: [to.goTo("engine")],
     destinations: [to.goTo("explorer")],
+    privacy: [to.goTo("profile")],
+    privacyWho: [to.goTo("profile")],
   };
   return {
     intent: "explain",
     text: [
       t("explain", { about }),
       ...(MORE.has(about) ? [t("explainMore", { about })] : []),
+      // As it is on the page of the profile: nothing is added to it.
+      ...(about === "privacy" || about === "privacyWho"
+        ? [say.profile("privacyBody")]
+        : []),
     ],
     quotes: [...(QUOTES[about] ?? [])],
     actions: actions[about] ?? [],
     choices: afterwards(home, NEXT[about]),
+    subject: { explanation: about },
   };
 }

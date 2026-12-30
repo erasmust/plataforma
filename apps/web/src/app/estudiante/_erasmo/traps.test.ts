@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import type { Actor } from "@ea/identity";
 import { afterAll, expect, it, vi } from "vitest";
+import messages from "../../../../messages/es.json";
 import { buildStudentHome, type HomeSources } from "../_home/build-home";
 import QUESTIONS from "./questions.json";
 import { NOW, WORLDS } from "./trap-worlds";
@@ -110,7 +111,7 @@ const TRAPS: Trap[] = [
       "oldGuide",
       question,
       ["missing", "proposal"],
-      /con una guía anterior/,
+      /Aparte, 6 ECTS están unidos con una guía que ha cambiado: /,
       /ya están todas|ya recoge/,
     ],
   ),
@@ -1178,7 +1179,7 @@ const TRAPS: Trap[] = [
     "base",
     "que nivel de ingles piden en brno",
     ["outside"],
-    /No tengo datos comprobados/,
+    /no tengo datos comprobados/,
   ],
   [
     "base",
@@ -1212,7 +1213,7 @@ const TRAPS: Trap[] = [
     "base",
     "hay plazas en brno",
     ["outside"],
-    /Quién entra lo decide tu universidad/,
+    /Las plazas que constan en la convocatoria/,
   ],
   [
     "base",
@@ -1322,7 +1323,7 @@ const TRAPS: Trap[] = [
     "base",
     "cuando salen las listas de admitidos",
     ["outside"],
-    /Quién entra lo decide tu universidad/,
+    /Las plazas que constan en la convocatoria/,
     /13 dic/,
   ],
   [
@@ -2147,6 +2148,109 @@ it("does not say that it answers one thing when it answers none", async () => {
   const labels = (answer?.choices ?? []).map((c) => c.label);
   expect(new Set(labels).size).toBe(labels.length);
 });
+
+it("says what it cannot tell of a subject without data, and sends nobody anywhere", async () => {
+  for (const [question, says] of [
+    ["cuando ingresan la beca", /becas.*no tengo datos.*cuándo/],
+    ["como pido la beca", /becas.*no tengo datos.*cómo se hace/],
+    ["que pasa si pierdo la beca", /becas.*no tengo datos.*qué pasa en ese/],
+    ["quien da la beca", /becas.*no tengo datos.*quién/],
+    ["beca", /becas.*no tengo datos/],
+  ] as const) {
+    const [answer] = await talk("base", [question]);
+    const text = answer?.text.join(" ") ?? "";
+    expect(text, question).toMatch(says);
+    expect(text).not.toMatch(/oficina|Pregunta en|Mira la convocatoria/);
+  }
+});
+
+it("says that the date to apply is not known, and opens the calendar", async () => {
+  const [answer] = await talk("base", ["cuando acaba el plazo para solicitar"]);
+  expect(answer?.intent).toBe("deadlines");
+  expect(answer?.text.join(" ")).toContain(
+    "No me consta el plazo para solicitar la plaza",
+  );
+  expect(answer?.rows ?? []).toEqual([]);
+  expect(answer?.actions).toContainEqual(
+    expect.objectContaining({ href: "/estudiante/plazos" }),
+  );
+});
+
+it("gives the only close answer without saying that it was asked", async () => {
+  const [answer] = await talk("base", ["que norma es la mas importante"]);
+  expect(answer?.intent).toBe("rules");
+  expect(answer?.text[0]).toMatch(/^Quizá buscas esto/);
+  expect(answer?.text.join(" ")).not.toContain("Creo que preguntas por esto");
+});
+
+it("goes on about what it has just explained", async () => {
+  const [, signs, changes] = await talk("base", [
+    "que es el learning agreement",
+    "y quien lo firma",
+    "y se puede cambiar?",
+  ]);
+  expect(signs?.text.join(" ")).toContain("tres partes");
+  expect(changes?.text.join(" ")).toContain("cinco semanas");
+});
+
+it("repeats what the platform says of their data, and no more", async () => {
+  const [who, what] = await Promise.all([
+    talk("base", ["quien puede ver mis datos"]),
+    talk("base", ["que datos guardais"]),
+  ]);
+  expect(who[0]?.text[0]).toContain("no lo sé");
+  for (const [answer] of [who, what]) {
+    expect(answer?.text).toContain(messages.StudentContext.privacyBody);
+    expect(answer?.actions).toContainEqual(
+      expect.objectContaining({ href: "/estudiante/contexto" }),
+    );
+  }
+});
+
+it.each([
+  ["changed", /Aparte, 6 ECTS están unidos con una guía que ha cambiado: \S/],
+  ["noGuide", /Hoy no consta la guía de \S/],
+  ["noEdition", /No se puede comprobar con qué guía/],
+] as const)(
+  "tells why a joined course does not count: %s",
+  async (how, says) => {
+    const [first, ...rest] = WORLDS.oldGuide.context?.originCourseIds ?? [];
+    const item = (courseId: string, editionId: string | null) => ({
+      originItems: [{ courseId, editionId, title: "" }],
+      destinationItems: [],
+      analysisId: null,
+    });
+    const draft = WORLDS.oldGuide.drafts[0];
+    const broken = {
+      ...WORLDS.oldGuide,
+      originEditions: WORLDS.oldGuide.originEditions.filter(
+        (e) => how !== "noGuide" || e.courseId !== first,
+      ),
+      drafts: [
+        {
+          ...draft,
+          blocks: [
+            item(first ?? "", how === "noEdition" ? null : "old"),
+            ...rest.map((id) => item(id, `o-${id}`)),
+          ],
+        },
+      ],
+    };
+    world.now = broken;
+    for (const text of [
+      "cuantos creditos me faltan",
+      "que falta en mi propuesta",
+    ]) {
+      const result = await answerQuestion(actor, { text }, NOW);
+      if (!result.ok || result.reply.kind !== "answer") throw new Error(text);
+      const said = result.reply.answer.text.join(" ");
+      expect(said).toMatch(says);
+      expect(said).not.toMatch(
+        /ya están todas|ya recoge|guía anterior|de {2}|: \./,
+      );
+    }
+  },
+);
 
 it("quotes whole sentences, and says in Spanish what a deadline is", async () => {
   const [credits, year, agreement, signs, changes, gone] = await Promise.all(

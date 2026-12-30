@@ -91,6 +91,8 @@ export const EXPLANATIONS = [
   "guideChanged",
   "analysisTime",
   "destinations",
+  "privacy",
+  "privacyWho",
 ] as const;
 export type Explanation = (typeof EXPLANATIONS)[number];
 
@@ -108,7 +110,25 @@ export const TASKS = [
 ] as const;
 export type Task = (typeof TASKS)[number];
 
-export type Subject = { destinationId?: string; courseId?: string };
+export type Subject = {
+  destinationId?: string;
+  courseId?: string;
+  /** What was being explained, for «¿y quién lo firma?». */
+  explanation?: Explanation;
+};
+
+/** What a question asks of its subject. */
+export const ASPECTS = [
+  "if",
+  "when",
+  "who",
+  "how",
+  "where",
+  "why",
+  "amount",
+  "may",
+] as const;
+export type Aspect = (typeof ASPECTS)[number];
 
 /** A question already understood: a button of a previous answer. */
 export type Ask = Subject & {
@@ -118,7 +138,6 @@ export type Ask = Subject & {
   otherId?: string;
   /** The course or the destination was another one: ask which. */
   change?: "course" | "destination";
-  explanation?: Explanation;
 };
 
 export type ErasmoRequest = {

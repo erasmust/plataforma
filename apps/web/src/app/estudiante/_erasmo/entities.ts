@@ -644,7 +644,14 @@ export function entitiesIn(text: string, names: Names): Entities {
     loose: courseHits.some((h) => h.sure && !h.full),
     against: against.map((h) => h.id),
     theirs: theirs?.title ?? null,
-    elsewhere: cities[0] ?? null,
+    // «Mi universidad de Madrid» is where they come from, not a destination.
+    elsewhere:
+      cities.find(
+        (city) =>
+          !new RegExp(
+            `\\bmi (uni|universidad|facultad|escuela|campus) (de|en) ${normalizeText(city)}\\b`,
+          ).test(flat),
+      ) ?? null,
     stranger,
     rest: tokens.filter(
       (_, i) => !taken.has(i) && !beside.has(i) && !cityAt(i),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Names } from "./entities";
+import { corrected } from "./language";
 import type { Explanation, Intent } from "./types";
 import { understand } from "./understand";
 
@@ -162,5 +163,193 @@ describe("answers what its sources say", () => {
     ["guides", "cuantas guias faltan"],
   ])("still %s: %s", (intent, question) => {
     expect(read(question).intent).toBe(intent);
+  });
+});
+
+describe("what is out of reach passes the same filter", () => {
+  // The word of a subject beside another thing is not that subject.
+  it.each([
+    "cuantas plazas de garaje tiene el edificio",
+    "examen de piano",
+    "notas adhesivas de colores",
+    "cuantos euros son diez dolares",
+    "me equivoque en la matricula y quiero anularla",
+    "musica para compartir piso",
+    "un tren de lavado",
+    "nota musical",
+  ])("%s", (question) => {
+    expect(read(question).intent).not.toBe("outside");
+    expect(HONEST).toContain(read(question).intent);
+  });
+
+  it.each([
+    ["cuando ingresan la beca", "money"],
+    ["como pido la beca", "money"],
+    ["que pasa si pierdo la beca", "money"],
+    ["como busco habitacion", "housing"],
+    ["cuanto cuesta el alquiler", "money"],
+    ["necesito visado", "papers"],
+    ["cuando son los examenes", "teaching"],
+    ["cuentan las notas para la media", "grades"],
+    ["cuantas plazas hay", "places"],
+    ["me hace falta visado para suecia", "papers"],
+    ["resuelve estos ejercicios de fisica", "other"],
+  ])("still says of what it has no data: %s", (question, outside) => {
+    expect(read(question)).toMatchObject({ intent: "outside", outside });
+  });
+
+  it.each([
+    "hasta cuando puedo solicitar la plaza",
+    "plazo para pedir el erasmus",
+    "cuando pido plaza de erasmus",
+    "cuando hay que apuntarse a la movilidad",
+    "when is the deadline to apply",
+  ])("is about the call: %s", (question) => {
+    expect(read(question)).toMatchObject({
+      intent: "deadlines",
+      applying: true,
+    });
+  });
+});
+
+describe("one close answer", () => {
+  it.each<[string, Intent]>([
+    ["que norma es la mas importante", "rules"],
+    ["que plazos tengo pendientes", "deadlines"],
+    ["enseñame rapido mi propuesta", "proposal"],
+  ])("is offered as such: %s", (question, intent) => {
+    const { perhaps, ...found } = read(question);
+    expect(found.intent).toBe(intent);
+    expect(perhaps ?? false).toBe(question !== "que plazos tengo pendientes");
+  });
+
+  // Another kind of question, another subject beside it, or too many words.
+  it.each([
+    "que pasa si se acaba el plazo",
+    "quien publica las normas",
+    "creditos para graduarme",
+    "guia de la ciudad",
+    "guia para aparcar",
+    "normas de circulacion",
+    "plazo del dentista",
+    "que asignaturas me faltan por aprobar",
+    "el banco me concede creditos baratos",
+    ...Object.values(NOT_KNOWN).flat(),
+  ])("is not made up: %s", (question) => {
+    expect(HONEST).toContain(read(question).intent);
+  });
+});
+
+it("does not take the city of their own university for a destination", () => {
+  const question = "perdi el carnet de mi universidad de sevilla";
+  expect(read(question)).toMatchObject({ intent: "unknown", elsewhere: null });
+  expect(read("que encaja en sevilla").elsewhere).not.toBeNull();
+});
+
+describe("the platform's own words", () => {
+  it.each<[string, Intent]>([
+    ["que quiere decir no se puede comprobar", "why"],
+    ["por que sale no se puede comprobar", "why"],
+    ["que materias me quedan por unir", "proposal"],
+    ["tengo algo pendiente", "next"],
+    ["is the analysis finished", "analysis"],
+    ["me pueden reconocer las practicas", "decision"],
+    ["quien lo aprueba, la plataforma o mi universidad", "decision"],
+    ["se puede ir con menos de 24 creditos", "rules"],
+  ])("%s", (question, intent) => {
+    expect(read(question).intent).toBe(intent);
+  });
+
+  it.each([
+    "no se puede comprobar el gas del piso",
+    "tengo algo pendiente con el banco",
+    "puedo pagar menos de 24 euros",
+  ])("and not another thing: %s", (question) => {
+    expect(HONEST).toContain(read(question).intent);
+  });
+});
+
+describe("the thread keeps what was explained", () => {
+  const after = (text: string, explanation: Explanation) =>
+    understand(text, NAMES, { intent: "explain", explanation });
+
+  it.each<[string, Explanation, Explanation]>([
+    ["y quien lo firma", "agreement", "agreementSigns"],
+    ["y quien tiene que firmarlo?", "agreementChanges", "agreementSigns"],
+    ["y se puede cambiar?", "agreementSigns", "agreementChanges"],
+    ["y eso que es", "agreementSigns", "agreement"],
+    ["y para que sirve", "agreementSigns", "agreement"],
+    ["y cuantas horas son", "credits", "credits"],
+  ])("%s", (text, before, explanation) => {
+    expect(after(text, before)).toMatchObject({
+      intent: "explain",
+      explanation,
+    });
+  });
+
+  it("only when the question brings no subject of its own", () => {
+    expect(after("y quien firma la propuesta", "agreement").intent).toBe(
+      "decision",
+    );
+    expect(after("y que plazos tengo", "agreement").intent).toBe("deadlines");
+    // «Sirve» is said of what was explained, never of Erasmo.
+    expect(after("y para que sirve", "cancelled").intent).toBe("unknown");
+    // Without that thread nobody knows what is signed.
+    expect(read("y quien lo firma").explanation).toBeUndefined();
+  });
+});
+
+it("reads a word with an accent whole when the rest is in English", () => {
+  expect(read("is my analysis ready")).toMatchObject({
+    intent: "analysis",
+    stranger: false,
+  });
+});
+
+describe("one letter does not bring a question down", () => {
+  it.each([
+    ["puedo canviar el learning agreement una vez alli", "agreementChanges"],
+    ["puedo cambear el learning agreement una vez alli", "agreementChanges"],
+    ["kien firma el learning agreement", "agreementSigns"],
+  ])("%s", (question, explanation) => {
+    expect(read(question)).toMatchObject({ intent: "explain", explanation });
+  });
+
+  it.each(["convocatpria", "combocatoria", "calendarip"])("%s", (question) => {
+    expect(read(question).intent).toBe("deadlines");
+  });
+
+  it("does not take one word for another that exists", () => {
+    for (const word of [
+      ..."plaza hablo caza votar tubo vaca consejo ciento casado cansado".split(
+        " ",
+      ),
+      ..."barrera bateria trimestre revolver contesta contento sentado".split(
+        " ",
+      ),
+      ..."documental preparado comprado asignado empresa".split(" "),
+      ..."equipaje exigente condimento residente presidente".split(" "),
+      ..."conductor convivir competir resistir consumir concurso".split(" "),
+    ])
+      expect(corrected(word), word).toBe(word);
+  });
+});
+
+describe("who sees their data", () => {
+  it.each([
+    "quien puede ver mis datos",
+    "quien ve mi propuesta",
+    "puede ver mi universidad mis datos",
+  ])("%s", (question) => {
+    expect(read(question)).toMatchObject({
+      intent: "explain",
+      explanation: "privacyWho",
+    });
+  });
+  it.each(["que datos guardais de mi", "privacidad"])("%s", (question) => {
+    expect(read(question)).toMatchObject({
+      intent: "explain",
+      explanation: "privacy",
+    });
   });
 });

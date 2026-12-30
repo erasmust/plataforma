@@ -506,9 +506,9 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
         },
         now,
       );
-  const { home: focused, outdated } = PROPOSAL.has(intent)
+  const { home: focused, joined } = PROPOSAL.has(intent)
     ? await withDraftToday(actor, focusedHome)
-    : { home: focusedHome, outdated: [] };
+    : { home: focusedHome, joined: undefined };
   const sources: Sources = {
     explorer: () => loadExplorer(actor),
     agenda: () => loadAgenda(actor, now),
@@ -543,7 +543,9 @@ async function answer(question: Question, asked: Asked): Promise<Answer> {
       ...(question.task ? { task: question.task } : {}),
       ...(question.explanation ? { explanation: question.explanation } : {}),
       near: question.near,
-      outdated,
+      joined,
+      ...(question.applying ? { applying: true as const } : {}),
+      ...(question.aspect ? { aspect: question.aspect } : {}),
     },
     sources,
   );
@@ -716,6 +718,7 @@ export async function answerQuestion(
   // A question back is not a guess that has to be excused.
   const doubtful =
     !question.sure &&
+    !question.perhaps &&
     question.intent !== "unknown" &&
     toClarify(question, home) === null;
   return {
@@ -726,6 +729,10 @@ export async function answerQuestion(
         ...found,
         ...(rows ? { rows } : {}),
         ...(doubtful ? { text: [t("unsure"), ...found.text] } : {}),
+        // Close, and said as such: nobody claims that this was asked.
+        ...(question.perhaps && toClarify(question, home) === null
+          ? { text: [t("perhaps"), ...found.text] }
+          : {}),
       },
     },
   };

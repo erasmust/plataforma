@@ -1,5 +1,11 @@
 import { distance, familiar, SUBJECTS } from "./language";
-import type { Explanation, Intent } from "./types";
+import {
+  ASPECTS,
+  type Aspect,
+  type Explanation,
+  type Intent,
+  type Outside,
+} from "./types";
 
 /**
  * What an answer covers. The rules of `intents.ts` say which subject a
@@ -40,8 +46,16 @@ const KINDS: Record<Kind, RegExp> = {
   may: /\b(puedo|podria|podemos|pueden|se puede|se podria|me (deja|dejan|permite|permiten)|dejan|permiten|permitido|tengo que|tenemos que|hay que|debo|deberia|hace falta|obligatori\w+|obligad\w+|necesari\w+|necesito(?! (que|\w+[aei]r)\b))\b/,
 };
 
+/** What a question asks, to say that this is what is not known. */
+export function aspectOf(text: string): Aspect | undefined {
+  const kinds = kindsOf(text);
+  return ASPECTS.find((aspect) => kinds.has(aspect));
+}
+
 function kindsOf(text: string): Set<Kind> {
-  const plain = text.replace(WHETHER, "$1");
+  const plain = text
+    .replace(WHETHER, "$1")
+    .replace(/\bno se puede comprobar\b/g, "comprobar");
   const found = new Set(
     (Object.keys(KINDS) as Kind[]).filter((kind) => KINDS[kind].test(plain)),
   );
@@ -115,7 +129,7 @@ const SCOPES: Record<
   proposal: scope(
     ["which", "how", "amount"],
     `propuesta* borrador* ${AGREEMENT} version* falta* queda* termin* complet*
-    acab* list* guardad* ${COURSES} pendiente* estado llevo hecha dentro`,
+    acab* list* guardad* ${COURSES} pendiente* estado llevo hecha dentro unir cubrir`,
     "among",
   ),
   why: scope(
@@ -123,7 +137,7 @@ const SCOPES: Record<
     `condicional* evaluad* evaluar candidat* recomend* recomiend* equivalen*
     encaj* sale salen aparec* analiz* motivo* razon debe significa* entiend*
     entender expli* diferencia* duda* revisar comprobar ${COURSES} color*
-    amarill* verde* roj* gris* quiere* coincid* correspond* hallad*`,
+    pone amarill* verde* roj* gris* quiere* coincid* correspond* hallad*`,
     "among",
   ),
   fit: scope(
@@ -155,11 +169,11 @@ const SCOPES: Record<
   deadlines: scope(
     ["when", "which", "amount"],
     `plazo* fecha* limite* deadline calendario convocatoria* solicit* present*
-    entreg* pedir cierra* cierre abre* apertura abiert* cerrad* acab* termin*
+    entreg* pedir pido cierra* cierre abre* apertura abiert* cerrad* acab* termin*
     venc* caduc* dia semana* mes queda* falta* ultim* proxim* pasa pasad* tarde
     tiempo nominaci* ${AGREEMENT} erasmus movilidad ${PLACES} enero febrero
     marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre
-    ir preguntarte`,
+    ir preguntarte pendiente* plaza* solicitud* inscri* apunt* intercambio`,
     "when",
   ),
   compare: scope(
@@ -192,7 +206,7 @@ const SCOPES: Record<
     `norma* reglament* regla* requisito* minim* maxim* menos cierto numero segun
     exig* oblig* pid* permit* deja* facultad escuela centro credito* aplic*
     reconoc* movilidad erasmus impid* cursar coger llevar curso semestre
-    cuatrimestre ano exist* cumpl* ${COURSES} ${PLACES} nivel idioma*`,
+    cuatrimestre ano exist* cumpl* ir irme ects ${COURSES} ${PLACES} nivel idioma*`,
     "always",
   ),
   analysis: scope(
@@ -214,7 +228,7 @@ const SCOPES: Record<
     ultima visto luz verde dan dar dejan dejar cogen pasan ponen propuesta* learning
     agreement acuerdo
     credito* equivalencia* recomend* analisis ${COURSES} destino
-    universidad coordina* resultado*`,
+    universidad coordina* resultado* erasmust plataforma practicas tfg tfm`,
   ),
   abilities: scope(
     ["which", "who", "how", "where", "meaning", "amount"],
@@ -277,12 +291,88 @@ const EXPLAINED: Record<Explanation, Scope> = {
     analisis`,
   ),
   analysisTime: scope(["when"], "tard* analisis analiz* dura* tiempo destino"),
+  privacy: scope(
+    ["which", "how", "where", "meaning", "amount"],
+    `privacidad privad* dato* personal* guard* almacen* conserv* informacion
+    perfil proteg* politica borr*`,
+  ),
+  privacyWho: scope(
+    ["who"],
+    `dato* personal* ve ven ver vera veran lee leen acced* acceso propuesta*
+    perfil informacion mirar analisis universidad* coordina* tutor* profesor*
+    estudiante* companer* otro* otra* gente persona* alguien borrador*`,
+    "always",
+  ),
   destinations: scope(
     ["which", "amount"],
     `${PLACES} pais* ir disponible* existen erasmus`,
     "among",
   ),
 };
+
+/** Words that any subject without data may come with. */
+const AROUND = `pedir pido pid* solicit* consegu* consig* necesit* cuando plazo*
+  fecha* acaba* termin* empiez* empez* conceden concedid* recib* perd* pierd*
+  renunci* quit* ped* exig* busc* encontr* encuentr* alli alla ahi destino
+  universidad* ciudad* erasmus movilidad intercambio estancia curso semestre
+  cuatrimestre mes meses ano semana* antes ir irme voy extranjero fuera
+  estudiant* minim* maxim* falta* tarda* datos norma* requisito* decid*
+  aprueb* aprob* da dan den italia francia alemania portugal polonia chequia
+  austria belgica holanda paises bajos suecia noruega dinamarca finlandia
+  islandia irlanda grecia hungria rumania bulgaria croacia eslovenia eslovaquia
+  estonia letonia lituania malta chipre luxemburgo turquia serbia suiza reino
+  unido inglaterra europa espana`;
+
+/**
+ * What is out of reach, with the words of each subject. «Plaza» beside
+ * «garaje» or «nota» beside «voz» is something else, and nobody says so.
+ */
+const OUT = Object.fromEntries(
+  Object.entries({
+    money: `beca* dinero ayuda* economica* financi* cuesta* costar caro cara
+      barat* precio* presupuesto euros pag* matricula gast* coste* cobr*
+      ingres* devol* devuelv* cant* mensual* ${COURSES}`,
+    housing: `piso* alojamiento* aloj* residencia* alquil* habitacion* viv*
+      compart* duermo dormir casa contrato* fianza firm* reserv*`,
+    papers: `visado* visa pasaporte dni nie seguro* medic* tarjeta sanitari*
+      sanidad vacuna* permiso residencia certificado estancia vuelo* billete*
+      avion tren viaj* viaje salud accidente* europe* ue caduc* renov* sac*
+      cubr* barat* pag* vale valen sirv*`,
+    language: `b1 b2 c1 c2 toefl ielts cambridge certificado* idioma* nivel
+      ingles italiano frances aleman portugues polaco examen* traduc* valid*
+      vale valen sirv* titulo* acredit* demostr* oficial*`,
+    grades: `nota* media necesari* acceso calificacion* expediente suspend*
+      suspens* aprob* aprueb* pas* convier* convert* cuenta* guard* pon*
+      ${COURSES} ects credito*`,
+    guideUpload: `subir subo adjunt* cargar enviaros enviar pasaros aportar
+      guia* pdf temario* archivo* documento* ${COURSES}`,
+    teaching: `examen* horario* profesor* profe* dificil* facil* dificultad
+      clase* presencial* online ingles italiano frances aleman portugues polaco
+      checo idioma* docencia primer segundo dan da imparte* ${COURSES} cursar
+      coger estudiar mejor mas aprobar reglamento*`,
+    places: `plaza* sitio nota* corte admit* admision cogeran quedan libre*
+      ofert* hay cuantas ofrec* dado concedid* dan`,
+    message: `escrib* contact* habl* llam* correo* email mail telefono
+      whatsapp mensaje* coordina* tutor* oficina alguien persona profesor*
+      secretaria humano companer* internacional* duda* tienes ten*`,
+    life: `fiesta* clima frio calor llueve tiempo comida* restaurante*
+      turismo visit* viaj* lig* discoteca* marcha ambiente seguridad ciudadana
+      transporte* mejor* bonit* bar* sal*`,
+    other: `chiste* cuentame poema* cancion* escribe* amor futbol receta*
+      deberes ejercicio* resuelve capital presidente trabajo fin tfg tfm
+      practicas empresa* programa* codigo horoscopo bitcoin pelicula* serie*
+      fuera convalid* grado master`,
+  }).map(([topic, words]) => [topic, list(`${AROUND} ${words}`)]),
+) as unknown as Record<Outside, readonly string[]>;
+
+/** Whether everything in a question is about these subjects. */
+export const isOnly = (topics: readonly Outside[], text: string): boolean =>
+  // «Eso queda fuera de lo que sé hacer» says nothing of any subject.
+  (topics.length === 1 && topics[0] === "other") ||
+  leftOver(
+    topics.flatMap((topic) => OUT[topic]),
+    text,
+  ).length === 0;
 
 const knows = (words: readonly string[], word: string) =>
   words.some((known) =>
@@ -316,25 +406,43 @@ const typed = (words: readonly string[], word: string) =>
     (known) => known.length > 3 && distance(word, known, 1) <= 1,
   );
 
-/**
- * Whether the answer of an intent covers the question. `named`: it carries a
- * name that is nobody's, which the answer itself says it does not know.
- */
-export function covers(
-  about: Intent | { explain: Explanation },
+/** The words of a question that these do not account for. */
+const leftOver = (words: readonly string[], text: string) =>
+  text
+    .split(" ")
+    .filter(
+      (word) =>
+        word !== "" &&
+        !/^\d+$/.test(word) &&
+        !COMMON.has(word) &&
+        !knows(words, word) &&
+        !typed(words, word),
+    );
+
+type Named = { course?: boolean; named?: boolean };
+export type Covered = Intent | { explain: Explanation };
+
+/** «¿Qué puedo…?» asks which, not for leave. */
+const among = (kinds: ReadonlySet<Kind>) =>
+  (["which", "how", "amount", "where", "who"] as const).some((k) =>
+    kinds.has(k),
+  );
+
+/** What an answer does not know of a question; null when it is another one. */
+function unknownTo(
+  about: Covered,
   text: string,
-  { course = false, named = false } = {},
-): boolean {
-  if (about === "greeting" || about === "outside" || about === "unknown")
-    return true;
+  { course = false, named = false }: Named,
+): string[] | null {
+  if (about === "greeting" || about === "unknown") return [];
   const found =
     typeof about === "object"
       ? EXPLAINED[about.explain]
-      : about === "explain"
+      : about === "explain" || about === "outside"
         ? null
         : SCOPES[about];
-  if (!found) return false;
-  if (typeof about === "string" && NOT_IT[about]?.test(text)) return false;
+  if (!found) return null;
+  if (typeof about === "string" && NOT_IT[about]?.test(text)) return null;
   const { words, may } = found;
   const kinds = kindsOf(text);
   const allowed = [...kinds].every((kind) => {
@@ -342,29 +450,65 @@ export function covers(
     if (may === "always") return true;
     if (may === "when") return kinds.has("when") || kinds.has("which");
     if (about === "action") return OURS.test(text);
+    // «¿Se puede convalidar…?»: whoever asks it, only the university says.
+    if (about === "decision")
+      return /\b(convalid|reconoc)/.test(text) || among(kinds);
     // «¿Puedo cursar Redes en Bolonia?» has what the analysis says of it.
     if (about === "fit" && course) return true;
-    return (
-      may === "among" &&
-      (["which", "how", "amount", "where", "who"] as const).some((k) =>
-        kinds.has(k),
-      )
-    );
+    return may === "among" && among(kinds);
   });
+  if (!allowed) return null;
+  return leftOver(words, text).filter(
+    (word) =>
+      !(
+        named &&
+        SAYS_NAMES.has(about) &&
+        (!familiar(word) || SUBJECTS.has(word))
+      ),
+  );
+}
+
+/**
+ * Whether the answer of an intent covers the question. `named`: it carries a
+ * name that is nobody's, which the answer itself says it does not know.
+ */
+export const covers = (about: Covered, text: string, clues: Named = {}) =>
+  unknownTo(about, text, clues)?.length === 0;
+
+/** Answers that say something of the student, or of a word, and no more. */
+const OFFERED: ReadonlySet<Covered> = new Set([
+  "proposal",
+  "fit",
+  "guides",
+  "missing",
+  "deadlines",
+  "rules",
+  "analysis",
+  "questions",
+  "sources",
+  "next",
+]);
+
+/**
+ * Whether an answer is close enough to be offered as «quizá buscas esto»: it
+ * is for that kind of question and only one everyday word is new to it. A
+ * word after «de» or «para» says of what or what for: that is another thing.
+ */
+export function isClose(about: Covered, text: string, clues: Named): boolean {
+  if (typeof about === "string" && !OFFERED.has(about)) return false;
+  const [word, ...more] = unknownTo(about, text, clues) ?? [];
+  // Some word of the question has to be about this, not only its verb.
+  const said = text
+    .split(" ")
+    .filter((w) => !COMMON.has(w) && !/^\d+$/.test(w));
+  if (said.length < 2) return false;
   return (
-    allowed &&
-    text
-      .split(" ")
-      .every(
-        (word) =>
-          word === "" ||
-          /^\d+$/.test(word) ||
-          COMMON.has(word) ||
-          knows(words, word) ||
-          (named &&
-            SAYS_NAMES.has(about) &&
-            (!familiar(word) || SUBJECTS.has(word))) ||
-          typed(words, word),
-      )
+    word !== undefined &&
+    more.length === 0 &&
+    familiar(word) &&
+    !SUBJECTS.has(word) &&
+    !new RegExp(
+      `\\b(de|del|para|por|con|sin|en|al?)( (el|la|los|las|un|una|mi|su))? ${word}\\b`,
+    ).test(text)
   );
 }

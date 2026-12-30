@@ -30,6 +30,7 @@ import {
   STUDENT_HOME_PATH,
   studentNavigation,
 } from "../shell/navigation";
+import type { JoinedApart } from "./draft-today";
 import { explain } from "./explain";
 import { guideOfStep } from "./guides";
 import { say } from "./say";
@@ -40,6 +41,7 @@ import type {
   AnswerAction,
   AnswerQuote,
   AnswerRow,
+  Aspect,
   Explanation,
   GuideKey,
   Intent,
@@ -87,8 +89,12 @@ export type Topic = {
   explanation?: Explanation;
   /** What an «unknown» question was close to. */
   near?: readonly Intent[];
-  /** Courses in the proposal with an earlier guide, which do not count. */
-  outdated?: readonly string[];
+  /** Courses of the proposal that do not count today, and why. */
+  joined?: JoinedApart;
+  /** The date asked for is that of the application. */
+  applying?: true;
+  /** What is asked of a subject without data. */
+  aspect?: Aspect;
 };
 
 /**
@@ -331,25 +337,65 @@ function cellsOf(home: StudentHome, destinationId: string) {
   });
 }
 
-/** Why a course that is in the proposal is still to be joined. */
-function joinedBefore(home: StudentHome, outdated: readonly string[] = []) {
-  const titles = (home.origin?.courses ?? [])
-    .filter((c) => outdated.includes(c.courseId))
-    .map((c) => c.title);
-  return titles.length > 0
-    ? [
-        t("proposalOldGuide", {
-          courses: formatCourseList(titles),
-          count: titles.length,
-        }),
-      ]
-    : [];
+/** What is joined and does not count today, in the words of the proposal. */
+function apartFrom(home: StudentHome, joined: JoinedApart | undefined) {
+  if (!joined || !home.origin) return [];
+  const { courses, creditsSystem: system } = home.origin;
+  const of = (ids: readonly string[]) => {
+    const found = courses.filter((c) => ids.includes(c.courseId));
+    const titles = found.map((c) => c.title.trim()).filter(Boolean);
+    return {
+      count: found.length,
+      // A course without a name is counted, never written as a gap.
+      named: titles.length === found.length ? "yes" : "no",
+      courses: formatCourseList(titles),
+      credits:
+        system !== null && found.every((c) => c.credits !== null)
+          ? amount(sumExactCredits(found.map((c) => c.credits ?? "0")), system)
+          : null,
+    };
+  };
+  const changed = of(joined.changed);
+  const noGuide = of(joined.noGuide);
+  const noEdition = of(joined.noEdition);
+  return [
+    ...(changed.count > 0
+      ? [
+          changed.credits && changed.named === "yes"
+            ? t("apartCredits", { ...changed, credits: changed.credits })
+            : t("apartCourses", { count: changed.count }),
+          t("apartAgain", { count: changed.count }),
+        ]
+      : []),
+    ...(noGuide.count > 0
+      ? [t("apartNoGuide", { ...noGuide, credits: "" })]
+      : []),
+    ...(noEdition.count > 0
+      ? [t("apartNoEdition", { ...noEdition, credits: "" })]
+      : []),
+    ...(joined.noCourse ? [t("apartNoCourse")] : []),
+  ];
 }
+
+/** The chosen courses that are in no union at all. */
+const stillLoose = (
+  courseIds: readonly string[],
+  home: StudentHome,
+  joined: JoinedApart | undefined,
+) => {
+  const inside = new Set([
+    ...(home.proposal?.courseIds ?? []),
+    ...(joined?.changed ?? []),
+    ...(joined?.noGuide ?? []),
+    ...(joined?.noEdition ?? []),
+  ]);
+  return new Set(courseIds.filter((id) => !inside.has(id)));
+};
 
 function proposal(
   home: StudentHome,
   destination: HomeDestination,
-  outdated?: readonly string[],
+  joined?: JoinedApart,
 ): Written {
   const { institutionId, name } = destination;
   const base = {
@@ -368,30 +414,37 @@ function proposal(
     };
   const cells = cellsOf(home, institutionId);
   const total = cells.length;
-  const left = cells.filter(
-    ({ row }) => !draft.courseIds.includes(row.courseId),
+  const loose = stillLoose(
+    cells.map(({ row }) => row.courseId),
+    home,
+    joined,
   );
+  const left = cells.filter(({ row }) => loose.has(row.courseId));
+  const apart = apartFrom(home, joined);
+  const inside = cells.filter(({ row }) =>
+    draft.courseIds.includes(row.courseId),
+  ).length;
   const last = draft.versions.at(-1);
   return {
     ...base,
     // Only the states of what is left come from the analysis.
     from: left.length > 0 ? "analysis" : "record",
     text: [
-      left.length === 0
+      inside === total && apart.length === 0
         ? t("proposalAll", { destination: name, total })
-        : t("proposalIn", {
-            destination: name,
-            inside: total - left.length,
-            total,
-          }),
-      ...joinedBefore(home, outdated),
+        : t("proposalIn", { destination: name, inside, total }),
+      ...apart,
       draft.hasUnversionedChanges || !last
         ? t("proposalUnsaved", { version: last?.versionNumber ?? 0 })
         : t("proposalSaved", {
             version: last.versionNumber,
             date: formatShortDate(last.createdAt),
           }),
-      left.length > 0 ? t("proposalMissing") : t("proposalDecides"),
+      left.length > 0
+        ? t("proposalMissing")
+        : apart.length === 0
+          ? t("proposalDecides")
+          : t("proposalApart"),
     ],
     rows: left.map(({ row, cell }) => ({
       label: row.title,
@@ -400,7 +453,9 @@ function proposal(
     })),
     actions: [
       link(t("openDraft"), `/estudiante/propuestas/${draft.draftId}`),
-      guide(left.length > 0 ? "proposal" : "pdf"),
+      ...(apart.length > 0
+        ? [goTo("plan")]
+        : [guide(left.length > 0 ? "proposal" : "pdf")]),
     ],
     choices: afterwards(home, ["questions", "decision"]),
   };
@@ -928,18 +983,27 @@ function missing(
   home: StudentHome,
   destination: HomeDestination,
   origin: NonNullable<StudentHome["origin"]>,
-  outdated?: readonly string[],
+  joined?: JoinedApart,
 ): Written {
   const { institutionId, name } = destination;
-  const inside = new Set(home.proposal?.courseIds);
-  const left = origin.courses.filter((c) => !inside.has(c.courseId));
+  const loose = stillLoose(
+    origin.courses.map((c) => c.courseId),
+    home,
+    joined,
+  );
+  const left = origin.courses.filter((c) => loose.has(c.courseId));
+  const apart = apartFrom(home, joined);
+  // As in «Comprobaciones»: with one of those, no sum can be given.
+  const unknown = joined?.noCourse || (joined?.noEdition.length ?? 0) > 0;
   const states = new Map(
     cellsOf(home, institutionId).map(({ row, cell }) => [row.courseId, cell]),
   );
   const { creditsSystem: system } = origin;
   // Without the figure of one of them the sum would look complete.
   const summed =
-    system !== null && origin.courses.every((c) => c.credits !== null)
+    !unknown &&
+    system !== null &&
+    origin.courses.every((c) => c.credits !== null)
       ? amount(sumExactCredits(left.map((c) => c.credits ?? "0")), system)
       : null;
   return {
@@ -948,7 +1012,9 @@ function missing(
     from: left.length > 0 ? "analysis" : "record",
     text: [
       left.length === 0
-        ? t("missingNone", { destination: name })
+        ? t(apart.length === 0 ? "missingNone" : "missingApart", {
+            destination: name,
+          })
         : summed
           ? t("missingCredits", {
               started: home.proposal ? "yes" : "no",
@@ -957,7 +1023,7 @@ function missing(
               total: amount(origin.creditsTotal, system ?? ""),
             })
           : t("missingCourses", { destination: name, count: left.length }),
-      ...joinedBefore(home, outdated),
+      ...apart,
       t("missingScope"),
       ...(left.length > 0 ? [t("missingRows")] : []),
     ],
@@ -972,7 +1038,12 @@ function missing(
         ...(cell ? { status: cell.status, href: cell.href } : {}),
       };
     }),
-    actions: left.length > 0 ? [guide("proposal")] : [goTo("choose")],
+    actions:
+      apart.length > 0
+        ? [goTo("plan")]
+        : left.length > 0
+          ? [guide("proposal")]
+          : [goTo("choose")],
     choices: afterwards(home, ["rules", "fit"]),
     subject: { destinationId: institutionId },
   };
@@ -990,8 +1061,12 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
     today,
     only?.institutionId,
   );
-  const soon = upcoming.slice(0, 3);
   const scope = only?.name ?? t("deadlinesScopeAll");
+  // The next date of the call is no answer to when a place is asked for.
+  const asked = topic.applying
+    ? upcoming.filter((e) => e.application)
+    : upcoming;
+  const soon = asked.slice(0, 3);
   const wording = say.deadlines as unknown as Copy;
   return {
     intent: "deadlines",
@@ -1003,8 +1078,8 @@ async function deadlines(topic: Topic, sources: Sources): Promise<Written> {
     text: [
       soon.length > 0
         ? t("deadlinesNext", { count: soon.length, scope })
-        : t("deadlinesNone", { scope }),
-      ...(pending.length > 0
+        : t(topic.applying ? "applyingNone" : "deadlinesNone", { scope }),
+      ...(pending.length > 0 && !topic.applying
         ? [t("deadlinesPending", { count: pending.length })]
         : []),
     ],
@@ -1394,7 +1469,10 @@ async function write(
     case "outside":
       return plainly({
         intent,
-        text: [t("outside", { topic: topic.outside ?? "other" })],
+        text: [
+          t("outside", { topic: topic.outside ?? "other" }),
+          ...outsideMore(topic),
+        ],
         choices: afterwards(home, [
           ...(topic.outside === "message" ? (["questions"] as const) : []),
           ...(topic.outside === "language" ? (["rules"] as const) : []),
@@ -1418,10 +1496,10 @@ async function write(
   if (!destination) return plainly(lacks.destinations(intent));
   switch (intent) {
     case "proposal":
-      return proposal(home, destination, topic.outdated);
+      return proposal(home, destination, topic.joined);
     case "missing":
       return home.origin
-        ? missing(home, destination, home.origin, topic.outdated)
+        ? missing(home, destination, home.origin, topic.joined)
         : plainly(lacks.courses(intent));
     case "why":
       return why(home, destination, courseId);
@@ -1432,4 +1510,24 @@ async function write(
     case "analysis":
       return analysis(home, destination, explicit);
   }
+}
+
+/** Of the subjects without data, those that say what exactly is not known. */
+const TELLS: ReadonlySet<Outside> = new Set([
+  "money",
+  "housing",
+  "papers",
+  "language",
+  "grades",
+  "teaching",
+  "places",
+  "life",
+]);
+
+function outsideMore({ outside, aspect }: Topic): string[] {
+  if (!outside || !TELLS.has(outside)) return [];
+  // How many there are is the one thing that the calls do say.
+  if (outside === "places" && (aspect === "amount" || !aspect))
+    return [t("outsidePlaces")];
+  return aspect ? [t("outsideAspect", { aspect })] : [];
 }

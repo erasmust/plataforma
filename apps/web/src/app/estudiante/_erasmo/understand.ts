@@ -1,8 +1,16 @@
 import { type Entities, entitiesIn, type Names } from "./entities";
-import { classify, type Understood } from "./intents";
+import { classify, goneOn, type Understood } from "./intents";
 import { fromEnglish, plain, words } from "./language";
 import { covers } from "./scope";
-import type { Ask, Explanation, Intent, Outside, Place, Task } from "./types";
+import type {
+  Ask,
+  Aspect,
+  Explanation,
+  Intent,
+  Outside,
+  Place,
+  Task,
+} from "./types";
 
 export type Question = Omit<Entities, "rest"> & {
   intent: Intent;
@@ -24,12 +32,21 @@ export type Question = Omit<Entities, "rest"> & {
   change?: Ask["change"];
   /** Subjects it names, for when it is «unknown». */
   near: Intent[];
+  /** The only close answer, which may not be what is asked. */
+  perhaps?: true;
+  /** The date asked for is that of the application. */
+  applying?: true;
+  /** What it asks of a subject without data. */
+  aspect?: Aspect;
   /** How sure the rules are. */
   sure: boolean;
 };
 
 /** «¿Y en Brno?», «¿y Redes?»: the same question about something else. */
 const FOLLOW_UP = /^(y|e|o|pero|ahora)\b/;
+const FOLLOWS = /^y\b/;
+/** A follow-up, or a pronoun in the place of the subject. */
+const GOES_ON = /^(y|e|o|pero|ahora|vale)\b|\b(lo|eso|esto)\b|(ar|er|ir)lo\b/;
 /** «¿Y qué más encaja en Brno?», but not «¿y encaja en Brno?». */
 const ASKS_FOR_ALL =
   /^((y|e|o|pero|ahora) )*(que|cuales|cuantas) (?!(tal|pasa|hay de)\b)/;
@@ -99,6 +116,26 @@ export function understand(asked: string, names: Names, last?: Ask): Question {
   let found: Understood = classify(question, clues);
 
   const named = clues.course || clues.destinations > 0;
+  // «¿Y quién lo firma?» is about what has just been explained.
+  const thread =
+    last?.explanation && !named && GOES_ON.test(plain(words(text)))
+      ? goneOn(question, last.explanation, clues)
+      : undefined;
+  if (thread)
+    found = {
+      intent: "explain",
+      explanation: thread,
+      score: 9,
+      margin: 9,
+      near: [],
+    };
+  // «¿Y para qué sirve?» is said of that, never of Erasmo.
+  else if (
+    last?.explanation &&
+    found.intent === "abilities" &&
+    FOLLOWS.test(plain(words(text)))
+  )
+    found = { intent: "unknown", score: 0, margin: 0, near: found.near };
   const short = rest.length <= 4;
   if (
     last &&
@@ -138,6 +175,9 @@ export function understand(asked: string, names: Names, last?: Ask): Question {
     ...(found.place ? { place: found.place } : {}),
     ...(found.outside ? { outside: found.outside } : {}),
     ...(found.explanation ? { explanation: found.explanation } : {}),
+    ...(found.perhaps ? { perhaps: true as const } : {}),
+    ...(found.applying ? { applying: true as const } : {}),
+    ...(found.aspect ? { aspect: found.aspect } : {}),
     ...(found.intent === "action" ? taskOf(found.task, clues) : {}),
     ...entities,
     goesOn: FOLLOW_UP.test(plain(words(text))) || THERE.test(question),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { planView } from "../plan/_plan/plan";
 import { draftChecks } from "../propuestas/_frame/checks";
-import { coveredToday } from "./draft-today";
+import { coveredToday, joinedApart } from "./draft-today";
 
 /**
  * Erasmo counts the proposal as the two screens that show it. If one of them
@@ -92,6 +92,48 @@ describe("what the proposal covers today", () => {
       missing: courses
         .filter((c) => !covered.includes(c.courseId))
         .map((c) => c.title),
+    });
+  });
+});
+
+describe("why a joined course does not count", () => {
+  const course = (courseId: string, editionId: string | null) => ({
+    courseId,
+    editionId,
+  });
+  const courses = [
+    course("now", "now-26"),
+    course("old", "old-26"),
+    course("bare", null),
+    course("blank", "blank-26"),
+    course("free", "free-26"),
+  ];
+  const draft = [
+    {
+      originItems: [
+        course("now", "now-26"),
+        course("old", "old-25"),
+        course("bare", "bare-25"),
+        course("blank", null),
+      ],
+    },
+  ];
+  const inDraft = ["now", "old", "bare", "blank"];
+
+  it("tells an earlier guide from one that is not on record", () => {
+    expect(joinedApart(courses, draft, inDraft)).toEqual({
+      changed: ["old"],
+      noGuide: ["bare"],
+      noEdition: ["blank"],
+      noCourse: false,
+    });
+  });
+
+  it("says when a union is of no known course", () => {
+    const item = { courseId: null, editionId: null };
+    expect(joinedApart(courses, [{ originItems: [item] }], [])).toMatchObject({
+      changed: [],
+      noCourse: true,
     });
   });
 });
