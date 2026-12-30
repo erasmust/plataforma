@@ -1174,6 +1174,39 @@ describe("the smallest matches", () => {
     ).toEqual(["o2"]);
   });
 
+  it("no part has several on both sides", () => {
+    const input = semester(
+      {
+        o0: { credits: "3", about: ["kernels"] },
+        o1: { credits: "3", about: ["networks", "kernels"] },
+        o2: { credits: "7.5", about: ["graphs", "networks"] },
+      },
+      {
+        d0: { credits: "3", about: ["networks", "vision"] },
+        d1: { credits: "7.5", about: ["networks", "kernels", "vision"] },
+        d2: { credits: "10", about: ["networks", "kernels"] },
+        d3: { credits: "4.5", about: ["kernels", "vision"] },
+      },
+      [
+        [
+          ["o0", "o1", "o2"],
+          ["d0", "d1", "d2", "d3"],
+        ],
+      ],
+    );
+    const [block] = input.blocks;
+    if (!block) throw new Error("block");
+    const found = splitBlock(
+      block,
+      input,
+      subjectReader(input.destinationEditions),
+    );
+    if (found.kind !== "reparto") throw new Error(found.kind);
+    expect(found.groups).toHaveLength(3);
+    for (const g of found.groups)
+      expect(Math.min(g.origin.length, g.destination.length)).toBe(1);
+  });
+
   it("generated: every course once, and always with a subject in common", () => {
     for (let seed = 1; seed <= 200; seed++) {
       const input = generated(seed);

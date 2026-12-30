@@ -1003,10 +1003,13 @@ export type BlockSplit =
     };
 
 /**
- * A match in as many as possible, each with courses that have a subject in
- * common. As many as pairs can be made at once (a maximum matching); each
- * course that is left goes with one of its own, so every part is one for one,
- * one for several or several for one. The totals do not change.
+ * A match in smaller ones, each with courses that have a subject in common.
+ * If every part can be about the same, as many of those as there can be; if
+ * not, as many as there can be with what they only name, which is said. So
+ * there may be fewer than those that name each other would allow.
+ * It starts from as many pairs as can be made at once (a maximum matching)
+ * and each course that is left goes with one of them, so every part is one
+ * for one, one for several or several for one. The totals do not change.
  */
 export function splitBlock(
   block: Pick<SemesterBlock, "origin" | "destination">,
@@ -1118,7 +1121,8 @@ function matchesOf(
     const lack = (g: Match) => hasUnits(g[facing]) - hasUnits(g[side]);
     // Where its credits are most needed, among those it has something with.
     const [best] = groups
-      .filter((g) => of(g) > 0)
+      // Several of one side for several of the other could be split again.
+      .filter((g) => g[facing].length === 1 && of(g) > 0)
       .sort((a, b) => {
         const [x, y] = [lack(a), lack(b)];
         return (
