@@ -6,9 +6,7 @@ import type {
 import { describe, expect, it } from "vitest";
 import { courseFit } from "../../_fit/fit";
 import {
-  groupRules,
   type MotorBlocksInput,
-  type MotorRule,
   motorBlocks,
   shownStatus,
   weakestStatus,
@@ -593,38 +591,5 @@ describe("what a block without evaluation lacks", () => {
   it("lacks nothing once evaluated", () => {
     expect(missing({ blocks: only({}) })).toBeNull();
     expect(missing({ blocks: only({ status: "condicional" }) })).toBeNull();
-  });
-});
-
-describe("rules that say the same", () => {
-  const rule = (over: Partial<MotorRule>): MotorRule => ({
-    type: "period",
-    verdict: "no_se_puede_comprobar",
-    reason: "no_applicable_sourced_rule",
-    quote: null,
-    href: null,
-    ...over,
-  });
-
-  it("go in one row only when they cannot be checked for the same reason", () => {
-    const quoted = rule({ quote: "Norma", href: "https://norma.example/" });
-    expect(
-      groupRules([
-        rule({ type: "block_credits" }),
-        quoted,
-        rule({}),
-        rule({ type: "language", reason: "missing_data" }),
-        rule({ type: "language" }),
-      ]).map((r) => r.types),
-    ).toEqual([
-      ["block_credits", "period", "language"],
-      ["period"],
-      ["language"],
-    ]);
-  });
-
-  it("never merges a rule that is met or not met", () => {
-    const met = rule({ verdict: "cumple", reason: null });
-    expect(groupRules([met, met])).toHaveLength(2);
   });
 });

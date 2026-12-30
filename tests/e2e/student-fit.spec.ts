@@ -22,7 +22,7 @@ async function checkAxe(page: Page) {
   ).toEqual([]);
 }
 
-test("an unread analysis says what clashes and leads to those that do not", async ({
+test("an unread analysis says what clashes and leads to the other courses", async ({
   page,
 }) => {
   const scenario = await seedFitScenario();
@@ -41,16 +41,16 @@ test("an unread analysis says what clashes and leads to those that do not", asyn
   await line.click();
   await expect(quotes).toHaveText(["Spring", "English"]);
 
-  // The rule is still unknown, said once for the three; no false «no doubts».
+  // The rule is still unknown, and there is no false «no doubts».
   await expect(
     page.getByRole("region", { name: "Normas que se aplican" }),
-  ).toContainText("Créditos, periodo e idiomaNo se puede comprobar");
+  ).toContainText("PeriodoNo se puede comprobar");
   await expect(answer).toContainText("Falta leer y comparar los dos temarios");
   await expect(answer).not.toContainText("no dejó dudas");
   await expect(answer).not.toContainText("%");
   await checkAxe(page);
 
-  await answer.getByRole("link", { name: "Ver las que encajan" }).click();
+  await answer.getByRole("link", { name: "Ver otras asignaturas" }).click();
   await expect(page).toHaveURL(/\/estudiante\/plan\?.*#unir-con-otra$/);
   const aside = page.getByRole("complementary", {
     name: "Asignatura elegida",
@@ -79,6 +79,20 @@ test("an unread analysis says what clashes and leads to those that do not", asyn
   await page.reload();
   await expect(aside).toContainText("Añadida por ti. Sin evaluar.");
   await expect(aside).toContainText("Se da en el primer semestre. En inglés");
+
+  // The proposal keeps its stay when the profile changes: each one names its own.
+  const analysis = await analyseFit(page, scenario, {
+    reading: false,
+    period: "S2",
+  });
+  await page.goto(analysis);
+  await expect(answer).toContainText(
+    "Se da en el segundo semestre. En inglés. Comparado con tu perfil: segundo semestre.",
+  );
+  await page.goto(`/estudiante/plan?destino=${scenario.destinationId}`);
+  await expect(aside).toContainText(
+    "Se da en el primer semestre. En inglés. Comparado con tu propuesta: primer semestre.",
+  );
 });
 
 test("what clashes is joined one by one, never as something that fits", async ({
@@ -115,20 +129,32 @@ test("what clashes is joined one by one, never as something that fits", async ({
   const closed = await heights();
   expect(Math.max(...closed)).toBeLessThan(120);
 
-  // By hand: what clashes goes last, what is unknown does not.
+  // The button is gone, and the screen says what it left out and why.
+  await expect(
+    page.getByText(
+      "Queda fuera Databases (no cabe en el primer semestre) y Computer Networks (no cabe en el primer semestre, otro idioma).",
+    ),
+  ).toBeVisible();
+
+  // By hand: what fits, what is not known and what clashes, in that order.
   await aside.getByText("Unir con otra", { exact: true }).click();
   const byHand = aside.locator("details", { hasText: "Unir con otra" });
   await expect(byHand.locator("li button")).toContainText([
-    "Academic Writing",
     "Databases in Practice",
     "Medieval History",
+    "Academic Writing",
     "Computer Networks",
     "Databases",
   ]);
   expect(await heights()).toEqual(closed);
-  await expect(byHand.locator("li").first()).toContainText(
-    "No consta en qué semestre se da. No consta el idioma.",
-  );
+  // Each one with its state in view.
+  await expect(byHand.locator("li summary")).toContainText([
+    "Encaja.",
+    "Encaja.",
+    "Falta un dato. No consta en qué semestre se da. No consta el idioma.",
+    "No encaja.",
+    "No encaja.",
+  ]);
   await checkAxe(page);
 
   // The same facts follow the profile: a whole year holds both semesters.

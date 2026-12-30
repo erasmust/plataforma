@@ -286,31 +286,6 @@ function verdictOf(
   return { kind: "condicional_lectura", checks };
 }
 
-/**
- * Rules that cannot be checked for the same reason, and have nothing of their
- * own to open, share one row: the sentence is said once.
- */
-export function groupRules(
-  rules: readonly MotorRule[],
-): (Omit<MotorRule, "type"> & { types: MotorRule["type"][] })[] {
-  const groups: ReturnType<typeof groupRules> = [];
-  for (const { type, ...rule } of rules) {
-    const same =
-      rule.verdict === "no_se_puede_comprobar" && !rule.quote && !rule.href
-        ? groups.find(
-            (g) =>
-              g.verdict === rule.verdict &&
-              g.reason === rule.reason &&
-              !g.quote &&
-              !g.href,
-          )
-        : undefined;
-    if (!same) groups.push({ ...rule, types: [type] });
-    else if (!same.types.includes(type)) same.types.push(type);
-  }
-  return groups;
-}
-
 export function motorBlocks(input: MotorBlocksInput): MotorBlocks | null {
   const a = input.analysis;
   if (a.status !== "completed" && a.status !== "needs_review") return null;

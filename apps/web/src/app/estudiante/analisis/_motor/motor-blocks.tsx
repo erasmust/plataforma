@@ -10,7 +10,6 @@ import { VERDICT_TEXT, VerdictIcon } from "../../_home/status-icon";
 import { languageNames } from "../../languages";
 import { DETAIL_HEADING_ID, DetailFocus } from "./block-list-keys";
 import {
-  groupRules,
   type MotorBlocks,
   type MotorCitation,
   type MotorDetail,
@@ -130,15 +129,12 @@ async function Guide({
   institution,
   rationales,
   told,
-  read,
 }: {
   side: MotorSide;
   institution: string;
   rationales: ReadonlyMap<number, string>;
   /** Courses whose semester and language are already said in the answer. */
   told: ReadonlySet<string>;
-  /** Without a reading no guide is quoted, and the answer already says so. */
-  read: boolean;
 }) {
   const t = await getTranslations("StudentMotorBlocks");
   return (
@@ -181,7 +177,7 @@ async function Guide({
             />
           ))}
         </ol>
-      ) : !read ? null : (
+      ) : (
         <p className="flex min-h-[46px] items-center border-t px-3.5 py-2.5 text-muted-foreground sm:px-[22px]">
           {t("noQuote")}
         </p>
@@ -258,22 +254,23 @@ async function FaceToFace({
               institution={institutions[side.side]}
               rationales={rationales}
               told={told}
-              read={reading.kind === "activa"}
             />
           ))}
           <CitationThreads />
         </div>
       </div>
-      {reading.kind === "activa" ? (
-        <p className="text-sm text-pretty text-muted-foreground">
-          {t(reading.items.length > 0 ? "readingKind" : "readingNone")}
-        </p>
-      ) : null}
+      <p className="text-sm text-pretty text-muted-foreground">
+        {t(
+          reading.kind === "apagada"
+            ? "readingOff"
+            : reading.items.length > 0
+              ? "readingKind"
+              : "readingNone",
+        )}
+      </p>
     </section>
   );
 }
-
-const typeList = new Intl.ListFormat("es", { type: "conjunction" });
 
 /** Rules as rows: the verdict in view, its quote and source one tap away. */
 export async function RuleList({ rules }: { rules: MotorRule[] }) {
@@ -281,17 +278,12 @@ export async function RuleList({ rules }: { rules: MotorRule[] }) {
   const te = await getTranslations("StudentHomeEvidence");
   return (
     <ul className="flex flex-col">
-      {groupRules(rules).map((r, i) => {
+      {rules.map((r, i) => {
         const head = (
           <>
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-semibold">
-                {typeList.format(
-                  r.types.map((value, at) => {
-                    const name = te("ruleType", { value });
-                    return at === 0 ? name : name.toLowerCase();
-                  }),
-                )}
+                {te("ruleType", { value: r.type })}
               </span>
               <span className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
                 <span
@@ -313,7 +305,7 @@ export async function RuleList({ rules }: { rules: MotorRule[] }) {
         return (
           <li
             // biome-ignore lint/suspicious/noArrayIndexKey: verdicts have no id and keep their order
-            key={`${r.types[0]}:${i}`}
+            key={`${r.type}:${i}`}
             className="border-b last:border-b-0"
           >
             {r.quote || r.href ? (
@@ -437,12 +429,10 @@ async function Answer({
               destination: detail.destination,
             })
           : v
-            ? v.kind === "sin_evaluar_ia"
-              ? t("readingOff")
-              : t(`verdict_${v.kind}`, {
-                  checks: "checks" in v ? v.checks : 0,
-                  warnings: "warnings" in v ? v.warnings : 0,
-                })
+            ? t(`verdict_${v.kind}`, {
+                checks: "checks" in v ? v.checks : 0,
+                warnings: "warnings" in v ? v.warnings : 0,
+              })
             : null}
       </p>
       {block?.cannotAdd ? (
