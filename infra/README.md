@@ -179,21 +179,28 @@ Se comporta como los demás objetivos: registra lo que falta, reanuda, respeta `
 | Bergen (`FU-05`) | 10 s | 40 | 10 | 4 | ~2 min |
 | AGH (`FU-07`) | 5 s | 59 | 15 | 4 | ~1,5 min |
 
-**Tiempo.** Los destinos empiezan cuando UAM, URJC y la oferta han terminado. Tienen 5 min por ejecución y no empiezan ninguna guía después del minuto 20. Al llegar al límite termina la guía en curso, el resto queda en cola para la noche siguiente y salen los resúmenes de todos los objetivos.
+**Tiempo.** Los destinos empiezan cuando UAM, URJC y la oferta han terminado. Tienen 5 min por ejecución y no empiezan ninguna guía después del minuto 20. Cada guía siguiente es del servidor que menos tiempo ha usado: si Bergen no contesta, AGH termina su tanda esa misma noche, y al revés. Al llegar al límite termina la guía en curso, el resto queda en cola para la noche siguiente y salen los resúmenes de todos los objetivos. El límite vale para lo que haya en cola, aunque se haya retirado el objetivo o la lista no se pueda leer.
+
+Las 4 noches suponen que los dos servidores responden. Cada guía que falla o queda en cola las alarga.
 
 | Ejecución (estimación) | Objetivos actuales | Destinos | Total | Despliegue (600 s) | Worker (1.800 s) |
 | --- | --- | --- | --- | --- | --- |
 | UAM y URJC ya leídas, con relecturas | ~200 s | ~220 s | ~420 s | Cabe | Cabe |
-| Lo mismo y los destinos no contestan | ~200 s | ~390 s simulados, 540 s como máximo | ~590–740 s | **No asegurado** | Cabe |
+| Lo mismo y los destinos no contestan | ~200 s | ~320–370 s simulados | ~520–570 s, o más | **No asegurado** | Cabe |
 | UAM y URJC en frío | ~660 s | ~220 s | ~880 s | **No cabe**, tampoco sin destinos | Cabe |
 
-Los ~200 s son un cálculo (los listados y hasta 5 relecturas por universidad al ritmo de cada servidor), no una medida. `deploy.yml` espera unos 600 s a que acabe el worker. Si un destino no contesta justo durante un despliegue, ese paso puede fallar por tiempo aunque el worker termine bien. Comprueba entonces la ejecución antes de repetirlo.
+No hay un máximo exacto para los destinos: son 5 min más lo que tarde la guía en curso, que con reintentos, esperas de `Retry-After` y redirecciones puede ser de varios minutos. Los ~200 s son un cálculo (los listados y hasta 5 relecturas por universidad al ritmo de cada servidor), no una medida. `deploy.yml` espera unos 600 s a que acabe el worker. Si un destino no contesta justo durante un despliegue, ese paso puede fallar por tiempo aunque el worker termine bien. Comprueba entonces la ejecución antes de repetirlo.
 
 **Antes de activar:**
 
 1. Confirma que hay una sola institución en el entorno con la web del destino (`uib.no`, `agh.edu.pl`). El dominio debe ser exacto. Si hay varias, añade `institutionId`. Si falta, el objetivo falla con `sources.destination_batch.sync_failed` y los demás continúan.
 2. **AGH necesita una decisión añadida.** Estas 59 guías son del catálogo en inglés para intercambio (`UBPO`, «AGH University Database of Electives»). La condición aprobada en FU-07 cita la facultad `63`, que es otra unidad.
 3. **Pendiente en los lectores de Bergen y AGH.** En una relectura, un aviso de mantenimiento con HTTP 200 se guarda como captura nueva y ocupa el lugar de la última lectura buena. El lector de la UAM lo evita con `keepsLastReading`: anota `GUIDE_TEXT_MISSING` y conserva la lectura. Hace falta lo mismo en estos dos. Hasta entonces, el JSON de abajo va sin `recheckAfterDays`: cada guía se lee una vez y no se detectan sus cambios. Después, añade `"recheckAfterDays": 30`.
+
+   Si el aviso llega en la **primera** lectura, la guía queda en `extraction_invalid` y no se vuelve a pedir sola: `retryFailed` no la cubre, porque la descarga fue correcta. Para repetirla, cuando hayan pasado 7 días desde esa lectura:
+   1. Busca los códigos con `extraction_invalid` en `sources.destination_batch.guide` y comprueba en `/equipo/revision` que la captura es un aviso.
+   2. En el objetivo de ese destino, deja en `courses` solo esos códigos y añade `"recheckAfterDays": 7`, el mínimo admitido. Se repiten hasta 5 por ejecución.
+   3. Cuando salgan bien, recupera la lista completa y quita `recheckAfterDays`. La captura del aviso se conserva y la nueva espera revisión.
 4. Añade los objetos elegidos al final de la lista de `sourceSyncTargetsJson.value`, que es una cadena JSON, y actualiza la prueba que fija su contenido en `apps/worker/src/uam-pilot-batch.test.ts`. Un error en cualquier objetivo anula la lista completa (`sources.sync_targets.parse_failed`).
 
 <!-- destination-targets: apps/worker/src/destination-sync.test.ts reads this block -->
@@ -293,10 +300,10 @@ Los ~200 s son un cálculo (los listados y hasta 5 relecturas por universidad al
 
 - `sources.destination_batch.sync_planned`: la primera noche, `enqueuedFetch` es 10 en Bergen y 15 en AGH, y `deferredByLimit` es 30 y 44. La cuarta, `deferredByLimit` es 0.
 - `sources.destination_batch.verified`: tras la cuarta noche, `captured` es 40 y 59, `totalPiiLeaks` es 0 e `inReviewQueue` coincide con las capturas sin decidir. `extractionInvalid` y `absent` deberían ser 0. El detalle por código está en `sources.destination_batch.guide`.
-- `queues drained`: `destinationsCut` es `false`. Si es `true`, se llegó al límite de tiempo y `duplicateFetch` contará la noche siguiente lo que quedó en cola.
+- `queues drained`: `destinationsCut` es `false`, o no aparece si no había destinos en cola. Si es `true`, se llegó al límite de tiempo con guías pendientes y `duplicateFetch` contará la noche siguiente lo que quedó en cola.
 - `worker finished` antes de 1.800 s. En `/equipo/revision`, coteja una muestra con el original antes de publicar.
 
-Para desactivar un destino, quita su objeto. Si después de un corte quedaban descargas en cola y no hay ningún otro destino configurado, la ejecución siguiente las hace sin límite de tiempo. Las capturas y sus revisiones se conservan.
+Para desactivar un destino, quita su objeto. Las descargas que quedaran en cola se terminan en las ejecuciones siguientes, con el mismo límite de tiempo. Las capturas y sus revisiones se conservan.
 
 ### Ejecución manual puntual en `ea-pruebas-worker` (sin abrir el cortafuegos)
 

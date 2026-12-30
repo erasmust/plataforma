@@ -30,6 +30,11 @@ type DestinationConnector = {
   website: string;
   /** Default and highest number of guides that its server gets per run. */
   maxFetchesPerRun: number;
+  /**
+   * One for each server. All of them wait behind the rest of the queue, also
+   * behind the origin batches (-10).
+   */
+  jobPriority: number;
   /** Address of one edition, or null if it is not from that academic year. */
   guideUrl(input: {
     baseUrl: string;
@@ -52,12 +57,6 @@ const STAFF_LABEL_LEAK = {
 
 const cadenceAuditNote =
   "The host rate limiter spaces HTTP request starts; fetch_attempt.attemptedAt records PostgreSQL insertion after response completion.";
-
-/**
- * Destination guides wait behind the rest of the queue, also behind the origin
- * batches (-10), so a slow server abroad never holds back the others.
- */
-export const DESTINATION_JOB_PRIORITY = -20;
 
 /**
  * What each approved reader needs. The academic year and its courses come with
@@ -88,6 +87,7 @@ export const DESTINATION_CONNECTORS = {
     baseUrl: BERGEN_DEFAULT_BASE_URL,
     website: "https://www.uib.no",
     maxFetchesPerRun: 10,
+    jobPriority: -20,
     // The edition is the semester, such as 2026H or 2027V.
     guideUrl: ({ baseUrl, code, edition, academicYear }) =>
       parseBergenSemesterCode(edition)?.academicYear === academicYear
@@ -116,6 +116,7 @@ export const DESTINATION_CONNECTORS = {
     baseUrl: AGH_DEFAULT_BASE_URL,
     website: "https://www.agh.edu.pl",
     maxFetchesPerRun: 15,
+    jobPriority: -21,
     // The edition is the document identifier. The code ends in the first year
     // of its cycle: `.26` is 2026/27.
     guideUrl: ({ baseUrl, code, edition, academicYear }) =>

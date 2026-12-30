@@ -6,7 +6,6 @@ import {
 } from "@ea/sources";
 import {
   DESTINATION_CONNECTORS,
-  DESTINATION_JOB_PRIORITY,
   type DestinationSourceSyncTarget,
   destinationGuides,
   isDestinationConnector,
@@ -721,7 +720,7 @@ export async function syncConfiguredSourceTargets(
           maxNewFetchesPerRun: target.maxNewFetchesPerRun,
           recheck: guideRecheck(target.recheckAfterDays, now()),
           limitIncludesQueued: true,
-          jobPriority: DESTINATION_JOB_PRIORITY,
+          jobPriority: DESTINATION_CONNECTORS[target.connector].jobPriority,
         },
       });
       const counts = summarizeEnqueueCounts(enqueueResults);

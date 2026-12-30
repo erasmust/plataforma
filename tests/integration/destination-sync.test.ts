@@ -1,12 +1,21 @@
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { closeDb } from "@ea/db";
 import { localFileStore } from "@ea/files";
-import { closeJobs, enqueue } from "@ea/jobs";
+import {
+  closeJobs,
+  drain,
+  enqueue,
+  handleJob,
+  systemFilesCheck,
+  systemPing,
+} from "@ea/jobs";
 import {
   AGH_CONNECTOR_ID,
   BERGEN_CONNECTOR_ID,
@@ -37,7 +46,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Time that a fictitious server takes to answer. */
 const RESPONSE_MS = 1_000;
 
-type Behavior = "ok" | "changed" | "unavailable" | "broken";
+type Behavior = "ok" | "changed" | "unavailable" | "broken" | "maintenance";
 type Portal = {
   connector: DestinationSourceSyncTarget["connector"];
   url: string;
@@ -101,6 +110,8 @@ async function startPortal(connector: Portal["connector"]): Promise<Portal> {
         : last.replace(/\.html$/, "");
     const behavior = portal.behaviors.get(id);
     if (behavior === "unavailable") return send(404, "text/plain", "");
+    if (behavior === "maintenance")
+      return send(200, "text/html", "<main><h1>Back soon</h1></main>");
     if (behavior === "broken") return send(503, "text/plain", "");
     return send(200, "text/html; charset=utf-8", guideHtml(portal, id));
   });
@@ -462,6 +473,153 @@ describe("destinations in SOURCE_SYNC_TARGETS (FU-05, FU-07)", () => {
     });
     expect(queued).toBeLessThanOrEqual(25);
     expect(second.seconds).toBeLessThan(8 * 60);
+
+    // The limit does not need the targets: both were withdrawn.
+    const withdrawn = await night([], { fetchFn });
+    expect(withdrawn.seconds).toBeLessThan(8 * 60);
+  });
+
+  it("reads one server in full while the other does not answer", async () => {
+    const slug = randomUUID().slice(0, 6).toUpperCase();
+    const courses = (count: number, entry: (i: number) => [string, string]) =>
+      Object.fromEntries(Array.from({ length: count }, (_, i) => entry(i)));
+    const asked = { bergen: 0, agh: 0 };
+    const { cut, seconds } = await night(
+      [
+        target(
+          BERGEN_CONNECTOR_ID,
+          courses(10, (i) => [`M${slug}${i}`, "2026H"]),
+        ),
+        target(
+          AGH_CONNECTOR_ID,
+          courses(15, (i) => [`M${slug}.${i}.26`, randomUUID()]),
+        ),
+      ],
+      {
+        fetchFn: (async (input: string | URL) => {
+          const url = String(input);
+          const isGuide = !url.endsWith("/robots.txt");
+          if (isGuide && url.startsWith(bergen.url)) {
+            asked.bergen += 1;
+            clockMs += 30_000;
+            throw new TypeError("fetch failed");
+          }
+          if (isGuide) asked.agh += 1;
+          clockMs += RESPONSE_MS;
+          return new Response("", { status: 404 });
+        }) as typeof fetch,
+      },
+    );
+    expect(asked.agh).toBe(15);
+    expect(asked.bergen).toBeGreaterThan(0);
+    expect(cut).toBe(true);
+    expect(seconds).toBeLessThan(8 * 60);
+  });
+
+  it("only reports a cut when guides are left", async () => {
+    const code = `C${randomUUID().slice(0, 6).toUpperCase()}`;
+    const only = await night(
+      [target(BERGEN_CONNECTOR_ID, { [code]: "2026H" })],
+      {
+        fetchFn: (async (input: string | URL) => {
+          if (!String(input).endsWith("/robots.txt")) clockMs += 6 * 60_000;
+          return new Response("", { status: 404 });
+        }) as typeof fetch,
+      },
+    );
+    expect(only.seconds).toBeGreaterThan(5 * 60);
+    expect(only.cut).toBe(false);
+  });
+
+  it("drains as always when no destination job is in the queue", async () => {
+    const run = async (drainQueues: typeof drain, stopAfter: number) => {
+      await sql().query("DELETE FROM jobs.job");
+      for (const [index, priority] of [0, -10, 5, -10, 0].entries()) {
+        await enqueue(systemPing, { token: `p${index}` }, { priority });
+        await enqueue(systemFilesCheck, { token: `f${index}` }, { priority });
+      }
+      const order: string[] = [];
+      const stop = new AbortController();
+      const handlers = [
+        handleJob(systemPing, async ({ token }) => {
+          order.push(token);
+          if (token === "p1") throw new Error("fictitious");
+        }),
+        handleJob(systemFilesCheck, async ({ token }) => {
+          order.push(token);
+        }),
+      ];
+      const outcomes: string[] = [];
+      const result = await drainQueues(handlers, {
+        signal: stop.signal,
+        onJobDone: ({ outcome }) => {
+          outcomes.push(outcome);
+          if (outcomes.length === stopAfter) stop.abort();
+        },
+      });
+      return { result, order, outcomes };
+    };
+    for (const jobs of [10, 3]) {
+      const before = await run(drain, jobs);
+      const after = await run(
+        (handlers, options) =>
+          drainWithDestinationLimit(handlers, { ...options, latestAt: 0 }),
+        jobs,
+      );
+      expect(before.order).toHaveLength(jobs);
+      expect(after).toEqual(before);
+    }
+  });
+
+  it.each([
+    ["no targets", ""],
+    ["a list that cannot be read", "[{"],
+  ])(
+    "keeps the limit in the scheduled worker with %s",
+    async (_case, targets) => {
+      // The source does not exist, so nothing is asked for.
+      await enqueue(
+        sourceFetchJob,
+        { sourceId: randomUUID() },
+        { priority: -20 },
+      );
+      const worker = join(import.meta.dirname, "../../apps/worker");
+      const { stdout } = await promisify(execFile)(
+        join(worker, "node_modules/.bin/tsx"),
+        [join(worker, "src/main.ts")],
+        {
+          env: { ...process.env, SENTRY_DSN: "", SOURCE_SYNC_TARGETS: targets },
+          timeout: 60_000,
+        },
+      );
+      const drained = stdout
+        .split("\n")
+        .find((line) => line.includes('"queues drained"'));
+      expect(JSON.parse(drained ?? "{}")).toMatchObject({
+        destinationsCut: false,
+      });
+    },
+    70_000,
+  );
+
+  it("reads again a guide whose first page was a maintenance notice", async () => {
+    const code = `R${randomUUID().slice(0, 6).toUpperCase()}`;
+    const usual = target(BERGEN_CONNECTOR_ID, { [code]: "2026H" });
+    bergen.behaviors.set(code, "maintenance");
+    const first = await night([usual]);
+    expect(first.manifests[0]?.counts.extractionInvalid).toBe(1);
+
+    // The usual target never asks for it again.
+    bergen.behaviors.delete(code);
+    clockMs = Date.now() + 8 * DAY_MS;
+    expect((await night([usual])).asked[0]).toEqual([]);
+
+    const again = await night([{ ...usual, recheckAfterDays: 7 }]);
+    expect(again.asked[0]).toHaveLength(1);
+    expect(again.manifests[0]?.counts).toMatchObject({
+      extractionInvalid: 0,
+      readyForReview: 1,
+    });
   });
 
   it("reads the prepared lists in four nights, within the time of a deployment", async () => {

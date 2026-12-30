@@ -16,7 +16,6 @@ import {
 } from "@ea/mobility";
 import { sourcePurgeOriginalsJob } from "@ea/sources";
 import { drainWithDestinationLimit } from "./destination-drain.ts";
-import { isDestinationTarget } from "./destination-sync.ts";
 import { createHandlers } from "./handlers.ts";
 import { log } from "./log.ts";
 import { parseWorkerArgs } from "./options.ts";
@@ -93,7 +92,7 @@ const logJobDone: DrainOptions["onJobDone"] = (event) =>
     error: event.error ?? null,
   });
 
-/** `destinationsUntil` limits the time of the destination guides, if any. */
+/** `destinationsUntil` limits the time of the destination guides in the queue. */
 async function drainOnce(destinationsUntil?: number): Promise<void> {
   await analysesCheck.close();
   const options = { signal: stopping.signal, onJobDone: logJobDone };
@@ -142,7 +141,6 @@ async function run(): Promise<void> {
     });
 
     const syncedSourceTargets: SyncedSourceTarget[] = [];
-    let destinationsUntil: number | undefined;
     const rawSyncTargets = process.env.SOURCE_SYNC_TARGETS;
     if (rawSyncTargets && rawSyncTargets.trim().length > 0) {
       let targets: ReturnType<typeof parseSourceSyncTargets> = [];
@@ -153,9 +151,6 @@ async function run(): Promise<void> {
         log("error", "sources.sync_targets.parse_failed", {
           error: error instanceof Error ? error.name : "unknown",
         });
-      }
-      if (targets.some(isDestinationTarget)) {
-        destinationsUntil = startedAt + RETRY_CUTOFF_MS;
       }
       for (const target of targets) {
         try {
@@ -175,7 +170,9 @@ async function run(): Promise<void> {
       }
     }
 
-    await drainOnce(destinationsUntil);
+    // Also without destination targets: one that was withdrawn, or a list that
+    // cannot be read, may have left downloads in the queue.
+    await drainOnce(startedAt + RETRY_CUTOFF_MS);
 
     for (const item of syncedSourceTargets) {
       try {
