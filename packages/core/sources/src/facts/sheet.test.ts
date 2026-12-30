@@ -3,12 +3,12 @@ import { coverageOf } from "./coverage.ts";
 import { base, DATASET, fact, plainFact, quote, TODAY } from "./fixture.ts";
 import type { FactBase } from "./model.ts";
 import type { QuestionKey } from "./questions.ts";
-import { buildSheet, type SheetQuery } from "./sheet.ts";
+import { buildSheet, type SheetQuery, textIn } from "./sheet.ts";
 
 const sheet = (facts: FactBase, patch: Partial<SheetQuery> = {}) =>
   buildSheet(facts, {
     destination: { website: "https://www.uni.test/en" },
-    origin: "https://home.test",
+    origin: { website: "https://home.test", country: "XH" },
     course: "2026-27",
     semester: "S2",
     today: TODAY,
@@ -42,7 +42,7 @@ describe("inheritance", () => {
 
   it("gives a new city what its country already has", () => {
     const beta = sheet(facts, { destination: { city: "city:beta" } });
-    expect(beta.places.map(({ name }) => name)).toEqual([
+    expect(beta.places.map(({ name }) => name.es)).toEqual([
       "Unión Europea",
       "País A",
       "Beta",
@@ -55,7 +55,7 @@ describe("inheritance", () => {
     const [answer] = pick(sheet(facts)).answers;
     expect(ids(answer?.facts)).toEqual(["alfa-room"]);
     expect(ids(answer?.others)).toEqual(["country-room"]);
-    expect(answer?.facts[0]?.place).toBe("Alfa");
+    expect(answer?.facts[0]?.place).toEqual({ es: "Alfa" });
   });
 
   it("falls back to the country when the university is unknown", () => {
@@ -124,6 +124,65 @@ describe("inheritance", () => {
   });
 });
 
+describe("a student from anywhere", () => {
+  const note = { audienceNote: { pt: "Estudantes do país" } };
+  const facts = base({
+    eu: [plainFact({ id: "eu-card", question: "health_card" })],
+    "origin:XH": [
+      plainFact({
+        id: "home-card",
+        question: "health_card",
+        text: { pt: "Peça o cartão antes de sair." },
+        evidence: [quote({ lang: "pt", quote: "Peça o cartão" })],
+        ...note,
+      }),
+      plainFact({ id: "home-grant", question: "grant_amount", ...note }),
+    ],
+    "origin:home.test": [
+      plainFact({ id: "uni-grant", question: "grant_amount", ...note }),
+    ],
+  });
+  const from = (origin: SheetQuery["origin"], question: QuestionKey) =>
+    ids(pick(sheet(facts, { origin }), question).answers[0]?.facts);
+
+  it("gets the rules of their university, or those of their country", () => {
+    const known = { website: "home.test", country: "XH" };
+    const other = { website: "other.test", country: "XH" };
+    expect(from(known, "grant_amount")).toEqual(["uni-grant"]);
+    expect(from(known, "health_card")).toEqual(["home-card"]);
+    expect(from(other, "grant_amount")).toEqual(["home-grant"]);
+  });
+
+  it("does not get those of another country", () => {
+    expect(from({ country: "XZ" }, "health_card")).toEqual(["eu-card"]);
+    expect(from({ country: "XZ" }, "grant_amount")).toEqual([]);
+  });
+
+  it("is told the language of the text, and the quote stays as it was", () => {
+    const [answer] = pick(sheet(facts), "health_card").answers;
+    const [card] = answer?.facts ?? [];
+    expect(textIn(card?.text ?? {}, "en", "es")).toEqual({
+      text: "Peça o cartão antes de sair.",
+      lang: "pt",
+    });
+    expect(card?.evidence[0]).toMatchObject({ lang: "pt" });
+  });
+
+  it("counts what is missing at the scope of their origin", () => {
+    const { destinations, next } = coverageOf(base({}), {
+      course: "2026-27",
+      today: TODAY,
+    });
+    expect(new Set(destinations.map(({ origin }) => origin))).toEqual(
+      new Set(["origin:home.test"]),
+    );
+    const where = (question: string) =>
+      next.find((item) => item.question === question)?.scope;
+    expect(where("health_card")).toBe("origin:XH");
+    expect(where("grant_amount")).toBe("origin:home.test");
+  });
+});
+
 describe("contradictions", () => {
   const other = quote({ url: "https://www.town.test/rooms" });
   const pair = (patch: Parameters<typeof fact>[0]) =>
@@ -159,7 +218,7 @@ describe("contradictions", () => {
       false,
     );
     expect(
-      pair({ value: euros(500), evidence: [other], about: "Estudio" })
+      pair({ value: euros(500), evidence: [other], about: { es: "Estudio" } })
         ?.conflict,
     ).toBe(false);
     expect(pair({ value: euros(500) })?.conflict).toBe(false);
@@ -170,7 +229,7 @@ describe("two levels of price", () => {
   const estimate = fact({
     id: "guess",
     value: euros(300),
-    estimate: { method: "Índice de precios", year: 2026 },
+    estimate: { method: { es: "Índice de precios" }, year: 2026 },
   });
 
   it("always prefers what is published and never mixes them", () => {
@@ -186,7 +245,9 @@ describe("two levels of price", () => {
   it("says that it is an estimate when there is nothing else", () => {
     const [answer] = pick(sheet(base({ "country:XA": [estimate] }))).answers;
     expect(answer?.basis).toBe("estimate");
-    expect(answer?.facts[0]?.estimate?.method).toBe("Índice de precios");
+    expect(answer?.facts[0]?.estimate?.method).toEqual({
+      es: "Índice de precios",
+    });
   });
 });
 
@@ -251,13 +312,13 @@ describe("expiry and gaps", () => {
       unchecked: [
         {
           question: "room_rent",
-          asked: "¿Cuánto cuesta?",
-          lookedAt: "uni.test",
+          asked: { es: "¿Cuánto cuesta?" },
+          lookedAt: { es: "uni.test" },
         },
       ],
     });
     expect(pick(sheet(facts)).gaps).toMatchObject([
-      { reason: "not_found", lookedAt: "uni.test" },
+      { reason: "not_found", lookedAt: { es: "uni.test" } },
     ]);
     expect(pick(sheet(facts), "food").gaps[0]?.reason).toBe("pending");
     // A narrower scope has answered it since.

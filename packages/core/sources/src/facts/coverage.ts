@@ -1,7 +1,12 @@
 import type { FactBase } from "./model.ts";
 import { scopeKind } from "./model.ts";
-import { type QuestionKey, questionSpec, type Topic } from "./questions.ts";
-import { buildSheet, reviewDayOf, scopeChain } from "./sheet.ts";
+import {
+  type QuestionKey,
+  questionSpec,
+  TOPICS,
+  type Topic,
+} from "./questions.ts";
+import { buildSheet, reviewDayOf, scopeChain, textIn } from "./sheet.ts";
 
 export const EXPIRY_NOTICE_DAYS = 60;
 
@@ -35,6 +40,9 @@ export type Coverage = {
   expiring: { scope: string; id: string; on: string; expired: boolean }[];
 };
 
+/** `unibo.it` for `university:unibo.it`. */
+const nameless = (scope: string) => scope.slice(scope.indexOf(":") + 1);
+
 export function coverageOf(
   base: FactBase,
   options: { course: string; today: string },
@@ -46,9 +54,17 @@ export function coverageOf(
   );
   const targets = scopes.filter(
     (scope) =>
-      !["eu", "origin"].includes(scopeKind(scope)) && !parents.has(scope),
+      !["eu", "home", "origin"].includes(scopeKind(scope)) &&
+      !parents.has(scope),
   );
-  const origins = scopes.filter((scope) => scopeKind(scope) === "origin");
+  const origins = scopes.filter(
+    (scope) =>
+      scopeKind(scope) === "origin" ||
+      (scopeKind(scope) === "home" && !parents.has(scope)),
+  );
+  // Reports are for the team: in Spanish when there is.
+  const nameOf = (scope: string) =>
+    textIn(base.places[scope]?.name ?? { es: scope }, "es").text;
   const next = new Map<
     string,
     Coverage["next"][number] & { by: Set<string> }
@@ -56,22 +72,30 @@ export function coverageOf(
 
   const destinations = targets.flatMap((scope) => {
     const chain = scopeChain(base, scope);
-    const key = scope.slice(scope.indexOf(":") + 1);
-    const destination = {
-      [{ university: "website", city: "city" }[scopeKind(scope)] ?? "country"]:
-        scopeKind(scope) === "city" ? scope : key,
-    };
+    const kind = scopeKind(scope);
+    const destination =
+      kind === "city"
+        ? { city: scope }
+        : kind === "university"
+          ? { website: nameless(scope) }
+          : { country: nameless(scope) };
     return (origins.length ? origins : [null]).map((origin) => {
       const sheets = (["S1", "S2"] as const).map((semester) =>
         buildSheet(base, {
           destination,
-          origin: origin?.slice("origin:".length),
+          origin:
+            origin === null
+              ? null
+              : scopeKind(origin) === "home"
+                ? { country: nameless(origin) }
+                : { website: nameless(origin) },
           course,
           semester,
           today,
         }),
       );
-      const topics = (sheets[0]?.topics ?? []).map(({ topic, label }) => {
+      const homeChain = scopeChain(base, origin);
+      const topics = (sheets[0]?.topics ?? []).map(({ topic }) => {
         const count = { asked: 0, published: 0, estimated: 0, notFound: 0 };
         const both = sheets.map((sheet) =>
           sheet.topics.find((item) => item.topic === topic),
@@ -104,18 +128,18 @@ export function coverageOf(
           for (const gap of both.flatMap((item) => item?.gaps ?? [])) {
             if (gap.question !== question || gap.reason === "not_found")
               continue;
-            const { ask } = questionSpec(question);
+            const { ask, label } = questionSpec(question);
             const where =
-              ask === "origin"
-                ? origin
+              ask === "origin" || ask === "home"
+                ? (homeChain.find((id) => scopeKind(id) === ask) ?? origin)
                 : (chain.find((id) => scopeKind(id) === ask) ?? chain.at(-1));
             if (!where) continue;
             const id = `${where} ${question}`;
             const entry = next.get(id) ?? {
               scope: where,
-              name: base.places[where]?.name ?? where,
+              name: nameOf(where),
               question,
-              label: gap.label,
+              label,
               reason: gap.reason,
               serves: 0,
               by: new Set<string>(),
@@ -125,11 +149,11 @@ export function coverageOf(
             next.set(id, entry);
           }
         }
-        return { topic, label, ...count };
+        return { topic, label: TOPICS[topic], ...count };
       });
       return {
         scope,
-        name: base.places[scope]?.name ?? scope,
+        name: nameOf(scope),
         origin,
         topics,
       };

@@ -17,7 +17,7 @@ export const quote = (patch: Partial<Quote> = {}): Quote => ({
 export const fact = (patch: Partial<Fact> = {}): Fact => ({
   id: "room",
   question: "room_rent",
-  text: "Una habitación cuesta 400 € al mes.",
+  text: { es: "Una habitación cuesta 400 € al mes." },
   value: { min: 400, max: 400, currency: "EUR", per: "month" },
   audience: "any",
   evidence: [quote()],
@@ -35,12 +35,20 @@ export const base = (
   patch: Partial<FactBase> = {},
 ): FactBase => ({
   places: {
-    eu: { name: "Unión Europea" },
-    "country:XA": { name: "País A", parent: "eu" },
-    "city:alfa": { name: "Alfa", parent: "country:XA" },
-    "city:beta": { name: "Beta", parent: "country:XA" },
-    "university:uni.test": { name: "Universidad de Alfa", parent: "city:alfa" },
-    "origin:home.test": { name: "Universidad de origen" },
+    eu: { name: { es: "Unión Europea" } },
+    "country:XA": { name: { es: "País A" }, parent: "eu" },
+    "city:alfa": { name: { es: "Alfa" }, parent: "country:XA" },
+    "city:beta": { name: { es: "Beta" }, parent: "country:XA" },
+    "university:uni.test": {
+      name: { es: "Universidad de Alfa" },
+      parent: "city:alfa",
+    },
+    // The student of these tests is not Spanish and does not read Spanish.
+    "origin:XH": { name: { pt: "País de casa" } },
+    "origin:home.test": {
+      name: { pt: "Universidade de casa" },
+      parent: "origin:XH",
+    },
   },
   datasets: {},
   files: Object.entries(facts).map(([scope, list]) => ({

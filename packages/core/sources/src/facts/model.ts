@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { hasEmail, scrubPiiText } from "../extraction/pii.ts";
 import { isHostBlocked } from "../url-safety.ts";
-import { QUESTION_KEYS, QUESTIONS, type QuestionKey } from "./questions.ts";
+import {
+  QUESTION_KEYS,
+  QUESTIONS,
+  type QuestionKey,
+  type ScopeKind,
+} from "./questions.ts";
 
 /**
  * The shape of a fact and what keeps a bad one out. A fact is one sentence for
@@ -53,7 +58,7 @@ const slug = z
 export const scopeId = z
   .string()
   .regex(
-    /^(?:eu|country:[A-Z]{2}|city:[a-z0-9-]+|(?:university|origin):[a-z0-9.-]+\.[a-z]{2,})$/,
+    /^(?:eu|country:[A-Z]{2}|city:[a-z0-9-]+|(?:university|origin):[a-z0-9.-]+\.[a-z]{2,}|origin:[A-Z]{2})$/,
     "no es un ámbito válido",
   );
 const course = z
@@ -65,6 +70,19 @@ const course = z
   );
 const countryCode = z.string().regex(/^[A-Z]{2}$/, "no es un código de país");
 
+const language = z
+  .string()
+  .regex(/^[a-z]{2}$/, "no es un idioma de dos letras");
+
+/**
+ * Whatever we write ourselves, by language: `{ "es": "…" }`. Quotes are not
+ * here: they stay in the language of their page.
+ */
+const localized = (max: number, tooLong?: string) =>
+  z
+    .record(language, filled.max(max, tooLong))
+    .refine((texts) => Object.keys(texts).length > 0, "está vacío");
+
 const quoteSchema = z.strictObject({
   kind: z.literal("quote"),
   /** Literal, in the language of the page. */
@@ -72,7 +90,7 @@ const quoteSchema = z.strictObject({
     MAX_QUOTE_LENGTH,
     `la cita pasa de ${MAX_QUOTE_LENGTH} caracteres`,
   ),
-  lang: z.string().regex(/^[a-z]{2}$/, "no es un idioma de dos letras"),
+  lang: language,
   url: httpsUrl,
   title: filled.max(200),
   checkedOn: isoDay,
@@ -93,7 +111,7 @@ const recordSchema = z.strictObject({
 export const factSchema = z.strictObject({
   id: slug,
   question: z.enum(QUESTION_KEYS as [QuestionKey, ...QuestionKey[]]),
-  text: filled.max(
+  text: localized(
     MAX_TEXT_LENGTH,
     `el texto pasa de ${MAX_TEXT_LENGTH} caracteres`,
   ),
@@ -121,17 +139,17 @@ export const factSchema = z.strictObject({
   course: course.optional(),
   semester: z.enum(["S1", "S2"]).optional(),
   audience: z.enum(["any", "eu", "non_eu"]),
-  /** Who it is for, in the words of whoever researched it. */
-  audienceNote: filled.max(200).optional(),
+  /** Who it is for, in our words. Facts of an origin always say it. */
+  audienceNote: localized(200).optional(),
   /** What it speaks of when a question has several: «Residencia Fantoft». */
-  about: filled.max(100).optional(),
-  /** Only for these destinations: a grant group, or rules of part of Europe. */
+  about: localized(100).optional(),
+  /** Only for these destination countries: a grant group, part of Europe. */
   countries: z.array(countryCode).min(1).optional(),
-  notes: filled.max(300).optional(),
+  notes: localized(300).optional(),
   /** Present when the figure is our calculation and not one that is published. */
   estimate: z
     .strictObject({
-      method: filled.max(400),
+      method: localized(400),
       year: z.number().int().min(2000).max(2100),
     })
     .optional(),
@@ -144,8 +162,8 @@ export const factSchema = z.strictObject({
 /** Looked for and not found: kept so that nobody looks twice in the same place. */
 const uncheckedSchema = z.strictObject({
   question: z.enum(QUESTION_KEYS as [QuestionKey, ...QuestionKey[]]),
-  asked: filled.max(300),
-  lookedAt: filled.max(600),
+  asked: localized(300),
+  lookedAt: localized(600),
 });
 
 export const factFileSchema = z.strictObject({
@@ -168,9 +186,8 @@ export const datasetSchema = z.strictObject({
 });
 
 export const placeSchema = z.strictObject({
-  /** Spanish, as the student reads it. */
-  name: filled.max(100),
-  /** The next wider scope. Absent only in `eu` and in the origins. */
+  name: localized(100),
+  /** The next wider scope. Absent only in `eu` and in the home countries. */
   parent: scopeId.optional(),
 });
 
@@ -179,6 +196,7 @@ export type FactFile = z.infer<typeof factFileSchema>;
 export type Dataset = z.infer<typeof datasetSchema>;
 export type Place = z.infer<typeof placeSchema>;
 export type Quote = z.infer<typeof quoteSchema>;
+export type Localized = Record<string, string>;
 
 export type FactBase = {
   places: Record<string, Place>;
@@ -249,8 +267,9 @@ export function factProblems(
       "la prueba",
       item.kind === "quote" ? `${item.quote}\n${item.title}` : item.raw,
     ]),
-  ] as [string, string | undefined][]) {
-    const problem = text ? personalDataProblem(text) : null;
+  ] as [string, string | Localized | undefined][]) {
+    const words = typeof text === "object" ? Object.values(text) : [text ?? ""];
+    const problem = personalDataProblem(words.join("\n"));
     if (problem) found.push(`${field} ${problem}`);
   }
 
@@ -270,6 +289,9 @@ export function factProblems(
 
   if (fact.countries && scope !== "eu" && !scope.startsWith("origin:"))
     found.push("solo la UE y los orígenes distinguen países");
+
+  if (scope.startsWith("origin:") && !fact.audienceNote)
+    found.push("un dato de origen tiene que decir para quién es");
 
   if (fact.estimate) {
     if (!scope.startsWith("country:"))
@@ -318,7 +340,8 @@ export function parseFact(
 
 const PARENT_KINDS: Record<string, readonly string[]> = {
   eu: [],
-  origin: [],
+  home: [],
+  origin: ["home"],
   country: ["eu"],
   city: ["country"],
   university: ["city"],
@@ -347,7 +370,10 @@ function placeProblems(base: FactBase): string[] {
   return found;
 }
 
-export const scopeKind = (scope: string) => scope.split(":", 1)[0] ?? scope;
+export const scopeKind = (scope: string): ScopeKind =>
+  /^origin:[A-Z]{2}$/.test(scope)
+    ? "home"
+    : (scope.split(":", 1)[0] as ScopeKind);
 
 /**
  * Everything wrong with the stored facts; empty when they can be shown. An
@@ -384,7 +410,9 @@ export function factBaseProblems(base: FactBase, today: string): string[] {
       );
     }
     for (const gap of parsed.data.unchecked) {
-      const problem = personalDataProblem(`${gap.asked}\n${gap.lookedAt}`);
+      const problem = personalDataProblem(
+        [gap.asked, gap.lookedAt].flatMap(Object.values).join("\n"),
+      );
       if (problem) found.push(`${where} · ${gap.question}: ${problem}`);
     }
   }

@@ -354,6 +354,7 @@ export type {
   SheetProof,
   SheetQuery,
 } from "./facts/sheet.ts";
+export { textIn } from "./facts/sheet.ts";
 export {
   DEFAULT_MAX_REDIRECTS,
   DEFAULT_REQUEST_TIMEOUT_MS,

@@ -75,7 +75,7 @@ describe("the research of prices", () => {
     ]);
     expect(all[0]).toMatchObject({
       question: "room_rent",
-      text: "De 1.200 a 1.700 PLN al mes. Habitación individual.",
+      text: { es: "De 1.200 a 1.700 PLN al mes. Habitación individual." },
       course: "2026-27",
       value: { min: 1200, max: 1700, currency: "PLN", per: "month" },
     });
@@ -129,7 +129,7 @@ describe("the research of housing", () => {
       semester: "S1",
     });
     expect(all[0]?.evidence).toHaveLength(2);
-    expect(stored.files[0]?.unchecked[0]?.asked).toBe("Si hay fianza.");
+    expect(stored.files[0]?.unchecked[0]?.asked.es).toBe("Si hay fianza.");
     expect(left[0]?.id).toBe("portal");
   });
 });

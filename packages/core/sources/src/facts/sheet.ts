@@ -1,4 +1,12 @@
-import type { Dataset, Fact, FactBase, FactFile, Quote } from "./model.ts";
+import {
+  type Dataset,
+  type Fact,
+  type FactBase,
+  type FactFile,
+  type Localized,
+  type Quote,
+  scopeKind,
+} from "./model.ts";
 import {
   QUESTION_KEYS,
   type QuestionKey,
@@ -17,8 +25,11 @@ export type SheetQuery = {
     /** ISO 3166. Used when neither of the others is known here. */
     country?: string;
   };
-  /** Address or host of the home university. Without it, no grants. */
-  origin?: string | null;
+  /**
+   * Where the student comes from: address or host of the home university, and
+   * its country for when we do not know it. Without either, no grants.
+   */
+  origin?: { website?: string | null; country?: string } | null;
   /** «2027-28». */
   course: string;
   semester: "S1" | "S2";
@@ -40,14 +51,13 @@ export type SheetFact = Omit<Fact, "evidence"> & {
   evidence: SheetProof[];
   scope: string;
   /** Where it holds: «Italia», «Bolonia». */
-  place: string;
+  place: Localized;
   /** It speaks of another course: say which one (`course`). */
   otherCourse: boolean;
 };
 
 export type SheetAnswer = {
   question: QuestionKey;
-  label: string;
   audience: Fact["audience"];
   /**
    * «published» is what a source says; «estimate», our calculation for the
@@ -64,28 +74,44 @@ export type SheetAnswer = {
 
 export type SheetGap = {
   question: QuestionKey;
-  label: string;
   /** `pending`: nobody has looked. `not_found`: looked, see `lookedAt`. */
   reason: "pending" | "not_found" | "expired";
   /** With `not_found`: what exactly was looked for. */
-  asked?: string;
-  lookedAt?: string;
+  asked?: Localized;
+  lookedAt?: Localized;
 };
 
 export type DestinationSheet = {
   /** From the widest to the narrowest. Empty: the destination is unknown. */
-  places: { scope: string; name: string }[];
+  places: { scope: string; name: Localized }[];
   topics: {
     topic: Topic;
-    label: string;
     answers: SheetAnswer[];
     gaps: SheetGap[];
   }[];
 };
 
-const RANK: ScopeKind[] = ["eu", "country", "city", "university", "origin"];
-const rank = (scope: string) =>
-  RANK.indexOf((scope.split(":", 1)[0] ?? "") as ScopeKind);
+const RANK: ScopeKind[] = [
+  "eu",
+  "country",
+  "city",
+  "university",
+  "home",
+  "origin",
+];
+const rank = (scope: string) => RANK.indexOf(scopeKind(scope));
+
+/** A text of ours in the first of these languages that it has. */
+export function textIn(
+  text: Localized,
+  ...languages: string[]
+): { text: string; lang: string } {
+  const lang =
+    languages.find((code) => Object.hasOwn(text, code)) ??
+    Object.keys(text)[0] ??
+    "";
+  return { text: text[lang] ?? "", lang };
+}
 
 function hostOf(website: string | null | undefined): string | null {
   const text = website?.trim().toLowerCase();
@@ -136,7 +162,7 @@ export function reviewDayOf(
 }
 
 function disagree(a: SheetFact, b: SheetFact): boolean {
-  if (a.about !== b.about) return false;
+  if (JSON.stringify(a.about) !== JSON.stringify(b.about)) return false;
   const pages = (fact: SheetFact) =>
     fact.evidence.map((item) =>
       item.kind === "quote" ? item.url : item.dataset.url,
@@ -178,7 +204,7 @@ function answerOf(
   const facts = sorted.filter(wins);
   return {
     question,
-    label: questionSpec(question).label,
+
     audience: best.audience,
     basis: best.estimate ? "estimate" : "published",
     facts,
@@ -203,10 +229,12 @@ export function buildSheet(
     ) ??
     null;
   const places = scopeChain(base, target);
-  const origin = scopeOfSite(base, "origin", query.origin);
-  const scopes = new Set(
-    places.length && origin ? [...places, origin] : places,
+  const home = query.origin?.country && `origin:${query.origin.country}`;
+  const origin = scopeChain(
+    base,
+    scopeOfSite(base, "origin", query.origin?.website) ?? (home || null),
   );
+  const scopes = new Set(places.length ? [...places, ...origin] : []);
   const code =
     places.find((scope) => scope.startsWith("country:"))?.slice(8) ?? "";
 
@@ -240,7 +268,7 @@ export function buildSheet(
               },
         ),
         scope: file.scope,
-        place: base.places[file.scope]?.name ?? file.scope,
+        place: base.places[file.scope]?.name ?? {},
         otherCourse: Boolean(fact.course && fact.course !== query.course),
       });
     }
@@ -248,11 +276,10 @@ export function buildSheet(
 
   /** One audience can have expired while another still has its answer. */
   const gapsOf = (question: QuestionKey, facts: SheetFact[]): SheetGap[] => {
-    const { label } = questionSpec(question);
     const covered = (audience: Fact["audience"]) =>
       facts.some((f) => f.audience === audience || f.audience === "any");
     if (expired.some((f) => f.question === question && !covered(f.audience)))
-      return [{ question, label, reason: "expired" }];
+      return [{ question, reason: "expired" }];
     // Next to an answer it still names the part that nobody publishes, unless
     // a narrower scope has answered since.
     const notFound = unchecked.filter(
@@ -263,18 +290,17 @@ export function buildSheet(
     if (notFound.length)
       return notFound.map(({ asked, lookedAt }) => ({
         question,
-        label,
         reason: "not_found",
         asked,
         lookedAt,
       }));
-    return facts.length ? [] : [{ question, label, reason: "pending" }];
+    return facts.length ? [] : [{ question, reason: "pending" }];
   };
 
   return {
     places: places.map((scope) => ({
       scope,
-      name: base.places[scope]?.name ?? scope,
+      name: base.places[scope]?.name ?? {},
     })),
     topics: (Object.keys(TOPICS) as Topic[]).map((topic) => {
       const answers: SheetAnswer[] = [];
@@ -292,7 +318,7 @@ export function buildSheet(
         }
         gaps.push(...gapsOf(question, facts));
       }
-      return { topic, label: TOPICS[topic], answers, gaps };
+      return { topic, answers, gaps };
     }),
   };
 }

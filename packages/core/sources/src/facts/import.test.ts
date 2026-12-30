@@ -109,6 +109,16 @@ describe("importing research", () => {
     expect(stored?.evidence[0]).toMatchObject({ reviewBy: day });
   });
 
+  it("takes texts by language and the origin of any country", () => {
+    const texto = { pt: "Um quarto custa entre 300 e 400 €." };
+    const result = run([dato({ texto })], { ambito: "origen:XH" });
+    expect(result.refused).toEqual([]);
+    expect(result.base.files[0]).toMatchObject({
+      scope: "origin:XH",
+      facts: [{ text: texto }],
+    });
+  });
+
   it("keeps the gaps with where they were looked for", () => {
     const gap = {
       tema: "coste",
@@ -120,8 +130,8 @@ describe("importing research", () => {
     expect(result.base.files[0]?.unchecked).toEqual([
       {
         question: "deposit",
-        asked: "¿Devuelven la fianza?",
-        lookedAt: "uni.test/rooms; town.test",
+        asked: { es: "¿Devuelven la fianza?" },
+        lookedAt: { es: "uni.test/rooms; town.test" },
       },
     ]);
     expect(

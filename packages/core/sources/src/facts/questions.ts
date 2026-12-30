@@ -17,11 +17,20 @@ export const TOPICS = {
 } as const;
 
 export type Topic = keyof typeof TOPICS;
-export type ScopeKind = "eu" | "country" | "city" | "university" | "origin";
+/**
+ * `origin` is the home university and `home` its country. Nothing about the
+ * student is taken for granted: what depends on where they come from (grant,
+ * health cover, papers by nationality) lives there, for any country.
+ */
+export type ScopeKind =
+  "eu" | "country" | "city" | "university" | "home" | "origin";
 
 type QuestionSpec = {
   topic: Topic;
-  /** Spanish, as the importer accepts it and the reports show it. */
+  /**
+   * For the importer and the reports, which are the team's. Screens translate
+   * the key.
+   */
   label: string;
   ask: ScopeKind;
   /** The answer changes with the semester. */
@@ -132,7 +141,7 @@ export const QUESTIONS = define({
     label: "Permiso o visado",
     ask: "country",
   },
-  health_card: { topic: "health", label: "Tarjeta sanitaria", ask: "eu" },
+  health_card: { topic: "health", label: "Tarjeta sanitaria", ask: "home" },
   health_coverage: { topic: "health", label: "Qué cubre", ask: "country" },
   emergencies: { topic: "health", label: "Emergencias", ask: "eu" },
   airport_transfer: {

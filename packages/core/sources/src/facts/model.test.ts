@@ -30,7 +30,7 @@ describe("a fact", () => {
       "no usamos como fuente",
     ],
     ["a copied page", quoted({ quote: "palabra ".repeat(80) }), "450"],
-    ["a long text", fact({ text: "palabra ".repeat(50) }), "300"],
+    ["a long text", fact({ text: { es: "palabra ".repeat(50) } }), "300"],
     [
       "an address in the quote",
       quoted({ quote: "400 EUR. Ask ana.perez@uni.test" }),
@@ -38,7 +38,7 @@ describe("a fact", () => {
     ],
     [
       "a telephone in the text",
-      fact({ text: "Son 400 €. Llama al +34 612 345 678" }),
+      fact({ text: { es: "Son 400 €.", en: "Call +34 612 345 678" } }),
       "lleva un teléfono",
     ],
     ["an unknown field", { ...fact(), invented: 1 }, "invented"],
@@ -54,6 +54,18 @@ describe("a fact", () => {
     ],
   ])("is refused with %s", (_, input, reason) => {
     expect(problems(input)).toContain(reason);
+  });
+
+  it("may be written in any language but has to be in one", () => {
+    expect(problems(fact({ text: { pt: "Um quarto custa 400 €." } }))).toBe("");
+    expect(problems(fact({ text: {} }))).toContain("está vacío");
+  });
+
+  it("says who it is for when it depends on the origin", () => {
+    expect(problems(fact(), "origin:XH")).toContain("para quién");
+    const own = fact({ audienceNote: { pt: "Estudantes do país" } });
+    expect(problems(own, "origin:XH")).toBe("");
+    expect(problems(own, "origin:home.test")).toBe("");
   });
 
   it.each([
@@ -89,7 +101,7 @@ describe("a fact", () => {
 describe("a record of an open data set", () => {
   const climate = plainFact({
     question: "climate",
-    text: "En enero hace 2 grados de media.",
+    text: { es: "En enero hace 2 grados de media." },
     value: { min: 2, max: 2, currency: null, per: "°C" },
     evidence: [{ ...record, raw: "2.0" } as Fact["evidence"][number]],
   });
@@ -121,7 +133,7 @@ describe("an estimate", () => {
     question: "food",
     value: { min: 250, max: 300, currency: "EUR", per: "month" },
     estimate: {
-      method: "Gasto de España por el índice de precios",
+      method: { es: "Gasto de otro país por el índice de precios" },
       year: 2026,
     },
   });
@@ -151,7 +163,9 @@ describe("the whole set", () => {
     ]);
     const orphan = base(
       {},
-      { places: { "city:sola": { name: "Sola", parent: "country:XZ" } } },
+      {
+        places: { "city:sola": { name: { es: "Sola" }, parent: "country:XZ" } },
+      },
     );
     expect(factBaseProblems(orphan, TODAY).join()).toContain("colgar de");
   });

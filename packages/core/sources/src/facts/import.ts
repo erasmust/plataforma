@@ -39,6 +39,15 @@ const given = (value: unknown) =>
 const textOf = (value: unknown) =>
   typeof value === "string" ? value.trim() : "";
 
+/**
+ * Research is written in Spanish. A text in other languages comes by language:
+ * `{ "es": "…", "en": "…" }`.
+ */
+const localizedOf = (value: unknown) =>
+  typeof value === "string" && value.trim()
+    ? { es: value.trim() }
+    : given(value);
+
 const plain = (value: unknown) =>
   textOf(value)
     .normalize("NFD")
@@ -243,25 +252,27 @@ function convertFact(
     : given(raw.valor);
   const date = without({ from: given(fecha.desde), to: given(fecha.hasta) });
   const estimate = isRaw(raw.estimacion)
-    ? { method: raw.estimacion.metodo, year: raw.estimacion.ano }
+    ? { method: localizedOf(raw.estimacion.metodo), year: raw.estimacion.ano }
     : given(raw.estimacion);
-  const audienceNote = given(raw.para_quien);
+
   return {
     problems,
     datasets: found,
     input: without({
       id: raw.id,
       question,
-      text: raw.texto,
+      text: localizedOf(raw.texto),
       value,
       date: Object.keys(date).length ? date : undefined,
       course,
       semester: given(raw.semestre),
-      audience: audienceOf(audienceNote),
-      audienceNote,
-      about: given(raw.sobre),
+      audience: audienceOf(
+        isRaw(raw.para_quien) ? raw.para_quien.es : raw.para_quien,
+      ),
+      audienceNote: localizedOf(raw.para_quien),
+      about: localizedOf(raw.sobre),
       countries: given(raw.paises),
-      notes: given(raw.notas),
+      notes: localizedOf(raw.notas),
       estimate,
       evidence,
     }),
@@ -351,7 +362,10 @@ export function importResearch(
   }
 
   const unchecked = new Map(
-    previous?.unchecked.map((gap) => [`${gap.question} ${gap.asked}`, gap]),
+    previous?.unchecked.map((gap) => [
+      `${gap.question} ${JSON.stringify(gap.asked)}`,
+      gap,
+    ]),
   );
   const gaps = Array.isArray(raw.sin_comprobar) ? raw.sin_comprobar : [];
   for (const [index, gap] of gaps.entries()) {
@@ -369,7 +383,14 @@ export function importResearch(
       : textOf(gap.donde_se_miro);
     if (!topic || !isQuestion(question)) refuse(id, [question]);
     else if (!lookedAt) refuse(id, ["no dice dónde se miró"]);
-    else unchecked.set(`${question} ${asked}`, { question, asked, lookedAt });
+    else {
+      const stored = {
+        question,
+        asked: { es: asked },
+        lookedAt: { es: lookedAt },
+      };
+      unchecked.set(`${question} ${JSON.stringify(stored.asked)}`, stored);
+    }
   }
 
   const file: FactFile = {

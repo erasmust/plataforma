@@ -8,7 +8,7 @@ import { buildSheet, type DestinationSheet, type SheetQuery } from "./sheet.ts";
  * ```ts
  * const sheet = getDestinationSheet({
  *   destination: { website: "https://www.unibo.it", country: "IT" },
- *   origin: "uam.es",
+ *   origin: { website: "https://www.uam.es", country: "ES" },
  *   course: "2027-28",
  *   semester: "S1",
  *   today: "2027-01-15",
@@ -16,6 +16,9 @@ import { buildSheet, type DestinationSheet, type SheetQuery } from "./sheet.ts";
  * ```
  *
  * What a screen has to respect:
+ * - Topics and questions come as keys: name them in the interface texts.
+ * - Our texts come by language: `textIn(fact.text, locale, "es")` also says
+ *   which one it gave. A quote is always in `evidence.lang`: never translated.
  * - `conflict`: two sources disagree, show all of `facts`.
  * - `basis: "estimate"`: label it «estimación» with its method, and never add
  *   it to a published figure without saying so.
