@@ -358,6 +358,8 @@ export type PiiProfileRules = {
   tableColumnPatterns?: RegExp[];
   /** Explicit name fields in HTML, including wrapped values and TD headers. */
   htmlNameLabels?: RegExp[];
+  /** Name labels written as the TH of their own row, with the name beside them. */
+  htmlRowNameLabels?: RegExp[];
   /**
    * A line that can continue the name in a filled staff line, such as a surname
    * in the next paragraph. It is withheld and the guide goes to review.

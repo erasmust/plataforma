@@ -2075,7 +2075,10 @@ function stripWrappedNames(
     line: (line, nodes, block) => {
       // Cells have their own rules.
       if (block.closest("table")) state = null;
-      else if (isInlinePiiLine(line, labels))
+      else if (
+        isInlinePiiLine(line, labels) ||
+        matchesAny(line, rules.inlineLinePatterns)
+      )
         state = isBarePiiLabel(line, labels) ? "label" : "name";
       else if (state === "label") state = "name";
       else if (state === "name") {
@@ -2943,6 +2946,25 @@ function privateTableValues(rows: HTMLElement[], patterns: RegExp[]) {
     }
   }
   return hidden;
+}
+
+// The first TH of a table reads as a column heading. When it labels its own row,
+// clear the pair before that reading takes the label and leaves the name.
+function stripNameRows(root: HTMLElement, labels?: RegExp[]) {
+  let dropped = 0;
+  if (!labels?.length) return dropped;
+  for (const row of root.querySelectorAll("tr")) {
+    const cells = rowCells(row);
+    if (!isVerticalThTdRow(cells)) continue;
+    for (const [index, cell] of cells.entries()) {
+      if (index % 2 || !isBarePiiLabel(normalizeLine(cell.text), labels))
+        continue;
+      cell.set_content("");
+      cells[index + 1]?.set_content("");
+      dropped++;
+    }
+  }
+  return dropped;
 }
 
 function stripPiiTableColumns(
@@ -4021,6 +4043,10 @@ export function parseHtmlDocument(
         codePairs?.resumeAfterStaff,
       )
     : undefined;
+  const droppedNameRows = stripNameRows(
+    scopedRoot,
+    profile.pii?.htmlRowNameLabels,
+  );
   const droppedPiiTableColumnsCount = stripPiiTableColumns(
     scopedRoot,
     profile.pii?.tableColumnPatterns,
@@ -4076,6 +4102,7 @@ export function parseHtmlDocument(
   let droppedPiiInlineZonesCount =
     embeddedZones +
     wrappedNames.dropped +
+    droppedNameRows +
     droppedNames.dropped +
     stripPiiLabeledGroups(
       scopedRoot,
