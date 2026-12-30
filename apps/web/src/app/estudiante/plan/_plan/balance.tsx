@@ -5,10 +5,10 @@ import { Suspense } from "react";
 import { formatCredits } from "../../_home/hero";
 import { VERDICT_TEXT, VerdictIcon } from "../../_home/status-icon";
 import { joinCourses } from "../../analisis/_motor/motor-header";
-import { SUMMARY } from "../../propuestas/proposal-ui";
 import { minimumVerdict } from "../imprevistos/_fallback/copy";
 import { DoubtText, Quote } from "../imprevistos/_fallback/fallback-screen";
-import { changeText, titles, wordText } from "./balance-copy";
+import { changeText, fitsOf, titles, wordText } from "./balance-copy";
+import { BalanceOptions } from "./balance-options";
 import type { LoadedBalance } from "./load-balance";
 import { ChangeButton } from "./plan-actions";
 
@@ -20,13 +20,25 @@ const STATE = {
 
 type Credits = { amount: string; system: string };
 /** Both totals, what the centre asks and, folded, how to bring them closer. */
-export async function BalanceStrip({ balance }: { balance: LoadedBalance }) {
+export async function BalanceStrip({
+  balance,
+  showOptions,
+}: {
+  balance: LoadedBalance;
+  /** The student opened them: until then nothing is looked for. */
+  showOptions: boolean;
+}) {
   const t = await getTranslations("StudentBalance");
   const { note, semester } = balance;
   const { totals, unknown, balance: compared } = semester;
   const amount = ({ amount: credits, system }: Credits) =>
     t("credits", { credits: formatCredits(credits), system });
   const state = compared && STATE[compared.state];
+  const searching = (
+    <p role="status" className="pb-1 text-muted-foreground">
+      {t("searching")}
+    </p>
+  );
   return (
     <section
       aria-labelledby="cuadre"
@@ -85,15 +97,15 @@ export async function BalanceStrip({ balance }: { balance: LoadedBalance }) {
             />
           </div>
           {compared && compared.state !== "igual" ? (
-            <Suspense
-              fallback={
-                <p className="flex min-h-11 items-center text-sm text-muted-foreground md:pointer-fine:min-h-8">
-                  {t("searching")}
-                </p>
-              }
-            >
-              <Proposals balance={balance} />
-            </Suspense>
+            <BalanceOptions asked={showOptions} label={t("options")}>
+              {showOptions ? (
+                <Suspense fallback={searching}>
+                  <Proposals balance={balance} />
+                </Suspense>
+              ) : (
+                searching
+              )}
+            </BalanceOptions>
           ) : null}
         </div>
       ) : null}
@@ -106,20 +118,15 @@ async function Proposals({ balance }: { balance: LoadedBalance }) {
   const { list, items } = await balance.proposals();
   if (list.length === 0)
     return (
-      <p className="basis-full pb-1 text-sm text-pretty text-muted-foreground">
+      <p className="pb-1 text-pretty text-muted-foreground">
         {t("noProposals")}
       </p>
     );
   return (
-    <details className="text-sm open:basis-full">
-      <summary
-        className={`${SUMMARY} inline-flex font-medium text-accent-text underline underline-offset-4`}
-      >
-        {t("proposals", {
-          count: list.length,
-          fits: String(list.some((p) => p.balance.state !== "fuera")),
-        })}
-      </summary>
+    <>
+      <p className="pb-2 text-pretty">
+        {t("proposals", { count: list.length, fits: fitsOf(list) })}
+      </p>
       <ul className="grid gap-x-6 @min-[760px]/plan:grid-cols-[repeat(auto-fit,minmax(230px,1fr))]">
         {list.map((p) => {
           const brought = (side: "origin" | "destination") => {
@@ -138,7 +145,7 @@ async function Proposals({ balance }: { balance: LoadedBalance }) {
           );
         })}
       </ul>
-    </details>
+    </>
   );
 }
 

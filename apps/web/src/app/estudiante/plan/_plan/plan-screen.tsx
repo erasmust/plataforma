@@ -29,10 +29,12 @@ const PARTS = [
 export async function PlanScreen({
   plan,
   balance,
+  showOptions,
   defaultTitle,
 }: {
   plan: LoadedPlan;
   balance: LoadedBalance;
+  showOptions: boolean;
   defaultTitle: string;
 }) {
   const t = await getTranslations("StudentPlan");
@@ -158,7 +160,7 @@ export async function PlanScreen({
                 )}
               </p>
             </header>
-            <BalanceStrip balance={balance} />
+            <BalanceStrip balance={balance} showOptions={showOptions} />
             <div className="flex flex-1 flex-col pt-4">
               <PlanTable
                 view={view}

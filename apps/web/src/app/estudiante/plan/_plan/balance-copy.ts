@@ -1,4 +1,4 @@
-import type { BalanceChange, SharedWord } from "@ea/engine";
+import type { BalanceChange, BalanceProposal, SharedWord } from "@ea/engine";
 
 /** What the sentences of «StudentBalance» are given. No sentence is here. */
 
@@ -10,6 +10,12 @@ export const wordText = ({ word, other }: SharedWord) =>
   word.toLowerCase() === other.toLowerCase()
     ? `«${word}»`
     : `«${word}» («${other}»)`;
+
+/** Whether the proposals make both sides equal: only that is matching them. */
+export const fitsOf = (list: readonly Pick<BalanceProposal, "balance">[]) => {
+  const equal = list.filter((p) => p.balance.state === "igual").length;
+  return equal === 0 ? "ninguna" : equal === list.length ? "todas" : "algunas";
+};
 
 type Sentence = {
   key: `change_${Exclude<BalanceChange["kind"], "rehacer">}`;

@@ -249,6 +249,9 @@ export function withCourseIds(
 
 export const PLAN_PATH = "/estudiante/plan";
 
+/** In the address when what can be changed to match the credits is open. */
+export const OPTIONS_PARAM = "cuadrar";
+
 export const planHref = (destinationId: string, courseKey?: string | null) =>
   `${PLAN_PATH}?${new URLSearchParams({
     destino: destinationId,

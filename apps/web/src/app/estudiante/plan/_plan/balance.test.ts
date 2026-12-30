@@ -1,9 +1,13 @@
-import type { BalanceChange, SemesterCourse } from "@ea/engine";
+import type {
+  BalanceChange,
+  BalanceProposal,
+  SemesterCourse,
+} from "@ea/engine";
 import type { ProposalBlock, ProposalBlockItem } from "@ea/mobility";
 import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import es from "../../../../../messages/es.json";
-import { changeText } from "./balance-copy";
+import { changeText, fitsOf } from "./balance-copy";
 import { type BlockChange, changeBlocks } from "./join";
 
 const course = (key: string): SemesterCourse => ({
@@ -216,6 +220,24 @@ describe("what a combination says", () => {
         after: sides(["a"], ["y"]),
       }),
     ).toBe("Cambia X y Z por Y.");
+  });
+
+  it("only says that they match when both sides add up to the same", () => {
+    const title = (...states: ("igual" | "excepcion" | "fuera")[]) =>
+      t("proposals", {
+        count: states.length,
+        fits: fitsOf(
+          states.map((state) => ({
+            balance: { state } as BalanceProposal["balance"],
+          })),
+        ),
+      });
+    expect(title("igual", "igual")).toBe("2 formas de cuadrarlos");
+    expect(title("igual", "excepcion")).toBe(
+      "2 formas de cuadrarlos o acercarlos",
+    );
+    expect(title("excepcion")).toBe("Una forma de acercarlos");
+    expect(title("excepcion", "fuera")).toBe("2 formas de acercarlos");
   });
 
   it("speaks of the centre, whatever kind it is", () => {
