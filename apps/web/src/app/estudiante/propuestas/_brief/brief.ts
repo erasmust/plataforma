@@ -284,8 +284,16 @@ export function proposalBrief(input: BriefInput): Brief {
   });
 
   const minimum = rule("minimum_load");
-  // Without a line about it, a doubt that repeats it is the only one to say it.
-  const load = minimum?.verdict === "cumple" ? undefined : minimum;
+  const load =
+    minimum && minimum.verdict !== "cumple"
+      ? {
+          verdict: minimum.verdict,
+          sources: rulesOnce(minimum.blocks.flatMap((b) => b.failed)).flatMap(
+            (f) =>
+              f.source && f.verdict === minimum.verdict ? [f.source] : [],
+          ),
+        }
+      : null;
   const known = new Set(snapshot.blocks.map((b) => b.id));
   const institution = (i: ProposalSnapshot["originInstitution"]) => ({
     name: i.name,
@@ -315,19 +323,13 @@ export function proposalBrief(input: BriefInput): Brief {
     decide: rows.filter((r) => open(r).some(forHome)),
     ask: rows.filter((r) => open(r).length > 0 && !open(r).some(forHome)),
     ready: rows.filter((r) => open(r).length === 0),
-    load: load
-      ? {
-          verdict: load.verdict,
-          sources: rulesOnce(load.blocks.flatMap((b) => b.failed)).flatMap(
-            (f) => (f.source && f.verdict === load.verdict ? [f.source] : []),
-          ),
-        }
-      : null,
+    load,
     doubts: snapshot.doubts
       .filter(
         (d) =>
           !d.resolved &&
           !(d.blockId && known.has(d.blockId)) &&
+          // Only when the line about the load is there to say it.
           !(load && REPEATS_MINIMUM_LOAD.includes(d.text)),
       )
       .map((d) => ({
