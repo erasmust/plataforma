@@ -1731,6 +1731,7 @@
     "creditsUnknown": "una suma que no se puede comprobar",
     "joined": "{joined, select, all {Has unido los {total} {system} que elegiste.} other {Has unido {inBlocks} de los {total} {system} que elegiste.}}",
     "joinedUnknown": "No se puede comprobar cuántos créditos de los que elegiste están unidos.",
+    "joinedOtherGuide": "Aparte, {credits} {system} están unidos con {count, plural, one {una guía que ha cambiado} other {guías que han cambiado}}: {courses}.",
     "leftOut": "{count, plural, one {Queda fuera {courses}.} other {Quedan fuera {courses}.}}",
     "leftOutLink": "Ver lo que queda fuera",
     "unmet": "{count, plural, one {Una comprobación no se cumple.} other {# comprobaciones no se cumplen.}}",

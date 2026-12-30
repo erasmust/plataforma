@@ -29,7 +29,10 @@ export type RuleCheckType =
 
 type SelectionCheck = {
   kind: "seleccion";
+  /** Chosen courses that are in no block. */
   missing: string[];
+  /** Those joined with a guide that is no longer the one in use, apart. */
+  changed: { credits: string; titles: string[] } | null;
 } & (
   | {
       verdict: "cumple" | "no_cumple";
@@ -155,8 +158,10 @@ function currentEditions(
   return { byEdition, courses };
 }
 
-// Both amounts come from today's selection. A draft can only prove that a
-// particular edition is present, never contribute its own historical total.
+// The amounts come from today's selection. A draft can only prove that a
+// particular edition is present, never contribute its own historical total. A
+// course joined with another edition is in the proposal, but its credits count
+// apart, as in «Tu semestre»: nobody has compared the guide in use today.
 function selectionCheck({
   selection,
   blocks,
@@ -168,6 +173,7 @@ function selectionCheck({
     total: null,
     system: null,
     missing: [],
+    changed: null,
   };
   const system = selection[0]?.system;
   if (
@@ -180,13 +186,18 @@ function selectionCheck({
   if (!current) return unknown;
 
   const covered = new Set<string>();
+  const joined = new Set<string>();
   for (const item of blocks.flatMap((block) => block.originItems)) {
     if (!item.editionId) {
       if (!item.courseId || current.courses.has(item.courseId)) return unknown;
       continue;
     }
     const selected = current.byEdition.get(item.editionId);
-    if (!selected) continue;
+    if (!selected) {
+      if (!item.courseId) return unknown;
+      joined.add(item.courseId);
+      continue;
+    }
     if (
       (item.courseId !== null && item.courseId !== selected.courseId) ||
       item.creditsSystem !== system ||
@@ -198,19 +209,28 @@ function selectionCheck({
 
   let total = 0n;
   let inBlocks = 0n;
+  let apart = 0n;
   const missing: string[] = [];
+  const titles: string[] = [];
   for (const [id, course] of current.byEdition) {
     total += course.units;
     if (covered.has(id)) inBlocks += course.units;
-    else missing.push(course.title);
+    else if (joined.has(course.courseId)) {
+      apart += course.units;
+      titles.push(course.title);
+    } else missing.push(course.title);
   }
   return {
     kind: "seleccion",
-    verdict: missing.length === 0 ? "cumple" : "no_cumple",
+    verdict: inBlocks === total ? "cumple" : "no_cumple",
     inBlocks: formatExactDecimalUnits(inBlocks),
     total: formatExactDecimalUnits(total),
     system,
     missing,
+    changed:
+      titles.length > 0
+        ? { credits: formatExactDecimalUnits(apart), titles }
+        : null,
   };
 }
 

@@ -1,5 +1,7 @@
 import type { RuleRecord } from "@ea/institutions";
+import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
+import messages from "../../../../../messages/es.json";
 import { type DraftChecksInput, draftChecks } from "./checks";
 
 const rule = (
@@ -142,7 +144,6 @@ describe("coverage of today's selection (M6-11)", () => {
     ["surplus", [est], "6", "6", []],
     ["partial", [est, ia], "6", "12", [ia.title]],
     ["destination only", [ia], "0", "6", [ia.title]],
-    ["new edition", [{ ...est, editionId: "new" }], "0", "6", [est.title]],
     [
       "course id equals a block edition",
       [{ ...ia, courseId: "e-est" }],
@@ -167,9 +168,57 @@ describe("coverage of today's selection (M6-11)", () => {
         inBlocks,
         total,
         missing,
+        changed: null,
       });
     },
   );
+
+  // «Tu semestre» keeps such a course joined, with its credits apart: it is
+  // in the proposal, but nobody has compared the guide in use today.
+  it("does not leave out a joined course whose guide has changed", () => {
+    const newer = { ...est, editionId: "new", credits: "4.5" };
+    expect(coverage([newer, ia])).toEqual({
+      kind: "seleccion",
+      verdict: "no_cumple",
+      system: "ECTS",
+      inBlocks: "0",
+      total: "10.5",
+      missing: [ia.title],
+      changed: { credits: "4.5", titles: [est.title] },
+    });
+    // With today's guide in another match, it is joined and nothing else.
+    expect(
+      coverage(
+        [newer],
+        [item("est", "6"), item("est", "4.5", { editionId: "new" })],
+      ),
+    ).toMatchObject({
+      verdict: "cumple",
+      inBlocks: "4.5",
+      missing: [],
+      changed: null,
+    });
+    // An item that names neither a guide of today nor its course may be it.
+    expect(
+      coverage([newer], [item("est", "6", { courseId: null })]),
+    ).toMatchObject(unknown);
+  });
+
+  it("names the course whose guide has changed and its credits", () => {
+    const t = createTranslator({
+      locale: "es",
+      messages,
+      namespace: "StudentProposalFrame",
+    });
+    const changed = (count: number, courses: string) =>
+      t("joinedOtherGuide", { count, courses, credits: "18", system: "ECTS" });
+    expect(changed(1, "Redes I")).toBe(
+      "Aparte, 18 ECTS están unidos con una guía que ha cambiado: Redes I.",
+    );
+    expect(changed(2, "Redes I y Cálculo")).toBe(
+      "Aparte, 18 ECTS están unidos con guías que han cambiado: Redes I y Cálculo.",
+    );
+  });
 
   it("counts duplicates once on both sides, including edition-only items", () => {
     expect(
@@ -278,6 +327,7 @@ describe("draftChecks (M6-11, block 3)", () => {
       total: "18",
       system: "ECTS",
       missing: ["Inteligencia Artificial"],
+      changed: null,
     });
   });
 

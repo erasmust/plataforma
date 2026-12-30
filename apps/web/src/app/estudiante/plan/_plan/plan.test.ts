@@ -358,6 +358,8 @@ describe("planView, what no longer holds", () => {
       kind: "seleccion",
       inBlocks: view.credits?.joined,
       total: view.credits?.total,
+      missing: [],
+      changed: { credits: view.credits?.otherGuide, titles: [a.title] },
     });
     expect(view.outdated).toEqual(["1"]);
     expect(view.origins[0]).toMatchObject({

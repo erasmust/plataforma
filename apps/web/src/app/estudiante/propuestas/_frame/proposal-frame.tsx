@@ -111,11 +111,19 @@ export async function ProposalSummary({
             {selection.verdict === "no_se_puede_comprobar"
               ? t("joinedUnknown")
               : t("joined", {
-                  joined: selection.missing.length === 0 ? "all" : "some",
+                  joined: selection.verdict === "cumple" ? "all" : "some",
                   inBlocks: formatCredits(selection.inBlocks),
                   total: formatCredits(selection.total),
                   system: selection.system,
                 })}{" "}
+            {selection.changed && selection.system
+              ? `${t("joinedOtherGuide", {
+                  count: selection.changed.titles.length,
+                  credits: formatCredits(selection.changed.credits),
+                  system: selection.system,
+                  courses: formatCourseList(selection.changed.titles),
+                })} `
+              : null}
             {selection.missing.length === 0 ? null : outsideListed ? (
               <a href="#fuera" className={TEXT_ACTION}>
                 {t("leftOutLink")}
