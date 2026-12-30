@@ -1,4 +1,4 @@
-import { globSync, readFileSync, statSync } from "node:fs";
+import { globSync, lstatSync, readFileSync } from "node:fs";
 import { parseSync } from "@swc/core";
 
 const FILES_PACKAGE = "@ea/files";
@@ -56,8 +56,8 @@ for (const path of globSync(
   )
     continue;
   // A route folder can be named like a file (`app/sw.js/route.ts`). What it
-  // holds is checked on its own.
-  if (statSync(path).isDirectory()) continue;
+  // holds is checked on its own. What a link holds is not, so a link fails.
+  if (lstatSync(path).isDirectory()) continue;
 
   const ast = parseSync(readFileSync(path, "utf8"), {
     syntax: /\.[cm]?tsx?$/.test(file) ? "typescript" : "ecmascript",
