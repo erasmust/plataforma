@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@ea/ai-port": "workspace:*",
     "@ea/catalog": "workspace:*",
     "@ea/db": "workspace:*",
@@ -60,7 +60,7 @@
     "@ea/mobility": "workspace:*",
     "@ea/sources": "workspace:*",
     "@playwright/test": "^1.66.1",
-    "@swc/core": "^1.16.31",
+    "@swc/core": "^1.16.32",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "dependency-cruiser": "^18.9.1",
