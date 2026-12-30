@@ -16,6 +16,7 @@ import type {
   LanguageFit,
   PeriodFit,
   Requirement,
+  RuleQuote,
   Taught,
 } from "./fit-text";
 
@@ -39,8 +40,8 @@ export type FitStudent = {
   languages: readonly string[];
 };
 
-/** What a sourced rule of the university already admits. */
-export type Admitted = Partial<Record<Clash, boolean>>;
+/** What a rule of the university admits, by its quotes: none, no claim. */
+export type Admitted = Partial<Record<Clash, readonly RuleQuote[]>>;
 
 const plain = (text: string) =>
   text
@@ -53,24 +54,32 @@ const plain = (text: string) =>
 
 const EACH =
   /^(?:in )?(?:(?:each|every) (?:semester|term)|cada (?:semestre|cuatrimestre)|jedes semester|chaque semestre|ogni semestre)\.?$/;
-const BOTH = [
-  /\b(?:first|1st) (?:and|or) (?:second|2nd) (?:semesters?|terms?)\b/,
-  /\b(?:semesters?|terms?) 1 (?:and|or) 2\b/,
-  /\bboth (?:semesters|terms)\b/,
-  /\bprimer(?:o)? [yo] segundo (?:semestre|cuatrimestre)\b/,
-  /\bambos (?:semestres|cuatrimestres)\b/,
-];
 const FIRST =
-  /\b(?:autumn|fall|hosten|host|winter|wintersemester|otono|automne|autunno|first semester|primer semestre|primer cuatrimestre)\b/;
+  /^(?:autumn|fall|hosten|host|winter|wintersemester|otono|automne|autunno)$/;
 const SECOND =
-  /\b(?:spring|varen|var|summer|sommer|sommersemester|primavera|printemps|second semester|segundo semestre|segundo cuatrimestre)\b/;
+  /^(?:spring|varen|var|summer|sommer|sommersemester|primavera|printemps)$/;
+const NUMBER = [
+  /^(?:first|1st|primer|primero|1)$/,
+  /^(?:second|2nd|segundo|2)$/,
+];
+const ALL = /^(?:both|ambos)$/;
+const HALF = /^(?:semest(?:er|ers|re|res)|terms?|cuatrimestres?)$/;
+const LINK = /^(?:and|or|og|eller|und|oder|et|ou|y|o|e|u|the|in|en|20\d\d)$/;
 
-/** What the words of a guide say when they name more than one semester. */
+/**
+ * What the words of a guide say when they name more than one semester. One
+ * word it does not know, as «not» or «if», leaves the whole text unread.
+ */
 function semestersOf(raw: string): "cada" | "dos" | null {
   const text = plain(raw);
   if (EACH.test(text)) return "cada";
-  if (BOTH.some((both) => both.test(text))) return "dos";
-  return FIRST.test(text) && SECOND.test(text) ? "dos" : null;
+  const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const has = (pattern: RegExp) => words.some((word) => pattern.test(word));
+  const read = [FIRST, SECOND, ...NUMBER, ALL, HALF, LINK];
+  if (!words.every((word) => read.some((pattern) => pattern.test(word))))
+    return null;
+  const numbered = has(HALF) && (has(ALL) || NUMBER.every(has));
+  return numbered || (has(FIRST) && has(SECOND)) ? "dos" : null;
 }
 
 const known = (period: MobilityPeriod): Taught | null =>
@@ -79,8 +88,8 @@ const known = (period: MobilityPeriod): Taught | null =>
 function periodOf(
   edition: FitEdition,
   student: FitStudent | null,
-  admitted: boolean,
-): Omit<PeriodFit, "quote"> {
+  admitted: readonly RuleQuote[],
+): Omit<PeriodFit, "quotes"> {
   const taught = known(edition.periodNormalized);
   const stay = student ? known(student.period) : null;
   const is = (state: FitState, kind: PeriodFit["kind"]) => ({
@@ -88,6 +97,7 @@ function periodOf(
     kind,
     taught,
     stay,
+    rules: kind === "admitido" ? admitted : [],
   });
   if (!taught) {
     const raw = edition.periodRaw?.trim();
@@ -102,23 +112,24 @@ function periodOf(
   if (!stay) return is("no_consta", "sin_estancia");
   if (periodFits(taught, stay))
     return is("encaja", taught === stay ? "coincide" : "dentro");
-  if (admitted) return is("encaja", "admitido");
+  if (admitted.length > 0) return is("encaja", "admitido");
   return is("choca", taught === "anual" ? "largo" : "otro");
 }
 
 function languageOf(
   edition: FitEdition,
   student: FitStudent | null,
-  admitted: boolean,
-  quote: string | null,
-): Omit<LanguageFit, "quote"> {
-  const asked = askedLevels([...edition.languages, quote ?? ""]);
+  admitted: readonly RuleQuote[],
+  quotes: readonly string[],
+): Omit<LanguageFit, "quotes"> {
+  const asked = askedLevels([...edition.languages, ...quotes]);
   const names = languageNames(edition.languages, asked);
   const is = (state: FitState, kind: LanguageFit["kind"]) => ({
     state,
     kind,
     names,
     level: null,
+    rules: kind === "admitido" ? admitted : [],
   });
   if (!names) return is("no_consta", "no_indica");
   if (!student) return is("no_consta", "sin_perfil");
@@ -131,7 +142,7 @@ function languageOf(
   // Neither a fit nor a clash: the university says how it is accredited.
   if (gap) return { ...is("no_consta", "nivel"), level: gap.own };
   if (shared) return is("encaja", names.includes(",") ? "alguno" : "coincide");
-  return admitted ? is("encaja", "admitido") : is("choca", "otro");
+  return admitted.length > 0 ? is("encaja", "admitido") : is("choca", "otro");
 }
 
 /** Only these headings, whole: any other one may be about something else. */
@@ -177,25 +188,22 @@ export function courseFit(
 ): CourseFit {
   const own = facts.filter((f) => f.extractionId === edition.extractionId);
   /** The fragments the published guide names, or those of the reading. */
-  const quoteOf = (field: "period" | "languages") => {
+  const quotesOf = (field: "period" | "languages") => {
     const refs: readonly string[] = edition.fieldFragmentRefs?.[field] ?? [];
     const read = own.filter((f) => f.field === field);
     const named = read.filter((f) => refs.includes(f.id));
     const texts = (named.length ? named : read).map((f) => f.text.trim());
-    return [...new Set(texts)].join(" · ") || null;
+    return [...new Set(texts)].filter(Boolean);
   };
+  const { period: byPeriod = [], language: byLanguage = [] } = admitted;
   const period = {
-    ...periodOf(edition, student, admitted.period === true),
-    quote: quoteOf("period"),
+    ...periodOf(edition, student, byPeriod),
+    quotes: quotesOf("period"),
   };
+  const quotes = quotesOf("languages");
   const language = {
-    ...languageOf(
-      edition,
-      student,
-      admitted.language === true,
-      quoteOf("languages"),
-    ),
-    quote: quoteOf("languages"),
+    ...languageOf(edition, student, byLanguage, quotes),
+    quotes,
   };
   const states = [period.state, language.state];
   return {

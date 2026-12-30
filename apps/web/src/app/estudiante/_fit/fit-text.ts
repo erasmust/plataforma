@@ -6,6 +6,9 @@ export type FitState = "encaja" | "choca" | "no_consta";
 
 export type Taught = "S1" | "S2" | "anual";
 
+/** Literal words of a rule and the public page they are in. */
+export type RuleQuote = { quote: string; href: string };
+
 export type PeriodFit = {
   state: FitState;
   kind:
@@ -29,7 +32,10 @@ export type PeriodFit = {
     | "no_indica";
   taught: Taught | null;
   stay: Taught | null;
-  quote: string | null;
+  /** Each fragment of the guide on its own, never joined. */
+  quotes: string[];
+  /** What admits it, only when it is «admitido». */
+  rules: readonly RuleQuote[];
 };
 
 export type LanguageFit = {
@@ -50,7 +56,8 @@ export type LanguageFit = {
   names: string;
   /** The one of the profile, when it is not enough. */
   level: string | null;
-  quote: string | null;
+  quotes: string[];
+  rules: readonly RuleQuote[];
 };
 
 export type Requirement = {

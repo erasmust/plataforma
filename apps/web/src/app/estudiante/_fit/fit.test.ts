@@ -97,6 +97,7 @@ describe("semester of a guide against the stay", () => {
     "Semesters 1 and 2",
     "Primer y segundo cuatrimestre",
     "Ambos semestres",
+    "Autumn 2026 and spring 2027",
   ])("asks to confirm when the guide only names both: %s", (periodRaw) => {
     const edition = guide({ periodNormalized: "desconocido", periodRaw });
     expect(courseFit(edition, [], student()).period).toMatchObject({
@@ -104,9 +105,11 @@ describe("semester of a guide against the stay", () => {
       kind: "dos",
     });
     // Whatever it means, a whole year holds it.
-    expect(
-      courseFit(edition, [], student({ period: "anual" })).period.state,
-    ).toBe("encaja");
+    const year = [edition, [], student({ period: "anual" })] as const;
+    expect(courseFit(...year).period.state).toBe("encaja");
+    expect(said(...year)[0]).toBe(
+      "La guía nombra los dos semestres, dentro de tu curso",
+    );
   });
 
   it.each(["Every semester", "Cada semestre", "Jedes Semester"])(
@@ -125,12 +128,19 @@ describe("semester of a guide against the stay", () => {
     "Every semester if enough students enrol",
     "Not every semester",
     "Spring",
+    "Not offered in autumn or spring",
+    "Autumn 2026. Not offered in spring 2027",
+    "Autumn or spring, if enough students enrol",
+    "Spring semester, first semester of the master",
+    "Ni en otoño ni en primavera",
   ])("never decides on words it does not understand: %s", (periodRaw) => {
     const edition = guide({ periodNormalized: "desconocido", periodRaw });
-    expect(courseFit(edition, [], student()).period).toMatchObject({
-      state: "no_consta",
-      kind: "sin_situar",
-    });
+    // Not even for a whole year, which holds both semesters.
+    for (const period of ["S1", "anual"] as const)
+      expect(courseFit(edition, [], student({ period })).period).toMatchObject({
+        state: "no_consta",
+        kind: "sin_situar",
+      });
   });
 });
 
@@ -239,10 +249,18 @@ describe("the level a guide asks for", () => {
 });
 
 describe("a rule of the university is not a fact", () => {
+  const rule = { quote: "Se admite.", href: "https://norma.example/" };
+
   it("says the fact, but no longer as a clash, when a rule admits it", () => {
     const edition = guide({ periodNormalized: "anual" });
-    const fit = courseFit(edition, [], student(), { period: true });
-    expect(fit.period).toMatchObject({ state: "encaja", kind: "admitido" });
+    const fit = courseFit(edition, [], student(), {
+      period: [rule],
+    });
+    expect(fit.period).toMatchObject({
+      state: "encaja",
+      kind: "admitido",
+      rules: [rule],
+    });
     expect(fitText(fit, t)[0]).toBe(
       "Dura todo el curso y tú vas solo en el primer semestre, pero una norma de tu universidad lo admite",
     );
@@ -320,9 +338,21 @@ describe("the quotes of the guide", () => {
       facts,
       student(),
     );
-    expect(fit.period.quote).toBe("Autumn");
-    expect(fit.language.quote).toBe("English");
+    expect(fit.period.quotes).toEqual(["Autumn"]);
+    expect(fit.language.quotes).toEqual(["English"]);
     expect(fit.href).toBe("https://guia.example/x");
+  });
+
+  it("keeps each fragment apart: together they are in no guide", () => {
+    const facts = [
+      fact("period", "Autumn", { id: "p1" }),
+      fact("period", "10 weeks", { id: "p2" }),
+      fact("period", "Autumn", { id: "p3" }),
+    ];
+    expect(courseFit(guide(), facts, student()).period.quotes).toEqual([
+      "Autumn",
+      "10 weeks",
+    ]);
   });
 
   it("has none when the guide does not say it", () => {
@@ -331,7 +361,7 @@ describe("the quotes of the guide", () => {
       [],
       student(),
     );
-    expect([fit.period.quote, fit.language.quote]).toEqual([null, null]);
+    expect([fit.period.quotes, fit.language.quotes]).toEqual([[], []]);
     expect(fit.state).toBe("no_consta");
   });
 });

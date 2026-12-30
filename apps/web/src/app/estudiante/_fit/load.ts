@@ -12,6 +12,7 @@ import {
 import type { StudentContextRecord } from "@ea/mobility";
 import { listGuideFactFragments } from "@ea/sources";
 import { madridDate } from "../../../lib/madrid-date";
+import { httpUrl } from "../_home/alerts";
 import {
   type Admitted,
   courseFit,
@@ -19,7 +20,7 @@ import {
   type FitStudent,
   type GuideFact,
 } from "./fit";
-import type { CourseFit } from "./fit-text";
+import type { CourseFit, RuleQuote } from "./fit-text";
 
 /** Today's rules of the student's university, for their own studies. */
 export type StudentRules = {
@@ -47,11 +48,24 @@ export async function loadStudentRules(
   };
 }
 
+/** Every rule that decides must be shown: without one quote, no claim. */
+function quotesOf({
+  status,
+  citations,
+}: ReturnType<typeof evaluatePeriodCompatibility>): RuleQuote[] {
+  if (status !== "compatible") return [];
+  const quotes = citations.map(({ sourceQuote, sourceUrl }) => ({
+    quote: sourceQuote.trim(),
+    href: httpUrl(sourceUrl) ?? "",
+  }));
+  return quotes.every((q) => q.quote && q.href) ? quotes : [];
+}
+
 /**
  * Reads the fit of many courses. The rules are only asked about what clashes,
  * and once for each combination of semester and languages.
  */
-function fitReader(
+export function fitReader(
   student: FitStudent,
   { rules, asOf, scope }: StudentRules,
   facts: readonly GuideFact[],
@@ -68,22 +82,24 @@ function fitReader(
     const known = seen.get(key);
     if (known) return known;
     const admitted = {
-      period:
+      period: quotesOf(
         evaluatePeriodCompatibility({
           rules,
           asOf,
           scope,
           mobilityPeriod: student.period,
           teachingPeriod: edition.periodNormalized,
-        }).status === "compatible",
-      language:
+        }),
+      ),
+      language: quotesOf(
         evaluateLanguageCompatibility({
           rules,
           asOf,
           scope,
           teachingLanguages: edition.languages,
           declaredLanguages: student.languages,
-        }).status === "compatible",
+        }),
+      ),
     };
     seen.set(key, admitted);
     return admitted;

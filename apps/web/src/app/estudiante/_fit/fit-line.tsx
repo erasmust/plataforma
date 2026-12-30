@@ -1,9 +1,10 @@
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { Icon } from "../_home/icons";
 import { StatusIcon, VerdictIcon } from "../_home/status-icon";
 import { type CourseFit, type FitState, fitText } from "./fit-text";
 
-const MARK: Record<FitState, { text: string; icon: React.ReactNode }> = {
+const MARK: Record<FitState, { text: string; icon: ReactNode }> = {
   encaja: {
     text: "text-status-recommended",
     icon: <VerdictIcon verdict="cumple" />,
@@ -46,10 +47,15 @@ export function FitLine({
         ].filter((text) => text !== null)
       : [period, language, ...rest];
   const quotes = [
-    { field: "period", quote: fit.period.quote, kind: fit.period.kind },
-    { field: "language", quote: fit.language.quote, kind: fit.language.kind },
-    ...fit.requirements.map((r) => ({ field: "requirement", ...r })),
+    { field: "period", ...fit.period },
+    { field: "language", ...fit.language },
+    ...fit.requirements.map(({ kind, quote }) => ({
+      field: "requirement",
+      kind,
+      quotes: [quote],
+    })),
   ];
+  const rules = [...fit.period.rules, ...fit.language.rules];
   return (
     <details className="group/fit min-w-0">
       <summary
@@ -73,35 +79,59 @@ export function FitLine({
       </summary>
       <div className="flex flex-col gap-1 pt-1 pb-2 pl-5 text-sm">
         <dl className="flex flex-col gap-1">
-          {quotes.map(({ field, quote, kind }) =>
-            quote || kind === "no_indica" ? (
-              <div key={`${field}:${kind}:${quote}`}>
+          {quotes.map(({ field, quotes: own, kind }) =>
+            own.length > 0 || kind === "no_indica" ? (
+              <div key={`${field}:${kind}:${own.join()}`}>
                 <dt className="inline text-muted-foreground">
                   {t("quote", { field })}:
                 </dt>{" "}
-                <dd className="inline wrap-break-word text-ink-quote">
-                  {quote ? (
-                    <q className="[quotes:'«'_'»']">{quote}</q>
-                  ) : (
-                    t("silent")
-                  )}
-                </dd>
+                {own.length === 0 ? (
+                  <dd className="inline text-ink-quote">{t("silent")}</dd>
+                ) : null}
+                {own.map((quote, i) => (
+                  <dd
+                    key={quote}
+                    className={`wrap-break-word text-ink-quote ${i === 0 ? "inline" : ""}`}
+                  >
+                    <Quote>{quote}</Quote>
+                  </dd>
+                ))}
               </div>
             ) : null,
           )}
+          {rules.map(({ quote, href }) => (
+            <div key={`${quote}:${href}`}>
+              <dt className="inline text-muted-foreground">{t("rule")}:</dt>{" "}
+              <dd className="inline wrap-break-word text-ink-quote">
+                <Quote>{quote}</Quote>{" "}
+                <SourceLink href={href}>{t("ruleLink")}</SourceLink>
+              </dd>
+            </div>
+          ))}
         </dl>
         {fit.href ? (
-          <a
-            href={fit.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center self-start rounded-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-6"
-          >
-            {t("guide")}
-            <span className="sr-only"> {t("newTab")}</span>
-          </a>
+          <SourceLink href={fit.href}>{t("guide")}</SourceLink>
         ) : null}
       </div>
     </details>
+  );
+}
+
+function Quote({ children }: { children: string }) {
+  return <q className="[quotes:'«'_'»']">{children}</q>;
+}
+
+function SourceLink({ href, children }: { href: string; children: ReactNode }) {
+  const t = useTranslations("StudentFit");
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-11 items-center self-start rounded-sm font-medium text-accent-text underline underline-offset-4 hover:text-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-6"
+    >
+      {children}
+      <span className="sr-only"> {t("newTab")}</span>
+    </a>
   );
 }
