@@ -327,27 +327,24 @@ describe("combinations that bring the totals closer", () => {
     });
   });
 
-  it("taking out one of the student's goes last and says so", () => {
-    const found = propose(
-      semester(
-        {
-          o1: { about: ["graphs"] },
-          o2: { credits: "3", about: ["graphs"] },
-        },
-        {
-          d1: { credits: "6", about: ["graphs"] },
-          d2: { credits: "3", about: ["graphs"] },
-        },
-        [[["o1", "o2"], ["d1"]]],
-      ),
-    );
+  it("taking out one of the student's is only offered alone, and says so", () => {
+    const own: Record<string, Guide> = {
+      o1: { about: ["graphs"] },
+      o2: { credits: "3", about: ["graphs"] },
+    };
+    const d1: Guide = { credits: "6", about: ["graphs"] };
+    const d2: Guide = { credits: "3", about: ["graphs"] };
+    const joined: [string[], string[]][] = [[["o1", "o2"], ["d1"]]];
+    const found = propose(semester(own, { d1, d2 }, joined));
     expect(names(found[0])).toEqual(["anadir d2"]);
-    const own = found.find((p) => names(p).includes("quitar o2"));
-    expect(own?.doubts).toContainEqual({
+    expect(found.flatMap(codes)).not.toContain("sale_tuya");
+
+    const [only] = propose(semester(own, { d1 }, joined));
+    expect(names(only)).toEqual(["quitar o2"]);
+    expect(only?.doubts).toContainEqual({
       code: "sale_tuya",
       courses: ["Unidad o2"],
     });
-    expect(found.indexOf(own as BalanceProposal)).toBeGreaterThan(0);
   });
 
   it("a course that only names the subject goes after, and says so", () => {
@@ -509,6 +506,59 @@ describe("combinations that bring the totals closer", () => {
     // 18 for 12 both times. A third of 12 is most of what one of 6 needs.
     expect(doubts("12", "6")).not.toContain("comun_en_parte");
     expect(doubts("8", "10")).toContain("comun_en_parte");
+  });
+
+  it("nothing chosen is taken out when the rule is met without it", () => {
+    const own: Record<string, Guide> = {
+      o1: { about: ["graphs"] },
+      o2: { about: ["networks"] },
+    };
+    const away: Record<string, Guide> = {
+      d1: { about: ["graphs"] },
+      d2: { credits: "9", about: ["networks"] },
+    };
+    const joined: [string[], string[]][] = [
+      [["o1"], ["d1"]],
+      [["o2"], ["d2"]],
+    ];
+    // 15 for 16 is what the rule admits, though 6 for 6 would be the same.
+    expect(
+      propose(
+        semester(
+          { ...own, o3: { credits: "4", about: ["networks"] } },
+          away,
+          joined,
+        ),
+      ).map(names),
+    ).toEqual([["anadir o3"]]);
+    // With no other way, it is still offered.
+    expect(propose(semester(own, away, joined)).map(names)).toEqual([
+      ["separar o2:d2"],
+    ]);
+  });
+
+  it("what takes out a chosen one stays if the others miss the minimum", () => {
+    const found = propose(
+      semester(
+        {
+          o1: { about: ["graphs"] },
+          o2: { about: ["networks"] },
+          o3: { credits: "9", about: ["networks"] },
+        },
+        {
+          d1: { about: ["graphs"] },
+          d2: { about: ["networks"] },
+          d3: { credits: "3", about: ["networks"] },
+        },
+        [
+          [["o1"], ["d1"]],
+          [["o2"], ["d2", "d3"]],
+        ],
+        { rules: [minimum("15")] },
+      ),
+    ).map(names);
+    expect(found).toContainEqual(["quitar d3"]);
+    expect(found).toContainEqual(["cambiar o2>o3"]);
   });
 
   it("never takes out a lot of the student's to win a little", () => {

@@ -263,18 +263,22 @@ export function balanceProposals(
       const difference = absolute(left);
       const origin = steps.reduce((n, s) => n + s.own, own);
       const sum = (of: (s: Step) => number) => count(steps, of);
+      const misses = falls(origin, origin + left);
+      const drops = sum((s) => s.drops);
       return {
         steps,
+        drops,
+        meets: difference <= maximum && !misses,
         id: steps
           .map((s) => s.id)
           .sort(byText)
           .join(" + "),
         cost: [
-          Number(falls(origin, origin + left)),
+          Number(misses),
           Number(difference > 0n),
           // Beyond the rule, closeness goes before anything else.
           difference > maximum ? difference : 0n,
-          sum((s) => s.drops),
+          drops,
           sum((s) => s.partly),
           sum((s) => s.unasked),
           steps.length,
@@ -288,7 +292,12 @@ export function balanceProposals(
     })
     .sort((a, b) => byCost(a.cost, b.cost) || byText(a.id, b.id));
 
-  return different(found).flatMap(({ id, steps }) => {
+  // What the student chose is only taken out when nothing else is enough.
+  const whole = found.some((x) => x.meets && x.drops === 0)
+    ? found.filter((x) => x.drops === 0)
+    : found;
+
+  return different(whole).flatMap(({ id, steps }) => {
     const changes = changesOf(steps, input, read);
     const load = loadAfter(input.blocks, changes);
     const balance = balanceOf({ balance: rule }, load);
@@ -340,8 +349,9 @@ type Combination = { steps: readonly Step[]; left: bigint };
 
 /**
  * Every combination of one to three steps that comes closer, without a step
- * to spare nor taking out more of the student's than twice what is missing. Those inside what the rule admits and, only if there is
- * none, the closest of each size.
+ * to spare nor taking out more of the student's than twice what is missing.
+ * Those inside what the rule admits and, only if there is none, the closest
+ * of each size.
  */
 function combinationsOf(
   pool: readonly Step[],
