@@ -47,6 +47,9 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     locale: "es-ES",
     trace: "retain-on-failure",
+    // `page.route` does not see the pages that a service worker asks for.
+    // installed-app.spec.ts turns ours on.
+    serviceWorkers: "block",
   },
   projects: [
     {
