@@ -5,7 +5,7 @@
       "id": "ue-salud-tse-que-es",
       "question": "health_card",
       "text": {
-        "es": "Es gratuita y da derecho a la atención médica necesaria durante una estancia temporal en la UE, Islandia, Liechtenstein, Noruega, Reino Unido o Suiza."
+        "es": "Es gratuita y da derecho a la atención médica necesaria durante una estancia temporal en la UE, Islandia, Liechtenstein, Noruega, Reino Unido o Suiza. En algunos casos pagas una parte, que no te devuelven."
       },
       "freshness": "undated",
       "audience": "any",
@@ -22,6 +22,15 @@
         {
           "kind": "quote",
           "quote": "es el documento personal e intransferible, de carácter gratuito, que acredita el derecho a recibir las prestaciones sanitarias que resulten necesarias, desde un punto de vista médico, durante una estancia temporal en el territorio de Islandia, Liechtenstein, Noruega, el Reino Unido, Suiza o alguno de los países pertenecientes a la Unión Europea",
+          "lang": "es",
+          "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
+          "title": "Tarjeta Sanitaria Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "En algunos casos, deberá asumir una cantidad fija o un porcentaje de los gastos derivados de la asistencia sanitaria, en igualdad de condiciones con los asegurados del Estado al que se desplaza. Estos importes no son reintegrables.",
           "lang": "es",
           "url": "https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761?changeLanguage=es",
           "title": "Tarjeta Sanitaria Europea",
@@ -383,7 +392,7 @@
       "id": "es-beca-general-renta",
       "question": "grant_amount",
       "text": {
-        "es": "1.700 € por curso. Con una matrícula de 48 a 59 créditos son 350 €."
+        "es": "1.700 € por curso con matrícula completa. Con 48 a 59 créditos, 350 €; con menos de 48, nada. Hay excepciones si tu universidad limita los créditos, estás acabando la carrera o tienes una discapacidad reconocida."
       },
       "value": {
         "min": 1700,
@@ -401,6 +410,9 @@
       "about": {
         "es": "¿Cuánto es la cuantía ligada a la renta?"
       },
+      "notes": {
+        "es": "Artículos 23 y 28. Si tu universidad limita los créditos y te matriculas de todos, puedes cobrarla entera, o la mitad si son de un solo semestre. Si te quedan menos créditos para acabar que el mínimo, no te lo exigen, una sola vez."
+      },
       "evidence": [
         {
           "kind": "quote",
@@ -413,7 +425,52 @@
         },
         {
           "kind": "quote",
+          "quote": "Quienes opten por la matrícula parcial y no se matriculen de todos aquellos créditos de los que les fuera posible, podrán obtener la beca de matrícula y la cuantía variable mínima.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
           "quote": "los estudiantes que se matriculen de entre 48 y 59 créditos, podrán obtener, si cumplen los requisitos establecidos para ello, además de la beca de matrícula y la cuantía variable mínima, la cuantía fija ligada a la renta por importe de 350 euros y cuantía fija ligada a la residencia con un importe máximo de 350 euros.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "en virtud de la normativa propia de la universidad, resulte limitado el número de créditos en que puedan quedar matriculados todos los estudiantes, el solicitante podrá obtener todas las cuantías de beca que le correspondan de conformidad con lo dispuesto en esta convocatoria si se matricula en todos los créditos.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Si dichos créditos se cursan en un cuatrimestre/semestre, la cuantía de la beca será del 50 por ciento de la cantidad que le hubiese correspondido con excepción de la beca de matrícula y la cuantía variable mínima",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "no será exigible, por una sola vez, en el caso de los estudiantes a los que, para finalizar sus estudios, les reste un número de créditos inferior a dicho número mínimo",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "podrán reducir la carga lectiva necesaria para cumplir el requisito de matriculación",
           "lang": "es",
           "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
           "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
@@ -426,7 +483,7 @@
       "id": "es-beca-general-residencia",
       "question": "grant_amount",
       "text": {
-        "es": "2.700 € por curso, sin pasar de lo que te cueste el alojamiento. Con una matrícula de 48 a 59 créditos, 350 € como máximo."
+        "es": "2.700 € por curso con matrícula completa, sin pasar de lo que te cueste el alojamiento. Con 48 a 59 créditos, 350 € como máximo; con menos de 48, nada. Hay excepciones si tu universidad limita los créditos, estás acabando la carrera o tienes una discapacidad reconocida."
       },
       "value": {
         "min": 2700,
@@ -444,6 +501,9 @@
       "about": {
         "es": "¿Y la ligada a la residencia?"
       },
+      "notes": {
+        "es": "Artículos 23 y 28. Si tu universidad limita los créditos y te matriculas de todos, puedes cobrarla entera, o la mitad si son de un solo semestre. Si te quedan menos créditos para acabar que el mínimo, no te lo exigen, una sola vez."
+      },
       "evidence": [
         {
           "kind": "quote",
@@ -456,7 +516,52 @@
         },
         {
           "kind": "quote",
+          "quote": "Quienes opten por la matrícula parcial y no se matriculen de todos aquellos créditos de los que les fuera posible, podrán obtener la beca de matrícula y la cuantía variable mínima.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
           "quote": "los estudiantes que se matriculen de entre 48 y 59 créditos, podrán obtener, si cumplen los requisitos establecidos para ello, además de la beca de matrícula y la cuantía variable mínima, la cuantía fija ligada a la renta por importe de 350 euros y cuantía fija ligada a la residencia con un importe máximo de 350 euros.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "en virtud de la normativa propia de la universidad, resulte limitado el número de créditos en que puedan quedar matriculados todos los estudiantes, el solicitante podrá obtener todas las cuantías de beca que le correspondan de conformidad con lo dispuesto en esta convocatoria si se matricula en todos los créditos.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Si dichos créditos se cursan en un cuatrimestre/semestre, la cuantía de la beca será del 50 por ciento de la cantidad que le hubiese correspondido con excepción de la beca de matrícula y la cuantía variable mínima",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "no será exigible, por una sola vez, en el caso de los estudiantes a los que, para finalizar sus estudios, les reste un número de créditos inferior a dicho número mínimo",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "podrán reducir la carga lectiva necesaria para cumplir el requisito de matriculación",
           "lang": "es",
           "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
           "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
@@ -478,7 +583,7 @@
       "id": "es-beca-general-excelencia",
       "question": "grant_amount",
       "text": {
-        "es": "Entre 50 y 125 €."
+        "es": "Entre 50 y 125 € con matrícula completa. Con menos de 60 créditos, nada. Hay excepciones si tu universidad limita los créditos, estás acabando la carrera o tienes una discapacidad reconocida."
       },
       "value": {
         "min": 50,
@@ -496,6 +601,9 @@
       "about": {
         "es": "¿Y la de excelencia?"
       },
+      "notes": {
+        "es": "Artículos 23 y 28. Si tu universidad limita los créditos y te matriculas de todos, puedes cobrarla entera, o la mitad si son de un solo semestre. Si te quedan menos créditos para acabar que el mínimo, no te lo exigen, una sola vez."
+      },
       "evidence": [
         {
           "kind": "quote",
@@ -505,6 +613,60 @@
           "title": "BOE. Extracto de la convocatoria de becas de carácter general 2026-2027",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Quienes opten por la matrícula parcial y no se matriculen de todos aquellos créditos de los que les fuera posible, podrán obtener la beca de matrícula y la cuantía variable mínima.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "los estudiantes que se matriculen de entre 48 y 59 créditos, podrán obtener, si cumplen los requisitos establecidos para ello, además de la beca de matrícula y la cuantía variable mínima, la cuantía fija ligada a la renta por importe de 350 euros y cuantía fija ligada a la residencia con un importe máximo de 350 euros.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "en virtud de la normativa propia de la universidad, resulte limitado el número de créditos en que puedan quedar matriculados todos los estudiantes, el solicitante podrá obtener todas las cuantías de beca que le correspondan de conformidad con lo dispuesto en esta convocatoria si se matricula en todos los créditos.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Si dichos créditos se cursan en un cuatrimestre/semestre, la cuantía de la beca será del 50 por ciento de la cantidad que le hubiese correspondido con excepción de la beca de matrícula y la cuantía variable mínima",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "no será exigible, por una sola vez, en el caso de los estudiantes a los que, para finalizar sus estudios, les reste un número de créditos inferior a dicho número mínimo",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "podrán reducir la carga lectiva necesaria para cumplir el requisito de matriculación",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
         }
       ]
     },
@@ -512,7 +674,7 @@
       "id": "es-beca-general-variable",
       "question": "grant_amount",
       "text": {
-        "es": "Al menos 60 €; depende de la renta y la nota."
+        "es": "Al menos 60 €; depende de la renta y la nota. Con menos de 60 créditos, solo ese mínimo. Hay excepciones si tu universidad limita los créditos, estás acabando la carrera o tienes una discapacidad reconocida."
       },
       "value": {
         "min": 60,
@@ -530,6 +692,9 @@
       "about": {
         "es": "¿Y la cuantía variable?"
       },
+      "notes": {
+        "es": "Artículos 23 y 28. Si tu universidad limita los créditos y te matriculas de todos, puedes cobrarla entera; si son de un solo semestre, la mitad, aunque el mínimo no se reduce. Si te quedan menos créditos para acabar que el mínimo, no te lo exigen, una sola vez."
+      },
       "evidence": [
         {
           "kind": "quote",
@@ -537,6 +702,60 @@
           "lang": "es",
           "url": "https://www.boe.es/buscar/doc.php?id=BOE-B-2026-9261",
           "title": "BOE. Extracto de la convocatoria de becas de carácter general 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Quienes opten por la matrícula parcial y no se matriculen de todos aquellos créditos de los que les fuera posible, podrán obtener la beca de matrícula y la cuantía variable mínima.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "los estudiantes que se matriculen de entre 48 y 59 créditos, podrán obtener, si cumplen los requisitos establecidos para ello, además de la beca de matrícula y la cuantía variable mínima, la cuantía fija ligada a la renta por importe de 350 euros y cuantía fija ligada a la residencia con un importe máximo de 350 euros.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "en virtud de la normativa propia de la universidad, resulte limitado el número de créditos en que puedan quedar matriculados todos los estudiantes, el solicitante podrá obtener todas las cuantías de beca que le correspondan de conformidad con lo dispuesto en esta convocatoria si se matricula en todos los créditos.",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Si dichos créditos se cursan en un cuatrimestre/semestre, la cuantía de la beca será del 50 por ciento de la cantidad que le hubiese correspondido con excepción de la beca de matrícula y la cuantía variable mínima",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "no será exigible, por una sola vez, en el caso de los estudiantes a los que, para finalizar sus estudios, les reste un número de créditos inferior a dicho número mínimo",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "podrán reducir la carga lectiva necesaria para cumplir el requisito de matriculación",
+          "lang": "es",
+          "url": "https://www.uam.es/uam/media/doc/1607031297339/convocatoria.pdf",
+          "title": "Ministerio de Educación. Becas de carácter general 2026-2027 (texto completo publicado por la UAM)",
           "checkedOn": "2026-12-30",
           "reviewBy": "2027-08-31"
         }
