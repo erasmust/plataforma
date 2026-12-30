@@ -335,6 +335,13 @@ export {
 } from "./extraction/zip-reader.ts";
 export { type Coverage, coverageOf } from "./facts/coverage.ts";
 export { FACT_BASE } from "./facts/data/index.ts";
+export {
+  fileNameOf,
+  type ImportResult,
+  importResearch,
+  indexSource,
+} from "./facts/import.ts";
+export { ImportFormatError, researchFiles } from "./facts/import-formats.ts";
 export { factBaseProblems } from "./facts/model.ts";
 export type { QuestionKey, Topic } from "./facts/questions.ts";
 export { getDestinationSheet } from "./facts/read.ts";
