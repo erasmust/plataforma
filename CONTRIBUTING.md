@@ -67,9 +67,9 @@ Usa solo datos ficticios. Mantén fuera de Git las capturas, los informes y cual
 
 ### Añadir una ciudad a las fichas de destino
 
-Los datos de la estancia están en `packages/core/sources/src/facts/data`, un archivo por ámbito. Una ciudad nueva hereda lo de su país y lo de la UE.
+Los datos de la estancia están en `packages/core/sources/src/facts/data`, un archivo por ámbito. Una ciudad nueva hereda lo de su región, su país y la UE.
 
-1. **Mira qué falta.** Añade la ciudad y su universidad a `places.json`, colgando de su país (y el país de `eu`), y ejecuta `pnpm facts:coverage`. El final de la lista dice qué investigar y en qué ámbito.
+1. **Mira qué falta.** Añade la ciudad y su universidad a `places.json`, colgando de su región o su país (y el país de `eu`, salvo que allí no rijan las normas de la UE), y ejecuta `pnpm facts:coverage`. El final de la lista dice qué investigar y en qué ámbito.
 2. **Investiga** y escribe un archivo JSON por ámbito, fuera del repositorio. Copia la frase justa, en su idioma, y mira antes el `robots.txt` del sitio. Sin cita, a `sin_comprobar`.
 
    ```json
@@ -98,10 +98,21 @@ Los datos de la estancia están en `packages/core/sources/src/facts/data`, un ar
    }
    ```
 
-   - **Ámbitos:** `ue`, `pais:IT`, `ciudad:bolonia`, `universidad:unibo.it`, `origen:ES` y `origen:uam.es`. Usa el más amplio en que sea cierto. Los de origen dicen siempre `para_quien`.
+   - **Ámbitos:** `ue`, `pais:IT`, `region:emilia-romana`, `ciudad:bolonia`, `universidad:unibo.it`, `origen:ES` y `origen:uam.es`. Usa el más amplio en que sea cierto. Los de origen dicen siempre `para_quien`.
    - **Opcionales:** `semestre` (`S1` o `S2`), `sobre` (si hay varias cosas bajo una pregunta), `paises` (países de destino a los que se limita), `notas` y `pruebas` (varias fuentes para un dato).
-   - **Conjunto abierto:** en lugar de la cita, `registro` con `conjunto`, `editor`, `version`, `url`, `descargado`, `vigencia`, `licencia`, `licencia_url`, `atribucion`, `fila` y `dato`.
-   - **Estimación nuestra**, solo de costes de un país: `estimacion` con `metodo` y `ano`, y en `pruebas` los datos de partida.
+   - **Pregunta en palabras tuyas:** pon la clave en `clave` y tu frase en `pregunta`. Si dos datos hablan de lo mismo, dales el mismo `sobre`: así se ve que se contradicen.
+   - **Antigüedad:** `actualidad` es `vigente`, `sin fecha` o `desfasada`. Si falta, se deduce de `vigencia` y, ante la duda, queda «sin fecha». Lo que no es vigente nunca entra en un cálculo sin aviso.
+   - **Contradicciones:** `contradice` con los id de los otros datos, aunque sean de otro ámbito. Se enseñan todos y nunca su media.
+   - **Alquiler:** `gastos` es `incluidos` o `aparte`. Sin él, no consta.
+   - **Reparto por meses nuestro:** `reparto` con el importe publicado (`min`, `max`, `periodo`), `entre` y `supuesto`.
+   - **Dato de otra ciudad:** va en el ámbito de esa ciudad, con `sirve_a` y las ciudades que lo toman como referencia.
+   - **Cuantía de una beca:** siempre con curso y `certeza` (`concedida`, `anunciada` u `orientativa`).
+   - **El texto no dice más que la cita.** Si añade un plazo, una excepción o un consejo, busca la frase que lo prueba y súmala, uniendo trozos con `[…]`, o quítalo. Lo que sea aviso nuestro va en `notas`.
+   - **Página que no deja leer a programas:** no da datos. El hueco lleva su dirección en `bloqueada`.
+   - **Sitios no permitidos:** los de `FORBIDDEN_HOSTS` (`model.ts`) no se leen para sacar datos, por sus condiciones, su reserva o porque solo permiten uso no comercial. Se puede enlazar a ellos: el hueco va a `sin_comprobar` con el enlace en `bloqueada`.
+   - **BDNS:** solo bases y extractos, nunca resoluciones ni anexos. Una fila de un anexo es un dato personal aunque no lleve nombre. Lee el documento entero y añade su número a `REVIEWED_GRANT_DOCUMENTS`. Si la cuantía concedida solo está en una resolución, va a `sin_comprobar`, sin nombrar el documento en ningún sitio, tampoco en un commit o una PR.
+   - **Conjunto abierto:** en lugar de la cita, `registro` con `conjunto`, `editor`, `version`, `url`, `descargado`, `vigencia`, `licencia`, `licencia_url`, `atribucion`, `cambios` si los hay, `fila` y `dato`. Si su licencia se hereda (CC BY-SA, ODbL), los datos van en un archivo aparte con esa licencia. Apunta la página donde consta la licencia: sin ella no entra.
+   - **Estimación nuestra**, solo de comida, otros gastos y total de un país, nunca de alquiler ni transporte: `estimacion` con `metodo` y `ano`, y en `pruebas` los datos de partida.
 3. **Ensaya:** `pnpm facts:import <archivos>`. Dice qué rechaza y por qué, sin guardar. Corrige en la fuente, no en `data`.
 4. **Guarda** con `--write`, comprueba las citas con `pnpm facts:check --scope city:bolonia` y pasa `pnpm test facts`.
 5. **Abre la PR** con los datos en un commit aparte y la lista de sitios nuevos. Fernán o Juan tienen que aprobarlos antes de publicar.
