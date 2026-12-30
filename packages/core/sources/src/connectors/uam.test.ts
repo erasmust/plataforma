@@ -797,6 +797,109 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
     });
 
+    // A guest speaker is staff too, also in a syllabus without headings.
+    it.each([
+      "<h4>Grafos</h4><p>Ponente: Persona Reservada</p>",
+      "<h4>Tema 1 - Ponente: Persona Reservada</h4><p>Grafos</p>",
+      "<h4>TEMA 1 - PONENTES: PERSONA RESERVADA</h4>",
+      "<h4>Ponentes</h4><p>Persona Reservada</p>",
+      "<p>Ponente: Persona Reservada</p>",
+      "<p>PONENTES: PERSONA RESERVADA</p>",
+      "<p>Ponente/a: Persona Reservada</p>",
+      "<p>Ponente (UAM): Persona Reservada</p>",
+      "<p>Ponente - Persona Reservada</p>",
+      "<p>Ponente Persona Reservada</p>",
+      "<p>Ponente Reservada</p>",
+      "<p>Ponente: Dra. P. Reservada</p>",
+      "<p>Ponente</p><p>Persona Reservada</p>",
+      "<p><strong>Ponente:</strong> Persona</p><p>Reservada</p>",
+      "<ul><li>Ponente: Persona Reservada</li></ul>",
+      "<dl><dt>Ponente</dt><dd>Persona Reservada</dd></dl>",
+      "<p>Tema 1 - Ponente: Persona Reservada</p>",
+      "<p>Tema 1: Grafos. Ponente: Persona</p><p>Reservada</p>",
+      "<p>Grafos (ponente: Persona Reservada)</p>",
+      "<p>Sesión con la ponente Persona de la Reservada</p>",
+      "<p>Conferenciantes: Persona Reservada</p>",
+      "<p>Conferenciante invitada: Persona Reservada</p>",
+      "<p>Invitado: Persona Reservada</p>",
+      "<p>Tema 1 - Invitada: Persona Reservada</p>",
+      "<p>Profesora invitada: Persona Reservada</p>",
+      "<p>Charla invitada: Persona Reservada</p>",
+      "<p>Guest speaker: Persona Reservada</p>",
+      "<table><tr><th>Tema</th><th>Ponente</th></tr><tr><td>Grafos</td><td>Persona Reservada</td></tr></table>",
+      "<table><tr><td>Tema</td><td>Ponentes</td></tr><tr><td>Grafos</td><td>Persona Reservada</td></tr></table>",
+      "<table><tr><th>Ponente</th><td>Persona Reservada</td></tr><tr><th>Tema</th><td>Grafos</td></tr></table>",
+      "<table><tr><td>Tema 1</td><td>Grafos. Ponente: Persona Reservada</td></tr></table>",
+    ])("withholds a guest speaker: %s", async (block) => {
+      const output = await extract(
+        `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+      );
+      expect(output.fields.contents).toContain("Programa");
+      expect(JSON.stringify([output.fields, output.fragments])).not.toMatch(
+        /Persona|Reservada/i,
+      );
+    });
+
+    it("keeps the topics around a guest speaker", async () => {
+      const output = await extract(
+        "<p>Tema 1. Grafos</p><p>Ponente: Persona Reservada</p><p>Tema 2. Redes</p>",
+      );
+      expect(output.fields.contents).toBe("Tema 1. Grafos\nTema 2. Redes");
+    });
+
+    it("asks for review when text follows a speaker inside a topic", async () => {
+      const output = await extract(
+        "<p>Tema 1. Grafos. Ponente: Persona Reservada</p><p>Se estudian los grafos dirigidos.</p>",
+      );
+      expect(output.fields.contents).toBe("Se estudian los grafos dirigidos.");
+      expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
+    it.each([
+      "El papel del ponente en un debate",
+      "Tema 3. El ponente y su público",
+      "Ponentes y moderadores",
+      "Ponencias de los estudiantes",
+      "Técnicas del conferenciante: voz y gesto",
+      "Roles: ponente - moderador - público",
+      "Conferencias invitadas: aplicaciones de los grafos",
+      "Sistema operativo invitado: Linux y Windows Server",
+      "Virtualización: anfitrión e invitado",
+    ])("keeps a topic about speakers or guests: %s", async (topic) => {
+      const plain = await extract(`<p>${topic}</p><p>Redes</p>`);
+      expect(plain.fields.contents).toBe(`${topic}\nRedes`);
+      const pasted = await extract(`<h4>${topic}</h4><p>${topic}</p>`);
+      expect(pasted.fields.contents).toBe(`${topic}\n\n${topic}`);
+    });
+
+    it("keeps capitals that are not a name", async () => {
+      const topic = "EL PAPEL DEL PONENTE EN EL DEBATE";
+      const output = await extract(`<p>${topic}</p><p>Redes</p>`);
+      expect(output.fields.contents).toBe(`${topic}\nRedes`);
+    });
+
+    // Same version, same fingerprint: the university did not edit the guide.
+    it("does not change the fingerprint of a retained guide", async () => {
+      const { normalizedTextSha256, normalizerVersion } =
+        await computeFingerprints(
+          {
+            bytes: Buffer.from(
+              guide(
+                "<p>Tema 1. Grafos</p><p>Ponente: Persona Reservada</p><p>Tema 2. Redes</p>",
+              ),
+              "latin1",
+            ),
+            contentType: "text/html",
+            url: "https://ejemplo.es/guia",
+          },
+          uamHtmlNormalizer,
+        );
+      expect(normalizerVersion).toBe("uam-sigma-html-norm@1.4.3");
+      expect(normalizedTextSha256).toBe(
+        "b8e58b65e9180f98a0f564afb34d06fb6f7f643f73f5043d19d7e8207a23bc0d",
+      );
+    });
+
     it("notices a guide that only gains the rest of a name", () => {
       const read = (rest: string) =>
         uamHtmlNormalizer.normalize({
@@ -1007,6 +1110,7 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       `${section}<p><h3>UNIDAD 1: Grafos</h3><ul><li>java.lang.RuntimeException: fallo</li></ul></p>`,
       `${section}<p><h3>UNIDAD 1: Grafos</h3><ul><li>&mdash;</li></ul></p>`,
       `${section}<p><h3>UNIDAD 1: Grafos</h3><ul><li>Profesor: Dato reservado</li></ul></p>`,
+      `${section}<p><h3>UNIDAD 1: Grafos</h3><ul><li>Ponente: Dato reservado</li></ul></p>`,
     ])("abstains outside an unambiguous unit list (%#)", async (body) => {
       const { output } = await extract(body);
       expect(output.fields.contents).toBeNull();

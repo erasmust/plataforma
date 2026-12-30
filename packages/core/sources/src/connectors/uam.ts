@@ -6,6 +6,7 @@ import {
   parseHtmlDocument,
 } from "../extraction/html-parser.ts";
 import {
+  isInlinePiiLine,
   isWrappedNamePart,
   sanitizeDocumentPii,
   scrubPiiText,
@@ -14,6 +15,7 @@ import {
 import { normalizeLine } from "../extraction/text.ts";
 import type {
   ConnectorExtractionProfile,
+  PiiProfileRules,
   SubsectionRules,
 } from "../extraction/types.ts";
 import { type FetchSourceResult, fetchSource } from "../fetcher.ts";
@@ -49,6 +51,46 @@ const UAM_PERSONAL_ROLE_LABEL =
 
 const UAM_PERSONAL_NAME_LABEL =
   /^(?:nombre\s+y\s+apellidos|(?:first\s+)?name\s+and\s+surname|docente\s*\/\s*lecturer)\s*[:：]?$/i;
+
+// A guest who teaches one session. The words also belong to a syllabus («El
+// papel del ponente», «Sistema operativo invitado»), so each rule asks for a
+// label or for a name beside them.
+const INVITED = String.raw`invitad[oa]s?(?:\/[oa]s?)?`;
+const SPEAKER = String.raw`(?:(?:ponente|conferenciante)(?:s|\/[aeo]s?|\(s\))?(?:\s+(?:${INVITED}|principal(?:es)?|extern[oa]s?))?|(?:profesor(?:a|ado|es|as)?|docentes?|expert[oa]s?|investigador(?:a|es|as)?)\s+${INVITED}|(?:guest|keynote|invited)\s+(?:speaker|lecturer)s?)`;
+const SPEAKER_NOTE = String.raw`(?:\s*\([^()]{0,40}\))?`;
+const NOT_A_NAME = String.raw`(?!(?i:y|e|o|u|a|al|ante|como|con|de|del|el|en|es|la|las|los|no|para|por|que|se|sin|sobre|su|sus|un|una)(?!\p{L}))`;
+const NAME_WORD = String.raw`${NOT_A_NAME}\p{Lu}(?:\.|[\p{L}\p{M}'’-]+)`;
+const PERSON_NAME = String.raw`(?:(?i:dra?|prof[ae]?|d|d[ñn]a|sra?)\.\s*${NAME_WORD}|${NAME_WORD}(?:\s+(?:de|del|la|las|los|da|do|dos|van|von)){0,3}\s+${NAME_WORD})`;
+
+const UAM_SPEAKER_LABEL = new RegExp(
+  String.raw`^(?:(?:tema|unidad|bloque|m[oó]dulo|cap[ií]tulo|parte|secci[oó]n|sesi[oó]n|pr[aá]ctica|lecci[oó]n)\s+(?:\d+|[IVX]+)\s*[-–—.)]*\s*)?(?:${SPEAKER}|${INVITED})${SPEAKER_NOTE}$`,
+  "iu",
+);
+const UAM_SPEAKER_LINES = [
+  // «Tema 1. Grafos. Ponente: …»
+  new RegExp(
+    String.raw`(?:^|[-–—:.;,(\[/|•·]\s*)(?:(?:el|la|los|las)\s+)?(?:${SPEAKER}|speakers?)${SPEAKER_NOTE}\s*[:：]\s*\p{L}`,
+    "iu",
+  ),
+  // «… con la ponente Nombre Apellido», «Charla invitada: Nombre Apellido»
+  new RegExp(
+    String.raw`(?<!\p{L})(?i:${SPEAKER}|(?:conferencia|charla|clase|sesi[oó]n|seminario|ponencia)s?\s+${INVITED})${SPEAKER_NOTE}\s*(?:[:：,(–—-]\s*)?${PERSON_NAME}`,
+    "u",
+  ),
+  new RegExp(
+    String.raw`(?:^|[-–—:.;,(\[/|•·]\s*)(?i:${INVITED})\s*[:：–—-]\s*${PERSON_NAME}`,
+    "u",
+  ),
+  new RegExp(String.raw`^(?i:${SPEAKER})\s+${NOT_A_NAME}\p{Lu}\p{Ll}+$`, "u"),
+];
+
+function namesSpeaker(text: string) {
+  return (
+    isInlinePiiLine(text, [UAM_SPEAKER_LABEL]) ||
+    UAM_SPEAKER_LINES.some((pattern) => pattern.test(text))
+  );
+}
+
 // Course headings are identifiable before redaction. Nested topics also use H1.
 const courseHeading = {
   css: "h2",
@@ -107,6 +149,7 @@ function isUnitLine(node: HTMLElement): boolean {
   const text = normalizeLine(node.text);
   return (
     /\p{L}/u.test(text) &&
+    !namesSpeaker(text) &&
     sumPiiBreakdown(scrubPiiText(text, uamExtractionProfile.pii).breakdown) ===
       0 &&
     node
@@ -183,9 +226,56 @@ function mayBeName(heading: string) {
 const uamSubsections: SubsectionRules = {
   unsafeHeading: (heading) =>
     UAM_STAFF_WORD.test(heading) ||
+    namesSpeaker(heading) ||
     UAM_OTHER_SECTION.test(heading) ||
     mayBeName(heading),
-  unsafeLine: (line) => UAM_STAFF_WORD.test(line),
+  unsafeLine: (line) => UAM_STAFF_WORD.test(line) || namesSpeaker(line),
+};
+
+const uamStaffRules: PiiProfileRules = {
+  sectionSelectors: ["[data-section='1.11']", ".coordinador", "#coordinador"],
+  sectionHeadingPatterns: [
+    /^1\.11(?:\.\d+)?\.?\b/i,
+    /^1\.11\.?\s*coordinador/i,
+    /\bcoordinador(?:\/a|a)?\s+de\s+la\s+asignatura\b/i,
+    /^(?:equipo\s+docente|profesorado|docentes)\b/i,
+    UAM_PERSONAL_ROLE_LABEL,
+  ],
+  htmlNameLabels: [UAM_PERSONAL_NAME_LABEL],
+  htmlWrappedName: {
+    // One capitalized word is enough here: a staff line comes just before.
+    mayBeName: (line) =>
+      isWrappedNamePart(line) &&
+      !UAM_STAFF_WORD.test(line) &&
+      (mayBeName(line) || /^\p{Lu}\S*$/u.test(line)),
+    independent: (line) =>
+      /^\d/u.test(line) ||
+      UAM_TOPIC_LABEL.test(line) ||
+      UAM_OTHER_SECTION.test(line),
+  },
+  // This narrow exception applies inside a possible contact column only.
+  // Keep an ambiguous row label for review without copying free text.
+  htmlTeachingRows: {
+    labels: [
+      /^(?:turnos?|grupos?|semestres?|cuatrimestres?|campus|movilidad|modalidad|docencia|impartici[oó]n|clases?|teaching|groups?)\b/iu,
+    ],
+    value: isMixedTeachingValue,
+  },
+  tableColumnPatterns: [
+    UAM_LISTING_TEACHER_COLUMN_PATTERN,
+    UAM_PERSONAL_NAME_LABEL,
+  ],
+  inlineLabelPatterns: [
+    /^1\.11(?:\.\d+)?\.?\s*coordinador/i,
+    /^coordinador(?:\/a|a)?(?:\s+de\s+la\s+asignatura)?$/i,
+    /^(?:docente(?:s)?|profesor(?:a|ado)?)$/i,
+    UAM_PERSONAL_NAME_LABEL,
+    UAM_PERSONAL_ROLE_LABEL,
+  ],
+  personalUrlPatterns: [
+    /https?:\/\/autoservicio\.uam\.es\/paginas-blancas[^\s"'<>)]*/i,
+    /\/paginas-blancas[^\s"'<>)]*/i,
+  ],
 };
 
 /**
@@ -202,7 +292,7 @@ const uamSubsections: SubsectionRules = {
  */
 export const uamExtractionProfile: ConnectorExtractionProfile = {
   profileId: UAM_CONNECTOR_ID,
-  version: "1.7.0",
+  version: "1.8.0",
   format: "html",
   originalHtmlAnchors: true,
   compactInlineImages: true,
@@ -236,49 +326,21 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
     "section[lang='en']",
   ],
   pii: {
-    sectionSelectors: ["[data-section='1.11']", ".coordinador", "#coordinador"],
-    sectionHeadingPatterns: [
-      /^1\.11(?:\.\d+)?\.?\b/i,
-      /^1\.11\.?\s*coordinador/i,
-      /\bcoordinador(?:\/a|a)?\s+de\s+la\s+asignatura\b/i,
-      /^(?:equipo\s+docente|profesorado|docentes)\b/i,
-      UAM_PERSONAL_ROLE_LABEL,
+    ...uamStaffRules,
+    htmlNameLabels: [
+      ...(uamStaffRules.htmlNameLabels ?? []),
+      UAM_SPEAKER_LABEL,
     ],
-    htmlNameLabels: [UAM_PERSONAL_NAME_LABEL],
-    htmlWrappedName: {
-      // One capitalized word is enough here: a staff line comes just before.
-      mayBeName: (line) =>
-        isWrappedNamePart(line) &&
-        !UAM_STAFF_WORD.test(line) &&
-        (mayBeName(line) || /^\p{Lu}\S*$/u.test(line)),
-      independent: (line) =>
-        /^\d/u.test(line) ||
-        UAM_TOPIC_LABEL.test(line) ||
-        UAM_OTHER_SECTION.test(line),
-    },
-    // This narrow exception applies inside a possible contact column only.
-    // Keep an ambiguous row label for review without copying free text.
-    htmlTeachingRows: {
-      labels: [
-        /^(?:turnos?|grupos?|semestres?|cuatrimestres?|campus|movilidad|modalidad|docencia|impartici[oó]n|clases?|teaching|groups?)\b/iu,
-      ],
-      value: isMixedTeachingValue,
-    },
+    htmlRowNameLabels: [UAM_SPEAKER_LABEL],
     tableColumnPatterns: [
-      UAM_LISTING_TEACHER_COLUMN_PATTERN,
-      UAM_PERSONAL_NAME_LABEL,
+      ...(uamStaffRules.tableColumnPatterns ?? []),
+      UAM_SPEAKER_LABEL,
     ],
     inlineLabelPatterns: [
-      /^1\.11(?:\.\d+)?\.?\s*coordinador/i,
-      /^coordinador(?:\/a|a)?(?:\s+de\s+la\s+asignatura)?$/i,
-      /^(?:docente(?:s)?|profesor(?:a|ado)?)$/i,
-      UAM_PERSONAL_NAME_LABEL,
-      UAM_PERSONAL_ROLE_LABEL,
+      ...(uamStaffRules.inlineLabelPatterns ?? []),
+      UAM_SPEAKER_LABEL,
     ],
-    personalUrlPatterns: [
-      /https?:\/\/autoservicio\.uam\.es\/paginas-blancas[^\s"'<>)]*/i,
-      /\/paginas-blancas[^\s"'<>)]*/i,
-    ],
+    inlineLinePatterns: UAM_SPEAKER_LINES,
   },
   fields: {
     code: [
@@ -378,6 +440,13 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
   criticalFields: ["code", "title", "credits", "period", "contents"],
 };
 
+// The fingerprint keeps the rules of its own version. A change here would make
+// every guide with a guest speaker look edited by the university.
+const uamNormalizerProfile: ConnectorExtractionProfile = {
+  ...uamExtractionProfile,
+  pii: uamStaffRules,
+};
+
 /**
  * AR-13 content normalizer for UAM SIGMA HTML guides: extracts normalized,
  * PII-free text strictly from the Spanish tab so edits in the machine-translated
@@ -391,13 +460,13 @@ export const uamHtmlNormalizer: ContentNormalizer = {
     try {
       const parsed = parseHtmlDocument(
         bytes,
-        uamExtractionProfile,
+        uamNormalizerProfile,
         contentType,
         true,
       );
       const { document, htmlTextAnchors } = sanitizeDocumentPii(
         parsed.document,
-        uamExtractionProfile.pii,
+        uamNormalizerProfile.pii,
         parsed.textAnchors,
       );
       const text = document.sections
