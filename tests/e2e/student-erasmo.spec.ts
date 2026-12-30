@@ -698,7 +698,44 @@ test("explains a word with its official quote and says it when it does not know"
   await expect(
     column(page)
       .getByRole("status")
-      .filter({ hasText: "De alojamiento no tengo datos" }),
+      .filter({ hasText: "prefiero decírtelo a inventar" }),
   ).toHaveCount(1);
   await accessible(page);
+});
+
+test("goes on about what it explained and says what the platform says of their data", async ({
+  page,
+}) => {
+  await demoStudent(page);
+  await page.goto("/estudiante/plazos");
+  await opener(page).click();
+  const ask = async (question: string) => {
+    await field(page).fill(question);
+    await page.keyboard.press("Enter");
+  };
+  await ask("¿Qué es el Learning Agreement?");
+  await expect(
+    column(page)
+      .getByText(/es el documento que dice qué vas a estudiar/)
+      .first(),
+  ).toBeVisible();
+  await ask("¿y quién lo firma?");
+  await expect(
+    column(page)
+      .getByText(/necesita el visto bueno de tres partes/)
+      .first(),
+  ).toBeVisible();
+
+  await ask("¿quién puede ver mis datos?");
+  await expect(
+    column(page)
+      .getByText(/^Quién puede verlos no lo sé/)
+      .first(),
+  ).toBeVisible();
+  await accessible(page);
+  await column(page).getByRole("link", { name: "Ir a Mi perfil" }).click();
+  await expectPath(page, "/estudiante/contexto");
+  await expect(
+    page.getByRole("heading", { name: "Tus datos académicos mínimos" }),
+  ).toBeVisible();
 });
