@@ -4,101 +4,31 @@ import { renderReadableProposalPdf } from "./proposal-pdf-readable.ts";
 import { readText } from "./proposal-pdf-reader-fixture.ts";
 import { makeSnapshot } from "./proposal-snapshot-fixture.ts";
 import { proposalTotal } from "./proposal-state.ts";
-import type {
-  ProposalSnapshot,
-  ProposalSnapshotContext,
-} from "./proposal-types.ts";
+import type { ProposalSnapshot } from "./proposal-types.ts";
 import { containsForbiddenAcademicStatusTerm } from "./validation.ts";
 
 const [block] = makeSnapshot().blocks;
 const [item] = block?.originItems ?? [];
 if (!block || !item) throw new Error("Expected sample data");
 
-const version = (
-  more: Partial<ProposalSnapshot> = {},
-  context: ProposalSnapshotContext = { degree: null, outside: null },
-): ProposalSnapshot => ({
-  ...makeSnapshot({ schemaVersion: 4, doubts: [], ...more }),
-  context,
-});
+const version = (more: Partial<ProposalSnapshot> = {}): ProposalSnapshot =>
+  makeSnapshot({ schemaVersion: 4, doubts: [], ...more });
 const pdfText = async (snapshot: ProposalSnapshot) =>
   readText(await renderReadableProposalPdf(snapshot, 1));
 
-const course = (title: string, more = {}) => ({
-  code: "18494",
-  title,
-  creditsValue: "6",
-  creditsSystem: "ECTS",
-  ...more,
-});
-
 describe("what the PDF says of the whole proposal", () => {
-  it("says that a version without the degree does not have it", async () => {
-    const text = await pdfText(version());
-    expect(text).toContain("Titulación: no consta en esta versión.");
-    expect(text).toContain(
-      "Asignaturas elegidas que quedan fuera: no consta en esta versión.",
+  it("writes nothing of the profile, even if a version had it", async () => {
+    const text = await pdfText({
+      ...version(),
+      ...{
+        context: { degree: "Grado Ficticio", outside: [{ title: "Redes I" }] },
+        student: "Marta Ficticia",
+        email: "marta@example.test",
+      },
+    });
+    expect(text).not.toMatch(
+      /Grado Ficticio|Redes I|Marta|@example|Titulación:|quedan fuera/,
     );
-  });
-
-  it("names the degree and the courses left out that the version keeps", async () => {
-    const text = await pdfText(
-      version(
-        {},
-        {
-          degree: "Grado Ficticio en Datos",
-          outside: [
-            course("Redes I"),
-            course("Cálculo", { creditsValue: "4.5" }),
-            course("Sin guía", { creditsValue: null, creditsSystem: null }),
-          ],
-        },
-      ),
-    );
-    expect(text).toContain("Titulación: Grado Ficticio en Datos.");
-    expect(text).toContain(
-      "Asignaturas elegidas que quedan fuera: Redes I (18494), 6 ECTS; Cálculo (18494), 4,5 ECTS; Sin guía (18494), créditos sin confirmar.",
-    );
-    expect(text).not.toContain("no consta en esta versión");
-  });
-
-  it("does not mistake an empty list for an unknown one", async () => {
-    expect(await pdfText(version({}, { degree: "G", outside: [] }))).toContain(
-      "Asignaturas elegidas que quedan fuera: ninguna.",
-    );
-    expect(
-      await pdfText(version({}, { degree: "G", outside: null })),
-    ).toContain(
-      "Titulación: G. Créditos: 6 ECTS en destino por 5,45 ECTS en origen.",
-    );
-  });
-
-  it("writes what the version keeps as text, whatever it has inside", async () => {
-    const odd = ") Tj /URI (javascript:alert(1)) <b>«Datos»</b>\n\u202e\u0000";
-    const bytes = await renderReadableProposalPdf(
-      version({}, { degree: odd, outside: [course(odd)] }),
-      1,
-    );
-    expect(readText(bytes)).toContain(
-      "Titulación: ) Tj /URI (javascript:alert(1)) <b>«Datos»</b>",
-    );
-    expect(Buffer.from(bytes).toString("latin1")).not.toMatch(
-      /javascript|\/URI|\/Annots/,
-    );
-  });
-
-  it("never writes who the student is, even if a version had it", async () => {
-    const text = await pdfText(
-      version(
-        {},
-        {
-          degree: "Grado Ficticio",
-          outside: [],
-          ...{ student: "Marta Ficticia", email: "marta@example.test" },
-        },
-      ),
-    );
-    expect(text).not.toMatch(/Marta|@example/);
   });
 
   it("counts an equivalence without evaluation as an open doubt", async () => {
@@ -115,6 +45,8 @@ describe("what the PDF says of the whole proposal", () => {
     );
     expect(text).toContain("[Abierta] Equivalencia 1: está sin evaluar.");
     expect(text).toContain("[Abierta] Equivalencia 2: es condicional.");
+    // Two open doubts, and then that there is none, would contradict it.
+    expect(text).not.toContain("no tiene dudas apuntadas");
   });
 
   it("only says that everything in it is evaluated when it is", async () => {
@@ -122,6 +54,7 @@ describe("what the PDF says of the whole proposal", () => {
     expect(text).toContain(
       "Estado al guardarla: Lo unido está evaluado. La equivalencia está evaluada y no hay dudas apuntadas.",
     );
+    expect(text).toContain("4. Dudas Esta versión no tiene dudas apuntadas.");
     expect(await pdfText(version({ blocks: [] }))).toContain(
       "Estado al guardarla: Sin asignaturas unidas. No hay ninguna equivalencia.",
     );

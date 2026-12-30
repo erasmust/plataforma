@@ -281,8 +281,6 @@ export function readableProposal(
   // Not in the earlier ones: a saved version always gives the same PDF.
   const saysWhereItStands = snapshot.schemaVersion >= 4;
   if (saysWhereItStands) {
-    const MISSING = "no consta en esta versión";
-    const { degree = null, outside = null } = snapshot.context ?? {};
     const fact = { size: 9.5, spaceAfter: 2 };
     const total = (side: "originItems" | "destinationItems") => {
       const sum = proposalTotal(snapshot.blocks.flatMap((b) => b[side]));
@@ -290,21 +288,15 @@ export function readableProposal(
         ? `${creditsText(sum.value)} ${code(sum.system)}`
         : "una suma que no se puede comprobar";
     };
-    write(`Titulación: ${degree === null ? MISSING : plain(degree)}.`, fact);
     if (snapshot.blocks.length > 0)
       write(
         `Créditos: ${total("destinationItems")} en destino por ${total("originItems")} en origen.`,
         fact,
       );
-    write(`Estado al guardarla: ${stateText(proposalState(snapshot))}`, fact);
-    const left = outside?.map(
-      (c) =>
-        `${plain(c.title)} (${code(c.code)}), ${c.creditsValue && c.creditsSystem ? `${creditsText(code(c.creditsValue))} ${code(c.creditsSystem)}` : "créditos sin confirmar"}`,
-    );
-    write(
-      `Asignaturas elegidas que quedan fuera: ${left ? left.join("; ") || "ninguna" : MISSING}.`,
-      { ...fact, spaceAfter: 8 },
-    );
+    write(`Estado al guardarla: ${stateText(proposalState(snapshot))}`, {
+      ...fact,
+      spaceAfter: 8,
+    });
   }
 
   const institutions = [
@@ -482,14 +474,17 @@ export function readableProposal(
     write("Esta versión no tiene guías enlazadas.", { size: 9, indent: 8 });
 
   heading("4. Dudas");
-  snapshot.blocks.forEach((block, index) => {
-    if (saysWhereItStands && block.status !== "recomendada")
-      write(
-        `- [Abierta] Equivalencia ${index + 1}: ${block.status === "sin_evaluar" ? "está sin evaluar" : "es condicional"}.`,
-        { size: 9.5, indent: 8, spaceBefore: 2 },
-      );
-  });
-  if (snapshot.doubts.length === 0)
+  const unsettled = saysWhereItStands
+    ? snapshot.blocks.flatMap(({ status }, index) =>
+        status === "recomendada" ? [] : [{ status, number: index + 1 }],
+      )
+    : [];
+  for (const { status, number } of unsettled)
+    write(
+      `- [Abierta] Equivalencia ${number}: ${status === "sin_evaluar" ? "está sin evaluar" : "es condicional"}.`,
+      { size: 9.5, indent: 8, spaceBefore: 2 },
+    );
+  if (snapshot.doubts.length === 0 && unsettled.length === 0)
     write("Esta versión no tiene dudas apuntadas.", { size: 9.5, indent: 8 });
   for (const doubt of snapshot.doubts) {
     const block = snapshot.blocks.findIndex((b) => b.id === doubt.blockId);

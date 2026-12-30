@@ -77,14 +77,11 @@ export async function getPublicInstitution(institutionId: string) {
   return { ...record, degrees };
 }
 
-export async function getPublicDegree(
-  institutionId: string,
-  degreeId: string,
-  db: Db | DbTransaction = getDb(),
-) {
+export async function getPublicDegree(institutionId: string, degreeId: string) {
   if (![institutionId, degreeId].every((id) => entryId.safeParse(id).success)) {
     return null;
   }
+  const db = getDb();
   const [record] = await db
     .select({ ...degreeFields, institution: institutionFields })
     .from(degree)
