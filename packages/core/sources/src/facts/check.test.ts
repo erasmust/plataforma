@@ -115,7 +115,7 @@ describe("checking the quotes", () => {
     expect(quoteAppears("Adult […] NOK 302", page)).toBe(false);
   });
 
-  it("renews only what was read again and names no course and no day", () => {
+  it("renews only what was read again and names no course, no day and no estimate", () => {
     const files = [
       {
         scope: "city:alfa",
@@ -124,6 +124,10 @@ describe("checking the quotes", () => {
           fact({ id: "gone" }),
           plainFact({ id: "dated", course: "2026-27" }),
           plainFact({ id: "day", date: { from: "2027-02-01" } }),
+          fact({
+            id: "ours",
+            estimate: { method: { es: "Suma" }, year: 2025 },
+          }),
         ],
         unchecked: [],
       },
@@ -138,6 +142,7 @@ describe("checking the quotes", () => {
     const [renewed] = renewQuotes(files, checks ?? [], "2027-08-20");
     expect(renewed?.facts.map(({ evidence }) => evidence[0])).toMatchObject([
       { checkedOn: "2027-08-20", reviewBy: "2028-08-31" },
+      { checkedOn: "2027-01-02", reviewBy: "2027-08-31" },
       { checkedOn: "2027-01-02", reviewBy: "2027-08-31" },
       { checkedOn: "2027-01-02", reviewBy: "2027-08-31" },
       { checkedOn: "2027-01-02", reviewBy: "2027-08-31" },
