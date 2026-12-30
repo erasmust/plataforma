@@ -333,6 +333,7 @@ export {
   ZipReadError,
   type ZipReadErrorCode,
 } from "./extraction/zip-reader.ts";
+export { checkQuotes, type QuoteCheck, renewQuotes } from "./facts/check.ts";
 export { type Coverage, coverageOf } from "./facts/coverage.ts";
 export { FACT_BASE } from "./facts/data/index.ts";
 export {
