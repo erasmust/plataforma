@@ -9,7 +9,7 @@ const symbol = readFileSync(
   "utf8",
 );
 const texts = {
-  documentTitle: "Sin conexión · Erasmust",
+  documentTitle: "No hemos podido abrir la página · Erasmust",
   title: "Sin <conexión>",
   body: "Comprueba tu red.",
   retry: "Reintentar",

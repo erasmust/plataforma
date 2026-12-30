@@ -32,9 +32,9 @@
     "skipToContent": "Saltar al contenido"
   },
   "Offline": {
-    "documentTitle": "Sin conexión · Erasmust",
-    "title": "Sin conexión",
-    "body": "No hemos podido abrir la página. Comprueba tu conexión a internet y vuelve a intentarlo.",
+    "documentTitle": "No hemos podido abrir la página · Erasmust",
+    "title": "No hemos podido abrir la página",
+    "body": "Puede que falle tu conexión a internet, por ejemplo si la wifi pide iniciar sesión, o que Erasmust no responda ahora mismo.",
     "retry": "Reintentar"
   },
   "PublicCatalog": {

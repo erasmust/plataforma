@@ -32,7 +32,10 @@ async function workerReady(page: Page) {
 }
 
 const offline = (page: Page) =>
-  page.getByRole("heading", { name: "Sin conexión", level: 1 });
+  page.getByRole("heading", {
+    name: "No hemos podido abrir la página",
+    level: 1,
+  });
 
 /** Every address kept with the Cache API, whoever kept it. */
 const stored = (page: Page) =>
@@ -129,7 +132,7 @@ test("without connection it says so, and goes on when it comes back", async ({
   await context.setOffline(true);
   await page.goto("/registro");
   await expect(offline(page)).toBeVisible();
-  await expect(page).toHaveTitle("Sin conexión · Erasmust");
+  await expect(page).toHaveTitle("No hemos podido abrir la página · Erasmust");
   expect(
     (await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations,
   ).toEqual([]);

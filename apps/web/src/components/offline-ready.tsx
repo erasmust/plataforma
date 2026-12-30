@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 /**
- * Turns on `/sw.js`, which only shows «Sin conexión» (lib/offline-worker.ts).
+ * Turns on `/sw.js`, which only says that a page could not be opened (lib/offline-worker.ts).
  * A browser without workers, or a page without HTTPS, goes on without it.
  */
 export function OfflineReady() {

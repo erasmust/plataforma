@@ -1,7 +1,9 @@
 import { APP_COLORS } from "./app-colors";
 
 /**
- * The page «Sin conexión» and the service worker that shows it (M6-40).
+ * The page «No hemos podido abrir la página» and the service worker that shows
+ * it (M6-40). The worker cannot tell a lost connection from a server that does
+ * not answer, so the page names both.
  *
  * Privacy: the worker carries the page inside and never opens the Cache API,
  * so nothing of a student can stay in the device. It only answers when a page
