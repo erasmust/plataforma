@@ -1,0 +1,346 @@
+{
+  "scope": "city:milan",
+  "facts": [
+    {
+      "id": "milan-habitacion-3",
+      "question": "room_rent",
+      "text": {
+        "es": "De 600 a 1.100 EUR al mes. Habitación individual privada."
+      },
+      "value": {
+        "min": 600,
+        "max": 1100,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Private single room: 600 - 1100€ (per month)",
+          "lang": "en",
+          "url": "https://www.unibocconi.it/en/international-students/incoming-exchange-students/estimated-costs",
+          "title": "Estimated Costs | Bocconi University",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-habitacion-4",
+      "question": "room_rent",
+      "text": {
+        "es": "De 500 a 750 EUR al mes. Habitación doble privada."
+      },
+      "value": {
+        "min": 500,
+        "max": 750,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Habitación doble privada"
+      },
+      "notes": {
+        "es": "La fuente no aclara si es por persona. Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Private double room: 500 - 750€ (per month)",
+          "lang": "en",
+          "url": "https://www.unibocconi.it/en/international-students/incoming-exchange-students/estimated-costs",
+          "title": "Estimated Costs | Bocconi University",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-comida-5",
+      "question": "food",
+      "text": {
+        "es": "De 333 a 500 EUR al mes. Milán."
+      },
+      "value": {
+        "min": 333,
+        "max": 500,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "El mes sale de repartir en 6: es lo que cuadra con el total mensual de la propia página. Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "conversion": {
+        "min": 2000,
+        "max": 3000,
+        "per": "term",
+        "divisor": 6,
+        "assumption": {
+          "es": "Suponemos que el semestre son 6 meses. El mes sale de repartir en 6: es lo que cuadra con el total mensual de la propia página."
+        }
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Food: € 2,000 - € 3,000",
+          "lang": "en",
+          "url": "https://international.unicatt.it/ucscinternational-milan-living",
+          "title": "Living in Milan | Cattolica International",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-transporte-6",
+      "question": "transport",
+      "text": {
+        "es": "22 EUR al mes. Abono mensual hasta los 27 años."
+      },
+      "value": {
+        "min": 22,
+        "max": 22,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Monthly pass for students up to 27: 22€",
+          "lang": "en",
+          "url": "https://www.unibocconi.it/en/international-students/incoming-exchange-students/estimated-costs",
+          "title": "Estimated Costs | Bocconi University",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-transporte-7",
+      "question": "transport",
+      "text": {
+        "es": "39 EUR al mes. Abono mensual, mayores de 27 años."
+      },
+      "value": {
+        "min": 39,
+        "max": 39,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Abono mensual, mayores de 27 años"
+      },
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Monthly pass for students over 27: 39€",
+          "lang": "en",
+          "url": "https://www.unibocconi.it/en/international-students/incoming-exchange-students/estimated-costs",
+          "title": "Estimated Costs | Bocconi University",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-ocio-8",
+      "question": "other_costs",
+      "text": {
+        "es": "De 250 a 417 EUR al mes. Milán."
+      },
+      "value": {
+        "min": 250,
+        "max": 417,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Ocio"
+      },
+      "notes": {
+        "es": "Pensado para estudiantes de pago de fuera de la UE: alto. Repartido en 6 meses. Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "conversion": {
+        "min": 1500,
+        "max": 2500,
+        "per": "term",
+        "divisor": 6,
+        "assumption": {
+          "es": "Suponemos que el semestre son 6 meses. Pensado para estudiantes de pago de fuera de la UE: alto. Repartido en 6 meses."
+        }
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Leisure: € 1,500 - € 2,500",
+          "lang": "en",
+          "url": "https://international.unicatt.it/ucscinternational-milan-living",
+          "title": "Living in Milan | Cattolica International",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-tasa-llegada-10",
+      "question": "one_off_fees",
+      "text": {
+        "es": "10 EUR en un solo pago. Tarjeta de transporte."
+      },
+      "value": {
+        "min": 10,
+        "max": 10,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Electronic card: 10€ (first issue)",
+          "lang": "en",
+          "url": "https://www.unibocconi.it/en/international-students/incoming-exchange-students/estimated-costs",
+          "title": "Estimated Costs | Bocconi University",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-tasa-llegada-11",
+      "question": "one_off_fees",
+      "text": {
+        "es": "10 EUR en un solo pago. Tarjeta SIM."
+      },
+      "value": {
+        "min": 10,
+        "max": 10,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Tarjeta SIM"
+      },
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Sim card: 10€",
+          "lang": "en",
+          "url": "https://www.unibocconi.it/en/international-students/incoming-exchange-students/estimated-costs",
+          "title": "Estimated Costs | Bocconi University",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-total-mes-12",
+      "question": "living_total",
+      "text": {
+        "es": "1.200 EUR al mes. Milán."
+      },
+      "value": {
+        "min": 1200,
+        "max": 1200,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "La cita no dice qué incluye. Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You need to budget around €1200 per month to live in the city.",
+          "lang": "en",
+          "url": "https://www.iulm.it/wps/wcm/connect/iulm/207be393-1b9a-4dd9-b40c-b9c1dea8e6b2/Factsheet+a.y.+2026-27.pdf?MOD=AJPERES",
+          "title": "Factsheet a.y. 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "milan-total-mes-13",
+      "question": "living_total",
+      "text": {
+        "es": "De 1.500 a 2.200 EUR al mes. Milán, con alojamiento."
+      },
+      "value": {
+        "min": 1500,
+        "max": 2200,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Accommodation: € 4,500 - € 6,000 […] Monthly total: € 1,500 - € 2,200",
+          "lang": "en",
+          "url": "https://international.unicatt.it/ucscinternational-milan-living",
+          "title": "Living in Milan | Cattolica International",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Móvil e internet"
+      },
+      "lookedAt": {
+        "es": "Solo hay el precio de la tarjeta SIM, no el del mes."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha encontrado cita local de que un estudiante de la UE deba pagar uno."
+      }
+    }
+  ]
+}

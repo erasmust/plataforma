@@ -1,0 +1,16 @@
+{
+  "scope": "country:NL",
+  "facts": [],
+  "unchecked": [
+    {
+      "question": "living_total",
+      "asked": {
+        "es": "¿Cuánto cuesta el mes en los Países Bajos?"
+      },
+      "lookedAt": {
+        "es": "Study in NL lo publica, pero solo permite uso no comercial. Consúltalo en su página."
+      },
+      "blockedUrl": "https://www.studyinnl.org/finances/daily-student-expenses-and-cost-of-living-in-the-netherlands"
+    }
+  ]
+}

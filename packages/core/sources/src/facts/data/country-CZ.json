@@ -1,0 +1,96 @@
+{
+  "scope": "country:CZ",
+  "facts": [
+    {
+      "id": "brno-comida-4",
+      "question": "food",
+      "text": {
+        "es": "De 150 a 230 EUR al mes. Toda Chequia."
+      },
+      "value": {
+        "min": 150,
+        "max": 230,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You can expect to spend around 150–230 EUR per month on food.",
+          "lang": "en",
+          "url": "https://studyin.gov.cz/get-ready-for-czechia/living-costs/",
+          "title": "Living Costs in Czechia for International Students - Study in Czechia",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "brno-movil-7",
+      "question": "other_costs",
+      "text": {
+        "es": "25 EUR al mes. Tarifa de estudiante con datos ilimitados."
+      },
+      "value": {
+        "min": 25,
+        "max": 25,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Móvil e internet"
+      },
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "mobile phone student tariff with unlimited data: 25 EUR",
+          "lang": "en",
+          "url": "https://studyin.gov.cz/get-ready-for-czechia/living-costs/",
+          "title": "Living Costs in Czechia for International Students - Study in Czechia",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "brno-total-mes-10",
+      "question": "living_total",
+      "text": {
+        "es": "De 500 a 800 EUR al mes. Toda Chequia. Praga y Brno pueden salir más caras."
+      },
+      "value": {
+        "min": 500,
+        "max": 800,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "To cover your basic living expenses, you will usually need around 500-800 EUR per month",
+          "lang": "en",
+          "url": "https://studyin.gov.cz/get-ready-for-czechia/living-costs/",
+          "title": "Living Costs in Czechia for International Students - Study in Czechia",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

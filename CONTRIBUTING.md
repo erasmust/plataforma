@@ -65,6 +65,61 @@ Usa solo datos ficticios. Mantén fuera de Git las capturas, los informes y cual
 - `pnpm seed:demo -- --email <correo>`: datos de demostración del Inicio del estudiante (M6-03b) para una cuenta **local** ya registrada y verificada, sin contexto académico. Crea instituciones, guías, normas, plazos, análisis y una propuesta ficticias (todo bajo el dominio reservado `.test`, sin descargas ni llamadas a la IA). Se niega en producción, con una base que no esté en esta máquina y con una cuenta que ya tenga contexto; para repetirlo, usa otra cuenta local.
 - `pnpm eval:engine [-- --suite <archivo.json> | --validate-csv <pares.csv>] [--k 5,10,15,20] [--primary-k 15] [--min-recall 0.9] [--ai-disabled] [--json]` ejecuta la evaluación manual de I2-11 fuera de la CI de cada PR. El comando usa `FakeAiAdapter` incluso con una batería privada. Sin `--suite` usa escenarios sintéticos. Con `--ai-disabled` comprueba la recuperación y las abstenciones sin atribuir ganancias o pérdidas al modelo. La evaluación devuelve código 1 ante un error crítico, una interrupción del juicio solicitado o un umbral incumplido. Consulta la [receta de evaluación](docs/ARQUITECTURA.md#14-recetas-cómo-añadir-piezas-sin-inventar) para interpretar el informe.
 
+### Añadir una ciudad a las fichas de destino
+
+Los datos de la estancia están en `packages/core/sources/src/facts/data`, un archivo por ámbito. Una ciudad nueva hereda lo de su región, su país y la UE.
+
+1. **Mira qué falta.** Añade la ciudad y su universidad a `places.json`, colgando de su región o su país (y el país de `eu`, salvo que allí no rijan las normas de la UE), y ejecuta `pnpm facts:coverage`. El final de la lista dice qué investigar y en qué ámbito.
+2. **Investiga** y escribe un archivo JSON por ámbito, fuera del repositorio. Copia la frase justa, en su idioma, y mira antes el `robots.txt` del sitio. Sin cita, a `sin_comprobar`.
+
+   ```json
+   {
+     "ambito": "ciudad:bolonia",
+     "datos": [
+       {
+         "id": "bolonia-habitacion",
+         "tema": "coste",
+         "pregunta": "room_rent",
+         "texto": "Una habitación cuesta de 300 a 400 € al mes.",
+         "valor": { "min": 300, "max": 400, "moneda": "EUR", "periodo": "mes" },
+         "fecha": { "desde": null, "hasta": null, "curso": "2026-27" },
+         "cita": "Rooms cost from 300 to 400 EUR",
+         "idioma": "en",
+         "url": "https://www.example.test/rooms",
+         "titulo": "Rooms",
+         "consultado": "2026-12-30",
+         "vigencia": "2027-08-31",
+         "para_quien": null
+       }
+     ],
+     "sin_comprobar": [
+       { "tema": "coste", "clave": "food", "pregunta": "Cuánto cuesta comer", "donde_se_miro": "example.test/living" }
+     ]
+   }
+   ```
+
+   - **Ámbitos:** `ue`, `pais:IT`, `region:emilia-romana`, `ciudad:bolonia`, `universidad:unibo.it`, `origen:ES` y `origen:uam.es`. Usa el más amplio en que sea cierto. Los de origen dicen siempre `para_quien`.
+   - **Opcionales:** `semestre` (`S1` o `S2`), `sobre` (si hay varias cosas bajo una pregunta), `paises` (países de destino a los que se limita), `notas` y `pruebas` (varias fuentes para un dato).
+   - **Pregunta en palabras tuyas:** pon la clave en `clave` y tu frase en `pregunta`. Si dos datos hablan de lo mismo, dales el mismo `sobre`: así se ve que se contradicen.
+   - **Antigüedad:** `actualidad` es `vigente`, `sin fecha` o `desfasada`. Si falta, se deduce de `vigencia` y, ante la duda, queda «sin fecha». Lo que no es vigente nunca entra en un cálculo sin aviso.
+   - **Contradicciones:** `contradice` con los id de los otros datos, aunque sean de otro ámbito. Se enseñan todos y nunca su media.
+   - **Alquiler:** `gastos` es `incluidos` o `aparte`. Sin él, no consta.
+   - **Reparto por meses nuestro:** `reparto` con el importe publicado (`min`, `max`, `periodo`), `entre` y `supuesto`.
+   - **Dato de otra ciudad:** va en el ámbito de esa ciudad, con `sirve_a` y las ciudades que lo toman como referencia.
+   - **Cuantía de una beca:** siempre con curso y `certeza` (`concedida`, `anunciada` u `orientativa`).
+   - **El texto no dice más que la cita.** Si añade un plazo, una excepción o un consejo, busca la frase que lo prueba y súmala, uniendo trozos con `[…]`, o quítalo. Lo que sea aviso nuestro va en `notas`.
+   - **Página que no deja leer a programas:** no da datos. El hueco lleva su dirección en `bloqueada`.
+   - **Sitios no permitidos:** los de `FORBIDDEN_HOSTS` (`model.ts`) no se leen para sacar datos, por sus condiciones, su reserva o porque solo permiten uso no comercial. Se puede enlazar a ellos: el hueco va a `sin_comprobar` con el enlace en `bloqueada`.
+   - **Listas de personas:** no cites ni enlaces una resolución, una lista de adjudicados o una clasificación, ni una página que lleve a ellas, aunque el dato esté en la propia página. Mira sus enlaces y cita las bases o la guía. La página de una convocatoria abierta también las publicará. Si no hay otra fuente, el dato va a `sin_comprobar`.
+   - **BDNS:** solo bases y extractos, nunca resoluciones ni anexos. Una fila de un anexo es un dato personal aunque no lleve nombre. Lee el documento entero y añade su número a `REVIEWED_GRANT_DOCUMENTS`. Si la cuantía concedida solo está en una resolución, va a `sin_comprobar`, sin nombrar el documento en ningún sitio, tampoco en un commit o una PR.
+   - **Conjunto abierto:** en lugar de la cita, `registro` con `conjunto`, `editor`, `version`, `url`, `descargado`, `vigencia`, `licencia`, `licencia_url`, `atribucion`, `cambios` si los hay, `fila` y `dato`. Si su licencia se hereda (CC BY-SA, ODbL), los datos van en un archivo aparte con esa licencia. Apunta la página donde consta la licencia: sin ella no entra.
+   - **Estimación nuestra**, solo de comida, otros gastos y total de un país, nunca de alquiler ni transporte: `estimacion` con `metodo` y `ano`, y en `pruebas` los datos de partida.
+3. **Ensaya:** `pnpm facts:import <archivos>`. Dice qué rechaza y por qué, sin guardar. Corrige en la fuente, no en `data`.
+4. **Guarda** con `--write`, comprueba las citas con `pnpm facts:check --scope city:bolonia` y pasa `pnpm test facts`.
+5. **Abre la PR** con los datos en un commit aparte y la lista de sitios nuevos. Fernán o Juan tienen que aprobarlos antes de publicar.
+
+Cada verano, `pnpm facts:check --renew` pone fecha nueva a las citas que siguen igual. Las que han cambiado y las de un curso concreto hay que buscarlas otra vez.
+
 ### Base de datos y cuentas
 
 - `DATABASE_URL` (en `.env`) conecta la web, el worker y los comandos `jobs:*` como `ea_app`. `DATABASE_ADMIN_URL` (en `.env.admin`) conecta al propietario `ea` para migraciones y comandos `admin:*`. Ambos destinos señalan a la misma base y usan contraseñas distintas. Conserva los dos archivos fuera de Git.

@@ -1,0 +1,24 @@
+{
+  "scope": "city:paris",
+  "facts": [],
+  "unchecked": [
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Residencia"
+      },
+      "lookedAt": {
+        "es": "Sin fuente propia de la residencia."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha encontrado cita local de que un estudiante de la UE deba pagar uno."
+      }
+    }
+  ]
+}
