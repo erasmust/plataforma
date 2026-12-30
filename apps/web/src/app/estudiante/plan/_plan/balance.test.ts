@@ -240,6 +240,16 @@ describe("what a combination says", () => {
     expect(title("excepcion", "fuera")).toBe("2 formas de acercarlos");
   });
 
+  it("says that others would take out one of the student's", () => {
+    const says = (kept: boolean) => t("noProposals", { kept: String(kept) });
+    expect(says(true)).toBe(
+      "No vemos un cambio con temas en común que los acerque sin quitar ninguna de las tuyas.",
+    );
+    expect(says(false)).toBe(
+      "No vemos un cambio con temas en común que los acerque.",
+    );
+  });
+
   it("speaks of the centre, whatever kind it is", () => {
     expect(JSON.stringify([es.StudentBalance, es.StudentFallback])).not.toMatch(
       /(tu|la) (escuela|facultad)/i,

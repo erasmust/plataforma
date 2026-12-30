@@ -1,9 +1,21 @@
 "use client";
 
+import { catchError } from "next/error";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useState, useTransition } from "react";
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { Button } from "../../../../components/ui/button";
 import { SUMMARY } from "../../propuestas/proposal-ui";
 import { OPTIONS_PARAM } from "./join";
+
+const SayContext = createContext<(text: string) => void>(() => {});
 
 /**
  * What can be changed, folded. Looking for it reads every guide, so the server
@@ -13,18 +25,26 @@ import { OPTIONS_PARAM } from "./join";
 export function BalanceOptions({
   asked,
   label,
+  searching,
   children,
 }: {
   /** The page was drawn with them. */
   asked: boolean;
   label: string;
+  searching: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(asked);
+  const [arrived, setArrived] = useState("");
+  const details = useRef<HTMLDetailsElement>(null);
   const [, ask] = useTransition();
   const router = useRouter();
   const path = usePathname();
   const params = useSearchParams().toString();
+  // It opens without this code: whoever was faster is not left waiting.
+  useEffect(() => {
+    if (details.current?.open) setOpen(true);
+  }, []);
   useEffect(() => {
     if (!open || asked) return;
     const next = new URLSearchParams(params);
@@ -32,17 +52,61 @@ export function BalanceOptions({
     ask(() => router.replace(`${path}?${next}`, { scroll: false }));
   }, [open, asked, params, path, router]);
   return (
-    <details
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      className="text-sm open:basis-full"
-    >
-      <summary
-        className={`${SUMMARY} inline-flex font-medium text-accent-text underline underline-offset-4`}
+    <SayContext value={setArrived}>
+      <details
+        ref={details}
+        open={open}
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+        className="text-sm open:basis-full"
       >
-        {label}
-      </summary>
-      {children}
-    </details>
+        <summary
+          className={`${SUMMARY} inline-flex font-medium text-accent-text underline underline-offset-4`}
+        >
+          {label}
+        </summary>
+        {children}
+      </details>
+      <span aria-live="polite" className="sr-only">
+        {open ? arrived || searching : null}
+      </span>
+    </SayContext>
   );
 }
+
+/** Says briefly what has just been drawn inside, or that it failed. */
+export function Arrived({ text }: { text: string }) {
+  const say = use(SayContext);
+  useEffect(() => {
+    say(text);
+    return () => say("");
+  }, [say, text]);
+  return null;
+}
+
+/** Only what was looked for is lost, not the semester. */
+export const IfItFails = catchError(function SearchFailed(
+  { message, retry: label }: { message: string; retry: string },
+  { retry },
+) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pb-2">
+      <p>{message}</p>
+      <Arrived text={message} />
+      <Button
+        type="button"
+        variant="outline"
+        onClick={(event) => {
+          // The button goes away with the message.
+          event.currentTarget
+            .closest("details")
+            ?.querySelector("summary")
+            ?.focus();
+          retry();
+        }}
+        className="h-auto min-h-11 md:pointer-fine:min-h-9"
+      >
+        {label}
+      </Button>
+    </div>
+  );
+});

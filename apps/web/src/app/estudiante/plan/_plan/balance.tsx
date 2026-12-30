@@ -8,7 +8,7 @@ import { joinCourses } from "../../analisis/_motor/motor-header";
 import { minimumVerdict } from "../imprevistos/_fallback/copy";
 import { DoubtText, Quote } from "../imprevistos/_fallback/fallback-screen";
 import { changeText, fitsOf, titles, wordText } from "./balance-copy";
-import { BalanceOptions } from "./balance-options";
+import { Arrived, BalanceOptions, IfItFails } from "./balance-options";
 import type { LoadedBalance } from "./load-balance";
 import { ChangeButton } from "./plan-actions";
 
@@ -35,9 +35,7 @@ export async function BalanceStrip({
     t("credits", { credits: formatCredits(credits), system });
   const state = compared && STATE[compared.state];
   const searching = (
-    <p role="status" className="pb-1 text-muted-foreground">
-      {t("searching")}
-    </p>
+    <p className="pb-1 text-muted-foreground">{t("searching")}</p>
   );
   return (
     <section
@@ -97,11 +95,17 @@ export async function BalanceStrip({
             />
           </div>
           {compared && compared.state !== "igual" ? (
-            <BalanceOptions asked={showOptions} label={t("options")}>
+            <BalanceOptions
+              asked={showOptions}
+              label={t("options")}
+              searching={t("searching")}
+            >
               {showOptions ? (
-                <Suspense fallback={searching}>
-                  <Proposals balance={balance} />
-                </Suspense>
+                <IfItFails message={t("searchFailed")} retry={t("searchAgain")}>
+                  <Suspense fallback={searching}>
+                    <Proposals balance={balance} />
+                  </Suspense>
+                </IfItFails>
               ) : (
                 searching
               )}
@@ -115,17 +119,23 @@ export async function BalanceStrip({
 
 async function Proposals({ balance }: { balance: LoadedBalance }) {
   const t = await getTranslations("StudentBalance");
-  const { list, items } = await balance.proposals();
+  const { list, items, kept } = await balance.proposals();
+  const summary =
+    list.length > 0
+      ? t("proposals", { count: list.length, fits: fitsOf(list) })
+      : t("noProposals", { kept: String(kept) });
   if (list.length === 0)
     return (
       <p className="pb-1 text-pretty text-muted-foreground">
-        {t("noProposals")}
+        {summary}
+        <Arrived text={summary} />
       </p>
     );
   return (
     <>
       <p className="pb-2 text-pretty">
-        {t("proposals", { count: list.length, fits: fitsOf(list) })}
+        {summary}
+        <Arrived text={summary} />
       </p>
       <ul className="grid gap-x-6 @min-[760px]/plan:grid-cols-[repeat(auto-fit,minmax(230px,1fr))]">
         {list.map((p) => {
