@@ -114,8 +114,16 @@ export class AnalysisCapacityExceededError extends Error {
 
 export class AnalysisContextMissingError extends Error {
   override name = "AnalysisContextMissingError";
+  constructor(contextId: string, reason = "is no longer available") {
+    super(`Student context "${contextId}" ${reason}`);
+  }
+}
+
+/** The context is still there, but the student has left it without courses. */
+class AnalysisSelectionEmptyError extends AnalysisContextMissingError {
+  override name = "AnalysisSelectionEmptyError";
   constructor(contextId: string) {
-    super(`Student context "${contextId}" is no longer available`);
+    super(contextId, "has no chosen origin courses");
   }
 }
 
@@ -1067,6 +1075,8 @@ export async function requeueStrandedAnalyses(
  * - Checks `@ea/memory` before calling `@ea/ai-port`.
  * - Persists blocks, literally verified claims, doubts and `@ea/memory`
  *   dependencies atomically.
+ * - Without its context, or with an empty selection, ends as `failed` and
+ *   throws `AnalysisContextMissingError`: another attempt cannot help.
  * - When AI is disabled, budget-capped or fails, saves a partial analysis
  *   (`isPartial = true`, all blocks `sin_evaluar`) with its own partial
  *   fingerprint in `@ea/memory` that is NEVER reused as complete.
@@ -1153,6 +1163,10 @@ async function finishAnalysisAttempt(
   );
   if (!context || context.institutionId !== existing.originInstitutionId) {
     throw new AnalysisContextMissingError(existing.contextId);
+  }
+  // The selection may have been emptied since the request accepted it.
+  if (context.originCourseIds.length === 0) {
+    throw new AnalysisSelectionEmptyError(existing.contextId);
   }
 
   const asOf = options.asOf ?? now.toISOString().slice(0, 10);

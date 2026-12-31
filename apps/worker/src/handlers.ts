@@ -1,5 +1,6 @@
 import {
   AnalysisCapacityExceededError,
+  AnalysisContextMissingError,
   engineAnalyzeDestinationJob,
   engineIndexEditionEmbeddingJob,
   type IndexEditionEmbeddingOptions,
@@ -217,13 +218,23 @@ export function createHandlers(
         });
       } catch (error) {
         // The engine has recorded a terminal failure. Acknowledge this delivery
-        // so pg-boss does not retry the same oversized input.
-        if (!(error instanceof AnalysisCapacityExceededError)) throw error;
-        log("error", "engine.analyze_destination capacity exceeded", {
-          jobId: context.jobId,
-          attempt: context.attempt,
-          analysisId: payload.analysisId,
-        });
+        // so pg-boss does not retry an input that cannot be analysed: too many
+        // editions, or a context that is gone or has no courses left.
+        const oversized = error instanceof AnalysisCapacityExceededError;
+        if (!oversized && !(error instanceof AnalysisContextMissingError))
+          throw error;
+        log(
+          oversized ? "error" : "info",
+          oversized
+            ? "engine.analyze_destination capacity exceeded"
+            : "engine.analyze_destination context no longer valid",
+          {
+            jobId: context.jobId,
+            attempt: context.attempt,
+            analysisId: payload.analysisId,
+            reason: error.name,
+          },
+        );
         return;
       }
       log("info", "engine.analyze_destination done", {

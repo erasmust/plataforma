@@ -1744,6 +1744,166 @@ it("accepts 499 and 500 editions, rejects 501 after authorization and stops a qu
   expect(lookup).not.toHaveBeenCalled();
 });
 
+describe("queued analyses that can no longer be run", () => {
+  const readContext = mobility.getStudentContextByIdForOwner;
+
+  async function seedQueuedAnalysis() {
+    const { suffix, profile, input } = await seedSingleAnalysisPair();
+    const student = await persistAccount(
+      makeActor(`synthetic-unrunnable-${suffix}`, [makeMembership("student")]),
+    );
+    const now = new Date(`${input.asOf}T12:00:00Z`);
+    const later = (ms: number) => new Date(now.getTime() + ms);
+    const saved = await saveStudentContext(student, profile, {}, now);
+    if (!saved.ok) throw new Error("Missing synthetic context");
+    const requested = await requestDestinationAnalysis(student, input, {
+      now: later(1000),
+    });
+    if (!requested.ok || !requested.jobId)
+      throw new Error("Expected a queued analysis");
+    let expectedUpdatedAt = saved.context.updatedAt.toISOString();
+    const select = async (originCourseIds: string[], at: Date) => {
+      const result = await saveStudentOriginCourses(
+        student,
+        { expectedUpdatedAt, originCourseIds },
+        {},
+        at,
+      );
+      if (!result.ok) throw new Error("Cannot change the selection");
+      expectedUpdatedAt = result.context.updatedAt.toISOString();
+    };
+    const finishedAt = later(3000);
+    const handler = createHandlers({
+      engineAnalysis: { now: finishedAt },
+    }).find(({ job }) => job.name === engineAnalyzeDestinationJob.name);
+    if (!handler) throw new Error("Missing analysis handler");
+    const id = requested.analysis.id;
+    return {
+      student,
+      input,
+      later,
+      id,
+      jobId: requested.jobId,
+      handler,
+      finishedAt,
+      chosen: profile.originCourseIds,
+      select,
+      deliver: (attempt = 0) =>
+        handler.handle({ analysisId: id }, { jobId: randomUUID(), attempt }),
+      read: async () => {
+        const result = await getDestinationAnalysis(student, id, finishedAt);
+        if (!result.ok) throw new Error(result.error);
+        return result.analysis;
+      },
+    };
+  }
+
+  it("fails for good, without a result, when the selection was emptied while it waited", async () => {
+    const seeded = await seedQueuedAnalysis();
+    const { student, input, later, id, jobId, handler, finishedAt } = seeded;
+    await seeded.select([], later(2000));
+
+    // With the AI on, a run that got any further would look for a result.
+    const active = createHandlers({
+      engineAnalysis: {
+        now: finishedAt,
+        aiPort: createAiPort({
+          adapter: new FakeAiAdapter(),
+          config: {
+            aiEnabled: true,
+            monthlyBudgetMicroEur: 1_000_000,
+            budgetWarningRatio: 0.8,
+          },
+        }),
+      },
+    }).filter(({ job }) => job.name === engineAnalyzeDestinationJob.name);
+    using lookup = vi.spyOn(memory, "findReusableAnalysis");
+    expect(await drain(active)).toEqual({ completed: 1, failed: 0 });
+    expect(lookup).not.toHaveBeenCalled();
+    expect(await getJobInfo(engineAnalyzeDestinationJob, jobId)).toMatchObject({
+      status: "done",
+      retryCount: 0,
+    });
+    expect(await seeded.read()).toMatchObject({
+      status: "failed",
+      completedAt: finishedAt,
+      blocks: [],
+      doubts: [],
+    });
+    expect(await memory.getAnalysisMemory(id)).toBeNull();
+
+    // Choosing courses again asks for a new analysis instead of this one.
+    await seeded.select(seeded.chosen, later(4000));
+    const again = await requestDestinationAnalysis(student, input, {
+      now: later(5000),
+    });
+    if (!again.ok) throw new Error(again.error);
+    expect(again).toMatchObject({ reused: false, enqueued: true });
+    expect(again.analysis.id).not.toBe(id);
+    expect(await drain([handler])).toEqual({ completed: 1, failed: 0 });
+    expect(
+      await getDestinationAnalysis(student, again.analysis.id, later(6000)),
+    ).toMatchObject({ ok: true, analysis: { status: "completed" } });
+    expect((await seeded.read()).status).toBe("failed");
+  });
+
+  it("does not retry an analysis whose context is gone", async () => {
+    const { student, id, jobId, handler } = await seedQueuedAnalysis();
+    await sql().query('DELETE FROM identity."user" WHERE id = $1', [
+      student.userId,
+    ]);
+    expect(await drain([handler])).toEqual({ completed: 1, failed: 0 });
+    expect(await getJobInfo(engineAnalyzeDestinationJob, jobId)).toMatchObject({
+      status: "done",
+      retryCount: 0,
+    });
+    const { rows } = await sql().query(
+      `SELECT status, (SELECT count(*)::int FROM engine.analysis_block b
+         WHERE b.analysis_id = a.id) AS blocks
+       FROM engine.analysis a WHERE id = $1`,
+      [id],
+    );
+    expect(rows).toEqual([{ status: "failed", blocks: 0 }]);
+  });
+
+  it("keeps the result that another delivery saved before the selection was emptied", async () => {
+    const { id, handler, later, finishedAt, select, deliver, read } =
+      await seedQueuedAnalysis();
+    let stored: Awaited<ReturnType<typeof read>> | undefined;
+    {
+      // This delivery has started when another one finishes the analysis.
+      using _context = vi
+        .spyOn(mobility, "getStudentContextByIdForOwner")
+        .mockImplementationOnce(async (...args) => {
+          await runDestinationAnalysis(id, { now: finishedAt });
+          stored = await read();
+          await select([], later(4000));
+          return readContext(...args);
+        });
+      await deliver();
+    }
+    expect(stored).toMatchObject({ status: "completed" });
+    expect(stored?.blocks).not.toEqual([]);
+    expect(await read()).toEqual(stored);
+    // Nor does a delivery that starts once the result is there.
+    expect(await drain([handler])).toEqual({ completed: 1, failed: 0 });
+    expect(await read()).toEqual(stored);
+  });
+
+  it("still retries a passing failure", async () => {
+    const { handler, deliver, read } = await seedQueuedAnalysis();
+    {
+      using _context = vi
+        .spyOn(mobility, "getStudentContextByIdForOwner")
+        .mockRejectedValueOnce(new Error("synthetic outage"));
+      await expect(deliver()).rejects.toThrow("synthetic outage");
+    }
+    expect((await read()).status).toBe("running");
+    expect(await drain([handler])).toEqual({ completed: 1, failed: 0 });
+    expect((await read()).status).toBe("completed");
+  });
+});
+
 it("maps each hexadecimal fixture digit to a distinct letter", () => {
   expect(syntheticSuffix("01234567")).toBe("abcdefgh");
   expect(syntheticSuffix("89abcdef")).toBe("ijklmnop");
