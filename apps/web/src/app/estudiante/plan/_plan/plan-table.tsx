@@ -184,7 +184,7 @@ export function PlanTable({
           }
           if (s) plan.join([s.analysisBlockId], s.origin.join(" + "));
           else {
-            requestJoinByHand(o.selected);
+            requestJoinByHand(o.key);
             if (!o.selected)
               document
                 .querySelector<HTMLElement>(

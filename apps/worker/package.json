@@ -18,6 +18,7 @@
     "sources:uam-batch": "tsx --env-file-if-exists=../../.env src/commands/uam-pilot-batch.ts",
     "sources:urjc-batch": "tsx --env-file-if-exists=../../.env src/commands/urjc-pilot-batch.ts",
     "sources:origin-batch": "tsx --env-file-if-exists=../../.env src/commands/origin-guide-batch.ts",
+    "facts": "tsx src/commands/facts.ts",
     "eval:engine": "tsx src/commands/eval-engine.ts",
     "seed:demo": "tsx --env-file-if-exists=../../.env --env-file-if-exists=../../.env.admin src/commands/seed-demo.ts"
   },

@@ -1,0 +1,302 @@
+{
+  "scope": "eu",
+  "facts": [
+    {
+      "id": "ue-salud-112",
+      "question": "emergencies",
+      "text": {
+        "es": "Al 112, gratis, desde fijo o móvil en cualquier país de la UE."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿A qué número llamo en una emergencia?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "El 112 es el número de emergencia europeo al que puedes llamar gratuitamente desde un teléfono fijo o móvil en cualquier lugar de la UE.",
+          "lang": "es",
+          "url": "https://europa.eu/youreurope/citizens/travel/security-and-emergencies/emergency/index_es.htm",
+          "title": "Emergencias",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-vida-roaming",
+      "question": "phone",
+      "text": {
+        "es": "Sí. Si viajas desde tu país de residencia a otro país de la UE, usas el móvil sin recargo."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Quien tiene una línea de un operador europeo"
+      },
+      "about": {
+        "es": "¿Puedo usar mi tarifa en otro país de la UE?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Si viajas desde tu país de residencia a otro país de la UE, no tienes que pagar recargos adicionales por usar tu teléfono móvil.",
+          "lang": "es",
+          "url": "https://europa.eu/youreurope/citizens/consumers/internet-telecoms/mobile-roaming-costs/index_es.htm",
+          "title": "Itinerancia: usar el móvil en la UE",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-vida-roaming-cuatro-meses",
+      "question": "phone",
+      "text": {
+        "es": "Si en cuatro meses usas más el móvil fuera que en casa y pasas más tiempo allí, el operador puede avisarte y cobrarte un recargo."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Quien tiene una línea de un operador europeo"
+      },
+      "about": {
+        "es": "¿Y si paso allí todo el semestre?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "If you stay and use roaming services in another country within the EU longer than in your home country over a period of 4 months, the operator may contact you and may apply a surcharge.",
+          "lang": "en",
+          "url": "https://digital-strategy.ec.europa.eu/en/policies/roaming",
+          "title": "Roaming",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-vida-roaming-14-dias",
+      "question": "phone",
+      "text": {
+        "es": "Catorce días desde que te pide que aclares tu situación."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Quien tiene una línea de un operador europeo"
+      },
+      "about": {
+        "es": "¿Cuánto tiempo tengo para contestar al operador?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "tu operador puede ponerse en contacto contigo y pedirte que aclares tu situación. Tienes catorce días para hacerlo.",
+          "lang": "es",
+          "url": "https://europa.eu/youreurope/citizens/consumers/internet-telecoms/mobile-roaming-costs/index_es.htm",
+          "title": "Itinerancia: usar el móvil en la UE",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-tramites-tres-meses",
+      "question": "registration",
+      "text": {
+        "es": "No. Durante los tres primeros meses el registro es voluntario."
+      },
+      "freshness": "current",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "¿Me pueden obligar a registrarme nada más llegar?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Durante los tres primeros meses de tu estancia, el país de acogida no puede obligarte a registrarte como residente.",
+          "lang": "es",
+          "url": "https://europa.eu/youreurope/citizens/residence/residence-rights/students/index_es.htm",
+          "title": "Estudiantes en otros países de la UE: derechos de residencia",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-tramites-despues",
+      "question": "registration",
+      "text": {
+        "es": "El país puede pedirte que te registres como residente. Mira la ficha de cada país."
+      },
+      "freshness": "current",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "¿Y después de tres meses?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Al cabo de tres meses, el país de acogida puede exigirte que te registres como residente ante las autoridades locales",
+          "lang": "es",
+          "url": "https://europa.eu/youreurope/citizens/residence/residence-rights/students/index_es.htm",
+          "title": "Estudiantes en otros países de la UE: derechos de residencia",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-tramites-documentos",
+      "question": "registration",
+      "text": {
+        "es": "Matrícula, seguro médico completo y una declaración de que tienes dinero suficiente. Nada más."
+      },
+      "freshness": "current",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "¿Qué papeles me pueden pedir para registrarme?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "certificado de matrícula en un centro educativo reconocido justificante de estar cubierto por un seguro médico completo declaración de que dispones de recursos suficientes para vivir sin necesitar ayudas económicas […] No tienes que facilitar otros documentos.",
+          "lang": "es",
+          "url": "https://europa.eu/youreurope/citizens/residence/residence-rights/students/index_es.htm",
+          "title": "Estudiantes en otros países de la UE: derechos de residencia",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-coste-sin-matricula",
+      "question": "one_off_fees",
+      "text": {
+        "es": "No. La universidad que te acoge no te cobra matrícula, inscripción, exámenes, laboratorios ni biblioteca."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante Erasmus+"
+      },
+      "about": {
+        "es": "¿Pago matrícula en el destino?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You must not be charged fees for tuition, registration, examinations or for accessing laboratory and library facilities during the mobility period.",
+          "lang": "en",
+          "url": "https://erasmus-plus.ec.europa.eu/resources-and-tools/erasmus-student-charter-0",
+          "title": "Erasmus+ Student Charter",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-coste-tasa-pequena",
+      "question": "one_off_fees",
+      "text": {
+        "es": "Sí, una tasa pequeña por seguro, asociación de estudiantes o materiales, igual que a los estudiantes locales."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante Erasmus+"
+      },
+      "about": {
+        "es": "¿Me pueden cobrar algo?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "You may be charged a small fee (on the same basis as local students) for costs such as insurance, student unions membership or the use of study-related materials and equipment.",
+          "lang": "en",
+          "url": "https://erasmus-plus.ec.europa.eu/resources-and-tools/erasmus-student-charter-0",
+          "title": "Erasmus+ Student Charter",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-alojamiento-antes-de-pagar",
+      "question": "scam_signs",
+      "text": {
+        "es": "No envíes dinero hasta haber firmado el contrato y tratado directamente con el propietario o la agencia."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "¿Cuándo puedo enviar dinero?"
+      },
+      "notes": {
+        "es": "Consejo de la Comisión Europea para quien estudia en otro país, publicado el 2 de abril de 2025."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "never send money until you’ve signed a rental contract and had direct exchanges with the property owner or agent",
+          "lang": "en",
+          "url": "https://education.ec.europa.eu/news/housing-checklist-tips-and-tenant-rights-when-studying-in-europe",
+          "title": "Housing checklist: tips and tenant rights when studying in Europe",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "ue-alojamiento-ver-antes",
+      "question": "scam_signs",
+      "text": {
+        "es": "Ve siempre la vivienda antes de firmar el contrato."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "¿Tengo que ver el piso?"
+      },
+      "notes": {
+        "es": "Consejo de la Comisión Europea para quien estudia en otro país, publicado el 2 de abril de 2025."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "always view the property before signing a contract",
+          "lang": "en",
+          "url": "https://education.ec.europa.eu/news/housing-checklist-tips-and-tenant-rights-when-studying-in-europe",
+          "title": "Housing checklist: tips and tenant rights when studying in Europe",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "health_card",
+      "asked": {
+        "es": "¿Registrarse como estudiante en el destino cuenta como «trasladar la residencia» y deja sin efecto la tarjeta europea?"
+      },
+      "lookedAt": {
+        "es": "Seguridad Social (página de la tarjeta) y Tu Europa"
+      }
+    }
+  ]
+}

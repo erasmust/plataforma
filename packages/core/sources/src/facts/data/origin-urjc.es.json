@@ -1,0 +1,1924 @@
+{
+  "scope": "origin:urjc.es",
+  "facts": [
+    {
+      "id": "urjc-mensual-g1-2728",
+      "question": "grant_amount",
+      "text": {
+        "es": "350 € al mes como importe base en Alemania, Austria, Bélgica, Dinamarca, Finlandia, Francia, Irlanda, Islandia, Italia, Liechtenstein, Luxemburgo, Noruega, Países Bajos, Suecia, Reino Unido y Suiza."
+      },
+      "value": {
+        "min": 350,
+        "max": 350,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto anuncia la convocatoria 2027/28 en el grupo 1?"
+      },
+      "countries": [
+        "DE",
+        "AT",
+        "BE",
+        "DK",
+        "FI",
+        "FR",
+        "IE",
+        "IS",
+        "IT",
+        "LI",
+        "LU",
+        "NO",
+        "NL",
+        "GB",
+        "SE",
+        "CH"
+      ],
+      "notes": {
+        "es": "Página 10 del PDF. No es la cuantía final: depende de los fondos que reciba la universidad y puede subir o bajar."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Alemania, Austria, Bélgica, Dinamarca, Finlandia, Francia, Irlanda, Islandia, Italia, Liechtenstein, Luxemburgo, Noruega, Países Bajos y Suecia […] Reino Unido y Suiza 350 €/mes",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mensual-g2-2728",
+      "question": "grant_amount",
+      "text": {
+        "es": "300 € al mes como importe base en Chipre, Chequia, Eslovaquia, Eslovenia, Estonia, Grecia, Letonia, Malta y Portugal."
+      },
+      "value": {
+        "min": 300,
+        "max": 300,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto anuncia la convocatoria 2027/28 en el grupo 2?"
+      },
+      "countries": ["CZ", "CY", "SK", "SI", "EE", "GR", "LV", "MT", "PT"],
+      "notes": {
+        "es": "Página 10 del PDF. No es la cuantía final: depende de los fondos que reciba la universidad y puede subir o bajar."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Chipre, Chequia, Eslovaquia, Eslovenia, Estonia, Grecia, Letonia, Malta, Portugal 300 €/mes",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mensual-g3-2728",
+      "question": "grant_amount",
+      "text": {
+        "es": "250 € al mes como importe base en Bulgaria, Croacia, Hungría, Lituania, Macedonia del Norte, Polonia, Rumanía, Serbia y Turquía."
+      },
+      "value": {
+        "min": 250,
+        "max": 250,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto anuncia la convocatoria 2027/28 en el grupo 3?"
+      },
+      "countries": ["BG", "HR", "HU", "LT", "MK", "PL", "RO", "RS", "TR"],
+      "notes": {
+        "es": "Página 10 del PDF. No es la cuantía final: depende de los fondos que reciba la universidad y puede subir o bajar."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Bulgaria, Croacia, Hungría, Lituania, Macedonia del Norte, Polonia, Rumanía, Serbia, Turquía 250 €/mes",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-puede-subir",
+      "question": "grant_amount",
+      "text": {
+        "es": "Sí, puede subir o bajar. La cuantía final depende de los fondos que reciba la universidad."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Puede cambiar el importe de 2027/28?"
+      },
+      "notes": {
+        "es": "Páginas 10 y 11 del PDF. La primera solo habla de incrementar; la segunda, de variar «al alza o a la baja»."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "pudiéndose incrementar las cantidades que aparecen en la tabla anterior.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        },
+        {
+          "kind": "quote",
+          "quote": "Las cantidades especificadas podrán sufrir una variación, al alza o a la baja, en función de las aportaciones recibidas por el SEPIE, así como el número de meses financiados.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-250",
+      "question": "grant_amount",
+      "text": {
+        "es": "250 € más al mes, si lo acreditas. La guía 2026/27 avisa de que, si no lo pides en el trámite, después no se puede reclamar."
+      },
+      "value": {
+        "min": 250,
+        "max": 250,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Cuánto se añade por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF de la convocatoria y página 10 de la guía."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Se financiará con fondos europeos la cantidad adicional de 250€ mensuales a los estudiantes con menos oportunidades siempre que dichas circunstancias queden debidamente acreditadas.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        },
+        {
+          "kind": "quote",
+          "quote": "En el mismo paso que la ayuda de viaje se os solicitará que marquéis si os encontráis en la alguna de las situaciones previstas en la convocatoria para recibir ayuda adicional […] Es obligatorio presentar el documento justificativo para poder recibir la ayuda • Si no se solicita en este punto, no se podrá reclamar posteriormente",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-meses-2728",
+      "question": "grant_duration",
+      "text": {
+        "es": "Si te conceden ayuda, al menos dos y, si hay fondos, hasta toda la estancia que justifiques."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuántos meses se pagan en 2027/28?"
+      },
+      "notes": {
+        "es": "Página 9 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "podrían recibir un mínimo de dos meses y hasta un máximo de la totalidad de la estancia realizada y debidamente justificada en caso de que haya fondos suficientes.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-no-garantiza",
+      "question": "grant_requirements",
+      "text": {
+        "es": "No necesariamente, según la convocatoria 2027/28."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Tener plaza garantiza cobrar?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF. Si no alcanza, se ordena por nota media con un coeficiente por área."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "La obtención de una plaza de movilidad internacional no implica, necesariamente, la obtención de ayuda financiera.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-meses-incompletos",
+      "question": "grant_duration",
+      "text": {
+        "es": "Por días: cada día vale 1/30 de la cantidad mensual."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cómo se pagan los meses incompletos?"
+      },
+      "notes": {
+        "es": "Página 12 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "en el caso de meses incompletos, la ayuda se calculará multiplicando el número de días del mes incompleto por 1/30 de la cantidad mensual.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-minimo-estancia",
+      "question": "grant_duration",
+      "text": {
+        "es": "Dos meses."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuál es la estancia mínima?"
+      },
+      "notes": {
+        "es": "Página 2 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En todo caso la estancia mínima será al menos de 2 meses.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-a",
+      "question": "grant_amount",
+      "text": {
+        "es": "28 € en viaje estándar y 56 € en viaje ecológico."
+      },
+      "value": {
+        "min": 28,
+        "max": 56,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 10 y 99 km?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Desplazamientos ecológicos - Importe Desplazamientos no ecológicos - Importe […] Entre 10 y 99 km: 56 EUR por participante 28 EUR por participante",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-b",
+      "question": "grant_amount",
+      "text": {
+        "es": "211 € en viaje estándar y 285 € en viaje ecológico."
+      },
+      "value": {
+        "min": 211,
+        "max": 285,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 100 y 499 km?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Desplazamientos ecológicos - Importe Desplazamientos no ecológicos - Importe […] Entre 100 y 499 km: 285 EUR por participante 211 EUR por participante",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-c",
+      "question": "grant_amount",
+      "text": {
+        "es": "309 € en viaje estándar y 417 € en viaje ecológico."
+      },
+      "value": {
+        "min": 309,
+        "max": 417,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 500 y 1.999 km?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Desplazamientos ecológicos - Importe Desplazamientos no ecológicos - Importe […] Entre 500 y 1 999 km: 417 EUR por participante 309 EUR por participante",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-d",
+      "question": "grant_amount",
+      "text": {
+        "es": "395 € en viaje estándar y 535 € en viaje ecológico."
+      },
+      "value": {
+        "min": 395,
+        "max": 535,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 2.000 y 2.999 km?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Desplazamientos ecológicos - Importe Desplazamientos no ecológicos - Importe […] Entre 2 000 y 2 999 km: 535 EUR por participante 395 EUR por participante",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-e",
+      "question": "grant_amount",
+      "text": {
+        "es": "580 € en viaje estándar y 785 € en viaje ecológico."
+      },
+      "value": {
+        "min": 580,
+        "max": 785,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 3.000 y 3.999 km?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Desplazamientos ecológicos - Importe Desplazamientos no ecológicos - Importe […] Entre 3 000 y 3 999 km: 785 EUR por participante 580 EUR por participante",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-f",
+      "question": "grant_amount",
+      "text": {
+        "es": "1188 € en viaje estándar, también si es ecológico."
+      },
+      "value": {
+        "min": 1188,
+        "max": 1188,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje entre 4.000 y 7.999 km?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Desplazamientos ecológicos - Importe Desplazamientos no ecológicos - Importe […] Entre 4 000 y 7 999 km: 1.188 EUR por participante 1 188 EUR por participante",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-g",
+      "question": "grant_amount",
+      "text": {
+        "es": "1735 € en viaje estándar, también si es ecológico."
+      },
+      "value": {
+        "min": 1735,
+        "max": 1735,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto se cobra por el viaje a 8.000 km o más?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Desplazamientos ecológicos - Importe Desplazamientos no ecológicos - Importe […] 8 000 km o más: 1 735 EUR por participante 1 735 EUR por participante",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-distancia",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Es la que separa las dos universidades, según la herramienta de la Comisión Europea."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cómo se mide la distancia?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "según la herramienta de la Comisión Europea […] Por «distancia de viaje» se entenderá la que separe la universidad/institución de origen y la de destino",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-eco-pedir",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Cuando la URJC te lo pregunte en el trámite. Si no lo pides entonces, después no se puede reclamar. Al volver hacen falta declaración jurada y billetes."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuándo se pide el viaje ecológico?"
+      },
+      "notes": {
+        "es": "Página 8 del PDF. La guía repite la misma frase para la ayuda por menos oportunidades (página 10)."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "A continuación, se os preguntará si vais a realizar viaje ecológico o no […] Si no se solicita en este punto, no se podrá reclamar posteriormente",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Viaje ecológico: declaración jurada + billetes (al finalizar la estancia) […] IMPORTANTE: viaje eco se paga al finalizar la estancia",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-viaje-eco-pago",
+      "question": "grant_payment",
+      "text": {
+        "es": "Al terminar la estancia, con declaración jurada y billetes. Solo si lo pediste cuando la URJC te lo preguntó en el trámite."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuándo se cobra?"
+      },
+      "notes": {
+        "es": "Página 8 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Viaje ecológico: declaración jurada + billetes (al finalizar la estancia) […] IMPORTANTE: viaje eco se paga al finalizar la estancia",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "A continuación, se os preguntará si vais a realizar viaje ecológico o no […] Si no se solicita en este punto, no se podrá reclamar posteriormente",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-discapacidad",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Una discapacidad reconocida del 33 % o más."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Tener reconocida y calificada legalmente una discapacidad en grado igual o superior al 33 por ciento.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-beca-general",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Quien tuvo la beca general del Estado, o una del Departamento de Educación del País Vasco, el curso anterior a la movilidad."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Ser beneficiario de una beca de estudios de carácter general de la Administración General del Estado para realizar estudios universitarios […] en el curso inmediatamente anterior al que se vaya a realizar la movilidad.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-imv",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Ingreso mínimo vital, renta mínima o una prestación parecida en la familia."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Percibir la unidad familiar una prestación de Ingreso mínimo vital / Renta Mínima de Inserción o cualquier otra prestación de igual o similar naturaleza",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-exclusion",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Riesgo de exclusión social."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Estar en riesgo de exclusión social.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-familia",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Familia numerosa o monoparental."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Pertenecer a una familia numerosa o monoparental.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-emergencia",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Especial necesidad o emergencia social."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Encontrarse en una situación de especial necesidad y emergencia social.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-victimas",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Víctimas de terrorismo o de violencia de género, u orfandad."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Ser víctima de terrorismo, de violencia de género o en situación de orfandad.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-dependencia",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Dependencia o dependientes a cargo."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Encontrarse en una situación de dependencia o con dependientes a cargo.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-trabajo",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Contrato de trabajo a tiempo completo."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 10 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Tener un contrato de trabajo a tiempo completo",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-refugio",
+      "question": "grant_requirements",
+      "text": {
+        "es": "Personas refugiadas, con protección subsidiaria o que la hayan solicitado en España."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Quién cobra la ayuda por menos oportunidades?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Tener la condición de refugiado o con derecho a protección subsidiaria o haber presentado solicitud de protección internacional en España.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mo-no-acumula",
+      "question": "grant_requirements",
+      "text": {
+        "es": "No, aunque cumplas varias."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes con menos oportunidades"
+      },
+      "about": {
+        "es": "¿Se suman dos situaciones?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Estas ayudas no son acumulativas si se presenta más de un perfil.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-pago-1",
+      "question": "grant_payment",
+      "text": {
+        "es": "El 80 % de la ayuda y el viaje no ecológico, cuando la URJC tenga los fondos y tu certificado de llegada. La convocatoria 2027/28 da 15 días naturales desde que llegas para enviarlo: si no, se entiende que renuncias a la ayuda."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto llega en el primer pago?"
+      },
+      "notes": {
+        "es": "Página 18 del PDF. La guía no da una fecha."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Primer pago 80% de la ayuda concedida, vinculado al ingreso de las subvenciones por parte de las instituciones financiadoras y a la recepción del Certificado de llegada (“Enrolment Certificate”). En este ingreso se incluirá el pago de la ayuda de viaje, salvo el VIAJE ECOLÓGICO.",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "en el plazo de 15 días naturales desde su llegada a la universidad de destino. En caso de que el estudiante no lleve a cabo la remisión a la Universidad de dicha documentación, se entenderá que el estudiante renunciará a la ayuda concedida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-pago-1-plazo",
+      "question": "grant_payment",
+      "text": {
+        "es": "Quince días naturales desde que llegas. Si no lo envías, se entiende que renuncias a la ayuda."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Qué plazo hay para el certificado de llegada?"
+      },
+      "notes": {
+        "es": "Página 12 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "en el plazo de 15 días naturales desde su llegada a la universidad de destino. En caso de que el estudiante no lleve a cabo la remisión a la Universidad de dicha documentación, se entenderá que el estudiante renunciará a la ayuda concedida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-pago-2",
+      "question": "grant_payment",
+      "text": {
+        "es": "Al terminar, tras entregar el informe final y el certificado de fin de estancia. Tienes 15 días naturales: si no, se entiende que renuncias a la ayuda."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuándo llega el 20 % restante?"
+      },
+      "notes": {
+        "es": "Página 12 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "El segundo pago del 20% se realizará al finalizar la estancia tras la entrega en el Servicio de Relaciones Internacionales del informe final y del Certificado fin de Estancia",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        },
+        {
+          "kind": "quote",
+          "quote": "El plazo máximo para la presentación de dichos documentos será de 15 días naturales desde la finalización de la estancia. En caso de que el estudiante no lleve a cabo la remisión a la Universidad de dicha documentación, se entenderá que el estudiante renunciará a la ayuda concedida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-pago-2-plazo",
+      "question": "grant_payment",
+      "text": {
+        "es": "Quince días naturales desde el fin de la estancia. Si no, se entiende que renuncias."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Qué plazo hay para esos documentos?"
+      },
+      "notes": {
+        "es": "Página 12 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "El plazo máximo para la presentación de dichos documentos será de 15 días naturales desde la finalización de la estancia. En caso de que el estudiante no lleve a cabo la remisión a la Universidad de dicha documentación, se entenderá que el estudiante renunciará a la ayuda concedida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-pago-cuenta",
+      "question": "grant_payment",
+      "text": {
+        "es": "En una cuenta en España de la que seas titular o cotitular."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿En qué cuenta se cobra?"
+      },
+      "notes": {
+        "es": "Página 12 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "El abono de las ayudas Erasmus+ se realizará exclusivamente mediante transferencia bancaria a libretas de ahorro o cuentas corrientes situadas en España, cuyos titulares o cotitulares deberán ser, necesariamente, los beneficiarios de las mismas.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-pago-declaracion",
+      "question": "grant_payment",
+      "text": {
+        "es": "La declaración responsable en la sede. Sin ella no se empieza a tramitar el pago."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Falta algún otro papel?"
+      },
+      "notes": {
+        "es": "Página 13 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "La declaración responsable (Anexo I) se deberá presentar a través de la sede electrónica […] Sin este documento no se comenzará a tramitar el pago de la ayuda.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-sant",
+      "question": "grant_amount",
+      "text": {
+        "es": "La URJC convocó 60 becas de 1.000 € para 2026/27. Había que pedirla en su sede y además inscribirse en la web del Santander antes del 16 de marzo de 2026."
+      },
+      "value": {
+        "min": 1000,
+        "max": 1000,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la URJC con plaza Erasmus+; se ordena por nota"
+      },
+      "about": {
+        "es": "¿Hay beca Santander Erasmus?"
+      },
+      "notes": {
+        "es": "Página 4 del PDF. Plazo cerrado. No consta convocatoria para 2027/28."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Se convocan 60 becas de 1000 euros destinadas a estudiantes que tengan concedida una plaza Erasmus+ estudios para el curso académico 2026/2027.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1407131",
+          "title": "URJC. Convocatoria de becas Santander Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "todo estudiante que opte a una beca Santander Erasmus deberá inscribirse de manera obligatoria en la página web: www.becas-santander.com, obligatoriamente con el correo institucional de alumnos.urjc.es, antes del 16 de marzo de 2026.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1407131",
+          "title": "URJC. Convocatoria de becas Santander Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "que se hayan inscrito en la plataforma del Banco Santander y en la sede URJC.",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/GUIA%20MOVILIDAD.pdf",
+          "title": "URJC. Guía de movilidad internacional para estudiantes outgoing 26-27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-sant-pago",
+      "question": "grant_payment",
+      "text": {
+        "es": "Al inicio de la estancia, cuando llega tu certificado de llegada, y solo en una cuenta del Banco Santander a tu nombre. Si no envías el certificado, se entiende que renuncias."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca Santander Erasmus"
+      },
+      "about": {
+        "es": "¿Cuándo se cobra la Santander?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF. La guía 26-27 (página 18) incluye esta beca en el pago del 80 % y el 20 %: las dos fuentes no coinciden."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "El abono de las becas se realizará al inicio de la estancia en la institución extranjera y se tramitará una vez se haya recibido en el Servicio de Relaciones Internacionales el certificado de llegada firmado y sellado por la universidad de acogida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1407131",
+          "title": "URJC. Convocatoria de becas Santander Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "En caso de que el estudiante no lleve a cabo la remisión a la Universidad de dicha documentación, se entenderá que el estudiante renunciará a la ayuda concedida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1407131",
+          "title": "URJC. Convocatoria de becas Santander Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "El abono de las ayudas se realizará exclusivamente mediante transferencia bancaria a cuentas corrientes abiertas en el Banco Santander",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1407131",
+          "title": "URJC. Convocatoria de becas Santander Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-sant-compatible",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Sí, con ayudas de otras instituciones."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca Santander Erasmus"
+      },
+      "about": {
+        "es": "¿Es compatible la Santander?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Las becas Santander Erasmus serán compatibles con ayudas y préstamos de otras instituciones o formas de financiación que pueda obtener o recibir el estudiante beneficiario.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1407131",
+          "title": "URJC. Convocatoria de becas Santander Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-sant-devolver",
+      "question": "grant_return",
+      "text": {
+        "es": "Sí, la parte proporcional, salvo causa justificada. Si te niegas o tardas mucho, puede haber intereses y costas."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Beneficiarios de la beca Santander Erasmus"
+      },
+      "about": {
+        "es": "¿Hay que devolver la Santander si acorto?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En el caso de renuncia, una vez iniciado el intercambio académico o no completarse la estancia en su duración prevista, el beneficiario se compromete a devolver la parte proporcional de la ayuda recibida, salvo causa justificada",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1407131",
+          "title": "URJC. Convocatoria de becas Santander Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "deberá realizarse al primer requerimiento de la URJC, pudiéndose devengar intereses y costas",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1407131",
+          "title": "URJC. Convocatoria de becas Santander Erasmus 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-cm-g1",
+      "question": "grant_amount",
+      "text": {
+        "es": "200 € al mes en 2026/27, en los países con costes de vida más altos. Se reparte por orden de baremo hasta agotar los fondos. Hay que pedirla por internet en los diez días hábiles que da la convocatoria."
+      },
+      "value": {
+        "min": 200,
+        "max": 200,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto añade la Comunidad de Madrid en el grupo 1?"
+      },
+      "countries": [
+        "DE",
+        "AT",
+        "BE",
+        "DK",
+        "FI",
+        "FR",
+        "IE",
+        "IS",
+        "IT",
+        "LI",
+        "LU",
+        "NO",
+        "NL",
+        "GB",
+        "SE"
+      ],
+      "notes": {
+        "es": "Página 9 del PDF. La convocatoria no dice cuántos meses paga."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Los países del programa con costes de vida más altos reciben 200 euros por mes.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "distribuirá los fondos con estos criterios entre los solicitantes ordenados por la aplicación del baremo, hasta agotar la cantidad recibida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "El plazo para la presentación de las solicitudes online será de 10 días hábiles desde el día siguiente al de la publicación de la presente convocatoria en el Tablón Electrónico Oficial de la URJC",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-cm-g2",
+      "question": "grant_amount",
+      "text": {
+        "es": "175 € al mes en 2026/27, en los países con costes de vida medios. Se reparte por orden de baremo hasta agotar los fondos. Hay que pedirla por internet en los diez días hábiles que da la convocatoria."
+      },
+      "value": {
+        "min": 175,
+        "max": 175,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto añade la Comunidad de Madrid en el grupo 2?"
+      },
+      "countries": ["CZ", "CY", "SK", "SI", "EE", "GR", "LV", "MT", "PT"],
+      "notes": {
+        "es": "Página 9 del PDF. La convocatoria no dice cuántos meses paga."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Los países del programa con costes de vida medios reciben 175 euros por mes.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "distribuirá los fondos con estos criterios entre los solicitantes ordenados por la aplicación del baremo, hasta agotar la cantidad recibida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "El plazo para la presentación de las solicitudes online será de 10 días hábiles desde el día siguiente al de la publicación de la presente convocatoria en el Tablón Electrónico Oficial de la URJC",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-cm-g3",
+      "question": "grant_amount",
+      "text": {
+        "es": "150 € al mes en 2026/27, en los países con costes de vida más bajos. Se reparte por orden de baremo hasta agotar los fondos. Hay que pedirla por internet en los diez días hábiles que da la convocatoria."
+      },
+      "value": {
+        "min": 150,
+        "max": 150,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "certainty": "announced",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuánto añade la Comunidad de Madrid en el grupo 3?"
+      },
+      "countries": ["BG", "HR", "HU", "LT", "MK", "PL", "RO", "RS", "TR"],
+      "notes": {
+        "es": "Página 9 del PDF. La convocatoria no dice cuántos meses paga."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Los países del programa con costes de vida más bajos reciben 150 euros por mes.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "distribuirá los fondos con estos criterios entre los solicitantes ordenados por la aplicación del baremo, hasta agotar la cantidad recibida.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "El plazo para la presentación de las solicitudes online será de 10 días hábiles desde el día siguiente al de la publicación de la presente convocatoria en el Tablón Electrónico Oficial de la URJC",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-cm-solicitud",
+      "question": "grant_payment",
+      "text": {
+        "es": "Sí, por internet: diez días hábiles desde el día siguiente a su publicación en el tablón de la URJC. Para cobrarla tienes que entregar después el certificado de fin de estancia."
+      },
+      "date": {
+        "from": "2026-12-18"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la URJC con movilidad Erasmus+ en 2026/27"
+      },
+      "about": {
+        "es": "¿Hay que pedirla?"
+      },
+      "notes": {
+        "es": "Página 5 del PDF. El registro nacional de subvenciones da inicio el 18/12/2026 y fin el 18/01/2027, pero también la marca como no abierta. No prometer la fecha final."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "El plazo para la presentación de las solicitudes online será de 10 días hábiles desde el día siguiente al de la publicación de la presente convocatoria en el Tablón Electrónico Oficial de la URJC",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "El abono de las becas se tramitará una vez se haya resuelto la convocatoria y una vez se hayan recibido en el Servicio de Relaciones Internacionales a través de la sede electrónica los certificados de fin de estancia",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-cm-pago",
+      "question": "grant_payment",
+      "text": {
+        "es": "Después de resolverse la convocatoria y de entregar el certificado de fin de estancia. Si falta, la URJC te lo pide y tienes 15 días naturales: después se entiende que renuncias a la plaza y a la ayuda."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cuándo se cobra?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "El abono de las becas se tramitará una vez se haya resuelto la convocatoria y una vez se hayan recibido en el Servicio de Relaciones Internacionales a través de la sede electrónica los certificados de fin de estancia",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "en un plazo no superior a 15 días naturales desde que le sea notificado. De no presentarlo en el plazo indicado se entiende que ha renunciado definitivamente a la plaza y a las ayudas indicadas.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-cm-compatible",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Sí, con ayudas de otras instituciones."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Es compatible?"
+      },
+      "notes": {
+        "es": "Página 11 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Las becas Comunidad de Madrid serán compatibles con ayudas y préstamos de otras instituciones o formas de financiación que pueda obtener o recibir la persona beneficiaria.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1573116",
+          "title": "URJC. Convocatoria de becas Erasmus+ de la Comunidad de Madrid 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "urjc-compatible",
+      "question": "grant_compatibility",
+      "text": {
+        "es": "Sí, con ayudas nacionales, autonómicas o locales, si las otras entidades también lo permiten."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Es compatible la ayuda Erasmus+?"
+      },
+      "notes": {
+        "es": "Página 12 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "La ayuda financiada por el SEPIE, será compatible con otras ayudas y préstamos nacionales, autonómicos o locales, siempre que así lo establezcan las entidades cofinanciadoras del programa.",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-devolver",
+      "question": "grant_return",
+      "text": {
+        "es": "Si renuncias ya empezada la estancia o no la completas, devuelves la parte proporcional, salvo causa justificada. Si te niegas o tardas mucho, puede haber intereses y costas."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Qué pasa si renuncio o acorto la estancia?"
+      },
+      "notes": {
+        "es": "Página 12 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "no completarse la estancia en su duración prevista o habiendo percibido indebidamente una cuantía que no corresponde a la estancia debidamente justificada, el beneficiario se compromete a devolver la parte proporcional de la ayuda recibida, salvo causa justificada",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        },
+        {
+          "kind": "quote",
+          "quote": "En el caso de renuncia una vez iniciado el intercambio acadé- mico",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        },
+        {
+          "kind": "quote",
+          "quote": "pudiéndose devengar intereses y costas a favor de dicha universidad en caso de nega- tiva infundada y prolongación excesiva",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-ampliacion",
+      "question": "grant_amount",
+      "text": {
+        "es": "La ampliación no lleva unida más dinero."
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de grado de la URJC con plaza Erasmus+"
+      },
+      "about": {
+        "es": "¿Cobro más si amplío la estancia?"
+      },
+      "notes": {
+        "es": "Página 3 del PDF."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "En ningún caso, la confirmación de ampliación de estancia estará vinculada a la ampliación de la dotación económica",
+          "lang": "es",
+          "url": "https://www.infosubvenciones.es/bdnstrans/api/convocatorias/documentos?idDocumento=1564671",
+          "title": "URJC. Convocatoria Erasmus+ y Munde 2027/28",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "urjc-mec-creditos",
+      "question": "grant_return",
+      "text": {
+        "es": "No puedes reducir los créditos matriculados."
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "Estudiantes de la URJC que pidieron la beca general"
+      },
+      "about": {
+        "es": "¿Puedo quitar créditos si tengo la beca del Ministerio?"
+      },
+      "notes": {
+        "es": "Página 1 del PDF. La frase empieza por «LOS ALUMNOS QUE HAYAN SOLICITADO BECA DEL MEC»."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "NO PODRÁN REDUCIR EL NÚMERO DE CRÉDITOS MATRICULADOS INICIALMENTE",
+          "lang": "es",
+          "url": "https://www.urjc.es/images/Internacional/erasmus_munde_outgoing/26-27/PLAZOS%20IMPORTANTES%2026-27.pdf",
+          "title": "URJC. Plazos de movilidad Erasmus+/Munde 2026/27",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Cuántos meses e importe definitivo en 2027/28?"
+      },
+      "lookedAt": {
+        "es": "Convocatoria 2027/28, apartado 5: queda para una resolución posterior"
+      }
+    },
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Cuántos meses paga la ayuda de la Comunidad de Madrid 2026/27?"
+      },
+      "lookedAt": {
+        "es": "Convocatoria y extracto BOCM de 17/12/2026: dan €/mes, sin número de meses"
+      }
+    },
+    {
+      "question": "grant_payment",
+      "asked": {
+        "es": "¿Hasta cuándo se puede pedir la ayuda de la Comunidad de Madrid 2026/27?"
+      },
+      "lookedAt": {
+        "es": "Registro nacional de subvenciones: 18/12/2026 a 18/01/2027, marcada como no abierta; el tablón está en sede.urjc.es, que no se puede abrir"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Importes de la segunda fase 2026/27 (segundo cuatrimestre)?"
+      },
+      "lookedAt": {
+        "es": "No se puede comprobar en las bases ni en la guía de la URJC"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Habrá becas Santander Erasmus y de la Comunidad en 2027/28?"
+      },
+      "lookedAt": {
+        "es": "Web de la URJC y buscador de la BDNS: sin convocatoria"
+      }
+    },
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Cuánto tarda en llegar el primer pago?"
+      },
+      "lookedAt": {
+        "es": "Convocatoria 2027/28, guía y plazos 26-27: sin fecha"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Hay un mínimo de créditos aprobados para no devolver la ayuda?"
+      },
+      "lookedAt": {
+        "es": "Convocatoria 2027/28: no aparece un porcentaje"
+      }
+    },
+    {
+      "question": "grant_requirements",
+      "asked": {
+        "es": "¿Tributa la ayuda en el IRPF?"
+      },
+      "lookedAt": {
+        "es": "La convocatoria remite a «la normativa, en cada momento aplicable, en materia fiscal», sin concretar"
+      }
+    },
+    {
+      "question": "grant_amount",
+      "asked": {
+        "es": "¿Qué cuantía mensual concedió la URJC en 2026/27, y cuántos meses?"
+      },
+      "lookedAt": {
+        "es": "No se puede comprobar: las bases y la guía publicadas de la URJC no dan la cuantía concedida."
+      }
+    }
+  ]
+}

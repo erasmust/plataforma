@@ -1,0 +1,35 @@
+{
+  "scope": "university:iscte-iul.pt",
+  "facts": [
+    {
+      "id": "lisboa-tasa-llegada-8",
+      "question": "one_off_fees",
+      "text": {
+        "es": "30 EUR en un solo pago. Solo en el Iscte."
+      },
+      "value": {
+        "min": 30,
+        "max": 30,
+        "currency": "EUR",
+        "per": "once"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: 2026."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Each student will be charged a 30€ tax, which includes the student card and school insurance.",
+          "lang": "en",
+          "url": "https://ibs.iscte-iul.pt/assets/files/2025/11/03/1762186109540_ISCTE_PLISBOA07_FactSheet_2026.pdf",
+          "title": "Fact Sheet 2026",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

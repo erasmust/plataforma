@@ -1,0 +1,160 @@
+{
+  "scope": "city:viena",
+  "facts": [
+    {
+      "id": "viena-residencia-1",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 250 a 700 EUR al mes. Residencias sin ánimo de lucro."
+      },
+      "value": {
+        "min": 250,
+        "max": 700,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The price of a room ranges between ~ € 250,- and € 700,- per month.",
+          "lang": "en",
+          "url": "https://www.tuwien.at/en/studies/international/incoming-exchange-students/arrival-and-stay/accommodation-in-vienna",
+          "title": "Accommodation in Vienna | TU Wien",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "viena-habitacion-3",
+      "question": "room_rent",
+      "text": {
+        "es": "De 300 a 600 EUR al mes. Alojamiento en general."
+      },
+      "value": {
+        "min": 300,
+        "max": 600,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Accommodation approx. € 300 to € 600 (including heating and lighting)",
+          "lang": "en",
+          "url": "https://boku.ac.at/en/international/themen/international-students-coming-to-boku/wie-plane-ich-mein-leben-in-wien/wie-plane-ich-mein-leben-in-wien-vor-der-ankunft/lebenshaltungskosten",
+          "title": "Cost of Living::BOKU-International Relations::BOKU",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "viena-comida-5",
+      "question": "food",
+      "text": {
+        "es": "De 400 a 500 EUR al mes. Viena."
+      },
+      "value": {
+        "min": 400,
+        "max": 500,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Food approx. € 400 to € 500 (excluding luxuries and tobacco)",
+          "lang": "en",
+          "url": "https://boku.ac.at/en/international/themen/international-students-coming-to-boku/wie-plane-ich-mein-leben-in-wien/wie-plane-ich-mein-leben-in-wien-vor-der-ankunft/lebenshaltungskosten",
+          "title": "Cost of Living::BOKU-International Relations::BOKU",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "viena-total-mes-11",
+      "question": "living_total",
+      "text": {
+        "es": "De 1.000 a 1.500 EUR al mes. Viena."
+      },
+      "value": {
+        "min": 1000,
+        "max": 1500,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "La cita no dice qué incluye. Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "most Erasmus students need about € 1.000 to € 1.500 Euros per month.",
+          "lang": "en",
+          "url": "https://boku.ac.at/en/international/themen/international-students-coming-to-boku/wie-plane-ich-mein-leben-in-wien/wie-plane-ich-mein-leben-in-wien-vor-der-ankunft/lebenshaltungskosten",
+          "title": "Cost of Living::BOKU-International Relations::BOKU",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Residencia"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Alquiler privado"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha encontrado cita local de que un estudiante de la UE deba pagar uno."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Ocio y gastos personales"
+      },
+      "lookedAt": {
+        "es": "La Universidad de Viena lo publica, pero solo permite uso no comercial. Consúltalo en su página."
+      },
+      "blockedUrl": "https://international.univie.ac.at/en/information-for-incoming-exchange-students/living-and-studying-in-vienna"
+    }
+  ]
+}

@@ -1,0 +1,513 @@
+{
+  "scope": "city:cracovia",
+  "facts": [
+    {
+      "id": "cracovia-residencia-2",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 500 a 600 PLN al mes. Residencia universitaria, Cracovia."
+      },
+      "value": {
+        "min": 500,
+        "max": 600,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "accommodation at the university dormitory: 500-600 PLN",
+          "lang": "en",
+          "url": "https://www.ignatianum.edu.pl/cost-of-living-in-krakow",
+          "title": "Ignatianum - Costs of living in Krakow",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-habitacion-3",
+      "question": "room_rent",
+      "text": {
+        "es": "De 1.200 a 1.700 PLN al mes. Habitación individual en piso compartido."
+      },
+      "value": {
+        "min": 1200,
+        "max": 1700,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Los suministros suelen ir aparte. Según la fuente: 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "As of 2026, typical monthly rental costs in Kraków are: PLN 1,200–1,700 for a single room in a shared apartment,",
+          "lang": "en",
+          "url": "https://www.asp.krakow.pl/3635-2/",
+          "title": "Accommodation | Akademia Sztuk Pięknych w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-habitacion-4",
+      "question": "room_rent",
+      "text": {
+        "es": "De 1.000 a 1.800 PLN al mes. Cracovia y Małopolska."
+      },
+      "value": {
+        "min": 1000,
+        "max": 1800,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2025-26",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Curso 2025/26. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "varying between 1000 and 1800 PLN per month for a room in a shared apartment",
+          "lang": "en",
+          "url": "https://wsb.edu.pl/en/student/your-stay-in-poland/krakow/living-costs",
+          "title": "Living Costs - Akademia WSB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-habitacion-5",
+      "question": "room_rent",
+      "text": {
+        "es": "De 900 a 2.000 PLN al mes. Cracovia."
+      },
+      "value": {
+        "min": 900,
+        "max": 2000,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "renting a room: 900 PLN up to 2000 PLN",
+          "lang": "en",
+          "url": "https://www.ignatianum.edu.pl/cost-of-living-in-krakow",
+          "title": "Ignatianum - Costs of living in Krakow",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-suministros-piso-6",
+      "question": "utilities",
+      "text": {
+        "es": "De 400 a 900 PLN al mes. Un piso entero, a repartir."
+      },
+      "value": {
+        "min": 400,
+        "max": 900,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Piso entero"
+      },
+      "notes": {
+        "es": "Es de todo el piso. Se divide entre quienes viven en él. Según la fuente: 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Utility costs for a standard apartment may range from PLN 400 to 900 per month, depending on usage and heating type.",
+          "lang": "en",
+          "url": "https://www.asp.krakow.pl/3635-2/",
+          "title": "Accommodation | Akademia Sztuk Pięknych w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-comida-7",
+      "question": "food",
+      "text": {
+        "es": "De 700 a 1.200 PLN al mes. Cracovia y Małopolska."
+      },
+      "value": {
+        "min": 700,
+        "max": 1200,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2025-26",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Curso 2025/26. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The average student will spend anywhere between 700 and 1200 PLN per month.",
+          "lang": "en",
+          "url": "https://wsb.edu.pl/en/student/your-stay-in-poland/krakow/living-costs",
+          "title": "Living Costs - Akademia WSB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-comida-8",
+      "question": "food",
+      "text": {
+        "es": "De 600 a 900 PLN al mes. Cracovia."
+      },
+      "value": {
+        "min": 600,
+        "max": 900,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "food expenses: 600 - 900 PLN",
+          "lang": "en",
+          "url": "https://www.ignatianum.edu.pl/cost-of-living-in-krakow",
+          "title": "Ignatianum - Costs of living in Krakow",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-transporte-9",
+      "question": "transport",
+      "text": {
+        "es": "70 PLN al mes. Abono mensual de estudiante."
+      },
+      "value": {
+        "min": 70,
+        "max": 70,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2025-26",
+      "audience": "any",
+      "notes": {
+        "es": "No es la tarifa oficial. El operador publica un abono anual de estudiante y otro para residentes, no uno mensual para estudiantes de paso. Según la fuente: Curso 2025/26. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "In Kraków the student monthly ticket usually costs around 70 PLN",
+          "lang": "en",
+          "url": "https://wsb.edu.pl/en/student/your-stay-in-poland/krakow/living-costs",
+          "title": "Living Costs - Akademia WSB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-transporte-10",
+      "question": "transport",
+      "text": {
+        "es": "365 PLN al año. Abono anual de estudiante, zona I."
+      },
+      "value": {
+        "min": 365,
+        "max": 365,
+        "currency": "PLN",
+        "per": "year"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Abono anual de estudiante, zona I"
+      },
+      "notes": {
+        "es": "Se paga el año entero. Exige un carné de estudiante con el modelo oficial polaco. Según la fuente: Sin fecha en la página."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Studencki Roczny I – 365,00",
+          "lang": "pl",
+          "url": "https://ztp.krakow.pl/kmk/przewodnik-po-biletach-kmk",
+          "title": "Przewodnik po biletach KMK – ZTP Kraków",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-transporte-11",
+      "question": "transport",
+      "text": {
+        "es": "60 PLN al mes. Cracovia."
+      },
+      "value": {
+        "min": 60,
+        "max": 60,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "public transport: about 60 PLN",
+          "lang": "en",
+          "url": "https://www.ignatianum.edu.pl/cost-of-living-in-krakow",
+          "title": "Ignatianum - Costs of living in Krakow",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-ocio-12",
+      "question": "other_costs",
+      "text": {
+        "es": "De 200 a 300 PLN al mes. Ocio, móvil e internet juntos."
+      },
+      "value": {
+        "min": 200,
+        "max": 300,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Ocio, Móvil e internet"
+      },
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "other expenses (entertainment, phone, Internet etc.) around 200 - 300 PLN",
+          "lang": "en",
+          "url": "https://www.ignatianum.edu.pl/cost-of-living-in-krakow",
+          "title": "Ignatianum - Costs of living in Krakow",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-ocio-13",
+      "question": "other_costs",
+      "text": {
+        "es": "De 200 a 400 PLN al mes. Solo ocio."
+      },
+      "value": {
+        "min": 200,
+        "max": 400,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2025-26",
+      "audience": "any",
+      "about": {
+        "es": "Ocio"
+      },
+      "notes": {
+        "es": "Según la fuente: Curso 2025/26. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "For leisure students can spend around 200–400 PLN per month.",
+          "lang": "en",
+          "url": "https://wsb.edu.pl/en/student/your-stay-in-poland/krakow/living-costs",
+          "title": "Living Costs - Akademia WSB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-otros-14",
+      "question": "other_costs",
+      "text": {
+        "es": "De 250 a 450 PLN al mes. Higiene, peluquería y médico privado."
+      },
+      "value": {
+        "min": 250,
+        "max": 450,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2025-26",
+      "audience": "any",
+      "about": {
+        "es": "Otros gastos"
+      },
+      "notes": {
+        "es": "Según la fuente: Curso 2025/26. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Personal Care. Anything from toilet paper or deodorant to a haircut or a private visit to a doctor will cost you between 250 and 450 PLN per month.",
+          "lang": "en",
+          "url": "https://wsb.edu.pl/en/student/your-stay-in-poland/krakow/living-costs",
+          "title": "Living Costs - Akademia WSB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-fianza-privado-15",
+      "question": "deposit",
+      "text": {
+        "es": "Normalmente, una mensualidad. Alquiler privado."
+      },
+      "value": {
+        "min": 1,
+        "max": 1,
+        "currency": null,
+        "per": "rents"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Alquiler privado"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "A security deposit (usually equal to one month’s rent) is standard practice when signing the contract.",
+          "lang": "en",
+          "url": "https://www.asp.krakow.pl/3635-2/",
+          "title": "Accommodation | Akademia Sztuk Pięknych w Krakowie",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-total-mes-17",
+      "question": "living_total",
+      "text": {
+        "es": "De 2.500 a 3.500 PLN al mes. Cracovia y Małopolska, con alojamiento."
+      },
+      "value": {
+        "min": 2500,
+        "max": 3500,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2025-26",
+      "audience": "any",
+      "notes": {
+        "es": "Total para contrastar. No se suma a las partidas. Según la fuente: Curso 2025/26. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "For your life in Kraków and the Małopolska region you will need around 2500–3500 PLN (550–800 EUR) per month depending on your lifestyle (as of 2025/2026). Your expenses can be divided into the following sections: Accommodation",
+          "lang": "en",
+          "url": "https://wsb.edu.pl/en/student/your-stay-in-poland/krakow/living-costs",
+          "title": "Living Costs - Akademia WSB",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-total-mes-18",
+      "question": "living_total",
+      "text": {
+        "es": "De 1.300 a 3.300 PLN al mes. Cracovia."
+      },
+      "value": {
+        "min": 1300,
+        "max": 3300,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "may vary from around 1300 to 3300 PLN per month",
+          "lang": "en",
+          "url": "https://www.ignatianum.edu.pl/cost-of-living-in-krakow",
+          "title": "Ignatianum - Costs of living in Krakow",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Móvil e internet"
+      },
+      "lookedAt": {
+        "es": "La fuente local junta ocio, móvil e internet en una sola cifra. No sumes las dos."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Residencia"
+      },
+      "lookedAt": {
+        "es": "No encontrada en la página de precios de la AGH."
+      }
+    }
+  ]
+}

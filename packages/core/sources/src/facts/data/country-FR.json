@@ -1,0 +1,163 @@
+{
+  "scope": "country:FR",
+  "facts": [
+    {
+      "id": "paris-movil-9",
+      "question": "other_costs",
+      "text": {
+        "es": "Desde 2 EUR al mes. Toda Francia. Es un mínimo."
+      },
+      "value": {
+        "min": 2,
+        "max": null,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Móvil e internet"
+      },
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Mobile phone contract starting from 2 € per month",
+          "lang": "en",
+          "url": "https://www.campusfrance.org/system/files/medias/documents/2026-08/Cout_vie_etudiante_en.pdf",
+          "title": "Students' living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "paris-otros-11",
+      "question": "other_costs",
+      "text": {
+        "es": "100 EUR al mes. Limpieza e higiene."
+      },
+      "value": {
+        "min": 100,
+        "max": 100,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Otros gastos"
+      },
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Cleaning and hygiene (household products, body care, etc.) 100 € per month",
+          "lang": "en",
+          "url": "https://www.campusfrance.org/system/files/medias/documents/2026-08/Cout_vie_etudiante_en.pdf",
+          "title": "Students' living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "paris-fianza-privado-12",
+      "question": "deposit",
+      "text": {
+        "es": "De 1 a 2 mensualidades en un solo pago. Alquiler."
+      },
+      "value": {
+        "min": 1,
+        "max": 2,
+        "currency": null,
+        "per": "rents"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Alquiler privado"
+      },
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Security deposit 1 ou 2 month(s) of rent",
+          "lang": "en",
+          "url": "https://www.campusfrance.org/system/files/medias/documents/2026-08/Cout_vie_etudiante_en.pdf",
+          "title": "Students' living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "paris-tasa-llegada-13",
+      "question": "one_off_fees",
+      "text": {
+        "es": "De 80 a 100 EUR al año. Seguro de la vivienda."
+      },
+      "value": {
+        "min": 80,
+        "max": 100,
+        "currency": "EUR",
+        "per": "year"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Multi-risk home insurance from 80 € to 100 € per year",
+          "lang": "en",
+          "url": "https://www.campusfrance.org/system/files/medias/documents/2026-08/Cout_vie_etudiante_en.pdf",
+          "title": "Students' living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "paris-tasa-llegada-14",
+      "question": "one_off_fees",
+      "text": {
+        "es": "105 EUR al año. Contribución de vida estudiantil."
+      },
+      "value": {
+        "min": 105,
+        "max": 105,
+        "currency": "EUR",
+        "per": "year"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Contribución de vida estudiantil"
+      },
+      "notes": {
+        "es": "Sin comprobar si la paga quien va de intercambio. No la sumes. Según la fuente: Mayo de 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "CVEC 105 € per year",
+          "lang": "en",
+          "url": "https://www.campusfrance.org/system/files/medias/documents/2026-08/Cout_vie_etudiante_en.pdf",
+          "title": "Students' living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

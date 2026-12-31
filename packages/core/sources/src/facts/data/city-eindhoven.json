@@ -1,0 +1,199 @@
+{
+  "scope": "city:eindhoven",
+  "facts": [
+    {
+      "id": "eindhoven-habitacion-1",
+      "question": "room_rent",
+      "text": {
+        "es": "De 500 a 1.000 EUR al mes. Alojamiento en general."
+      },
+      "value": {
+        "min": 500,
+        "max": 1000,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "No distingue residencia, habitación ni piso. Según la fuente: Curso 2026/27 en la página. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Housing €500 - €1,000",
+          "lang": "en",
+          "url": "https://www.tue.nl/en/education/become-a-tue-student/tuition-fees-living-expenses",
+          "title": "Tuition fees & living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "eindhoven-comida-3",
+      "question": "food",
+      "text": {
+        "es": "De 200 a 300 EUR al mes. Eindhoven."
+      },
+      "value": {
+        "min": 200,
+        "max": 300,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Curso 2026/27 en la página. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Food & groceries €200 - €300",
+          "lang": "en",
+          "url": "https://www.tue.nl/en/education/become-a-tue-student/tuition-fees-living-expenses",
+          "title": "Tuition fees & living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "eindhoven-transporte-5",
+      "question": "transport",
+      "text": {
+        "es": "De 30 a 100 EUR al mes. De solo bici a transporte público."
+      },
+      "value": {
+        "min": 30,
+        "max": 100,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Curso 2026/27 en la página. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Transportation (public transport/bicycle) €30 - €100",
+          "lang": "en",
+          "url": "https://www.tue.nl/en/education/become-a-tue-student/tuition-fees-living-expenses",
+          "title": "Tuition fees & living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "eindhoven-ocio-6",
+      "question": "other_costs",
+      "text": {
+        "es": "De 150 a 200 EUR al mes. Gastos personales."
+      },
+      "value": {
+        "min": 150,
+        "max": 200,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Ocio, Otros gastos"
+      },
+      "notes": {
+        "es": "Según la fuente: Curso 2026/27 en la página. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Personal expenses €150 - €200",
+          "lang": "en",
+          "url": "https://www.tue.nl/en/education/become-a-tue-student/tuition-fees-living-expenses",
+          "title": "Tuition fees & living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "eindhoven-seguro-8",
+      "question": "other_costs",
+      "text": {
+        "es": "De 100 a 130 EUR al mes. Seguro."
+      },
+      "value": {
+        "min": 100,
+        "max": 130,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Seguro"
+      },
+      "notes": {
+        "es": "Puede que no te haga falta: pregunta si te vale tu cobertura. No lo sumes por defecto. Según la fuente: Curso 2026/27 en la página. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Insurance €100 - €130",
+          "lang": "en",
+          "url": "https://www.tue.nl/en/education/become-a-tue-student/tuition-fees-living-expenses",
+          "title": "Tuition fees & living expenses",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "residence_rent",
+      "asked": {
+        "es": "residencia"
+      },
+      "lookedAt": {
+        "es": "La universidad da un solo rango de alojamiento, sin separar residencia y piso."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Móvil e internet"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Residencia"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Alquiler privado"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    }
+  ]
+}

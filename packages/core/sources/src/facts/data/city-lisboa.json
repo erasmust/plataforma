@@ -1,0 +1,259 @@
+{
+  "scope": "city:lisboa",
+  "facts": [
+    {
+      "id": "lisboa-habitacion-2",
+      "question": "room_rent",
+      "text": {
+        "es": "De 400 a 550 EUR al mes. Habitación, puede ir sin suministros."
+      },
+      "value": {
+        "min": 400,
+        "max": 550,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: 2025, por el salario mínimo que cita. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "RENTING A ROOM (Expenses such as power and water supply may not be included) 400 to 550€/month",
+          "lang": "en",
+          "url": "https://estudanteinternacional.ulisboa.pt/index-en.html",
+          "title": "International Student Guide | ULisboa",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "lisboa-habitacion-3",
+      "question": "room_rent",
+      "text": {
+        "es": "De 400 a 600 EUR al mes. Lisboa."
+      },
+      "value": {
+        "min": 400,
+        "max": 600,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Housing from €400 to €600;",
+          "lang": "en",
+          "url": "https://ibs.iscte-iul.pt/assets/files/2025/11/03/1762186109540_ISCTE_PLISBOA07_FactSheet_2026.pdf",
+          "title": "Fact Sheet 2026",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "lisboa-comida-4",
+      "question": "food",
+      "text": {
+        "es": "325 EUR al mes. Lisboa."
+      },
+      "value": {
+        "min": 325,
+        "max": 325,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: 2025, por el salario mínimo que cita. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "MEALS 325€/month",
+          "lang": "en",
+          "url": "https://estudanteinternacional.ulisboa.pt/index-en.html",
+          "title": "International Student Guide | ULisboa",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "lisboa-comida-5",
+      "question": "food",
+      "text": {
+        "es": "De 200 a 300 EUR al mes. Lisboa."
+      },
+      "value": {
+        "min": 200,
+        "max": 300,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2027-28",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Curso 2027/28. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "€200–300 Food & groceries",
+          "lang": "en",
+          "url": "https://ciencias.ulisboa.pt/multimedia/faculdade-ciencias/science-knowledge-impact-2027-2028.pdf",
+          "title": "Science, Knowledge, Impact 2027-2028",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2028-02-03"
+        }
+      ]
+    },
+    {
+      "id": "lisboa-transporte-6",
+      "question": "transport",
+      "text": {
+        "es": "40 EUR al mes. Abono de autobús y metro."
+      },
+      "value": {
+        "min": 40,
+        "max": 40,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: 2025, por el salario mínimo que cita. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "PASS FOR PUBLIC TRANSPORTATION (bus and metro) 40€/month",
+          "lang": "en",
+          "url": "https://estudanteinternacional.ulisboa.pt/index-en.html",
+          "title": "International Student Guide | ULisboa",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "lisboa-transporte-7",
+      "question": "transport",
+      "text": {
+        "es": "30 EUR al mes. Solo la ciudad."
+      },
+      "value": {
+        "min": 30,
+        "max": 30,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "about": {
+        "es": "Solo la ciudad"
+      },
+      "notes": {
+        "es": "Según la fuente: 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Bus and underground monthly pass within the city of Lisbon €30 or with discount if under 23 years old;",
+          "lang": "en",
+          "url": "https://ibs.iscte-iul.pt/assets/files/2025/11/03/1762186109540_ISCTE_PLISBOA07_FactSheet_2026.pdf",
+          "title": "Fact Sheet 2026",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "lisboa-total-mes-9",
+      "question": "living_total",
+      "text": {
+        "es": "De 800 a 1.000 EUR al mes. Lisboa, con alojamiento."
+      },
+      "value": {
+        "min": 800,
+        "max": 1000,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: 2026. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Basic costs per month of approximately €800-€1000: Housing from €400 to €600;",
+          "lang": "en",
+          "url": "https://ibs.iscte-iul.pt/assets/files/2025/11/03/1762186109540_ISCTE_PLISBOA07_FactSheet_2026.pdf",
+          "title": "Fact Sheet 2026",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Móvil e internet"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Ocio"
+      },
+      "lookedAt": {
+        "es": "Solo hay precios sueltos."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Residencia"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Alquiler privado"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha encontrado cita local de que un estudiante de la UE deba pagar uno."
+      }
+    }
+  ]
+}

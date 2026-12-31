@@ -1,0 +1,103 @@
+{
+  "scope": "country:PL",
+  "facts": [
+    {
+      "id": "pl-tramite-1",
+      "question": "registration",
+      "text": {
+        "es": "Registra tu residencia en persona ante el gobernador de la provincia. El último día es el siguiente a cumplir tres meses en Polonia. No hacerlo se castiga con multa."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "Estudiantes de la UE"
+      },
+      "about": {
+        "es": "Más de tres meses"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "must be submitted in person (i.e. it is required to appear in person when submitting the application or at the request of the authority) to the competent province governor for the area where the EU citizen resides, no later than the next day after the end of the 3-month period following the date of entry into the territory of the Republic of Poland.",
+          "lang": "en",
+          "url": "https://www.gov.pl/web/mswia-en/registration-of-residence",
+          "title": "Registro de residencia",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        },
+        {
+          "kind": "quote",
+          "quote": "Failure to comply with the obligation to register residence of an EU citizen in the territory of the Republic of Poland is punishable by a fine.",
+          "lang": "en",
+          "url": "https://www.gov.pl/web/mswia-en/registration-of-residence",
+          "title": "Registro de residencia",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "pl-tramite-2",
+      "question": "tax_number",
+      "text": {
+        "es": "Si registras tu domicilio para más de 30 días, te dan el número PESEL sin pedirlo."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "about": {
+        "es": "Más de 30 días"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Dostaniesz numer PESEL z urzędu – jeśli zameldujesz się w Polsce na pobyt powyżej 30 dni.",
+          "lang": "pl",
+          "url": "https://www.gov.pl/web/gov/uzyskaj-numer-pesel-dla-cudzoziemcow",
+          "title": "Número PESEL para extranjeros",
+          "checkedOn": "2026-12-29",
+          "reviewBy": "2027-06-30"
+        }
+      ]
+    },
+    {
+      "id": "cracovia-total-mes-19",
+      "question": "living_total",
+      "text": {
+        "es": "Desde 1.500 PLN al mes. Toda Polonia, mínimo."
+      },
+      "value": {
+        "min": 1500,
+        "max": null,
+        "currency": "PLN",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "A student’s monthly living expenses can start from around 1,500 PLN (approximately 330 EUR)",
+          "lang": "en",
+          "url": "https://study.gov.pl/cost-living-poland",
+          "title": "Cost of living in Poland | study.gov.pl",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha comprobado con cita si se exige un seguro a estudiantes de la UE."
+      }
+    }
+  ]
+}
