@@ -1,0 +1,16 @@
+{
+  "scope": "country:DE",
+  "facts": [],
+  "unchecked": [
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Canon de radio y televisión"
+      },
+      "lookedAt": {
+        "es": "La universidad HM lo publica, pero solo permite uso no comercial. Consúltalo en su página."
+      },
+      "blockedUrl": "https://hm.edu/internationales/wege_an_die_hm/exchange/livingcostsinmunich.en.html"
+    }
+  ]
+}

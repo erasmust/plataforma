@@ -1,0 +1,952 @@
+{
+  "scope": "city:bolonia",
+  "facts": [
+    {
+      "id": "bolonia-coste-habitacion-guia",
+      "question": "room_rent",
+      "text": {
+        "es": "Unos 400 € al mes más gastos, según la guía de la universidad."
+      },
+      "value": {
+        "min": 400,
+        "max": 400,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "Habitación individual"
+      },
+      "notes": {
+        "es": "Es una referencia antigua. Un estudio de mercado da una media de 651 € al mes en 2025."
+      },
+      "bills": "apart",
+      "disagreesWith": ["bolonia-coste-habitacion-mercado"],
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "average cost € 400,00 a month + utilities",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/living-in-the-city/living-costs-in-bologna",
+          "title": "Living costs in Bologna",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-coste-habitacion-mercado",
+      "question": "room_rent",
+      "text": {
+        "es": "651 € al mes de media por una habitación individual en 2025."
+      },
+      "value": {
+        "min": 651,
+        "max": 651,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "date": {
+        "from": "2025-06-23"
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier inquilino"
+      },
+      "about": {
+        "es": "Habitación individual"
+      },
+      "notes": {
+        "es": "Revista alojada en la UniBo que cita un estudio de Immobiliare.it. Fuente secundaria: el estudio original no se ha abierto. No dice si incluye gastos."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "the average rent for a single room in Bologna has surged by an astonishing 73%, reaching €651 per month between 2021 and 2025",
+          "lang": "en",
+          "url": "https://site.unibo.it/compass/it/societa/bologna-at-a-crossroads-accessible-student-hub-or-tourist-city",
+          "title": "Bologna at a crossroads (Compass)",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-coste-habitacion-compartida",
+      "question": "room_rent",
+      "text": {
+        "es": "Unos 300 € al mes más gastos, según la guía de la universidad."
+      },
+      "value": {
+        "min": 300,
+        "max": 300,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "Cama en habitación compartida"
+      },
+      "bills": "apart",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "average cost € 300,00 a month + utilities",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/living-in-the-city/living-costs-in-bologna",
+          "title": "Living costs in Bologna",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-coste-residencia-individual",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 375 a 456 € por 30 días, gastos incluidos."
+      },
+      "value": {
+        "min": 375,
+        "max": 456,
+        "currency": "EUR",
+        "per": "hasta 30 días"
+      },
+      "date": {
+        "from": "2026-09-16",
+        "to": "2027-09-15"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "huésped temporal de ER.GO"
+      },
+      "about": {
+        "es": "¿Cuánto cuesta una individual en residencia pública como huésped temporal?"
+      },
+      "notes": {
+        "es": "El máximo sale de la fila «Fioravanti Via Greta Garbo 15 monolocale singolo 456,00 € 42,00 €». Rango leído en las 38 filas individuales de Bolonia. Segunda cifra de la fila: tarifa por día."
+      },
+      "bills": "included",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Galvani Via De Nicola 50-56 stanza singola in appartamento da 5 1 bagno cucina 375,00 € 34,00 €",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/bandi-di-concorso/leggi-il-bando/tabelle-rette-e-tariffe-servizi-residenziali/@@download/file/tabelle-rette-e-tariffe-servizi-residenziali.pdf",
+          "title": "Tabelle rette e tariffe servizi residenziali, tabla 2",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Fioravanti Via Greta Garbo 15 monolocale singolo 456,00 € 42,00 €",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/bandi-di-concorso/leggi-il-bando/tabelle-rette-e-tariffe-servizi-residenziali/@@download/file/tabelle-rette-e-tariffe-servizi-residenziali.pdf",
+          "title": "Tabelle rette e tariffe servizi residenziali, tabla 2",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Tariffe ospiti temporanei e studenti in graduatoria solo merito (utenze comprese)",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/bandi-di-concorso/leggi-il-bando/tabelle-rette-e-tariffe-servizi-residenziali/@@download/file/tabelle-rette-e-tariffe-servizi-residenziali.pdf",
+          "title": "Tabelle rette e tariffe servizi residenziali, tabla 2",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-coste-residencia-doble",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 319 a 409 € por 30 días, gastos incluidos."
+      },
+      "value": {
+        "min": 319,
+        "max": 409,
+        "currency": "EUR",
+        "per": "hasta 30 días"
+      },
+      "date": {
+        "from": "2026-09-16",
+        "to": "2027-09-15"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "audienceNote": {
+        "es": "huésped temporal de ER.GO"
+      },
+      "about": {
+        "es": "¿Y una cama en doble?"
+      },
+      "notes": {
+        "es": "El mínimo sale de la fila «stanza doppia in appartamento da 6, 2 bagni, cucina 319,00 € 31,00 €». La tabla de Bolonia incluye una residencia en Ozzano dell'Emilia. Las triples cuestan menos."
+      },
+      "bills": "included",
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Barontini Via Cencetti 3 stanza doppia 409,00 € 37,00 €",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/bandi-di-concorso/leggi-il-bando/tabelle-rette-e-tariffe-servizi-residenziali/@@download/file/tabelle-rette-e-tariffe-servizi-residenziali.pdf",
+          "title": "Tabelle rette e tariffe servizi residenziali, tabla 2",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "stanza doppia in appartamento da 6, 2 bagni, cucina 319,00 € 31,00 €",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/bandi-di-concorso/leggi-il-bando/tabelle-rette-e-tariffe-servizi-residenziali/@@download/file/tabelle-rette-e-tariffe-servizi-residenziali.pdf",
+          "title": "Tabelle rette e tariffe servizi residenziali, tabla 2",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Tariffe ospiti temporanei e studenti in graduatoria solo merito (utenze comprese)",
+          "lang": "it",
+          "url": "https://www.er-go.it/cosa-fare-per/bandi-di-concorso/leggi-il-bando/tabelle-rette-e-tariffe-servizi-residenziali/@@download/file/tabelle-rette-e-tariffe-servizi-residenziali.pdf",
+          "title": "Tabelle rette e tariffe servizi residenziali, tabla 2",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-coste-supermercado",
+      "question": "food",
+      "text": {
+        "es": "Unos 60 € a la semana, según la guía de la universidad."
+      },
+      "value": {
+        "min": 60,
+        "max": 60,
+        "currency": "EUR",
+        "per": "week"
+      },
+      "freshness": "outdated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Cuánto gasto en el supermercado?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "€ 60,00 approximately",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/living-in-the-city/living-costs-in-bologna",
+          "title": "Living costs in Bologna",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-coste-comedor",
+      "question": "food",
+      "text": {
+        "es": "6,20 € el menú con segundo, guarnición y pan, y 5,20 € el de primero, guarnición y pan."
+      },
+      "value": {
+        "min": 5.2,
+        "max": 6.2,
+        "currency": "EUR",
+        "per": "meal"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier estudiante; con ER.GO, 5,90 €"
+      },
+      "about": {
+        "es": "¿Cuánto cuesta comer en el comedor universitario?"
+      },
+      "notes": {
+        "es": "La segunda columna es «GENERALITÀ DEGLI STUDENTI». El precio reducido sale de «Primo, contorno e pane € 4,90 € 5,20». La guía de la universidad dice de 4,50 a 6 €. No todos los comedores tienen por qué costar lo mismo."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "secondo, contorno e pane) € 5,90 € 6,20",
+          "lang": "it",
+          "url": "https://www.er-go.it/esplora-i-benefici/benefici-erogati-da-er.go/ristorazione/bologna/ingegneria/ingegneria.pdf/@@download/file",
+          "title": "Mensa Ingegneria, prezzi",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Primo, contorno e pane € 4,90 € 5,20",
+          "lang": "it",
+          "url": "https://www.er-go.it/esplora-i-benefici/benefici-erogati-da-er.go/ristorazione/bologna/ingegneria/ingegneria.pdf/@@download/file",
+          "title": "Mensa Ingegneria, prezzi",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-coste-billete",
+      "question": "transport",
+      "text": {
+        "es": "2,30 € el billete de 75 minutos."
+      },
+      "value": {
+        "min": 2.3,
+        "max": 2.3,
+        "currency": "EUR",
+        "per": "trip"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿Cuánto cuesta el autobús?"
+      },
+      "notes": {
+        "es": "La guía de la UniBo aún dice 1,50 €. Manda la empresa de transporte."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Biglietto ordinario 2,3€ […] Il biglietto è valido 75 minuti dal momento della convalida",
+          "lang": "it",
+          "url": "https://www.tper.it/tariffe",
+          "title": "Tariffe Tper",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-coste-diez-viajes",
+      "question": "transport",
+      "text": {
+        "es": "El CityPass de diez viajes sale a 1,90 € cada uno."
+      },
+      "value": {
+        "min": 1.9,
+        "max": 1.9,
+        "currency": "EUR",
+        "per": "trip"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿Hay bono de viajes?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Carnet da 10 viaggi (CityPass) 1,9€ a viaggio",
+          "lang": "it",
+          "url": "https://www.tper.it/tariffe",
+          "title": "Tariffe Tper",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-coste-abono-mensual",
+      "question": "transport",
+      "text": {
+        "es": "30 € al mes si tienes menos de 27 años; 39 € si no."
+      },
+      "value": {
+        "min": 30,
+        "max": 30,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "menores de 27 años"
+      },
+      "about": {
+        "es": "¿Cuánto cuesta el abono mensual?"
+      },
+      "notes": {
+        "es": "Vale hasta fin de mes, no 30 días. Los 27 € que da la guía de la UniBo son en Tper la tarifa mensual personal de Ferrara. Tarifa general: «Mensile Impersonale 39€»."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Il costo dell'abbonamento mensile impersonale ridotto è di 30€.",
+          "lang": "it",
+          "url": "https://www.tper.it/tariffe",
+          "title": "Tariffe Tper",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "Mensile Impersonale 39€",
+          "lang": "it",
+          "url": "https://www.tper.it/tariffe",
+          "title": "Tariffe Tper",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "tariffa ridotta per i giovani di età inferiore ai 27 anni.",
+          "lang": "it",
+          "url": "https://www.tper.it/tariffe",
+          "title": "Tariffe Tper",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-alojamiento-dificil",
+      "question": "housing_alternatives",
+      "text": {
+        "es": "La universidad desaconseja mucho llegar sin haber encontrado ya alojamiento."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante de intercambio"
+      },
+      "about": {
+        "es": "¿Es difícil encontrar piso?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "It is strongly not recommended to arrive in Bologna without having already found accommodation for the mobility period.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/incoming-outgoing-international-mobility/incoming-exchange-students/incoming-exchange-students-unibo",
+          "title": "Incoming exchange students @unibo",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-tramites-poblacion-temporal",
+      "question": "registration",
+      "text": {
+        "es": "El Ayuntamiento tiene un formulario para quien no puede fijar allí su residencia, y los estudios son uno de los motivos. Si te quedas más de tres meses, tienes que pedir la inscripción en el registro municipal."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "¿Hay un registro para quien solo viene a estudiar?"
+      },
+      "notes": {
+        "es": "Es el del registro de población temporal («schedario della popolazione temporanea»). Plazo, coste y canal sin comprobar. No consta si sustituye a la inscripción ordinaria para más de tres meses."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "di non essere in condizione di stabilire la residenza in questo Comune, né in altro Comune italiano, in quanto il soggiorno è motivato da […] esigenze di studio",
+          "lang": "it",
+          "url": "https://www.comune.bologna.it/myportal/C_A944/api/content/download?id=65784bf9a6c4ea009ae565cb",
+          "title": "Iscrizione nello schedario della popolazione temporanea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        },
+        {
+          "kind": "quote",
+          "quote": "I cittadini dell'Unione che intendono soggiornare in Italia per un periodo superiore a tre mesi devono chiedere l'iscrizione anagrafica al comune di residenza.",
+          "lang": "it",
+          "url": "https://www.poliziadistato.it/articolo/17985b2d0db2288ab785808552",
+          "title": "Cittadini dell'Unione Europea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-tramites-poblacion-temporal-seguro",
+      "question": "registration",
+      "text": {
+        "es": "El formulario la admite como alternativa a un seguro privado."
+      },
+      "freshness": "undated",
+      "audience": "eu",
+      "audienceNote": {
+        "es": "ciudadano de la UE"
+      },
+      "about": {
+        "es": "¿Vale mi tarjeta europea para ese registro?"
+      },
+      "notes": {
+        "es": "T.E.A.M. es la tarjeta sanitaria europea."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "copia della T.E.A.M […] (oppure) [ ] Assicurazione sanitaria che copra tutti i rischi sanitari nel nostro Paese della durata di almeno un anno",
+          "lang": "it",
+          "url": "https://www.comune.bologna.it/myportal/C_A944/api/content/download?id=65784bf9a6c4ea009ae565cb",
+          "title": "Iscrizione nello schedario della popolazione temporanea",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-salud-medico-noche",
+      "question": "emergencies",
+      "text": {
+        "es": "Al 051 3131, el médico de guardia."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿A quién llamo por la noche o en fin de semana si no es una emergencia?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Telephone: 051 3131, from 20:00 to 8:00 on weekdays; from 10:00 on Saturdays or the day before a holiday to 8:00 on Monday or the first working day after the holiday.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/health-and-assistance/health-and-medical-assistance-in-bologna-cesena-forli-ravenna-e-rimini/healthcare-and-medical-treatment-in-bologna",
+          "title": "Healthcare and medical treatment in Bologna",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-salud-cau",
+      "question": "emergencies",
+      "text": {
+        "es": "Al CAU de la Casa della comunità Navile, en via Cardinale Domenico Svampa 8. Abre todos los días de 8 a 22, con entrada hasta las 20."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿Dónde voy por algo urgente pero no grave?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Struttura Casa della comunità Navile Indirizzo Bologna, via Cardinale Domenico Svampa, 8 […] da lun a dom: 8.00-22.00 (ultima accettazione alle 20.00)",
+          "lang": "it",
+          "url": "https://www.ausl.bologna.it/guida-ai-servizi/luoghi/16582",
+          "title": "CAU Centro di Assistenza e Urgenza. Distretto Città di Bologna",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-salud-urgencias",
+      "question": "emergencies",
+      "text": {
+        "es": "En los hospitales Sant'Orsola-Malpighi (via Albertoni 15) y Maggiore (Largo Nigrisoli 2)."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿Dónde están las urgencias?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Sant’Orsola-Malpighi Hospital, via Albertoni 15, Bologna Maggiore Hospital, Largo Nigrisoli 2, Bologna.",
+          "lang": "en",
+          "url": "https://www.unibo.it/en/study/life-at-university-and-in-the-city/health-and-assistance/health-and-medical-assistance-in-bologna-cesena-forli-ravenna-e-rimini/healthcare-and-medical-treatment-in-bologna",
+          "title": "Healthcare and medical treatment in Bologna",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-llegar-linea-q",
+      "question": "airport_transfer",
+      "text": {
+        "es": "El autobús Q, con el billete urbano de 2,30 €. En la parada Ospedale Maggiore cambias para el centro."
+      },
+      "value": {
+        "min": 2.3,
+        "max": 2.3,
+        "currency": "EUR",
+        "per": "trip"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿Cuál es la forma barata de ir del aeropuerto a la ciudad?"
+      },
+      "notes": {
+        "es": "También valen los abonos urbanos. Mira el horario del día en Tper."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Alla fermata Ospedale Maggiore è possibile proseguire verso il centro città e la Stazione Centrale […] La linea Q è utilizzabile alla normale tariffa urbana di Bologna, con biglietto ordinario da 2,30 euro.",
+          "lang": "it",
+          "url": "https://www.tper.it/news/linea-q-aeroporto-bologna",
+          "title": "Linea Q. Collegamento a tariffa urbana",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-llegar-linea-q-tiempo",
+      "question": "airport_transfer",
+      "text": {
+        "es": "30 minutos, según el aeropuerto."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿Cuánto tarda el autobús Q?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Travel time: 30 minutes",
+          "lang": "en",
+          "url": "https://www.bologna-airport.it/en/from-and-to-the-airport/transfer-from-and-to-the-airport/bus-to-and-from-the-airport/?idC=62443",
+          "title": "Bus to and from the airport",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-llegar-marconi-precio",
+      "question": "airport_transfer",
+      "text": {
+        "es": "El monorraíl Marconi Express, 12,80 € la ida."
+      },
+      "value": {
+        "min": 12.8,
+        "max": 12.8,
+        "currency": "EUR",
+        "per": "trip"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿Y la forma rápida?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Solo andata 12.80 €",
+          "lang": "it",
+          "url": "https://www.marconiexpress.it/",
+          "title": "Marconi Express",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-llegar-marconi-vuelta",
+      "question": "airport_transfer",
+      "text": {
+        "es": "La ida y vuelta cuesta 23,30 €."
+      },
+      "value": {
+        "min": 23.3,
+        "max": 23.3,
+        "currency": "EUR",
+        "per": "ida y vuelta"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿Cuánto cuesta la ida y vuelta?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Andata e ritorno 23.30 €",
+          "lang": "it",
+          "url": "https://www.marconiexpress.it/",
+          "title": "Marconi Express",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-llegar-marconi-tiempo",
+      "question": "airport_transfer",
+      "text": {
+        "es": "Siete minutos."
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿Cuánto tarda el monorraíl?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Travel time: 7 minutes",
+          "lang": "en",
+          "url": "https://www.bologna-airport.it/en/from-and-to-the-airport/transfer-from-and-to-the-airport/bus-to-and-from-the-airport/?idC=62443",
+          "title": "Bus to and from the airport",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-llegar-marconi-horario",
+      "question": "airport_transfer",
+      "text": {
+        "es": "De 5:40 a 24:00."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "cualquier persona"
+      },
+      "about": {
+        "es": "¿A qué horas funciona el monorraíl?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Il collegamento Marconi Express è attivo dalle 5:40 alle 24.",
+          "lang": "it",
+          "url": "https://www.marconiexpress.it/orari-e-frequenza/",
+          "title": "Orari e frequenza",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-llegar-marconi-integrado",
+      "question": "airport_transfer",
+      "text": {
+        "es": "El billete digital sí: sirve 75 minutos en los autobuses urbanos."
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "quien compra en línea, en la app Roger o paga con tarjeta en el torno"
+      },
+      "about": {
+        "es": "¿El billete del monorraíl incluye autobús?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "are also valid on Tper’s urban lines for 75 minutes from their validation at the turnstiles",
+          "lang": "en",
+          "url": "https://www.marconiexpress.it/en/tickets/fares/",
+          "title": "Discover rates and discounts",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    },
+    {
+      "id": "bolonia-vida-esn",
+      "question": "student_association",
+      "text": {
+        "es": "Sí, ESN Bologna. El carné cuesta 15 € y abre sus actividades, viajes y descuentos."
+      },
+      "value": {
+        "min": 15,
+        "max": 15,
+        "currency": "EUR",
+        "per": "carné"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "audienceNote": {
+        "es": "estudiante internacional"
+      },
+      "about": {
+        "es": "¿Hay asociación de estudiantes Erasmus?"
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "The membership fee of only 15€ allows you to get the ESN card, which is valid throughout Europe and allows you to participate in all our events and fantastic trips organised by us and gives you a lot of discounts",
+          "lang": "en",
+          "url": "https://www.esnbologna.org/?q=news/office-and-opening-hours",
+          "title": "Office and Opening Hours. ESN Bologna",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": [
+    {
+      "question": "food",
+      "asked": {
+        "es": "¿Cuánto cuesta hoy la compra o los gastos del piso?"
+      },
+      "lookedAt": {
+        "es": "Guía de la UniBo sin fecha y desfasada. No hay organismo oficial con cifra de 2026"
+      }
+    },
+    {
+      "question": "room_rent",
+      "asked": {
+        "es": "¿Precio medio de una habitación en 2026?"
+      },
+      "lookedAt": {
+        "es": "UniBo, Compass, ER.GO y buscador limitado a sitios oficiales. El dato más reciente es de 2025 y secundario"
+      }
+    },
+    {
+      "question": "residence_rent",
+      "asked": {
+        "es": "¿Cuánto cuesta una residencia privada?"
+      },
+      "lookedAt": {
+        "es": "SAIS no publica precios. No se han abierto webs comerciales"
+      }
+    },
+    {
+      "question": "registration",
+      "asked": {
+        "es": "¿Plazo, coste y canal del registro de población temporal?"
+      },
+      "lookedAt": {
+        "es": "La página del trámite en comune.bologna.it llega sin su texto (solo la licencia); parece cargarse con JavaScript. Un buscador muestra 3 meses de estancia, un año de validez y acceso con SPID: sin cita literal propia"
+      }
+    },
+    {
+      "question": "registration",
+      "asked": {
+        "es": "¿El registro temporal cumple la obligación de más de tres meses?"
+      },
+      "lookedAt": {
+        "es": "Formulario municipal y Polizia di Stato: no lo aclaran"
+      }
+    },
+    {
+      "question": "emergencies",
+      "asked": {
+        "es": "¿Cobran 20 € en el CAU a quien enseña la tarjeta europea?"
+      },
+      "lookedAt": {
+        "es": "Salute Emilia-Romagna: no lo dice"
+      }
+    },
+    {
+      "question": "emergencies",
+      "asked": {
+        "es": "¿Funciona ya el 116117 en Bolonia?"
+      },
+      "lookedAt": {
+        "es": "La región anunció 2025 y después mediados de 2026. Ninguna fuente confirma que esté activo"
+      }
+    },
+    {
+      "question": "airport_transfer",
+      "asked": {
+        "es": "¿Cuánto cuesta un taxi al centro?"
+      },
+      "lookedAt": {
+        "es": "Web del aeropuerto: sin tarifa"
+      }
+    },
+    {
+      "question": "residence_rent",
+      "asked": {
+        "es": "residencia"
+      },
+      "lookedAt": {
+        "es": "La página de costes no da precio de residencia."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Móvil e internet"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Ocio"
+      },
+      "lookedAt": {
+        "es": "Solo hay precios sueltos: cine 9 €, pizza y cerveza 15 €."
+      }
+    },
+    {
+      "question": "deposit",
+      "asked": {
+        "es": "Alquiler privado"
+      },
+      "lookedAt": {
+        "es": "Sin fuente."
+      }
+    },
+    {
+      "question": "other_costs",
+      "asked": {
+        "es": "Seguro"
+      },
+      "lookedAt": {
+        "es": "No se ha encontrado cita local de que un estudiante de la UE deba pagar uno."
+      }
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "scope": "university:ugent.be",
+  "facts": [
+    {
+      "id": "gante-seguro-5",
+      "question": "other_costs",
+      "text": {
+        "es": "De 10 a 30 EUR al mes. Seguro médico."
+      },
+      "value": {
+        "min": 10,
+        "max": 30,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "course": "2026-27",
+      "audience": "any",
+      "about": {
+        "es": "Seguro"
+      },
+      "notes": {
+        "es": "Obligatorio, según la fuente. No dice si basta la tarjeta sanitaria europea: pregúntalo. Según la fuente: Curso 2026/27. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Health insurance contribution per month €10 – €30 […] Health insurance is obliged.",
+          "lang": "en",
+          "url": "https://www.ugent.be/eb/en/exchange/facultyeconandbusadmin_ghent-university_informationsheet_2026-2027.pdf",
+          "title": "Faculty Information Sheet 2026-2027",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

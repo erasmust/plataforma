@@ -1,0 +1,44 @@
+{
+  "scope": "university:unibocconi.it",
+  "facts": [
+    {
+      "id": "milan-residencia-1",
+      "question": "residence_rent",
+      "text": {
+        "es": "De 800 a 960 EUR al mes. Residencia de la Bocconi, individual."
+      },
+      "value": {
+        "min": 800,
+        "max": 960,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "undated",
+      "audience": "any",
+      "notes": {
+        "es": "Es de la Bocconi, solo para sus estudiantes. El mes sale de repartir el semestre en 5 meses; la fuente no dice cuántos son. Según la fuente: Sin fecha. Cifra orientativa de la fuente."
+      },
+      "conversion": {
+        "min": 4000,
+        "max": 4800,
+        "per": "term",
+        "divisor": 5,
+        "assumption": {
+          "es": "Suponemos que el semestre son 5 meses. Es de la Bocconi, solo para sus estudiantes. El mes sale de repartir el semestre en 5 meses; la fuente no dice cuántos son."
+        }
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Single room, on-campus dorm: 4000-4800€ per semester",
+          "lang": "en",
+          "url": "https://www.unibocconi.it/en/international-students/incoming-exchange-students/estimated-costs",
+          "title": "Estimated Costs | Bocconi University",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}

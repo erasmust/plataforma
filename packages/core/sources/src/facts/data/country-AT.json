@@ -1,0 +1,35 @@
+{
+  "scope": "country:AT",
+  "facts": [
+    {
+      "id": "viena-total-mes-12",
+      "question": "living_total",
+      "text": {
+        "es": "1.300 EUR al mes. Toda Austria."
+      },
+      "value": {
+        "min": 1300,
+        "max": 1300,
+        "currency": "EUR",
+        "per": "month"
+      },
+      "freshness": "current",
+      "audience": "any",
+      "notes": {
+        "es": "Según la fuente: Encuesta social de estudiantes 2025. Cifra orientativa de la fuente."
+      },
+      "evidence": [
+        {
+          "kind": "quote",
+          "quote": "Total per month approx. 1,300 Euros",
+          "lang": "en",
+          "url": "https://studyinaustria.at/en/live-and-work/living-costs",
+          "title": "Living costs",
+          "checkedOn": "2026-12-30",
+          "reviewBy": "2027-08-31"
+        }
+      ]
+    }
+  ],
+  "unchecked": []
+}
