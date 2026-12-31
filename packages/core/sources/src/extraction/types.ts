@@ -368,6 +368,8 @@ export type PiiProfileRules = {
     mayBeName: (line: string) => boolean;
     /** A line that starts a topic or another section, never a name. */
     independent: (line: string) => boolean;
+    /** Labels whose name is followed also from a heading that already has a value. */
+    headingLabels?: RegExp[];
   };
   /** Join complete name labels split across contiguous HTML paragraphs. */
   joinSplitNameLabels?: boolean;

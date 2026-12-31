@@ -917,6 +917,7 @@ function stripHtmlNames(
   patterns?: RegExp[],
   roles?: RegExp[],
   structuredFields?: StructuredFields,
+  followedHeadings?: RegExp[],
 ) {
   let dropped = 0;
   let ambiguous = false;
@@ -939,6 +940,13 @@ function stripHtmlNames(
       patterns,
     );
     if (awaitingValue && !isNameBlock(node)) continue;
+    // Removing it here would hide whose name goes on in the next block.
+    if (
+      !awaitingValue &&
+      label.tagName !== "P" &&
+      isInlinePiiLine(text, followedHeadings)
+    )
+      continue;
     // Keep the position, never the text, until the structural walk. Even a
     // filled role can start a list outside this paragraph or its wrapper.
     const staffParagraph =
@@ -2070,6 +2078,7 @@ function stripWrappedNames(
   };
   const privateNodes = new Set<Node>();
   let state: "label" | "name" | null = null;
+  let labelBlock: HTMLElement | null = null;
   extractInlineLinesFromElement(root, excludeLinePatterns, {
     heading: () => {},
     line: (line, nodes, block) => {
@@ -2078,9 +2087,10 @@ function stripWrappedNames(
       else if (
         isInlinePiiLine(line, labels) ||
         matchesAny(line, rules.inlineLinePatterns)
-      )
+      ) {
         state = isBarePiiLabel(line, labels) ? "label" : "name";
-      else if (state === "label") state = "name";
+        labelBlock = block;
+      } else if (state === "label") state = "name";
       else if (state === "name") {
         if (
           wrapped.independent(line) ||
@@ -2093,7 +2103,11 @@ function stripWrappedNames(
         ambiguous = true;
         // Its own rules decide what hangs from a heading: without it, the text
         // below would read as part of the section.
-        if (block.closest("h1,h2,h3,h4,h5,h6") || !wrapped.mayBeName(line)) {
+        const sameHeading = wrapped.headingLabels && block === labelBlock;
+        if (
+          (!sameHeading && block.closest("h1,h2,h3,h4,h5,h6")) ||
+          !wrapped.mayBeName(line)
+        ) {
           state = null;
           return;
         }
@@ -4063,6 +4077,7 @@ export function parseHtmlDocument(
     profile.pii?.htmlNameLabels,
     nameRoles,
     structuredInlineFields,
+    profile.pii?.htmlWrappedName?.headingLabels,
   );
   const staffHeadings = profile.pii?.sectionHeadingPatterns;
   if (profile.pii?.htmlSemanticSections && structuredInlineFields)
