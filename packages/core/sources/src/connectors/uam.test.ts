@@ -840,6 +840,79 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       );
     });
 
+    // How the label is joined, how the name is cased and where it breaks say
+    // nothing about whether it is a name.
+    const speakerForms = [
+      "Ponente",
+      "PONENTES",
+      "Tema 1 - Ponente",
+      "Tema 1. Grafos. Ponente",
+      "Sesión con la ponente",
+      "Nombre del ponente",
+      "Invitada",
+      "Charla invitada",
+    ].flatMap((label) =>
+      [":", " :", " -", " &ndash;", " &mdash;", "-"].flatMap((separator) =>
+        ["Persona Reservada", "persona reservada", "PERSONA RESERVADA"].flatMap(
+          (name) => {
+            const [first, last] = name.split(" ");
+            const start = `${label}${separator}`;
+            return ["p", "h4"].flatMap((tag) => [
+              `<${tag}>${start} ${name}</${tag}>`,
+              `<${tag}>${start} ${first}</${tag}><p>${last}</p>`,
+              `<${tag}>${start} ${first}<br>${last}</${tag}>`,
+              `<${tag}>${start}</${tag}><p>${name}</p>`,
+            ]);
+          },
+        ),
+      ),
+    );
+
+    it("withholds a speaker for every separator, case, break and block", async () => {
+      const leaks: string[] = [];
+      const lostTopics: string[] = [];
+      for (const block of speakerForms) {
+        const output = await extract(
+          `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+        );
+        if (
+          /persona|reservada/i.test(
+            JSON.stringify([output.fields, output.fragments]),
+          )
+        )
+          leaks.push(block);
+        if (!output.fields.contents?.includes("Tema 2. Redes"))
+          lostTopics.push(block);
+      }
+      expect(leaks).toEqual([]);
+      expect(lostTopics).toEqual([]);
+    }, 60_000);
+
+    it.each([
+      "<p>Ponente persona reservada</p>",
+      "<p>PONENTE RESERVADA</p>",
+      "<p>Tema 1. Ponente Persona</p><p>Reservada</p>",
+      "<p>Sesión con la ponente Persona</p><p>Reservada</p>",
+      "<p>Ponente, persona reservada</p>",
+      "<p>Ponente | persona reservada</p>",
+      "<p>Ponente (persona reservada)</p>",
+      "<p>Ponente - de la Reservada, Persona</p>",
+      "<p>Ponente - moderadora: Persona Reservada</p>",
+      "<p>Charla invitada</p><p>Persona Reservada</p>",
+      "<p>Charlas invitadas: persona reservada y persona reservada</p>",
+      "<ul><li>Ponente - persona</li><li>reservada</li></ul>",
+      "<h4>Ponente - Persona</h4><h4>Reservada</h4>",
+      "<h4>ponente - persona</h4><h4>reservada</h4>",
+    ])("withholds a speaker without a clear label: %s", async (block) => {
+      const output = await extract(
+        `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+      );
+      expect(output.fields.contents).toContain("Programa");
+      expect(JSON.stringify([output.fields, output.fragments])).not.toMatch(
+        /persona|reservada/i,
+      );
+    });
+
     it("keeps the topics around a guest speaker", async () => {
       const output = await extract(
         "<p>Tema 1. Grafos</p><p>Ponente: Persona Reservada</p><p>Tema 2. Redes</p>",
@@ -862,6 +935,11 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       "Ponencias de los estudiantes",
       "Técnicas del conferenciante: voz y gesto",
       "Roles: ponente - moderador - público",
+      "Ponente, moderador y público",
+      "Técnicas del conferenciante - voz y gesto",
+      "Cualidades del buen ponente: voz y gesto",
+      "Formación para ponentes: voz y gesto",
+      "Ponentes en congresos internacionales",
       "Conferencias invitadas: aplicaciones de los grafos",
       "Sistema operativo invitado: Linux y Windows Server",
       "Virtualización: anfitrión e invitado",

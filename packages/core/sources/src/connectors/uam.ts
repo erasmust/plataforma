@@ -53,40 +53,80 @@ const UAM_PERSONAL_NAME_LABEL =
   /^(?:nombre\s+y\s+apellidos|(?:first\s+)?name\s+and\s+surname|docente\s*\/\s*lecturer)\s*[:：]?$/i;
 
 // A guest who teaches one session. The words also belong to a syllabus («El
-// papel del ponente», «Sistema operativo invitado»), so each rule asks for a
-// label or for a name beside them.
+// papel del ponente», «Sistema operativo invitado»). A label is recognized by its
+// place and its separator, never by how the name is written: lower case or a name
+// cut by a line break must not let it through. What reads the same is withheld.
 const INVITED = String.raw`invitad[oa]s?(?:\/[oa]s?)?`;
 const SPEAKER = String.raw`(?:(?:ponente|conferenciante)(?:s|\/[aeo]s?|\(s\))?(?:\s+(?:${INVITED}|principal(?:es)?|extern[oa]s?))?|(?:profesor(?:a|ado|es|as)?|docentes?|expert[oa]s?|investigador(?:a|es|as)?)\s+${INVITED}|(?:guest|keynote|invited)\s+(?:speaker|lecturer)s?)`;
+const INVITED_TALK = String.raw`(?:conferencia|charla|clase|sesi[oó]n|seminario|ponencia)\s+invitad[oa]`;
+const INVITED_TALKS = String.raw`(?:conferencias|charlas|clases|sesiones|seminarios|ponencias)\s+invitad[oa]s`;
 const SPEAKER_NOTE = String.raw`(?:\s*\([^()]{0,40}\))?`;
+const SEPARATOR = String.raw`\s*[:：\-‐‑‒–—―−]`;
+const LABEL_START = String.raw`(?:^|[-–—:.;,(\[/|•·]\s*)(?:(?:el|la|los|las)\s+)?`;
+const TOPIC_PREFIX = String.raw`(?:(?:tema|unidad|bloque|m[oó]dulo|cap[ií]tulo|parte|secci[oó]n|sesi[oó]n|pr[aá]ctica|lecci[oó]n)\s+(?:\d+|[IVX]+)\s*[-–—.:)]*\s*)?`;
+// «Técnicas del conferenciante: voz» is a topic. «Nombre del ponente: …» is not.
+const NOT_A_TOPIC = String.raw`(?<!(?<!(?:nombres?|datos|cargo|parte|mano|conferencia|charla|clase|sesi[oó]n|seminario|ponencia|intervenci[oó]n|presentaci[oó]n|participaci[oó]n|visita)\s+)(?<!\p{L})(?:del?|para|ser)\s+(?:(?:el|la|los|las)\s+)?(?:buen\s+)?)(?<!\p{L})`;
+// «Roles: ponente - moderador - público»: nothing but other roles until the end.
+const ROLE = `(?:ponente|conferenciante|moderador|relator|orador|presentador|organizador|asistente|oyente|p[uú]blico|audiencia)(?:a|e?s|as)?`;
+const NOT_ROLES = String.raw`(?!\s*(?:(?:y|e|o|u)\s+)?${ROLE}(?:(?:\s*[-–—,;/]\s*|\s+(?:y|e|o|u)\s+)${ROLE})*\s*\.?$)`;
 const NOT_A_NAME = String.raw`(?!(?i:y|e|o|u|a|al|ante|como|con|de|del|el|en|es|la|las|los|no|para|por|que|se|sin|sobre|su|sus|un|una)(?!\p{L}))`;
+const PARTICLES = String.raw`(?:\s+(?:de|del|la|las|los|da|do|dos|van|von)){0,3}`;
 const NAME_WORD = String.raw`${NOT_A_NAME}\p{Lu}(?:\.|[\p{L}\p{M}'’-]+)`;
-const PERSON_NAME = String.raw`(?:(?i:dra?|prof[ae]?|d|d[ñn]a|sra?)\.\s*${NAME_WORD}|${NAME_WORD}(?:\s+(?:de|del|la|las|los|da|do|dos|van|von)){0,3}\s+${NAME_WORD})`;
+const PERSON_NAME = String.raw`(?:(?i:dra?|prof[ae]?|d|d[ñn]a|sra?)\.\s*${NAME_WORD}|${NAME_WORD}${PARTICLES}\s+${NAME_WORD})`;
+const ANY_WORD = String.raw`${NOT_A_NAME}\p{L}[\p{L}\p{M}'’-]*\.?`;
 
 const UAM_SPEAKER_LABEL = new RegExp(
-  String.raw`^(?:(?:tema|unidad|bloque|m[oó]dulo|cap[ií]tulo|parte|secci[oó]n|sesi[oó]n|pr[aá]ctica|lecci[oó]n)\s+(?:\d+|[IVX]+)\s*[-–—.)]*\s*)?(?:${SPEAKER}|${INVITED})${SPEAKER_NOTE}$`,
+  `^${TOPIC_PREFIX}(?:${SPEAKER}|${INVITED}|${INVITED_TALK})${SPEAKER_NOTE}(?:${SEPARATOR})?$`,
   "iu",
 );
+// The label closes the line, and the name comes in the next one.
+const UAM_OPEN_SPEAKER_LABEL = new RegExp(
+  `(?:${NOT_A_TOPIC}(?:${SPEAKER}|${INVITED_TALK})|${LABEL_START}(?:${INVITED}|speakers?))${SPEAKER_NOTE}${SEPARATOR}$`,
+  "iu",
+);
+const UAM_SPEAKER_LABELS = [UAM_SPEAKER_LABEL, UAM_OPEN_SPEAKER_LABEL];
 const UAM_SPEAKER_LINES = [
-  // «Tema 1. Grafos. Ponente: …»
+  // «Tema 1. Grafos. Ponente: …», «Sesión con la ponente - …», «Charla invitada: …»
   new RegExp(
-    String.raw`(?:^|[-–—:.;,(\[/|•·]\s*)(?:(?:el|la|los|las)\s+)?(?:${SPEAKER}|speakers?)${SPEAKER_NOTE}\s*[:：]\s*\p{L}`,
+    String.raw`(?:${NOT_A_TOPIC}(?:${SPEAKER}|${INVITED_TALK})|${LABEL_START}(?:${INVITED}|speakers?))${SPEAKER_NOTE}${SEPARATOR}\s*${NOT_ROLES}\p{L}`,
     "iu",
   ),
-  // «… con la ponente Nombre Apellido», «Charla invitada: Nombre Apellido»
+  // «Ponente, …», «Ponente | …»: only at the start, where it is a label.
   new RegExp(
-    String.raw`(?<!\p{L})(?i:${SPEAKER}|(?:conferencia|charla|clase|sesi[oó]n|seminario|ponencia)s?\s+${INVITED})${SPEAKER_NOTE}\s*(?:[:：,(–—-]\s*)?${PERSON_NAME}`,
+    String.raw`^${TOPIC_PREFIX}${SPEAKER}${SPEAKER_NOTE}\s*[,;.|=/]\s*${NOT_ROLES}\p{L}`,
+    "iu",
+  ),
+  // «Ponente nombre apellido», up to the end of the line
+  new RegExp(
+    String.raw`(?:^|[-–—:.;,(\[/|•·]\s*)${SPEAKER}${SPEAKER_NOTE}\s+${NOT_ROLES}${ANY_WORD}(?:${PARTICLES}\s+${ANY_WORD}){0,4}\s*\)?$`,
+    "iu",
+  ),
+  // «Conferencias invitadas», with the people or the topics below
+  new RegExp(
+    `^${TOPIC_PREFIX}${INVITED_TALKS}${SPEAKER_NOTE}(?:${SEPARATOR})?$`,
+    "iu",
+  ),
+  // «Conferencias invitadas: aplicaciones de los grafos» is a topic; a list of
+  // bare words can be a list of people.
+  new RegExp(
+    String.raw`(?<!\p{L})${INVITED_TALKS}${SPEAKER_NOTE}${SEPARATOR}\s*${ANY_WORD}(?:(?:\s*[,;]\s*|\s+(?:(?:y|e)\s+)?)${ANY_WORD}){0,20}$`,
+    "iu",
+  ),
+  // «… con la ponente Nombre Apellido», «Charlas invitadas: Nombre Apellido, …»
+  new RegExp(
+    String.raw`(?<!\p{L})(?i:${SPEAKER}|${INVITED_TALK}|${INVITED_TALKS})${SPEAKER_NOTE}\s*(?:[:：,(–—-]\s*)?${PERSON_NAME}`,
     "u",
   ),
+  // «… con la ponente Nombre», with the surname in the next line
   new RegExp(
-    String.raw`(?:^|[-–—:.;,(\[/|•·]\s*)(?i:${INVITED})\s*[:：–—-]\s*${PERSON_NAME}`,
+    String.raw`(?<!\p{L})(?i:${SPEAKER})${SPEAKER_NOTE}\s+(?!(?i:invitad|principal|extern|${ROLE}(?!\p{L})))${NOT_A_NAME}\p{Lu}\p{Ll}+`,
     "u",
   ),
-  new RegExp(String.raw`^(?i:${SPEAKER})\s+${NOT_A_NAME}\p{Lu}\p{Ll}+$`, "u"),
 ];
 
 function namesSpeaker(text: string) {
   return (
-    isInlinePiiLine(text, [UAM_SPEAKER_LABEL]) ||
+    isInlinePiiLine(text, UAM_SPEAKER_LABELS) ||
     UAM_SPEAKER_LINES.some((pattern) => pattern.test(text))
   );
 }
@@ -223,6 +263,12 @@ function mayBeName(heading: string) {
   );
 }
 
+// The rest of a name written in any case. A function word means prose.
+const UAM_BARE_NAME_PART = new RegExp(
+  String.raw`^(?:(?:de|del|la|las|los|da|do|dos|van|von)\s+){0,3}${ANY_WORD}(?:${PARTICLES}[\s,;]+${ANY_WORD}){0,3}$`,
+  "iu",
+);
+
 const uamSubsections: SubsectionRules = {
   unsafeHeading: (heading) =>
     UAM_STAFF_WORD.test(heading) ||
@@ -338,9 +384,18 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
     ],
     inlineLabelPatterns: [
       ...(uamStaffRules.inlineLabelPatterns ?? []),
-      UAM_SPEAKER_LABEL,
+      ...UAM_SPEAKER_LABELS,
     ],
     inlineLinePatterns: UAM_SPEAKER_LINES,
+    htmlWrappedName: {
+      headingLabels: UAM_SPEAKER_LABELS,
+      mayBeName: (line) =>
+        isWrappedNamePart(line) &&
+        !UAM_STAFF_WORD.test(line) &&
+        (mayBeName(line) || UAM_BARE_NAME_PART.test(line)),
+      independent: (line) =>
+        uamStaffRules.htmlWrappedName?.independent(line) ?? false,
+    },
   },
   fields: {
     code: [
