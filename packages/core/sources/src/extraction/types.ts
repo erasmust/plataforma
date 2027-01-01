@@ -358,6 +358,8 @@ export type PiiProfileRules = {
   tableColumnPatterns?: RegExp[];
   /** Explicit name fields in HTML, including wrapped values and TD headers. */
   htmlNameLabels?: RegExp[];
+  /** Name labels written as the TH of their own row, with the name beside them. */
+  htmlRowNameLabels?: RegExp[];
   /**
    * A line that can continue the name in a filled staff line, such as a surname
    * in the next paragraph. It is withheld and the guide goes to review.
@@ -366,6 +368,18 @@ export type PiiProfileRules = {
     mayBeName: (line: string) => boolean;
     /** A line that starts a topic or another section, never a name. */
     independent: (line: string) => boolean;
+    /**
+     * Labels that can open a list of people, also from a heading. How a line
+     * looks does not decide here: every one is withheld until `ends`, and only
+     * after `maxLines` is it kept unless `mayBePerson`.
+     */
+    list?: {
+      labels: RegExp[];
+      /** Positive evidence of a topic or another section. */
+      ends: (line: string) => boolean;
+      maxLines: number;
+      mayBePerson: (line: string) => boolean;
+    };
   };
   /** Join complete name labels split across contiguous HTML paragraphs. */
   joinSplitNameLabels?: boolean;

@@ -797,6 +797,348 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
     });
 
+    // A guest speaker is staff too, also in a syllabus without headings.
+    it.each([
+      "<h4>Grafos</h4><p>Ponente: Persona Reservada</p>",
+      "<h4>Tema 1 - Ponente: Persona Reservada</h4><p>Grafos</p>",
+      "<h4>TEMA 1 - PONENTES: PERSONA RESERVADA</h4>",
+      "<h4>Ponentes</h4><p>Persona Reservada</p>",
+      "<p>Ponente: Persona Reservada</p>",
+      "<p>PONENTES: PERSONA RESERVADA</p>",
+      "<p>Ponente/a: Persona Reservada</p>",
+      "<p>Ponente (UAM): Persona Reservada</p>",
+      "<p>Ponente - Persona Reservada</p>",
+      "<p>Ponente Persona Reservada</p>",
+      "<p>Ponente Reservada</p>",
+      "<p>Ponente: Dra. P. Reservada</p>",
+      "<p>Ponente</p><p>Persona Reservada</p>",
+      "<p><strong>Ponente:</strong> Persona</p><p>Reservada</p>",
+      "<ul><li>Ponente: Persona Reservada</li></ul>",
+      "<dl><dt>Ponente</dt><dd>Persona Reservada</dd></dl>",
+      "<p>Tema 1 - Ponente: Persona Reservada</p>",
+      "<p>Tema 1: Grafos. Ponente: Persona</p><p>Reservada</p>",
+      "<p>Grafos (ponente: Persona Reservada)</p>",
+      "<p>Sesión con la ponente Persona de la Reservada</p>",
+      "<p>Conferenciantes: Persona Reservada</p>",
+      "<p>Conferenciante invitada: Persona Reservada</p>",
+      "<p>Invitado: Persona Reservada</p>",
+      "<p>Tema 1 - Invitada: Persona Reservada</p>",
+      "<p>Profesora invitada: Persona Reservada</p>",
+      "<p>Charla invitada: Persona Reservada</p>",
+      "<p>Guest speaker: Persona Reservada</p>",
+      "<table><tr><th>Tema</th><th>Ponente</th></tr><tr><td>Grafos</td><td>Persona Reservada</td></tr></table>",
+      "<table><tr><td>Tema</td><td>Ponentes</td></tr><tr><td>Grafos</td><td>Persona Reservada</td></tr></table>",
+      "<table><tr><th>Ponente</th><td>Persona Reservada</td></tr><tr><th>Tema</th><td>Grafos</td></tr></table>",
+      "<table><tr><td>Tema 1</td><td>Grafos. Ponente: Persona Reservada</td></tr></table>",
+    ])("withholds a guest speaker: %s", async (block) => {
+      const output = await extract(
+        `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+      );
+      expect(output.fields.contents).toContain("Programa");
+      expect(JSON.stringify([output.fields, output.fragments])).not.toMatch(
+        /Persona|Reservada/i,
+      );
+    });
+
+    // How the label is joined, how the name is cased and where it breaks say
+    // nothing about whether it is a name.
+    const speakerForms = [
+      "Ponente",
+      "PONENTES",
+      "Tema 1 - Ponente",
+      "Tema 1. Grafos. Ponente",
+      "Sesión con la ponente",
+      "Nombre del ponente",
+      "Invitada",
+      "Charla invitada",
+    ].flatMap((label) =>
+      [":", " :", " -", " &ndash;", " &mdash;", "-"].flatMap((separator) =>
+        ["Persona Reservada", "persona reservada", "PERSONA RESERVADA"].flatMap(
+          (name) => {
+            const [first, last] = name.split(" ");
+            const start = `${label}${separator}`;
+            return ["p", "h4"].flatMap((tag) => [
+              `<${tag}>${start} ${name}</${tag}>`,
+              `<${tag}>${start} ${first}</${tag}><p>${last}</p>`,
+              `<${tag}>${start} ${first}<br>${last}</${tag}>`,
+              `<${tag}>${start}</${tag}><p>${name}</p>`,
+            ]);
+          },
+        ),
+      ),
+    );
+
+    it("withholds a speaker for every separator, case, break and block", async () => {
+      const leaks: string[] = [];
+      const lostTopics: string[] = [];
+      for (const block of speakerForms) {
+        const output = await extract(
+          `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+        );
+        if (
+          /persona|reservada/i.test(
+            JSON.stringify([output.fields, output.fragments]),
+          )
+        )
+          leaks.push(block);
+        if (!output.fields.contents?.includes("Tema 2. Redes"))
+          lostTopics.push(block);
+      }
+      expect(leaks).toEqual([]);
+      expect(lostTopics).toEqual([]);
+    }, 60_000);
+
+    it.each([
+      "<p>Ponente persona reservada</p>",
+      "<p>PONENTE RESERVADA</p>",
+      "<p>Tema 1. Ponente Persona</p><p>Reservada</p>",
+      "<p>Sesión con la ponente Persona</p><p>Reservada</p>",
+      "<p>Ponente, persona reservada</p>",
+      "<p>Ponente | persona reservada</p>",
+      "<p>Ponente (persona reservada)</p>",
+      "<p>Ponente - de la Reservada, Persona</p>",
+      "<p>Ponente - moderadora: Persona Reservada</p>",
+      "<p>Charla invitada</p><p>Persona Reservada</p>",
+      "<p>Charlas invitadas: persona reservada y persona reservada</p>",
+      "<ul><li>Ponente - persona</li><li>reservada</li></ul>",
+      "<h4>Ponente - Persona</h4><h4>Reservada</h4>",
+      "<h4>ponente - persona</h4><h4>reservada</h4>",
+    ])("withholds a speaker without a clear label: %s", async (block) => {
+      const output = await extract(
+        `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+      );
+      expect(output.fields.contents).toContain("Programa");
+      expect(JSON.stringify([output.fields, output.fragments])).not.toMatch(
+        /persona|reservada/i,
+      );
+    });
+
+    // What follows a speaker is withheld until a topic or a section starts. What
+    // a line looks like cannot decide it: each of these got through once.
+    const nameTails = [
+      "Reservada (UAM)",
+      "Reservada (invitada)",
+      "Reservada, profesora titular",
+      "Reservada, catedrática de la Universidad Ficticia.",
+      "Reservada - Universidad Ficticia",
+      "Reservada: Universidad Ficticia",
+      "reservada (uam)",
+      "Dra. P. Reservada, UAM",
+    ].flatMap((tail) => [
+      `<p>Ponente: Persona</p><p>${tail}</p>`,
+      `<p>Ponente: Persona<br>${tail}</p>`,
+      `<p>Ponente - Persona</p><div>${tail}</div>`,
+      `<p>Ponente:</p><p>Persona</p><p>${tail}</p>`,
+      `<p>Tema 1. Grafos. Ponente: Persona</p><p>${tail}</p>`,
+      `<h4>Ponente: Persona</h4><p>${tail}</p>`,
+    ]);
+    const speakerLists = [
+      ["1. ", "2. ", "3. ", "4. "],
+      ["1) ", "2) ", "3) ", "4) "],
+      ["a) ", "b) ", "c) ", "d) "],
+      ["1.- ", "2.- ", "3.- ", "4.- "],
+      ["- ", "- ", "- ", "- "],
+      ["&ndash; ", "&ndash; ", "&ndash; ", "&ndash; "],
+      ["&bull; ", "&bull; ", "&bull; ", "&bull; "],
+      ["", "", "", ""],
+    ].flatMap((markers) => {
+      const people = [
+        "Persona Reservada",
+        "Otra Ficticia",
+        "Tercera Ficticia (UAM)",
+        "cuarta ficticia, catedrática",
+      ].map((name, index) => `${markers[index]}${name}`);
+      const [first, ...rest] = people;
+      const all = (tag: string, lines: string[]) =>
+        lines.map((line) => `<${tag}>${line}</${tag}>`).join("");
+      return [
+        `<p>Ponentes: ${first}</p>${all("p", rest)}`,
+        `<p>Ponentes: ${people.join("<br>")}</p>`,
+        `<p>Ponentes:</p>${all("p", people)}`,
+        `<p>Ponentes</p><p>${people.join("<br>")}</p>`,
+        `<p>Ponentes:</p><ol>${all("li", people)}</ol>`,
+        `<p>Ponentes:</p><ul>${all("li", people)}</ul>`,
+        `<p>Ponentes: ${first}</p><ul>${all("li", rest)}</ul>`,
+        `<p>Ponentes: ${first}</p><table><tr>${all("td", rest)}</tr></table>`,
+        `<p>Ponentes</p><table><tr><td>Tema 1</td>${all("td", people)}</tr></table>`,
+        `<table><tr><td>Ponentes: ${people.join("<br>")}</td></tr></table>`,
+        `<table><tr><td>Grafos</td><td>Ponentes: ${first}${all("p", rest)}</td></tr></table>`,
+        `<p>Conferencias invitadas</p><ul>${all("li", people)}</ul>`,
+        `<h4>Ponentes</h4>${all("p", people)}`,
+        `<h4>Ponentes: ${first}</h4><ol>${all("li", rest)}</ol>`,
+      ];
+    });
+
+    it("withholds everything after a speaker until the next topic", async () => {
+      const leaks: string[] = [];
+      const lostTopics: string[] = [];
+      const silent: string[] = [];
+      for (const block of [...nameTails, ...speakerLists]) {
+        const output = await extract(
+          `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+        );
+        if (
+          /persona|reservada|ficticia|otra|tercera|cuarta|catedr|titular|invitada|uam/i.test(
+            JSON.stringify([output.fields.contents, output.fragments]),
+          )
+        )
+          leaks.push(block);
+        if (!output.fields.contents?.includes("Tema 2. Redes"))
+          lostTopics.push(block);
+        if (!output.qualityReport.reasons.includes("ambiguous_name_boundary"))
+          silent.push(block);
+      }
+      expect(leaks).toEqual([]);
+      expect(lostTopics).toEqual([]);
+      expect(silent).toEqual([]);
+    }, 60_000);
+
+    // The reader already drops what hangs from a heading that is not safe, here
+    // also the topic below. It never does so without a review.
+    it.each([
+      "<h4>Ponente: Persona</h4><h4>Reservada (invitada)</h4>",
+      "<h4>Ponente: Persona</h4><h4>Reservada, profesora titular</h4>",
+      "<h4>Ponentes: 1. Persona Reservada</h4><h4>2. Otra Ficticia</h4><h4>3. tercera ficticia (UAM)</h4>",
+      "<h4>Ponentes:</h4><h4>1. Persona Reservada (UAM)</h4><p>2. Otra Ficticia</p>",
+    ])("withholds speakers that go on in other headings: %s", async (block) => {
+      const output = await extract(
+        `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+      );
+      expect(output.fields.contents).toBe("Programa");
+      expect(JSON.stringify([output.fields, output.fragments])).not.toMatch(
+        /persona|reservada|ficticia/i,
+      );
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:contents:pasted_headings",
+      );
+    });
+
+    it.each([
+      "Tema 2. Redes",
+      "UNIDAD II: Redes",
+      "Bibliografía",
+      "Se estudian las redes y sus protocolos.",
+    ])("resumes the syllabus after a speaker at: %s", async (line) => {
+      const output = await extract(
+        `<p>Ponente: Persona</p><p>Reservada (UAM)</p><p>${line}</p><p>Protocolos de red: capas (OSI)</p>`,
+      );
+      expect(output.fields.contents).toBe(
+        `${line}\nProtocolos de red: capas (OSI)`,
+      );
+    });
+
+    it.each([
+      "Se presenta la Dra. Persona Reservada.",
+      "Se analizan los trabajos de Persona Reservada.",
+    ])("does not read a person as the next topic: %s", async (line) => {
+      const output = await extract(
+        `<p>Programa</p><p>Ponente: Otra Ficticia</p><p>${line}</p>`,
+      );
+      expect(output.fields.contents).toBe("Programa");
+    });
+
+    it("stops withholding prose after a limit, but never a list of names", async () => {
+      const prose = Array.from(
+        { length: 15 },
+        (_, i) => `<p>Un grafo tiene vértices y aristas (${i + 1})</p>`,
+      ).join("");
+      const kept = await extract(`<p>Ponente: Persona Reservada</p>${prose}`);
+      expect(kept.fields.contents).toBe(
+        "Un grafo tiene vértices y aristas (13)\nUn grafo tiene vértices y aristas (14)\nUn grafo tiene vértices y aristas (15)",
+      );
+      expect(kept.qualityReport.reasons).toContain("ambiguous_name_boundary");
+
+      const people = Array.from(
+        { length: 30 },
+        (_, i) => `<li>${i + 1}. Otra Ficticia (UAM), catedrática</li>`,
+      ).join("");
+      const list = await extract(
+        `<p>Programa</p><p>Ponentes:</p><ol>${people}</ol><p>Tema 2. Redes</p>`,
+      );
+      expect(list.fields.contents).toBe("Programa\nTema 2. Redes");
+    });
+
+    it.each([
+      "<p>Tema 1. Grafos. Ponente: Persona Reservada</p>",
+      "<p>El ponente: voz y gesto</p>",
+      "<p>Ponente eficaz</p>",
+      "<p>Charla invitada: aplicaciones de los grafos</p>",
+      "<table><tr><td>Tema 1</td><td>Grafos. Ponente: Persona Reservada</td></tr></table>",
+    ])(
+      "asks for review when a topic may go with a speaker: %s",
+      async (block) => {
+        const output = await extract(`${block}<p>Tema 2. Redes</p>`);
+        expect(output.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+      },
+    );
+
+    it("keeps the topics around a guest speaker", async () => {
+      const output = await extract(
+        "<p>Tema 1. Grafos</p><p>Ponente: Persona Reservada</p><p>Tema 2. Redes</p>",
+      );
+      expect(output.fields.contents).toBe("Tema 1. Grafos\nTema 2. Redes");
+    });
+
+    it("asks for review when text follows a speaker inside a topic", async () => {
+      const output = await extract(
+        "<p>Tema 1. Grafos. Ponente: Persona Reservada</p><p>Se estudian los grafos dirigidos.</p>",
+      );
+      expect(output.fields.contents).toBe("Se estudian los grafos dirigidos.");
+      expect(output.qualityReport.reasons).toContain("ambiguous_name_boundary");
+    });
+
+    it.each([
+      "El papel del ponente en un debate",
+      "Tema 3. El ponente y su público",
+      "Ponentes y moderadores",
+      "Ponencias de los estudiantes",
+      "Técnicas del conferenciante: voz y gesto",
+      "Roles: ponente - moderador - público",
+      "Ponente, moderador y público",
+      "Técnicas del conferenciante - voz y gesto",
+      "Cualidades del buen ponente: voz y gesto",
+      "Formación para ponentes: voz y gesto",
+      "Ponentes en congresos internacionales",
+      "Conferencias invitadas: aplicaciones de los grafos",
+      "Sistema operativo invitado: Linux y Windows Server",
+      "Virtualización: anfitrión e invitado",
+    ])("keeps a topic about speakers or guests: %s", async (topic) => {
+      const plain = await extract(`<p>${topic}</p><p>Redes</p>`);
+      expect(plain.fields.contents).toBe(`${topic}\nRedes`);
+      const pasted = await extract(`<h4>${topic}</h4><p>${topic}</p>`);
+      expect(pasted.fields.contents).toBe(`${topic}\n\n${topic}`);
+    });
+
+    it("keeps capitals that are not a name", async () => {
+      const topic = "EL PAPEL DEL PONENTE EN EL DEBATE";
+      const output = await extract(`<p>${topic}</p><p>Redes</p>`);
+      expect(output.fields.contents).toBe(`${topic}\nRedes`);
+    });
+
+    // Same version, same fingerprint: the university did not edit the guide.
+    it("does not change the fingerprint of a retained guide", async () => {
+      const { normalizedTextSha256, normalizerVersion } =
+        await computeFingerprints(
+          {
+            bytes: Buffer.from(
+              guide(
+                "<p>Tema 1. Grafos</p><p>Ponente: Persona Reservada</p><p>Tema 2. Redes</p>",
+              ),
+              "latin1",
+            ),
+            contentType: "text/html",
+            url: "https://ejemplo.es/guia",
+          },
+          uamHtmlNormalizer,
+        );
+      expect(normalizerVersion).toBe("uam-sigma-html-norm@1.4.3");
+      expect(normalizedTextSha256).toBe(
+        "b8e58b65e9180f98a0f564afb34d06fb6f7f643f73f5043d19d7e8207a23bc0d",
+      );
+    });
+
     it("notices a guide that only gains the rest of a name", () => {
       const read = (rest: string) =>
         uamHtmlNormalizer.normalize({
@@ -1007,6 +1349,7 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       `${section}<p><h3>UNIDAD 1: Grafos</h3><ul><li>java.lang.RuntimeException: fallo</li></ul></p>`,
       `${section}<p><h3>UNIDAD 1: Grafos</h3><ul><li>&mdash;</li></ul></p>`,
       `${section}<p><h3>UNIDAD 1: Grafos</h3><ul><li>Profesor: Dato reservado</li></ul></p>`,
+      `${section}<p><h3>UNIDAD 1: Grafos</h3><ul><li>Ponente: Dato reservado</li></ul></p>`,
     ])("abstains outside an unambiguous unit list (%#)", async (body) => {
       const { output } = await extract(body);
       expect(output.fields.contents).toBeNull();
