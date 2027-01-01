@@ -175,7 +175,7 @@ Las que bloquean paquetes están en PLAN.md, apartado 9. Q-05 está decidida (Er
 
 ## Últimos cambios
 
-- 31/12/2026 · I1-17. FU-02 `1.8.0` retira el nombre de ponentes, conferenciantes e invitados del temario de la UAM antes de formar campos y citas, también con guion, en minúsculas o partido en dos líneas. Ante la duda se retira la línea. Antes quedaba guardado, y sin títulos pegados no había aviso. La prueba del lote piloto exige esa misma versión.
+- 01/01/2027 · I1-17. FU-02 `1.8.0` retira el nombre de ponentes, conferenciantes e invitados del temario de la UAM antes de formar campos y citas, también en listas numeradas o con cargo y universidad. Tras un ponente se retira lo que sigue hasta el próximo tema o apartado, con un límite, y la guía pide revisión. Antes quedaba guardado, y sin títulos pegados no había aviso. La prueba del lote piloto exige esa misma versión.
 - 30/12/2026 · M6-41. Las fichas de destino reúnen 424 datos con cita de 67 sitios aprobados por Juan (FU-12 a FU-17) y declaran sus huecos. Ninguna pantalla los enseña todavía.
 - 30/12/2026 · M6-25. Pulsar «Elegir con qué unir» justo después de recargar «Tu semestre» abre siempre el panel de esa asignatura (#657).
 - 29/12/2026 · I2-05a. El glosario local de 500 conceptos coloca primero el título traducido en 12 de 12 comparaciones ficticias con distractores largos. Antes quedaba por detrás en las 12 (D53). En un ensayo local con guías públicas de la UAM y Bergen, la asignatura esperada pasa a salir primera en 14 de 18 casos, cuando antes lo hacía en 3. Con AGH Cracovia pasa de 8 a 12 de 18.
