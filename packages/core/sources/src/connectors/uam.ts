@@ -269,6 +269,37 @@ const UAM_BARE_NAME_PART = new RegExp(
   "iu",
 );
 
+// After a speaker, only these start the syllabus again. A bare number does not:
+// it can be the next speaker of a list.
+const UAM_LIST_MARKER =
+  /^(?:(?:\d{1,2}|\p{L})\s*(?:[.)]\s*[-‐‑‒–—―−]?|[-‐‑‒–—―−])\s*|[-‐‑‒–—―−•·*▪◦●○■]\s*)+(?=\S)/u;
+// An impersonal sentence about the subject, and nobody named in it.
+const UAM_SYLLABUS_SENTENCE =
+  /^Se\s+(?:abordan?|analizan?|describen?|desarrollan?|estudian?|explican?|introducen?|presentan?|tratan?|ven?)\s[^\p{Lu}]*$/u;
+/** Lines withheld after a speaker before one has to look like a person. */
+const UAM_SPEAKER_LIST_LINES = 12;
+
+function resumesSyllabus(line: string) {
+  return (
+    UAM_OTHER_SECTION.test(line) ||
+    UAM_TOPIC_LABEL.test(line.replace(UAM_LIST_MARKER, "")) ||
+    (UAM_SYLLABUS_SENTENCE.test(line) && !UAM_STAFF_WORD.test(line))
+  );
+}
+
+// «2. Otra Ficticia (UAM)», «Ficticia, catedrática»: only what comes before the
+// post or the university has to read as a name.
+function mayBeListedPerson(line: string) {
+  const name = line
+    .replace(UAM_LIST_MARKER, "")
+    .replace(/\s*(?:[(,;:：|/]|\s[-‐‑‒–—―−]).*$/u, "");
+  return (
+    UAM_STAFF_WORD.test(line) ||
+    mayBeName(name) ||
+    UAM_BARE_NAME_PART.test(name)
+  );
+}
+
 const uamSubsections: SubsectionRules = {
   unsafeHeading: (heading) =>
     UAM_STAFF_WORD.test(heading) ||
@@ -388,7 +419,12 @@ export const uamExtractionProfile: ConnectorExtractionProfile = {
     ],
     inlineLinePatterns: UAM_SPEAKER_LINES,
     htmlWrappedName: {
-      headingLabels: UAM_SPEAKER_LABELS,
+      list: {
+        labels: UAM_SPEAKER_LABELS,
+        ends: resumesSyllabus,
+        maxLines: UAM_SPEAKER_LIST_LINES,
+        mayBePerson: mayBeListedPerson,
+      },
       mayBeName: (line) =>
         isWrappedNamePart(line) &&
         !UAM_STAFF_WORD.test(line) &&

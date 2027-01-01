@@ -917,7 +917,7 @@ function stripHtmlNames(
   patterns?: RegExp[],
   roles?: RegExp[],
   structuredFields?: StructuredFields,
-  followedHeadings?: RegExp[],
+  followedLabels?: RegExp[],
 ) {
   let dropped = 0;
   let ambiguous = false;
@@ -934,19 +934,14 @@ function stripHtmlNames(
       )
     )
       continue;
+    // Removing it here would hide whose name goes on in the next block.
+    if (isInlinePiiLine(text, followedLabels)) continue;
     let node = label.nextElementSibling;
     let awaitingValue = isBarePiiLabel(
       roles ? text.replace(/[–—/-]$/, "") : text,
       patterns,
     );
     if (awaitingValue && !isNameBlock(node)) continue;
-    // Removing it here would hide whose name goes on in the next block.
-    if (
-      !awaitingValue &&
-      label.tagName !== "P" &&
-      isInlinePiiLine(text, followedHeadings)
-    )
-      continue;
     // Keep the position, never the text, until the structural walk. Even a
     // filled role can start a list outside this paragraph or its wrapper.
     const staffParagraph =
@@ -2079,36 +2074,66 @@ function stripWrappedNames(
   const privateNodes = new Set<Node>();
   let state: "label" | "name" | null = null;
   let labelBlock: HTMLElement | null = null;
+  // Lines withheld since a label that can open a list, or null outside one.
+  let listed: number | null = null;
+  let labelCell: HTMLElement | null = null;
+  const list = wrapped.list;
   extractInlineLinesFromElement(root, excludeLinePatterns, {
     heading: () => {},
     line: (line, nodes, block) => {
-      // Cells have their own rules.
-      if (block.closest("table")) state = null;
-      else if (
-        isInlinePiiLine(line, labels) ||
-        matchesAny(line, rules.inlineLinePatterns)
+      const labeled = isInlinePiiLine(line, labels);
+      const matched = labeled || matchesAny(line, rules.inlineLinePatterns);
+      const opensList =
+        matched && !!list && (!labeled || isInlinePiiLine(line, list.labels));
+      // The whole line goes, and a topic can go with it.
+      if (opensList) ambiguous = true;
+      const cell = block.closest("td,th");
+      // Cells have their own rules, except for a list that goes on in its own
+      // cell or in a table below it.
+      const followsList =
+        listed !== null && (labelCell === null || cell === labelCell);
+      if (
+        (listed !== null || block.closest("table")) &&
+        !opensList &&
+        !followsList
       ) {
+        state = null;
+        listed = null;
+      } else if (matched) {
         state = isBarePiiLabel(line, labels) ? "label" : "name";
         labelBlock = block;
+        if (opensList) {
+          // A speaker inside a table below the list does not close the list.
+          if (!followsList) labelCell = cell;
+          listed = 0;
+        }
       } else if (state === "label") state = "name";
       else if (state === "name") {
         if (
-          wrapped.independent(line) ||
+          // A topic in a table below the list can be the session of a speaker.
+          (listed === null
+            ? wrapped.independent(line)
+            : cell === labelCell && list?.ends(line)) ||
           // A term that names a field, and not any other: it can be a surname.
           namesField(block.closest("dt"))
         ) {
           state = null;
+          listed = null;
           return;
         }
         ambiguous = true;
         // Its own rules decide what hangs from a heading: without it, the text
         // below would read as part of the section.
-        const sameHeading = wrapped.headingLabels && block === labelBlock;
-        if (
-          (!sameHeading && block.closest("h1,h2,h3,h4,h5,h6")) ||
-          !wrapped.mayBeName(line)
-        ) {
+        const sameHeading = list && block === labelBlock;
+        const otherHeading =
+          !sameHeading && block.closest("h1,h2,h3,h4,h5,h6") !== null;
+        const goesOn =
+          list && listed !== null
+            ? listed++ < list.maxLines || list.mayBePerson(line)
+            : wrapped.mayBeName(line);
+        if (otherHeading || !goesOn) {
           state = null;
+          listed = null;
           return;
         }
         for (const node of nodes) privateNodes.add(node);
@@ -4077,7 +4102,7 @@ export function parseHtmlDocument(
     profile.pii?.htmlNameLabels,
     nameRoles,
     structuredInlineFields,
-    profile.pii?.htmlWrappedName?.headingLabels,
+    profile.pii?.htmlWrappedName?.list?.labels,
   );
   const staffHeadings = profile.pii?.sectionHeadingPatterns;
   if (profile.pii?.htmlSemanticSections && structuredInlineFields)

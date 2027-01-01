@@ -368,8 +368,18 @@ export type PiiProfileRules = {
     mayBeName: (line: string) => boolean;
     /** A line that starts a topic or another section, never a name. */
     independent: (line: string) => boolean;
-    /** Labels whose name is followed also from a heading that already has a value. */
-    headingLabels?: RegExp[];
+    /**
+     * Labels that can open a list of people, also from a heading. How a line
+     * looks does not decide here: every one is withheld until `ends`, and only
+     * after `maxLines` is it kept unless `mayBePerson`.
+     */
+    list?: {
+      labels: RegExp[];
+      /** Positive evidence of a topic or another section. */
+      ends: (line: string) => boolean;
+      maxLines: number;
+      mayBePerson: (line: string) => boolean;
+    };
   };
   /** Join complete name labels split across contiguous HTML paragraphs. */
   joinSplitNameLabels?: boolean;

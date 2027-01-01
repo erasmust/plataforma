@@ -913,6 +913,167 @@ describe("UAM SIGMA HTML connector parsers, normalizer and extraction profile (I
       );
     });
 
+    // What follows a speaker is withheld until a topic or a section starts. What
+    // a line looks like cannot decide it: each of these got through once.
+    const nameTails = [
+      "Reservada (UAM)",
+      "Reservada (invitada)",
+      "Reservada, profesora titular",
+      "Reservada, catedrática de la Universidad Ficticia.",
+      "Reservada - Universidad Ficticia",
+      "Reservada: Universidad Ficticia",
+      "reservada (uam)",
+      "Dra. P. Reservada, UAM",
+    ].flatMap((tail) => [
+      `<p>Ponente: Persona</p><p>${tail}</p>`,
+      `<p>Ponente: Persona<br>${tail}</p>`,
+      `<p>Ponente - Persona</p><div>${tail}</div>`,
+      `<p>Ponente:</p><p>Persona</p><p>${tail}</p>`,
+      `<p>Tema 1. Grafos. Ponente: Persona</p><p>${tail}</p>`,
+      `<h4>Ponente: Persona</h4><p>${tail}</p>`,
+    ]);
+    const speakerLists = [
+      ["1. ", "2. ", "3. ", "4. "],
+      ["1) ", "2) ", "3) ", "4) "],
+      ["a) ", "b) ", "c) ", "d) "],
+      ["1.- ", "2.- ", "3.- ", "4.- "],
+      ["- ", "- ", "- ", "- "],
+      ["&ndash; ", "&ndash; ", "&ndash; ", "&ndash; "],
+      ["&bull; ", "&bull; ", "&bull; ", "&bull; "],
+      ["", "", "", ""],
+    ].flatMap((markers) => {
+      const people = [
+        "Persona Reservada",
+        "Otra Ficticia",
+        "Tercera Ficticia (UAM)",
+        "cuarta ficticia, catedrática",
+      ].map((name, index) => `${markers[index]}${name}`);
+      const [first, ...rest] = people;
+      const all = (tag: string, lines: string[]) =>
+        lines.map((line) => `<${tag}>${line}</${tag}>`).join("");
+      return [
+        `<p>Ponentes: ${first}</p>${all("p", rest)}`,
+        `<p>Ponentes: ${people.join("<br>")}</p>`,
+        `<p>Ponentes:</p>${all("p", people)}`,
+        `<p>Ponentes</p><p>${people.join("<br>")}</p>`,
+        `<p>Ponentes:</p><ol>${all("li", people)}</ol>`,
+        `<p>Ponentes:</p><ul>${all("li", people)}</ul>`,
+        `<p>Ponentes: ${first}</p><ul>${all("li", rest)}</ul>`,
+        `<p>Ponentes: ${first}</p><table><tr>${all("td", rest)}</tr></table>`,
+        `<p>Ponentes</p><table><tr><td>Tema 1</td>${all("td", people)}</tr></table>`,
+        `<table><tr><td>Ponentes: ${people.join("<br>")}</td></tr></table>`,
+        `<table><tr><td>Grafos</td><td>Ponentes: ${first}${all("p", rest)}</td></tr></table>`,
+        `<p>Conferencias invitadas</p><ul>${all("li", people)}</ul>`,
+        `<h4>Ponentes</h4>${all("p", people)}`,
+        `<h4>Ponentes: ${first}</h4><ol>${all("li", rest)}</ol>`,
+      ];
+    });
+
+    it("withholds everything after a speaker until the next topic", async () => {
+      const leaks: string[] = [];
+      const lostTopics: string[] = [];
+      const silent: string[] = [];
+      for (const block of [...nameTails, ...speakerLists]) {
+        const output = await extract(
+          `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+        );
+        if (
+          /persona|reservada|ficticia|otra|tercera|cuarta|catedr|titular|invitada|uam/i.test(
+            JSON.stringify([output.fields.contents, output.fragments]),
+          )
+        )
+          leaks.push(block);
+        if (!output.fields.contents?.includes("Tema 2. Redes"))
+          lostTopics.push(block);
+        if (!output.qualityReport.reasons.includes("ambiguous_name_boundary"))
+          silent.push(block);
+      }
+      expect(leaks).toEqual([]);
+      expect(lostTopics).toEqual([]);
+      expect(silent).toEqual([]);
+    }, 60_000);
+
+    // The reader already drops what hangs from a heading that is not safe, here
+    // also the topic below. It never does so without a review.
+    it.each([
+      "<h4>Ponente: Persona</h4><h4>Reservada (invitada)</h4>",
+      "<h4>Ponente: Persona</h4><h4>Reservada, profesora titular</h4>",
+      "<h4>Ponentes: 1. Persona Reservada</h4><h4>2. Otra Ficticia</h4><h4>3. tercera ficticia (UAM)</h4>",
+      "<h4>Ponentes:</h4><h4>1. Persona Reservada (UAM)</h4><p>2. Otra Ficticia</p>",
+    ])("withholds speakers that go on in other headings: %s", async (block) => {
+      const output = await extract(
+        `<p>Programa</p>${block}<p>Tema 2. Redes</p>`,
+      );
+      expect(output.fields.contents).toBe("Programa");
+      expect(JSON.stringify([output.fields, output.fragments])).not.toMatch(
+        /persona|reservada|ficticia/i,
+      );
+      expect(output.qualityReport.reasons).toContain(
+        "doubtful:contents:pasted_headings",
+      );
+    });
+
+    it.each([
+      "Tema 2. Redes",
+      "UNIDAD II: Redes",
+      "Bibliografía",
+      "Se estudian las redes y sus protocolos.",
+    ])("resumes the syllabus after a speaker at: %s", async (line) => {
+      const output = await extract(
+        `<p>Ponente: Persona</p><p>Reservada (UAM)</p><p>${line}</p><p>Protocolos de red: capas (OSI)</p>`,
+      );
+      expect(output.fields.contents).toBe(
+        `${line}\nProtocolos de red: capas (OSI)`,
+      );
+    });
+
+    it.each([
+      "Se presenta la Dra. Persona Reservada.",
+      "Se analizan los trabajos de Persona Reservada.",
+    ])("does not read a person as the next topic: %s", async (line) => {
+      const output = await extract(
+        `<p>Programa</p><p>Ponente: Otra Ficticia</p><p>${line}</p>`,
+      );
+      expect(output.fields.contents).toBe("Programa");
+    });
+
+    it("stops withholding prose after a limit, but never a list of names", async () => {
+      const prose = Array.from(
+        { length: 15 },
+        (_, i) => `<p>Un grafo tiene vértices y aristas (${i + 1})</p>`,
+      ).join("");
+      const kept = await extract(`<p>Ponente: Persona Reservada</p>${prose}`);
+      expect(kept.fields.contents).toBe(
+        "Un grafo tiene vértices y aristas (13)\nUn grafo tiene vértices y aristas (14)\nUn grafo tiene vértices y aristas (15)",
+      );
+      expect(kept.qualityReport.reasons).toContain("ambiguous_name_boundary");
+
+      const people = Array.from(
+        { length: 30 },
+        (_, i) => `<li>${i + 1}. Otra Ficticia (UAM), catedrática</li>`,
+      ).join("");
+      const list = await extract(
+        `<p>Programa</p><p>Ponentes:</p><ol>${people}</ol><p>Tema 2. Redes</p>`,
+      );
+      expect(list.fields.contents).toBe("Programa\nTema 2. Redes");
+    });
+
+    it.each([
+      "<p>Tema 1. Grafos. Ponente: Persona Reservada</p>",
+      "<p>El ponente: voz y gesto</p>",
+      "<p>Ponente eficaz</p>",
+      "<p>Charla invitada: aplicaciones de los grafos</p>",
+      "<table><tr><td>Tema 1</td><td>Grafos. Ponente: Persona Reservada</td></tr></table>",
+    ])(
+      "asks for review when a topic may go with a speaker: %s",
+      async (block) => {
+        const output = await extract(`${block}<p>Tema 2. Redes</p>`);
+        expect(output.qualityReport.reasons).toContain(
+          "ambiguous_name_boundary",
+        );
+      },
+    );
+
     it("keeps the topics around a guest speaker", async () => {
       const output = await extract(
         "<p>Tema 1. Grafos</p><p>Ponente: Persona Reservada</p><p>Tema 2. Redes</p>",
